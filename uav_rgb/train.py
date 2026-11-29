@@ -33,7 +33,6 @@ ENV_REGISTRY = {
     # ---- 离机罗盘（PyTorch 原型 proto/compass.py：冻结 CLIP + 小 Transformer 头）----
     "UAVRGB_COMPASS_DATA": "/root/rivermind-data/uav_rgb/datasets/compass-v1",  # 已有 meta.json 的场景直接复用，缺的现做
     "UAVRGB_COMPASS_POSES": "8000",     # 每个训练场景撒多少位姿；渲染每帧 5 ms，8000 个约 3 分钟
-    "UAVRGB_COMPASS_EVAL_POSES": "3000",  # 留出场景只用来评测
     "UAVRGB_COMPASS_STEPS": "12000",    # 批 512 时约 610 万个样本；宽 384 的头在 2080 Ti 上约 27 分钟
     "UAVRGB_COMPASS_BATCH": "512",
     "UAVRGB_COMPASS_LR": "0.0003",      # AdamW + OneCycle
@@ -71,9 +70,10 @@ TRAIN_SCENES = ("sage3d_840139", "sage3d_841012", "sage3d_841150")  # 840865 / 8
 VAL_SCENE = "sage3d_839992"                                         # 只取它的 train split 选模
 S1_MODES = ("s1_subgoal", "s1_direct")
 MODES = ("compass", *S1_MODES, "g3_vlm")
-# 罗盘在前 4 个场景上训练；后 3 个它从没见过，只用来评测。840818 封存，不在这里。
+# 罗盘在前 4 个场景上训练。后 3 个它从没见过，只用来评测，值是撒的位姿数（841980 只有 5 个目标）。
+# 840818 封存，不在这里。
 COMPASS_TRAIN_SCENES = ("sage3d_839992", "sage3d_840139", "sage3d_841012", "sage3d_841150")
-COMPASS_UNSEEN_SCENES = ("sage3d_840865", "sage3d_841980", "sage3d_839934")
+COMPASS_UNSEEN_SCENES = {"sage3d_840865": 3000, "sage3d_841980": 2000, "sage3d_839934": 3000}
 # 每个阶段在 RTX 2080 Ti 上的实测分钟数，--check 用它们报预计耗时。
 STAGE_MINUTES = {"collect": 7.5, "train": 6.5, "eval": 7.5, "vlm": 8.5, "gallery": 0.5,
                  "compass_data": 9.0, "compass_train": 30.0, "compass_eval": 2.0}
@@ -225,11 +225,16 @@ def _preflight(mode):
 
 
 def _compass_scenes_to_make():
-    """罗盘数据里还没做完的场景 -> 要撒的位姿数。做完的标志是场景目录下的 meta.json。"""
+    """图像库里还没做的场景 -> 要撒的位姿数。做完的场景有 meta.json；它记的位姿数与本次设置不同就停下，不悄悄沿用。"""
     data = Path(os.environ["UAVRGB_COMPASS_DATA"])
-    poses = {**dict.fromkeys(COMPASS_TRAIN_SCENES, os.environ["UAVRGB_COMPASS_POSES"]),
-             **dict.fromkeys(COMPASS_UNSEEN_SCENES, os.environ["UAVRGB_COMPASS_EVAL_POSES"])}
-    return {scene: count for scene, count in poses.items() if not (data / scene / "meta.json").is_file()}
+    wanted = {**dict.fromkeys(COMPASS_TRAIN_SCENES, int(os.environ["UAVRGB_COMPASS_POSES"])), **COMPASS_UNSEEN_SCENES}
+    made = {scene: json.loads((data / scene / "meta.json").read_text())["n_poses"]
+            for scene in wanted if (data / scene / "meta.json").is_file()}
+    stale = [f"{scene}: 已有 {made[scene]} 个位姿，本次要 {wanted[scene]} 个" for scene in made if made[scene] != wanted[scene]]
+    if stale:
+        raise SystemExit(f"[train.py] {data} 是按另一个位姿数做的，换 UAVRGB_COMPASS_DATA 或改 UAVRGB_COMPASS_POSES：\n  "
+                         + "\n  ".join(stale))
+    return {scene: count for scene, count in wanted.items() if scene not in made}
 
 
 def _eta_stages(mode):

@@ -128,10 +128,21 @@ class TrainEntryTests(unittest.TestCase):
                     self.assertRaisesRegex(SystemExit, f"{name}='7' 不在本机"):
                 train.main(["--check"])
 
+    def write_library_scene(self, scene, n_poses):
+        directory = self.root / "compass-data" / scene
+        directory.mkdir(parents=True)
+        (directory / "meta.json").write_text(json.dumps({"n_poses": n_poses}))
+
+    def test_library_made_with_another_pose_count_is_refused(self):
+        scene = train.COMPASS_TRAIN_SCENES[0]
+        self.write_library_scene(scene, 3000)
+        with self.assertRaisesRegex(SystemExit, f"{scene}: 已有 3000 个位姿，本次要 8000 个"):
+            train.main(["--check"])
+        os.environ["UAVRGB_COMPASS_POSES"] = "3000"
+        self.assertEqual(self.main("--check")[0], 0)
+
     def test_compass_mode_makes_missing_scenes_then_trains_and_evaluates(self):
-        ready = self.root / "compass-data" / train.COMPASS_TRAIN_SCENES[0]
-        ready.mkdir(parents=True)
-        (ready / "meta.json").write_text("{}")
+        self.write_library_scene(train.COMPASS_TRAIN_SCENES[0], 8000)
         commands = []
 
         def fake_run(cmd, env, allow_rc1=False):
