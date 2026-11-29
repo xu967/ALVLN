@@ -1,6 +1,6 @@
 # 交接：uav_rgb 无人机视觉语言导航
 
-最后更新 2026-11-29。接手先读这一页，再读 [现行计划](PLAN_2026-11-29_language_student.md) 和 [progress.md](../progress.md)。
+最后更新 2026-11-30。接手先读这一页，再读 [现行计划](PLAN_2026-11-29_language_student.md) 和 [progress.md](../progress.md)。
 11 月 27 日之前的交接全文在 Git 历史里（`git show e868f94:docs/archive/HANDOFF-until-2026-11-27.md`），只作溯源。
 
 ## 1. 要做的事
@@ -33,7 +33,9 @@ McNemar 三次都 p < 1e-8。ROADMAP 阶段 3 的两条门槛，「正确对打�
 
 1. 学生自己撞墙（0.883 → 0.778），集中在 841150。动作契约和重训，计划 M3。
 2. 定位给的方位不如真值方位（0.778 → 0.594），集中在 840139：这个场地比别处大 2–6 倍，图像库却一样是 24,000 张。
-   给它加密图像库的实验 11 月 29 日 23:35 起跑，见 [progress.md](../progress.md)。
+   11 月 30 日把它的库加密到 78,000 张，这个场地在没飞过的航线上从 0.333 到 0.533（真值方位 0.778），撞墙率减半
+   （[实验记录](experiments/2026-11-29-locator.md#840139-的图像库加密)）。位姿数已改成按场地大小定。
+   把新库的集代回上表，定位罗盘是 0.500、目标给真值 0.672，但那一组航线看过，不当结论；按新规则的主表还没跑，见 [progress.md](../progress.md)。
 3. 新说法选错目标（0.594 → 0.444），集中在 839992：82 个目标里 94% 有同类的另一个（17 个摆件、12 盏筒灯）。
    分类器在没训练过的句子上选对 0.70；一句例句都没有的目标它从来不选。计划 M2-7。
 
@@ -54,7 +56,7 @@ McNemar 三次都 p < 1e-8。ROADMAP 阶段 3 的两条门槛，「正确对打�
 
 | 步骤 | 文件 | 说明 |
 | --- | --- | --- |
-| 图像库 | `tools/make_compass_data.py` | 每个场地撒 24,000 个位姿渲染，每张图记着位姿；产物 `$D/datasets/compass-v3/<场景>/` |
+| 图像库 | `tools/make_compass_data.py` | 每个场地撒位姿渲染，每张图记着位姿。位姿数看场地大小：每个可撒点的格子（0.1 m 见方）3 个，不少于 24,000；产物 `$D/datasets/compass-v4/<场景>/` |
 | 定位 | `proto/locator.py` 的 `Site.candidates`、`fuse`、`dead_reckon` | CLIP 特征检索最像的 5 张库图，用航位推算筛掉不连贯的；图像一侧没有要训练的参数 |
 | 选目标 | `proto/locator.py` 的 `fit_goal_classifier`、`Site.pick_goal` | 指令句向量过线性分类器，分到目标表里的某一个；每个场地现训，约 1 秒。要认的句子如果在例句里，先拿掉它重训再分 |
 | 查场 | `sim/3dgs/geodesic.py` | 在估计位姿处查方位桶；离目标 0.7 m 内报「到了」 |
@@ -91,13 +93,13 @@ docs/                 本页、计划、口径、规范、结果
 
 | 东西 | 位置 |
 | --- | --- |
-| 显卡 | 两张 RTX 2080 Ti。GPU0 `GPU-b544b42e-…` 管仿真和渲染，GPU1 `GPU-e9d01956-…` 管训练和大模型；按 UUID 钉卡，以 `nvidia-smi -L` 为准 |
+| 显卡 | 两张 RTX 2080 Ti，GPU0 管仿真和渲染，GPU1 管训练和大模型；按 UUID 钉卡，以 `nvidia-smi -L` 为准。**11 月 30 日 07:28 实例重启后 UUID 换了**：GPU0 `GPU-dbc6435f-4db3-f704-bd1d-3b40bff73a70`，GPU1 `GPU-4910bb04-2d00-ca81-f64a-2031568758ad`。`train.py` 里钉的还是旧值（`GPU-b544b42e-…`、`GPU-e9d01956-…`），`--check` 会报「不在本机」；按 `CLAUDE.md` 的规矩已经问了用户，确认后改 `UAVRGB_GPU`、`UAVRGB_GPU_TRAIN` 两个默认值 |
 | 数据工具解释器 | `.venv-tools/bin/python`（numpy、Pillow、cv2），`train.py` 和 `tools/preprocess.py` 用它 |
 | 渲染与闭环 | `$D/3dgs-venv/bin/python`（torch 2.7.1、gsplat 1.5.3） |
 | CLIP、VLM、定位罗盘、闭环对照 | `$D/envs/vlm-venv/bin/python`（多了 transformers）；CLIP 权重在 `$D/baselines/clip-vit-base-patch32/` |
 | C++ 构建 | `build/check/`（`tools/check.sh` 建的）；固件在环进程 `$D/tmp/build-cf-sitl/cf_sitl_proc` |
 | 场景 | `$D/3dgs-scenes/sage3d_{839934,839992,840139,840865,841012,841150,841980}`（839934 是软链接，实体在 `$D/exp-vln-new-scenes-20261124/`） |
-| 场地图像库 | `$D/datasets/compass-v3/`：7 个场地各 24,000 个位姿（前 4 个软链接到 `compass-v2/`）。`compass-v1/` 是 8,000 个的旧版，后 3 个场地只有 2,000–3,000 个。`compass-v4/` 是 11 月 29 日深夜的实验在建的：840139 换成 78,000 个位姿，其余软链接到 v3；`train.py` 默认仍用 v3 |
+| 场地图像库 | `$D/datasets/compass-v4/`（`train.py` 的默认值）：位姿数按场地大小定，840139 是 78,000 个，839992 和 841150 按规则要 34,000 和 33,000 个（还没建，`train.py` 第一次跑时现做），另外 4 个场地 24,000 个，软链接到 v3。`compass-v3/` 是 7 个场地各 24,000 个的旧版（前 4 个软链接到 `compass-v2/`），11 月 29 日的闭环数都出自它。`compass-v1/` 更旧 |
 | 同起点任务对 | `$D/datasets/same-start-pairs-v2/`：前 4 个场地各 10 对，起点取自第 26 条之后的航线。`v1/` 的起点是学生练过的前 10 条，只有 11 月 29 日傍晚之前的三遍用过 |
 | 旧实验 | 11 月 17 日之前的 71 项（63 GB）在 `$D/trash-2026-11-29/`，只移动没有删，`MANIFEST.txt` 里有清单和恢复方法 |
 | 现存最好的学生 | `$D/exp-s1-dagger-r2-cleanaug-20261123/train_r2_subgoal/model/ckpt_best.bin`（sha256 `513e95a7…`，checkpoint v9） |
@@ -115,7 +117,7 @@ D=/root/rivermind-data/uav_rgb
 # 提交前的门禁（约 6 分钟）：C++ 构建 + CTest + 固件在环 + 全部 Python 测试
 CF_DRONE_DIR=../CF-Drone bash tools/check.sh
 
-# 一键跑定位罗盘（默认模式）：建库（已有就跳过）→ 离线评测 → 六条臂 × 四组任务的闭环对照 → 按对汇总（含 McNemar）→ 录像页
+# 一键跑定位罗盘（默认模式）：建库（已有就跳过）→ 离线评测 → 六条臂 × 五组任务的闭环对照 → 按对汇总（含 McNemar）→ 录像页
 .venv-tools/bin/python train.py --check                                   # 先看配置和预计耗时
 UAVRGB_NAME=<目录名> .venv-tools/bin/python train.py                        # 结果在 <目录>/summary.json、pairs_score.txt、index.html
 UAVRGB_EVAL_SEED=1 UAVRGB_NAME=<目录名> .venv-tools/bin/python train.py     # 换种子
@@ -127,18 +129,18 @@ UAVRGB_COMPASS_CKPT=<compass.pt> UAVRGB_NAME=<目录名> .venv-tools/bin/python 
 UAVRGB_NAME=<目录名> .venv-tools/bin/python train.py compass
 UAVRGB_NAME=<目录名> .venv-tools/bin/python train.py s1_subgoal
 # M4-0：机上尺寸的小 CNN 从一帧图像回归位姿，一个场地三档大小约 8 分钟
-$D/envs/vlm-venv/bin/python -m proto.pose_net --data $D/datasets/compass-v3 --scene <场景> --out <新目录>
+$D/envs/vlm-venv/bin/python -m proto.pose_net --data $D/datasets/compass-v4 --scene <场景> --out <新目录>
 
 # 单独跑某一步（train.py 里就是这些命令）
-$D/3dgs-venv/bin/python tools/make_compass_data.py --scene <scene.json> --out $D/datasets/compass-v3/<场景> --poses 24000
-$D/envs/vlm-venv/bin/python -m proto.compass features --data $D/datasets/compass-v3      # 给图像和指令缓存 CLIP 特征
-$D/envs/vlm-venv/bin/python -m proto.locator eval --data $D/datasets/compass-v3 --scenes <a,b,c> --out <eval.json>
+$D/3dgs-venv/bin/python tools/make_compass_data.py --scene <scene.json> --out $D/datasets/compass-v4/<场景> --poses 24000 --per-cell 3
+$D/envs/vlm-venv/bin/python -m proto.compass features --data $D/datasets/compass-v4      # 给图像和指令缓存 CLIP 特征
+$D/envs/vlm-venv/bin/python -m proto.locator eval --data $D/datasets/compass-v4 --scenes <a,b,c> --out <eval.json>
 
 # 闭环一条臂：学生 + 定位罗盘（要用 vlm-venv 的解释器，它同时有 gsplat 和 transformers）
 CUDA_VISIBLE_DEVICES=<GPU0 的 UUID> TORCH_EXTENSIONS_DIR=$D/torch-cache/extensions-sm75-20261109 \
 CF_SITL_PROC=$D/tmp/build-cf-sitl/cf_sitl_proc UAV_RGB_BUILD_DIR=$PWD/build/check \
 $D/envs/vlm-venv/bin/python -m sim.3dgs.run_vln --scene <scene.json> --policy student \
-    --ckpt <学生权重> --grounder locator --locator-data $D/datasets/compass-v3 \
+    --ckpt <学生权重> --grounder locator --locator-data $D/datasets/compass-v4 \
     --limit 10 --videos 3 --out <新目录>
 ```
 
@@ -165,10 +167,12 @@ git -C ../ALVLN status --short --branch       # 应为 main...origin/main，没�
 
 - **三个短板，丢 10–18 个点**（§2）：学生自己撞墙；定位给的方位不如真值方位；新说法选错目标。各集中在一个场地。
   第二条是 11 月 29 日晚换了评测航线才露出来的。撞墙之前给错方位的步明显多（实验记录「定位这一段为什么丢在 840139」）；
-  840139 的图像库比别处稀 2–6 倍，加密它的实验在跑。之前写过「840139 的门和走道窄」，量过了，没有依据。
+  840139 的图像库比别处稀 2–6 倍，加密之后这个场地的损失找回一半多。之前写过「840139 的门和走道窄」，量过了，没有依据。
+  「每格 3 个位姿」只在 840139 上验证过；839992、841150 按同一条规则加密，有没有用要看重跑的主表。
 - **评测口径上的三个坑，都踩过**（[EVAL_STANDARD.md §5.7](EVAL_STANDARD.md)）：学生练过的航线不能进主表（`--skip 25`）；
   要认的句子不能进指令分类器的训练（`Site.pick_goal`）；调定位罗盘的参数只能用每个场地的前 10 条航线。
-  每个场地的航线用到哪了：前 25 条学生练过；第 26–40 条是主表，结果看过两次；第 41–55 条给图像库加密的实验用了；没看过的从第 56 条取。
+  每个场地的航线用到哪了：前 25 条学生练过；第 26–40 条是 `fresh` 组，结果看过多次；第 41–55 条给图像库加密的实验用了；
+  第 56–70 条是 `holdout` 组，报成功率以它为准；没看过的从第 71 条取。换一批航线，同一个场地、同一条臂能差 9 个点。
 - **选目标要这个场地、这个目标的例句。** 有例句时新说法选对 0.70；一句例句都没有的目标从来不被选中（SAGE 的 Trajectory_Unseen 25 句全错）；
   只按名字匹配是 0.17–0.41。换文本特征、加距离先验、把名字或邻居物体当训练样本都试过，没用。前 5 名里有真目标 0.95，重排还没试。
 - **定位罗盘在地面站跑**，每步一帧图像下行。换成位姿网络可以上机（§3），但图像库和训练图都是渲染的，真机图像上准不准没有量过。
