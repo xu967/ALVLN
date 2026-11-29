@@ -21,6 +21,8 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 
+from proto import compass, locator
+
 # ---------------------------------------------------------------- 配置区
 IMAGE_W, IMAGE_H = 128, 96      # 网络输入。图像库是 320×240，先缩小；机载相机的画面走同样的缩放
 WIDTHS = (6, 16, 32)            # 第一级卷积的通道数；约 4.5 万、32 万、127 万参数三档，最小一档与现在的机载学生同量级
@@ -29,6 +31,7 @@ BATCH = 256
 LR = 2e-3                       # AdamW + OneCycle
 WEIGHT_DECAY = 1e-4
 LIGHT_JITTER = 0.2              # 训练时整幅图的亮度、对比度各随机乘 1 ± 这么多
+BEARING_GOALS = 6               # 抽几个目标量「查出的方位」，与 proto.locator eval 相同
 SEED = 0
 LOAD_THREADS = 16               # 解码 JPEG 的线程数
 PIXEL_MEAN, PIXEL_STD = 0.45, 0.25
@@ -100,28 +103,54 @@ def target_of(pose, center, scale):
     return torch.cat([(pose[:, :2] - center) / scale, torch.cos(yaw)[:, None], torch.sin(yaw)[:, None]], dim=1)
 
 
-def pose_error(output, pose, center, scale):
-    """网络输出 [B, 4] 与真值位姿 [B, 3] -> 位置误差（米）[B]、朝向误差（度）[B]。"""
-    off_m = (output[:, :2] * scale + center - pose[:, :2]).norm(dim=1)
+def pose_of(output, center, scale):
+    """网络输出 [B, 4] -> 位姿 [B, 3]（x, y, 朝向°）。"""
     yaw = torch.rad2deg(torch.atan2(output[:, 3], output[:, 2]))
-    off_deg = ((yaw - pose[:, 2] + 180.0) % 360.0 - 180.0).abs()
+    return torch.cat([output[:, :2] * scale + center, yaw[:, None]], dim=1)
+
+
+def pose_error(said, pose):
+    """估计位姿与真值位姿 [B, 3] -> 位置误差（米）[B]、朝向误差（度）[B]。"""
+    off_m = (said[:, :2] - pose[:, :2]).norm(dim=1)
+    off_deg = ((said[:, 2] - pose[:, 2] + 180.0) % 360.0 - 180.0).abs()
     return off_m, off_deg
 
 
 @torch.no_grad()
-def measure(model, images, pose, center, scale):
-    """一批留出位姿上的误差统计。"""
+def locate(model, images, center, scale):
+    """一批图像 -> 网络估计的位姿 [N, 3]。"""
     model.eval()
     output = torch.cat([model(to_input(images[start:start + 1024])).float() for start in range(0, len(images), 1024)])
-    off_m, off_deg = pose_error(output, pose, center, scale)
+    return pose_of(output, center, scale)
+
+
+def error_stats(said, pose):
+    off_m, off_deg = pose_error(said, pose)
     return {"n": len(pose),
             "position_median_m": float(off_m.median()), "position_within_0.5m": float((off_m < 0.5).float().mean()),
             "position_within_1m": float((off_m < 1.0).float().mean()),
             "yaw_median_deg": float(off_deg.median()), "yaw_within_22deg": float((off_deg < 22.5).float().mean())}
 
 
+def bearing_within_one(scene_dir, said, rows):
+    """把估计位姿 said [n, 3] 拿去查测地场，方位桶与真值位姿处的标签差一桶以内的比例。
+
+    这是学生真正拿到的东西；proto.locator eval 对检索定位报的是同一个量（7 个场地平均 0.931）。rows 是这些位姿在图像库里的下标。
+    """
+    planner, radius = locator.site_planner(scene_dir)
+    goals = compass.read_json(f"{scene_dir}/goals.json")
+    true_bins = np.load(f"{scene_dir}/labels.npz")["bearing_bin"][rows]
+    picks = np.random.default_rng(SEED).choice(len(goals), size=min(BEARING_GOALS, len(goals)), replace=False)
+    labelled, _, within_1, _, _ = sum(
+        locator.bearing_counts(planner, (goals[g]["x"], goals[g]["y"]), said, true_bins[:, g], radius) for g in picks)
+    return within_1 / labelled
+
+
 def train(width, images, pose, split, device):
-    """训练一个宽度为 width 的网络。split = {"train" / "dev" / "test": 下标}。返回开发集上最好那一轮的成绩。"""
+    """训练一个宽度为 width 的网络。split = {"train" / "dev" / "test": 下标}。
+
+    返回 (开发集上最好那一轮的成绩, 那一轮在测试位姿上估计的位姿 [n, 3])。
+    """
     torch.manual_seed(SEED)
     generator = torch.Generator(device=device).manual_seed(SEED)
     center = pose[split["train"], :2].mean(0)
@@ -131,7 +160,7 @@ def train(width, images, pose, split, device):
     optimizer = torch.optim.AdamW(model.parameters(), lr=LR, weight_decay=WEIGHT_DECAY)
     schedule = torch.optim.lr_scheduler.OneCycleLR(optimizer, max_lr=LR, total_steps=EPOCHS * steps_per_epoch)
     scaler = torch.amp.GradScaler()
-    best = {"dev": {"position_median_m": float("inf")}}
+    best, best_said = {"dev": {"position_median_m": float("inf")}}, None
     started = time.time()
     for epoch in range(1, EPOCHS + 1):
         model.train()
@@ -139,19 +168,22 @@ def train(width, images, pose, split, device):
         for step in range(steps_per_epoch):
             rows = order[step * BATCH:(step + 1) * BATCH]
             with torch.autocast("cuda", dtype=torch.float16):
-                loss = F.smooth_l1_loss(model(to_input(images[rows], generator)).float(), target_of(pose[rows], center, scale), beta=0.05)
+                output = model(to_input(images[rows], generator)).float()
+                loss = F.smooth_l1_loss(output, target_of(pose[rows], center, scale), beta=0.05)
             optimizer.zero_grad(set_to_none=True)
             scaler.scale(loss).backward()
             scaler.step(optimizer)
             scaler.update()
             schedule.step()
-        dev = measure(model, images[split["dev"]], pose[split["dev"]], center, scale)
+        dev = error_stats(locate(model, images[split["dev"]], center, scale), pose[split["dev"]])
         if dev["position_median_m"] < best["dev"]["position_median_m"]:
-            best = {"epoch": epoch, "dev": dev, "test": measure(model, images[split["test"]], pose[split["test"]], center, scale)}
+            best_said = locate(model, images[split["test"]], center, scale)
+            best = {"epoch": epoch, "dev": dev, "test": error_stats(best_said, pose[split["test"]])}
         if epoch % 10 == 0:
             print(f"  宽 {width} 第 {epoch} 轮  开发：位置 {dev['position_median_m']:.2f} m，朝向 {dev['yaw_median_deg']:.1f}°"
                   f"  （{time.time() - started:.0f} s）", flush=True)
-    return {"width": width, "parameters": sum(p.numel() for p in model.parameters()), "minutes": (time.time() - started) / 60, **best}
+    sizes = {"width": width, "parameters": sum(p.numel() for p in model.parameters()), "minutes": (time.time() - started) / 60}
+    return {**sizes, **best}, best_said
 
 
 def main():
@@ -173,11 +205,12 @@ def main():
     report = {"scene": args.scene, "image": [IMAGE_W, IMAGE_H], "epochs": EPOCHS,
               "poses": {name: len(rows) for name, rows in split.items()}, "models": []}
     for width in (int(w) for w in args.widths.split(",")):
-        result = train(width, images, pose, split, device)
+        result, said = train(width, images, pose, split, device)
+        result["test"]["bearing_within_1"] = bearing_within_one(scene_dir, said.cpu().numpy(), split["test"].cpu().numpy())
         report["models"].append(result)
         print(f"宽 {width}（{result['parameters']} 个参数，{result['minutes']:.1f} 分钟，取第 {result['epoch']} 轮）"
               f"  测试：位置误差中位 {result['test']['position_median_m']:.2f} m，0.5 m 内 {result['test']['position_within_0.5m']:.3f}，"
-              f"朝向误差中位 {result['test']['yaw_median_deg']:.1f}°", flush=True)
+              f"朝向误差中位 {result['test']['yaw_median_deg']:.1f}°，查出的方位差一桶内 {result['test']['bearing_within_1']:.3f}", flush=True)
         with open(f"{args.out}/pose_net.json", "w", encoding="utf-8") as f:
             json.dump(report, f, ensure_ascii=False, indent=1)
 

@@ -16,16 +16,15 @@ from proto import pose_net  # noqa: E402
 class PoseTargetTests(unittest.TestCase):
     center, scale = torch.tensor([1.0, -2.0]), torch.tensor(4.0)
 
-    def test_exact_output_has_no_error(self):
+    def test_target_and_pose_are_inverse_of_each_other(self):
         pose = torch.tensor([[3.0, 0.0, 170.0], [-1.0, -4.0, -90.0]])
-        off_m, off_deg = pose_net.pose_error(pose_net.target_of(pose, self.center, self.scale), pose, self.center, self.scale)
-        self.assertTrue(torch.allclose(off_m, torch.zeros(2), atol=1e-5))
-        self.assertTrue(torch.allclose(off_deg, torch.zeros(2), atol=1e-3))
+        back = pose_net.pose_of(pose_net.target_of(pose, self.center, self.scale), self.center, self.scale)
+        self.assertTrue(torch.allclose(back, pose, atol=1e-3))
 
     def test_errors_are_in_metres_and_degrees_across_the_wraparound(self):
         pose = torch.tensor([[1.0, -2.0, 175.0]])
-        said = pose_net.target_of(torch.tensor([[1.0, -1.0, -175.0]]), self.center, self.scale)      # 偏 1 m，朝向差 10°（跨过 ±180°）
-        off_m, off_deg = pose_net.pose_error(said, pose, self.center, self.scale)
+        said = torch.tensor([[1.0, -1.0, -175.0]])                    # 偏 1 m，朝向差 10°（跨过 ±180°）
+        off_m, off_deg = pose_net.pose_error(said, pose)
         self.assertAlmostEqual(float(off_m), 1.0, places=5)
         self.assertAlmostEqual(float(off_deg), 10.0, places=3)
 

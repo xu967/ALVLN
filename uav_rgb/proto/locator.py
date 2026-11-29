@@ -244,13 +244,18 @@ def bearing_counts(planner, goal_xy, poses, true_bins, radius):
     return counts
 
 
-def evaluate_site(scene_dir, device, encode_text, rng, goal_count):
-    """一个场地的离线成绩。rng 用来抽 goal_count 个目标量方位。"""
+def site_planner(scene_dir):
+    """图像库对应的场地 -> (规划器, 到达半径)。只有离线评测要它，闭环里规划器由 run_vln 给。"""
     scene_mod = importlib.import_module("sim.3dgs.scene")
     collision = importlib.import_module("sim.3dgs.collision")
     planner_mod = importlib.import_module("sim.3dgs.planner")
     reach_radius_of = importlib.import_module("sim.3dgs.eval_3dgs").reach_radius_of
+    scene = scene_mod.load_scene(compass.read_json(f"{scene_dir}/meta.json")["scene_json"])
+    return planner_mod.OccPlanner(collision.from_scene(scene)), reach_radius_of(scene)
 
+
+def evaluate_site(scene_dir, device, encode_text, rng, goal_count):
+    """一个场地的离线成绩。rng 用来抽 goal_count 个目标量方位。"""
     labels = np.load(f"{scene_dir}/labels.npz")
     held = np.array([compass.pose_is_val(n) for n in range(len(labels["pose"]))])
     site = Site(scene_dir, device, encode_text, library=~held)
@@ -260,8 +265,7 @@ def evaluate_site(scene_dir, device, encode_text, rng, goal_count):
     off_m = np.hypot(found[:, 0] - truth[:, 0], found[:, 1] - truth[:, 1])
     off_deg = np.abs(wrap_deg(found[:, 2] - truth[:, 2]))
 
-    scene = scene_mod.load_scene(compass.read_json(f"{scene_dir}/meta.json")["scene_json"])
-    planner, radius = planner_mod.OccPlanner(collision.from_scene(scene)), reach_radius_of(scene)
+    planner, radius = site_planner(scene_dir)
     true_bins = labels["bearing_bin"][held]
     picks = rng.choice(len(site.goals), size=min(goal_count, len(site.goals)), replace=False)
     labelled, exact, within_1, sided, sided_right = sum(
