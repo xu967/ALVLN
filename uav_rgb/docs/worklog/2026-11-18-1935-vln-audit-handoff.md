@@ -1,5 +1,7 @@
 # 无人机视觉语言导航审查与下一轮交接
 
+> 文档说明：本文包含多个日期的连续快照。顶部审查阶段的 Git、磁盘和未完成事项不是当前状态；执行操作前以最新带日期的小节、`progress.md` 和现场 `git status`/磁盘检查为准。
+
 - 时间为 2026-11-18，CST。审查范围为 `code/uav_rgb` 当前工作树、`code/ALVLN` 的 GitHub 镜像和已有仿真产物。
 - 结论为审查完成。下一轮从 11 月 17 日的 G3 本地版本继续，先修实验契约，再验证语言是否真的改变航线和停靠点。
 
@@ -168,3 +170,173 @@
 - 未提交或推送工作区原有的大批删除及其他未审阅修改。收尾时仍有 375 个已跟踪删除、16 个已跟踪修改和 2 个未跟踪文件，均留在本地，暂存区为空。
 - 未完成完整公开基准训练/评测、真机飞行、安全新起点上的完整语言配对任务或长航线导航成功验证。12 步人工指令烟测只验证闭环与可视化链路，没有导航成功，不可作为模型指标。
 - 未下载新数据集，未清理实验文件与结果，也未宣称学生策略本体直接接收原始语言 token。该策略通过 Grounder 生成的动态 15 维条件接收上游语言信息。
+
+## 交接摘要（2026-11-19 18:55 CST）
+
+这份章节是下一次对话的当前状态入口。前面的章节保留历史审查、实现和实验背景，若其中的磁盘容量、Git 计数或下载状态与本节冲突，以本节和实际文件检查结果为准。
+
+### 当前结论
+
+- OpenUAV 首轮下载已经完成，下载范围是 `ModernCityMap` 单场景的 Seen 元数据、轨迹分卷和仿真环境分卷。
+- OpenUAV 官方完整 Seen/Unseen 评测还没有准备完成。当前没有全量官方分数，也没有在 OpenUAV 环境上训练或复跑公开基线。
+- 下载归档已经由 7-Zip 识别为完整的 Zip64 多卷结构，但还没有执行全量 CRC 测试和解压。
+- 下一步应先做归档完整性检查，再选择性解压 `ModernCityMap`，启动单路线仿真联调，最后才扩大到公开评测。不要直接把当前内部 3DGS 结果填入 OpenUAV 论文表格。
+
+### OpenUAV 下载资产
+
+根目录是 `/root/rivermind-data/uav_rgb/datasets/openuav-moderncity`。下载使用 `hf-mirror.com`，固定版本如下。
+
+- TravelUAV 数据版本为 `faa8f2514156455ea7423464cc1295e6f92575cb`。
+- TravelUAV 环境版本为 `44de5739a95a2f6a88767446421cddada9606642`。
+- 元数据版本为 `5a1ed4c99d3e7bb2b35fa34135910cb7687fc831`。
+
+已经下载的元数据如下。
+
+| 文件 | 字节数 |
+| --- | ---: |
+| `data/uav_dataset/seen_valset.json` | 9,149,920 |
+| `data/meta/map_spawnarea_info.json` | 901,418 |
+| `data/meta/object_description.json` | 8,700 |
+| 元数据合计 | 10,060,038 |
+
+轨迹分卷位于 `assets/traveluav/`。
+
+| 文件 | 字节数 |
+| --- | ---: |
+| `ModernCityMap.z01` | 4,037,017,600 |
+| `ModernCityMap.z02` | 4,037,017,600 |
+| `ModernCityMap.zip` | 1,773,021,965 |
+| 轨迹分卷合计 | 9,847,057,165 |
+
+仿真环境分卷位于 `assets/environment/`。
+
+| 文件 | 字节数 |
+| --- | ---: |
+| `closeloop_envs.z01` | 4,026,531,840 |
+| `closeloop_envs.z02` | 4,026,531,840 |
+| `closeloop_envs.z03` | 4,026,531,840 |
+| `closeloop_envs.z04` | 4,026,531,840 |
+| `closeloop_envs.zip` | 2,539,575,135 |
+| 环境分卷合计 | 18,645,702,495 |
+
+总压缩资产为 28,492,759,660 字节。下载完成标记位于 `DONE`，当前内容为 `rc=0 traveluav_rc=0 environment_rc=0 completed=2026-11-19T12:24:34+08:00`。进度说明位于 `progress.md`，日志位于 `run.log`、`traveluav.log` 和 `environment.log`。原下载进程已经退出，不需要恢复。
+
+下一对话先执行以下只读检查，再进行解压。
+
+```bash
+DATA=/root/rivermind-data/uav_rgb/datasets/openuav-moderncity
+7z t "$DATA/assets/traveluav/ModernCityMap.zip"
+7z t "$DATA/assets/environment/closeloop_envs.zip"
+7z l -slt "$DATA/assets/environment/closeloop_envs.zip" | rg '^(Path =|Size =|ModernCityMap|Engine)'
+```
+
+`7z t` 可能需要较长时间，结果必须记录到下一份结果文档。环境包同时包含 `ModernCityMap` 与其他环境内容，先从目录清单确认路径，再选择性解压，避免无必要地扩大运行目录。
+
+### 当前磁盘与运行环境
+
+- `/root/rivermind-data` 总容量约 492 GiB，当前可用约 177 GiB。
+- `/root/rivermind-fs` 的 inode 使用率为 100%，`IFree=0`。不要把下载、解压、模型缓存或实验输出写到这个挂载点。
+- 当前 GPU 为 NVIDIA GeForce RTX 2080 Ti。涉及真实推理或训练时，先重新检查显存占用，不要默认可以同时运行多个 UE/渲染进程。
+- OpenUAV 首轮压缩包和后续解压应继续放在 `/root/rivermind-data`。解压前先估算场景、共享 Engine、日志和运行产物的峰值空间。
+
+### 当前模型架构和真实含义
+
+- 3DGS 闭环路径是 RGB 观测进入 VLM Grounder，Grounder 输出目标方位、阶段和接近目标信号，再由反应式控制器或 C++ 学生执行离散动作。
+- C++ 学生当前接收双帧 RGB、上一动作和 15 维动态 VLN 条件。它没有直接接收原始语言 token，因此论文表述应使用“VLM-grounded / VLM-conditioned closed-loop policy”。不能把当前实现写成语言直接到动作的端到端文本模型。
+- S1 的 `G0-direct` 使用真值终点和真值位姿，`G0-subgoal` 还使用占据 A*。这两条路径用于教师采集、上界和诊断，不能作为零特权视觉语言导航结果。
+- 自由指令入口已经支持单场景、起点、朝向和语言输入，能够生成视频和 trace。它目前主要验证输入、渲染、日志和控制链路，人工烟测没有导航成功指标。
+
+### 已有内部结果
+
+这些结果是本项目内部小规模实验，不是 OpenUAV、HUGE-Bench 或 UAV-Flow 官方成绩。
+
+| 实验 | 结果 | 解释 |
+| --- | --- | --- |
+| S1 室内留出集学生 | `SR=0.70`，`SPL=0.587`，`nDTW=0.444`，`SDTW=0.441` | 10 集，教师为 `SR=0.90` |
+| S1 Wanderland 长航线 | `SR=1.000`，`SPL=0.974`，`nDTW=0.666` | 3 集零样本户外长航线 |
+| G2 零特权 VLM 室内 | `OSR=0.25`，`NE=1.19 m` | 12 集反事实测试，`near_goal` 没有触发 |
+| OpenFly v2 验证集 | STOP F1 `0.650` | v1 为 `0.333`，20 条空间隔离验证序列完成 parity |
+| G3 语言反事实 | correct、swap、zero 之间仍存在动作和轨迹重合 | 说明语言变量尚未形成可靠的闭环因果证据 |
+
+当前主要算法问题仍是三项。第一，Grounder 的语言信号没有稳定改变分岔和终点选择。第二，避障仲裁会把目标策略动作改成另一侧转向，需要通过同一观测记录分解目标动作、干预动作和执行动作。第三，`near_goal` 在室内近景没有可靠触发，STOP 不能只依赖预训练航拍模型的输出。
+
+### 公开评测现状
+
+- OpenUAV/TravelUAV 是当前优先推进的长程公开评测。已下载的是单场景首轮资产，尚未完成官方服务器兼容性确认、单路线闭环、全量 Seen/Unseen 和公开权重复跑。
+- HUGE-Bench 和 UAV-Flow 仍处于协议调研阶段，尚未下载对应完整数据、启动官方仿真或生成成绩。
+- 论文公开数值只能作为文献参照，不能直接写成我们的复现实验。正式结果需要区分原文报告、作者权重复跑和本项目训练结果。
+- OpenUAV 正式表至少要固定任务清单、相机和状态输入、L1 辅助级别、动作接口、最大步数、STOP 规则、有效任务分母，并报告 `NE`、`SR`、`OSR`、`SPL`。有参考路径时再报告 `nDTW` 和 `SDTW`。
+
+### 下一对话的执行顺序
+
+#### 1. 验证归档
+
+运行上面的两个 `7z t`，保留真实退出码和日志。若 CRC 失败，先检查镜像缓存和分卷大小，不要删除完整分卷。当前所有分卷大小已经与预期完全一致。
+
+#### 2. 解压单场景
+
+从 `7z l -slt` 的真实路径中筛选 `ModernCityMap` 及其必要的共享 Engine 文件。解压目标放在 `/root/rivermind-data/uav_rgb/datasets/openuav-moderncity/runtime/`。保留原始分卷，等单路线和服务器验证完成后再考虑归档。
+
+#### 3. 检查启动器兼容性
+
+Native TravelUAV 启动脚本可能没有注册 `ModernCityMap`，ProtoVis 的启动器已知支持该地图。先检查本地或快照中的地图注册表、端口和场景根目录，再决定使用现有启动器还是增加最小配置。不要先改模型代码。
+
+#### 4. 单路线联调
+
+只选择一个固定的 Seen 路线，核对起点、坐标系、相机图像、每次动作后的新观测、停止动作和轨迹保存。第一轮可以用公开权重或固定动作检查环境链路。单路线通过后，才接入自研模型和评分器。
+
+#### 5. 冻结评测合同
+
+固定测试 ID、版本、随机种子、动作步长、最大步数、观测输入、辅助信息和 STOP 阈值。保存每条路线的预测轨迹、终止原因、碰撞、错误目标停止和有效分母。自研模型不能读取目标坐标、真值深度或 A* 子目标作为推理输入。
+
+#### 6. 做对比实验
+
+至少保留 TravelUAV/CMA 作者基线、纯视觉基线和当前语言条件策略。相同任务、相同传感器、相同辅助级别下比较。公开模型的论文数字和本机复跑数字分开记录。OpenFly 权重迁移到 OpenUAV 时要单独标记为跨数据集迁移，不能和同域训练结果混排。
+
+#### 7. 再扩大数据和模型
+
+当前 177 GiB 可用空间足够单场景解压和联调，但不代表足够完整 Seen/Unseen 数据、多个 UE 场景、模型权重和录像同时落盘。扩大下载前重新列出压缩、解压、缓存、权重和结果峰值，必要时先扩容。
+
+### Git 与清理边界
+
+- 当前仓库是 `code/uav_rgb`，分支为 `main`，HEAD 为 `463be09`。
+- 当前工作树已有 375 个受跟踪文件删除、17 个受跟踪文件修改和 2 个未跟踪文件。删除涉及源码、测试、配置和实验脚本，不能视为清理候选，也不要用 `git checkout` 或 `git reset` 整体恢复。
+- 本次下载阶段只删除了 `code/` 下 8 个 `__pycache__` 目录。三个约 27 MB 的忽略构建目录 `build/g0-2312`、`build/g1-0008`、`build/g2-l0-0055` 保留。
+- OpenFly 专属下载数据和独立运行环境已经在前一阶段删除，但 OpenFly 代码、权重、实验结果和复核记录保留。未解压 UE 城市包和 AirVLN 资产没有在本阶段删除。
+- 本阶段没有提交或推送。下一对话若要提交，必须按功能逐文件暂存，先检查 `git diff --stat`、`git diff --check` 和暂存差异，不能使用 `git add -A` 把既有删除带进去。
+
+### 关键文件索引
+
+- 总审查与历史实现交接：[本文件](2026-11-18-1935-vln-audit-handoff.md)
+- 最近下载和清理记录：[2026-11-16-2355-s1-g2-openfly-scenelong-and-cleanup.md](2026-11-16-2355-s1-g2-openfly-scenelong-and-cleanup.md)
+- OpenUAV 下载进度：`/root/rivermind-data/uav_rgb/datasets/openuav-moderncity/progress.md`
+- OpenUAV 下载完成标记：`/root/rivermind-data/uav_rgb/datasets/openuav-moderncity/DONE`
+- 现有实验结果汇总：`/root/rivermind-data/uav_rgb/docs/results.md`
+- 3DGS 场景：`/root/rivermind-data/uav_rgb/3dgs-scenes/`
+- 现有长航线结果：`/root/rivermind-data/uav_rgb/exp-s1-g2-scenelong-20261116/`
+- OpenFly v2 结果：`/root/rivermind-data/uav_rgb/exp-openfly-v2-20261116/`
+- 自由语言入口：`code/uav_rgb/sim/3dgs/run_vln.py`
+- VLM Grounder：`code/uav_rgb/sim/3dgs/grounder.py` 与 `code/uav_rgb/sim/3dgs/vlm_grounder_worker.py`
+- 学生采集与执行：`code/uav_rgb/sim/3dgs/collect_3dgs.py`
+- 当前统一训练入口：`code/uav_rgb/train.py`
+
+### 本交接阶段的验证
+
+| 项目 | 结果 |
+| --- | --- |
+| OpenUAV `DONE` | `rc=0 traveluav_rc=0 environment_rc=0` |
+| OpenUAV 压缩分卷字节数 | 实际值与预期值均为 28,492,759,660 |
+| 7-Zip 目录识别 | 两套归档均识别为 Zip64 多卷，退出码 0 |
+| 数据盘 | 177 GiB 可用 |
+| GPU | RTX 2080 Ti 可见 |
+| 根数据挂载 inode | `/root/rivermind-fs` 为 100% 使用，不能写入缓存 |
+| 本次过程文档 `git diff --check` | 通过 |
+
+### 交接时明确没有完成的事项
+
+- 没有完成全量 OpenUAV Seen/Unseen 下载、解压、服务器启动、单路线评测和官方指标生成。
+- 没有下载 HUGE-Bench、UAV-Flow 的完整评测资产，也没有启动其官方测评。
+- 没有训练新的端到端语言到动作模型，没有把当前 15 维条件策略改写成原始语言 token 直接输入。
+- 没有完成全量 CRC 校验和场景解压后的视角、碰撞、坐标系验收。
+- 没有恢复或提交工作树中已有的大批删除，没有删除剩余实验结果、权重、未解压场景包或其他项目目录。
+- 没有把内部小样本 SR、OSR、SPL、nDTW 写成公开排行榜成绩。

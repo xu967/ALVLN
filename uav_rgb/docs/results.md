@@ -477,3 +477,38 @@ teacher/scene_gen/gz_io 全过；`uavrgb_train` 仅 `sm_75`；编译无 warning�
 | T2 重审（修复后 audit） | 11 项全 PASS；`class_share` 新增 split 内缺席检查后仍 PASS |
 | T2 `traverse_rate --min-rate 0.9` | 41/41 task 集 100%（safe 出生 11 集自动剔除） |
 | Python 自测 | teacher/scene_gen/test_spawn/test_audit_dataset/test_traverse_rate 全过 |
+
+## 2026-11-21 单目局控配对闭环与 VLM 冻结帧验证
+
+真实 RTX 2080 Ti（22,528 MiB）、3DGS CUDA 渲染和 Crazyflie 固件在环 `cf_sitl_v1:1bc8fedf:lib31`。选历史失败的 `sage3d_839992/ti_0/0` 与 `sage3d_841980/ts_0/0`。两条路线分别固定 73、67 步预算，四组各用对应任务完全一致的实际起飞位姿、种子 0、动作窗口 0.5 秒、目标半径 1 m 和显式 STOP。学生组均加载 11 月 17 日 G3 的同一三带池化 DAgger 最佳权重。名义起点、实际命令、二进制与场景指纹分别见 `tasks.json`、`run.log`、`inputs.sha256`。 [实验目录](/root/rivermind-data/uav_rgb/exp-paper-local-control-20261121-6IY4LE) [完整命令日志](/root/rivermind-data/uav_rgb/exp-paper-local-control-20261121-6IY4LE/run.log)
+
+| 组别 | 自主成功 | 进圈 | 碰撞 | 异常 | 前进/总步 | 平均末距（m） | SPL |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 学生 + 真值 A* 局部子目标 | 0/2 | 0/2 | 0/2 | 0/2 | 0/140 | 4.136 | 0 |
+| 学生 + 真值终点直线方位 | 0/2 | 0/2 | 0/2 | 0/2 | 0/140 | 4.166 | 0 |
+| 黑屏学生 + 真值 A* 局部子目标 | 0/2 | 0/2 | 0/2 | 0/2 | 0/140 | 4.136 | 0 |
+| 刹停教师 | 2/2 | 2/2 | 0/2 | 0/2 | 61/104 | 0.884 | 0.890 |
+
+A* 实图和黑屏两组每步都是右转，终止均为预算耗尽。所有学生组合计 420 步，深度避障覆盖和显式 STOP 都为 0 次。教师终点距目标分别 0.777 m、0.990 m。四组墙钟分别 222.8、83.9、78.6、58.8 秒。首次启动因将 `--teacher-clearance braking` 放在公共参数中返回 `rc=2`，修正参数后实际运行 `rc=0`，21:17:01 完成。8 段 MP4 全部独立解码，共 2740 帧。 [机器汇总](/root/rivermind-data/uav_rgb/exp-paper-local-control-20261121-6IY4LE/comparison.json) [同路线视频对比](/root/rivermind-data/uav_rgb/exp-paper-local-control-20261121-6IY4LE/index.html)
+
+**教师帧回放。** 对同一权重依次输入两条教师轨迹的相同 RGB 双帧、上一步真实执行动作和真实近目标标志，配对比较已记录的教师局部方位与重新计算的真值终点直线方位。104 帧中 70 帧方位桶变化，只有 1 帧的最高分动作变化。逐条是 `ti_0` 改方位 17/50、动作 0/50，`ts_0` 改方位 53/54、动作 1/54。首帧固定图像遍历 4 个上一动作和 9 个方位桶。两个首帧设上一动作为右转时均 9/9 继续右转，设为左转时均 9/9 继续左转，设为前进时均 8/9 继续前进。训练侧车中右转后的专家标签仍有相当数量的前进样本（R0 为 441/882，DAgger 为 615/1511）。两条路线的证据定位到学生自回馈转向循环。 [逐帧概率和输入](/root/rivermind-data/uav_rgb/exp-paper-local-control-20261121-6IY4LE/teacher_frame_replay.json) [训练标签转移](/root/rivermind-data/uav_rgb/exp-paper-local-control-20261121-6IY4LE/train_action_transitions.json)
+
+**VLM 固定帧。** 使用原 UAV-PUR-4B、相同模型输入尺寸 288×192、最多 12 个新 token，每条提示重置历史。同一 `840865/tr_66_0/rgb_00020.png` 同时可见窗和沙发，导航点距离分别约 4.47 m 和 0.51 m。远窗原始输出为 `["C","F",0,"window"]`。两种沙发措辞均输出 `["L","F",0.0,"sofa"]`。旧解析把小数零整条回退为搜索，修复后用原始响应回放，恢复左侧方位和终点语义，近目标仍为 0。另用只见近处柜墙的第 40 帧，模型仍输出 `["C","F",0.0,"sofa"]`，表明最终目标可见性也会误判。冻结帧实验分别用时 92.88 秒、18.67 秒，首轮含 87.31 秒冷启动。 [原始输出与修复后回放](/root/rivermind-data/uav_rgb/exp-paper-local-control-20261121-6IY4LE/vlm_parse_replay.json)
+
+这组样本用于定位局控与视觉语义问题。语言闭环的通过条件仍是同起点换目标后走向正确分岔并在相应实例前停止。当前权重首先需要通过有真值局部子目标的控制实验。
+
+## 2026-11-23 上一动作 dropout 诊断训练与阶段 1 复测
+
+训练沿用 11 月 17 日 R1 的 DAgger 数据、初始化 seed `20261117` 和全部原有训练超参数，仅加入训练期 `--prev-action-dropout 0.2`。25 epoch 完成于 GPU 0，用时 `208.9 s`，样本 `267,700`，吞吐 `1,281.4/s`。最佳权重为 epoch 3，dev macro-F1 `0.663187`，低于 dropout=0 控制 `0.667299`；末轮 macro-F1 `0.6185`。该训练保留了已知 RGB shift 与 depth 标签不同步的 `augment=all`，因此是诊断，不是论文结果。
+
+在两条已有教师轨迹共 104 帧上，以相同双帧、bearing、near_goal 输入分别比较上一真实执行动作和 `SAFE_NEUTRAL`。受上一动作改变而翻转 argmax 的帧从 dropout=0 的 `81/104` 降为 dropout=0.2 的 `38/104`，按 104 帧加权的平均概率 L1 从 `0.7528` 降为 `0.3817`；专家动作匹配为 `69/104` 和 `68/104`。这表明动作输入敏感度下降，但没有说明闭环控制更可靠。
+
+随后用新权重按原门禁配置在两个冻结路线串行运行三个学生臂。所有 arm 的场景、split、seed `0`、hold `0.5`、explicit STOP 和动作预算保持一致，结果如下。每臂 `n=2`，无 runner error。
+
+| 学生臂 | SR | OSR | 碰撞 | STOP | NE (m) | nDTW | 行为 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| 真值 A* 局部子目标 | 0/2 | 0/2 | 2/2 | 0/2 | 2.268 | 0.4244 | 两条路线均只输出 FORWARD_SLOW，第 24 步和第 8 步碰撞 |
+| 真值终点直线方位 | 0/2 | 0/2 | 2/2 | 0/2 | 2.268 | 0.4244 | 与局部子目标臂动作序列相同 |
+| 黑屏 + 真值 A* 局部子目标 | 0/2 | 0/2 | 2/2 | 0/2 | 2.268 | 0.4244 | 与可见图像两臂动作序列相同 |
+
+旧 dropout=0 checkpoint 在对应三臂曾始终右转、没有前进且无碰撞。新 checkpoint 不再右转循环，但三个设置均退化成持续前进并碰撞，所以阶段 1 仍不放行。新实验目录保存 `teacher_frame_replay.json`、`gate-20261123/run.log`、逐集 trace、`vln_eval.json` 和六段 MP4。视频文件已生成，但本次环境没有 `ffprobe`，未独立解码校验。
