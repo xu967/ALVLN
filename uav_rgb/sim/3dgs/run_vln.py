@@ -191,7 +191,7 @@ class VlmBeliefTracker:
 class CompassGoal:
     """把训练好的罗盘接成 goal_fn：每步只把机载图像交给它，位姿不看。逐步输出记进 trace。"""
 
-    def __init__(self, compass, instruction, near_prob=0.5):
+    def __init__(self, compass, instruction, near_prob):
         compass.set_instruction(instruction)
         self.compass = compass
         self.near_prob = near_prob      # 到达概率过这个门限才告诉学生「到了」；学生一收到就会停
@@ -500,7 +500,7 @@ def run_scene(path, args, params, lexical_grounder=None, catalog=None, catalog_p
                                            stage_instructions=stage_instructions if supplied_text else None)
             goal_fn = vlm_tracker
         elif grounder_kind == "compass":
-            goal_fn = CompassGoal(compass, supplied_text, getattr(args, "compass_near_prob", 0.5))
+            goal_fn = CompassGoal(compass, supplied_text, args.compass_near_prob)
         elif grounder_kind == "locator":
             goal_fn = LocatorGoal(locator, scene["name"], occ_planner, supplied_text)
         elif grounder_kind == "blind_unknown":
@@ -691,8 +691,9 @@ def main(argv=None):
                    help="--grounder locator 的图像库：tools/make_compass_data.py 的数据集目录（已跑过 proto.compass features）")
     p.add_argument("--compass-ckpt", default=None,
                    help="--grounder compass 的权重（proto.compass train 的产物）；要用带 transformers 的 vlm-venv 解释器跑")
-    p.add_argument("--compass-near-prob", type=float, default=0.5,
-                   help="罗盘的到达概率过这个门限才算到了；按离线评测里的精确率挑（eval.json 的 near_precision_at_0.9）")
+    p.add_argument("--compass-near-prob", type=float, default=0.9,
+                   help="罗盘的到达概率过这个门限才算到了。0.5 时报到达的帧只有三成真在 1 m 内（eval.json 的 near_precision_at_0.5），"
+                        "0.9 时过半")
     p.add_argument("--g0-mode", choices=("subgoal", "direct"), default="subgoal",
                    help="G0 特权方位来源：subgoal=占据 A* 局部绕障子目标；direct=纯直线欧氏终点方位（S1-PureDirect 剥离机载视觉绕障）")
     p.add_argument("--vlm-model", default=None, help="--grounder vlm 的模型路径（默认 UAV-PUR-4B）")

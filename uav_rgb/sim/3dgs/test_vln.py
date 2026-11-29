@@ -1509,7 +1509,7 @@ class TestRunner(unittest.TestCase):
 
     def test_compass_goal_sees_only_the_image_and_records_each_output(self):
         compass = mock.Mock(return_value={"bin": 6, "near_prob": 0.7, "path_m": 0.8, "goal_vec": [0.5, -0.2]})
-        goal_fn = runner.CompassGoal(compass, "Go to the lamp.")
+        goal_fn = runner.CompassGoal(compass, "Go to the lamp.", near_prob=0.5)
         compass.set_instruction.assert_called_once_with("Go to the lamp.")
         rgb = np.zeros((2, 2, 3), dtype=np.uint8)
 
