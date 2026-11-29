@@ -111,6 +111,22 @@ class InstructionTests(unittest.TestCase):
         weight, bias = locator.fit_goal_classifier(features[:0], goal[:0], names)
         self.assertEqual((names @ weight * 20 + bias).argmax(1).tolist(), [0, 1, 2])
 
+    def test_flown_sentence_is_taken_out_of_the_examples_before_picking(self):
+        # 3 个目标。「odd」这句有一半像 0 号目标的例句，却标给了 2 号：只有背过它才会选 2 号。
+        axis = torch.eye(8)
+        site = object.__new__(locator.Site)
+        site.sentences = ["a0", "a1", "b0", "b1", "c0", "odd"]
+        site.features = torch.stack([axis[0], axis[0], axis[1], axis[1], axis[2], axis[6] + 0.5 * axis[0]])
+        site.text_goal = torch.tensor([0, 0, 1, 1, 2, 2])
+        site.seen = torch.ones(6, dtype=torch.bool)
+        site.names = axis[[3, 4, 5]]
+        site.classifier = locator.fit_goal_classifier(site.features, site.text_goal, site.names)
+        odd = site.features[5:6]
+        self.assertEqual(int(site.goal_of(odd)), 2)                       # 常备分类器背过这一句
+        self.assertEqual(site.pick_goal("odd", odd), 0)                   # 拿掉它重训，就按它像谁来分
+        self.assertEqual(site.pick_goal(" a0 ", site.features[0:1]), 0)   # 同一个目标还有别的例句，照样选对
+        self.assertEqual(site.pick_goal("没见过的句子", axis[1:2]), 1)    # 不在例句里的句子直接用常备分类器
+
     def test_name_prompt_drops_instance_numbers(self):
         self.assertEqual(locator.name_prompt({"objects": ["downlights_16"]}), "Go to the downlights.")
         self.assertEqual(locator.name_prompt({"objects": ["plant_1", "plant_2", "multi_person_sofa_2"]}),

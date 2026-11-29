@@ -141,16 +141,30 @@ class Site:
         self.pose = labels["pose"][:, [0, 1, 3]][rows].astype(float)                # x, y, yaw°
         self.descriptor = library_descriptors(scene_dir, rows, device)
         self.goals = compass.read_json(f"{scene_dir}/goals.json")
-        seen = ~torch.as_tensor(text["heldout"], device=device)
-        features = sentence_feature(torch.as_tensor(text["tokens"], device=device), torch.as_tensor(text["length"], device=device))
-        text_goal = torch.as_tensor(text["goal"], device=device)
-        names = encode_text([name_prompt(goal) for goal in self.goals])
-        self.weight, self.bias = fit_goal_classifier(features[seen], text_goal[seen], names)
-        self.heldout_features, self.heldout_goal = features[~seen], text_goal[~seen]
+        # 这个场地的例句，下面四样按行对应：原文、句向量、说的是第几个目标、进不进分类器的训练。
+        self.sentences = [ins["text"].strip() for goal in self.goals for ins in goal["instructions"]]
+        self.features = sentence_feature(torch.as_tensor(text["tokens"], device=device), torch.as_tensor(text["length"], device=device))
+        self.text_goal = torch.as_tensor(text["goal"], device=device)
+        self.seen = ~torch.as_tensor(text["heldout"], device=device)
+        self.names = encode_text([name_prompt(goal) for goal in self.goals])
+        self.classifier = fit_goal_classifier(self.features[self.seen], self.text_goal[self.seen], self.names)
 
-    def goal_of(self, features):
+    def goal_of(self, features, classifier=None):
         """句向量 [T, 1024] -> 目标编号 [T]。"""
-        return (features @ self.weight * 20 + self.bias).argmax(1)
+        weight, bias = classifier or self.classifier
+        return (features @ weight * 20 + bias).argmax(1)
+
+    def pick_goal(self, sentence, feature):
+        """一句指令和它的句向量 [1, 1024] -> 目标编号。
+
+        这一句要是就在例句里，先把它拿掉、重训分类器（约 1 秒）再分：要它认的句子，它不能训练过。
+        不这样做的话，闭环里飞的句子九成是训练句，训练句上选对 0.999，量到的只是背下来了没有。
+        """
+        same = torch.tensor([text == sentence.strip() for text in self.sentences], device=self.seen.device)
+        if not (same & self.seen).any():
+            return int(self.goal_of(feature))
+        rest = self.seen & ~same
+        return int(self.goal_of(feature, fit_goal_classifier(self.features[rest], self.text_goal[rest], self.names)))
 
     def candidates(self, descriptor):
         """一帧的描述子 [768] -> 最像的 TOP_K 张库图的位姿 [K, 3]。"""
@@ -181,7 +195,7 @@ class Locator:
         if goal_xy is not None:
             self.goal = {"x": goal_xy[0], "y": goal_xy[1], "objects": ["given"]}
         elif instruction.strip():
-            self.goal = self.site.goals[int(self.site.goal_of(self.encode_text([instruction])))]
+            self.goal = self.site.goals[self.site.pick_goal(instruction, self.encode_text([instruction]))]
         if self.goal is not None:
             self.field = geodesic.goal_field(planner, (self.goal["x"], self.goal["y"]))
 
@@ -212,62 +226,70 @@ class Locator:
                 "goal": "/".join(self.goal["objects"])}
 
 
-def evaluate(args):
-    """离线评测。定位：留出位姿（每 10 个留 1 个）不进图像库，单帧检索，没有航位推算。选目标：留出句子。"""
+def bearing_counts(planner, goal_xy, poses, true_bins, radius):
+    """一个目标：在估计位姿 poses [n, 3] 处查出的方位桶，与真值位姿的标签 true_bins [n] 比。
+
+    返回五个计数：有标签的位姿、方位全对、差一桶内、标签能归到左 / 中 / 右的、左中右答对。
+    """
+    field = geodesic.goal_field(planner, goal_xy)
+    lcr = compass.LCR_OF_BIN.numpy()
+    counts = np.zeros(5, dtype=int)
+    for (x, y, yaw_deg), true_bin in zip(poses, true_bins):
+        if true_bin == compass.UNREACHABLE:
+            continue
+        label = geodesic.bearing_label(planner, field, (x, y), math.radians(yaw_deg), goal_xy, SPEED_MPS, radius)
+        apart = 4 if label is None else (label[0] - int(true_bin)) % 8          # 估计位置到不了目标，按答错算
+        sided = lcr[true_bin] >= 0
+        counts += [1, apart == 0, min(apart, 8 - apart) <= 1, sided, sided and label is not None and lcr[label[0]] == lcr[true_bin]]
+    return counts
+
+
+def evaluate_site(scene_dir, device, encode_text, rng, goal_count):
+    """一个场地的离线成绩。rng 用来抽 goal_count 个目标量方位。"""
     scene_mod = importlib.import_module("sim.3dgs.scene")
     collision = importlib.import_module("sim.3dgs.collision")
     planner_mod = importlib.import_module("sim.3dgs.planner")
     reach_radius_of = importlib.import_module("sim.3dgs.eval_3dgs").reach_radius_of
+
+    labels = np.load(f"{scene_dir}/labels.npz")
+    held = np.array([compass.pose_is_val(n) for n in range(len(labels["pose"]))])
+    site = Site(scene_dir, device, encode_text, library=~held)
+    queries = library_descriptors(scene_dir, np.flatnonzero(held), device)
+    found = site.pose[(queries @ site.descriptor.T).argmax(1).cpu().numpy()]
+    truth = labels["pose"][held][:, [0, 1, 3]]
+    off_m = np.hypot(found[:, 0] - truth[:, 0], found[:, 1] - truth[:, 1])
+    off_deg = np.abs(wrap_deg(found[:, 2] - truth[:, 2]))
+
+    scene = scene_mod.load_scene(compass.read_json(f"{scene_dir}/meta.json")["scene_json"])
+    planner, radius = planner_mod.OccPlanner(collision.from_scene(scene)), reach_radius_of(scene)
+    true_bins = labels["bearing_bin"][held]
+    picks = rng.choice(len(site.goals), size=min(goal_count, len(site.goals)), replace=False)
+    labelled, exact, within_1, sided, sided_right = sum(
+        bearing_counts(planner, (site.goals[g]["x"], site.goals[g]["y"]), found, true_bins[:, g], radius) for g in picks)
+
+    goal_xy = torch.tensor([[goal["x"], goal["y"]] for goal in site.goals], device=device)
+    picked, wanted = site.goal_of(site.features[~site.seen]), site.text_goal[~site.seen]
+    goal_off = (goal_xy[picked] - goal_xy[wanted]).norm(dim=1)
+    return {
+        "library_poses": int((~held).sum()), "query_poses": int(held.sum()),
+        "position_median_m": float(np.median(off_m)), "position_within_1m": float(np.mean(off_m < 1.0)),
+        "yaw_median_deg": float(np.median(off_deg)), "yaw_within_22deg": float(np.mean(off_deg < 22.5)),
+        "bin_acc": exact / labelled, "bin_within_1": within_1 / labelled,
+        "lcr_acc": sided_right / sided, "bearing_samples": int(labelled),
+        "heldout_sentences": int(len(picked)),
+        "goal_exact": float((picked == wanted).float().mean()),
+        "goal_within_1m": float((goal_off < 1.0).float().mean()),
+    }
+
+
+def evaluate(args):
+    """离线评测。定位：留出位姿（每 10 个留 1 个）不进图像库，单帧检索，没有航位推算。选目标：留出句子。"""
     device = torch.device("cuda")
     _, text_model, tokenizer = compass.load_clip(device)
     encode_text = lambda sentences: sentence_feature(*compass.encode_texts(text_model, tokenizer, sentences, device))  # noqa: E731
     rng = np.random.default_rng(0)
-    lcr = compass.LCR_OF_BIN.numpy()
-    report = {}
-    for name in args.scenes.split(","):
-        scene_dir = f"{args.data}/{name}"
-        labels = np.load(f"{scene_dir}/labels.npz")
-        held = np.array([compass.pose_is_val(n) for n in range(len(labels["pose"]))])
-        site = Site(scene_dir, device, encode_text, library=~held)
-        queries = library_descriptors(scene_dir, np.flatnonzero(held), device)
-        found = site.pose[(queries @ site.descriptor.T).argmax(1).cpu().numpy()]
-        truth = labels["pose"][held][:, [0, 1, 3]]
-        off_m = np.hypot(found[:, 0] - truth[:, 0], found[:, 1] - truth[:, 1])
-        off_deg = np.abs(wrap_deg(found[:, 2] - truth[:, 2]))
-
-        scene = scene_mod.load_scene(compass.read_json(f"{scene_dir}/meta.json")["scene_json"])
-        planner, radius = planner_mod.OccPlanner(collision.from_scene(scene)), reach_radius_of(scene)
-        true_bins = labels["bearing_bin"][held]
-        hits = {"n": 0, "bin": 0, "within_1": 0, "lcr_n": 0, "lcr": 0}
-        for g in rng.choice(len(site.goals), size=min(args.goals, len(site.goals)), replace=False):
-            goal_xy = (site.goals[g]["x"], site.goals[g]["y"])
-            field = geodesic.goal_field(planner, goal_xy)
-            for (x, y, yaw_deg), true_bin in zip(found, true_bins[:, g]):
-                label = geodesic.bearing_label(planner, field, (x, y), math.radians(yaw_deg), goal_xy, SPEED_MPS, radius)
-                if true_bin == compass.UNREACHABLE:
-                    continue
-                apart = 4 if label is None else (label[0] - int(true_bin)) % 8          # 估计位置到不了目标，按答错算
-                hits["n"] += 1
-                hits["bin"] += apart == 0
-                hits["within_1"] += min(apart, 8 - apart) <= 1
-                if lcr[true_bin] >= 0:
-                    hits["lcr_n"] += 1
-                    hits["lcr"] += label is not None and lcr[label[0]] == lcr[true_bin]
-
-        goal_xy = torch.tensor([[goal["x"], goal["y"]] for goal in site.goals], device=device)
-        picked = site.goal_of(site.heldout_features)
-        goal_off = (goal_xy[picked] - goal_xy[site.heldout_goal]).norm(dim=1)
-        report[name] = {
-            "library_poses": int((~held).sum()), "query_poses": int(held.sum()),
-            "position_median_m": float(np.median(off_m)), "position_within_1m": float(np.mean(off_m < 1.0)),
-            "yaw_median_deg": float(np.median(off_deg)), "yaw_within_22deg": float(np.mean(off_deg < 22.5)),
-            "bin_acc": hits["bin"] / hits["n"], "bin_within_1": hits["within_1"] / hits["n"],
-            "lcr_acc": hits["lcr"] / hits["lcr_n"], "bearing_samples": hits["n"],
-            "heldout_sentences": int(len(picked)),
-            "goal_exact": float((picked == site.heldout_goal).float().mean()),
-            "goal_within_1m": float((goal_off < 1.0).float().mean()),
-        }
-        del site, queries
+    report = {name: evaluate_site(f"{args.data}/{name}", device, encode_text, rng, args.goals)
+              for name in args.scenes.split(",")}
     keys = [key for key, value in next(iter(report.values())).items() if isinstance(value, float)]
     report["mean"] = {key: round(float(np.mean([row[key] for row in report.values()])), 4) for key in keys}
     with open(args.out, "w", encoding="utf-8") as f:
