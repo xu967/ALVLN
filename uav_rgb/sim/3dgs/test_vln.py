@@ -161,6 +161,14 @@ class TestEpisodes(unittest.TestCase):
         self.assertEqual([ep["key"] for ep in picks], [(0, 0), (1, 0), (2, 0), (3, 0), (0, 1)])
         self.assertEqual(vln.select_requests(eps, all_instructions=True, limit=0, seed=0), eps)
 
+    def test_skip_drops_the_first_routes_before_the_limit(self):
+        eps = [{"route_key": f"route:{r}", "route_index": r, "key": (r, i), "type": f"t{i}", "instruction_index": i}
+               for r in range(6) for i in range(2)]
+        every = vln.select_requests(eps, all_instructions=False, limit=0, seed=0)
+        picks = vln.select_requests(eps, all_instructions=False, limit=2, seed=0, skip=3)
+        self.assertEqual([ep["key"][0] for ep in picks], [3, 4])
+        self.assertEqual(picks, every[3:5], "跳过前几条航线不改变后面每条航线选哪一句")
+
     def test_g3_rejects_unpairable_preset_before_any_arm(self):
         from hashlib import sha256
         train = importlib.import_module("train")

@@ -231,10 +231,13 @@ def one_per_route(eps, seed=0):
     return picked
 
 
-def select_requests(episodes, *, all_instructions, limit, seed):
-    """各臂使用相同名单。全部指令模式有截断时，先遍历各航线的第一句，再取第二句。"""
+def select_requests(episodes, *, all_instructions, limit, seed, skip=0):
+    """各臂使用相同名单。全部指令模式有截断时，先遍历各航线的第一句，再取第二句。
+
+    skip：每条航线一句时先跳过前几条航线。学生的示范取自每个场景的前 25 条，评测要避开它们就靠这个。
+    """
     if not all_instructions:
-        picked = one_per_route(episodes, seed)
+        picked = one_per_route(episodes, seed)[skip:]
         return picked[:limit] if limit else picked
     if not 0 < limit < len(episodes):
         return episodes

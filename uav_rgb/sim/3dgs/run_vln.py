@@ -373,7 +373,7 @@ def _scene_requests(path, args):
         return scene, eps, {}, 0
     candidates = vln.episodes(scene, splits=args.split)
     eps = vln.select_requests(candidates, all_instructions=args.all_instructions,
-                              limit=args.limit, seed=args.seed)
+                              limit=args.limit, seed=args.seed, skip=getattr(args, "skip", 0))
     partners = (vln.swap_partners(scene, eps, candidates)
                 if getattr(args, "counterfactual", "correct") == "swap" else {})
     return scene, eps, partners, len(candidates)
@@ -723,6 +723,8 @@ def main(argv=None):
                    help="只取这些 SAGE split（train / test_Instruction_Unseen / test_Trajectory_Unseen / test_Scene_Unseen）")
     p.add_argument("--all-instructions", action="store_true", help="每条航线的每句指令都跑（缺省每条航线一句）")
     p.add_argument("--limit", type=int, default=0, help="每个场景最多跑几集（0 = 不限）；截断全部指令时按航线轮取")
+    p.add_argument("--skip", type=int, default=0,
+                   help="每个场景先跳过前几条航线再取 --limit 集；用来避开学生练过的航线。不能和 --all-instructions 同用")
     p.add_argument("--videos", type=int, default=0, help="每个场景前几集合成带指令横幅的四格视频")
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--instruction", default=None,
@@ -751,8 +753,10 @@ def main(argv=None):
         p.error(f"--teacher-clearance {args.teacher_clearance} 仅适用于 --policy teacher 或 student --collect")
     if not (math.isfinite(args.hold) and args.hold > 0):
         p.error("--hold 必须是正数")
-    if args.limit < 0 or args.videos < 0:
-        p.error("--limit / --videos 不能为负数")
+    if args.limit < 0 or args.videos < 0 or args.skip < 0:
+        p.error("--limit / --videos / --skip 不能为负数")
+    if args.skip and args.all_instructions:
+        p.error("--skip 按航线跳过，不能和 --all-instructions 同用")
     if args.instruction is not None:
         if not args.instruction.strip():
             p.error("--instruction 不能为空")
@@ -882,6 +886,7 @@ def main(argv=None):
               "stop_streak": vln.STOP_STREAK if args.stop_mode == "legacy-safe" else None,
               "dynamics": "cf_sitl", "dynamics_profile": params.profile(),
               "scenes": args.scene, "split_filter": args.split, "all_instructions": args.all_instructions,
+              "routes_skipped": args.skip,
               "grounder": args.grounder, "g0_mode": args.g0_mode,
               "locator_data": args.locator_data,
               "locator_goal": args.locator_goal if args.grounder == "locator" else None,
