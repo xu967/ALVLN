@@ -191,12 +191,13 @@ done
 uav_check_3dgs_py="${UAV_RGB_3DGS_PYTHON:-$DATA_ROOT/uav_rgb/3dgs-venv/bin/python}"
 if [[ -x "$uav_check_3dgs_py" ]]; then
   uav_check_3dgs_n=0
-  for uav_check_test in "$uav_check_root"/sim/3dgs/test_*.py; do
+  # proto/ 的测试只要 torch 的 CPU 张量（不加载 CLIP），3dgs-venv 里有 torch，一并在这里跑。
+  for uav_check_test in "$uav_check_root"/sim/3dgs/test_*.py "$uav_check_root"/proto/test_*.py; do
     echo "3DGS 测试: ${uav_check_test#"$uav_check_root"/}"
     "$uav_check_3dgs_py" "$uav_check_test"
     uav_check_3dgs_n=$((uav_check_3dgs_n + 1))
   done
-  echo "PASS: sim/3dgs 测试 ${uav_check_3dgs_n} 个文件（$uav_check_3dgs_py）"
+  echo "PASS: sim/3dgs 与 proto 测试 ${uav_check_3dgs_n} 个文件（$uav_check_3dgs_py）"
 else
   echo "SKIP: 3DGS 测试未检查（$uav_check_3dgs_py 不存在或不可执行；sim/3dgs/test_*.py 要 3dgs-venv，" \
        "建法见 docs/HANDOFF_3DGS_20261105.md）" >&2

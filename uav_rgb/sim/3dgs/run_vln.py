@@ -23,6 +23,7 @@ student 模式只接受 prev_dim=15 的 VLN_NAV 权重，确保它实际接收 V
 <out>/episodes.jsonl（每集一行）、<out>/vln_eval.json（总表，另按句式 / SAGE split / 场景分组）。
 """
 import argparse
+import importlib
 import json
 import math
 import os
@@ -187,6 +188,25 @@ class VlmBeliefTracker:
         return effective.bearing_bin, effective.near_goal
 
 
+class CompassGoal:
+    """把训练好的罗盘接成 goal_fn：每步只把机载图像交给它，位姿不看。逐步输出记进 trace。"""
+
+    NEAR_PROB = 0.5
+
+    def __init__(self, compass, instruction):
+        compass.set_instruction(instruction)
+        self.compass = compass
+        self.trace = []
+
+    def __call__(self, rgb, _state):
+        out = self.compass(rgb)
+        near_goal = int(out["near_prob"] >= self.NEAR_PROB)
+        self.trace.append({"step": len(self.trace), "bearing_bin": out["bin"], "near_goal": near_goal,
+                           "near_prob": round(out["near_prob"], 3), "path_m": round(out["path_m"], 2),
+                           "goal_vec_m": [round(v, 2) for v in out["goal_vec"]]})
+        return out["bin"], near_goal
+
+
 def _read_jsonl(path):
     with open(path, encoding="utf-8") as f:
         return [json.loads(line) for line in f if line.strip()]
@@ -305,11 +325,8 @@ def _episode_goal_waypoint(scene, episode):
 
 
 def _active_bearing_source(args):
-    if args.grounder == "vlm":
-        return "vlm_grounder"
-    if args.grounder == "blind_unknown":
-        return "blind_unknown"
-    return f"g0_{args.g0_mode}"
+    learned = {"vlm": "vlm_grounder", "compass": "compass", "blind_unknown": "blind_unknown"}
+    return learned.get(args.grounder, f"g0_{args.g0_mode}")
 
 
 def _scene_requests(path, args):
@@ -342,7 +359,7 @@ def _scene_requests(path, args):
 
 
 def run_scene(path, args, params, lexical_grounder=None, catalog=None, catalog_path=None,
-              vlm_grounder=None, student_proc=None, prepared=None):
+              vlm_grounder=None, student_proc=None, prepared=None, compass=None):
     import numpy as np
     import random
     scene, eps, partners, _ = prepared or _scene_requests(path, args)
@@ -462,6 +479,8 @@ def run_scene(path, args, params, lexical_grounder=None, catalog=None, catalog_p
                                            history_frames=getattr(args, "vlm_history_frames", 1),
                                            stage_instructions=stage_instructions if supplied_text else None)
             goal_fn = vlm_tracker
+        elif grounder_kind == "compass":
+            goal_fn = CompassGoal(compass, supplied_text)
         elif grounder_kind == "blind_unknown":
             goal_fn = lambda _rgb, _st: (grounder_mod.BEARING_SEARCH, 0)
         elif is_multi_stage:
@@ -502,7 +521,7 @@ def run_scene(path, args, params, lexical_grounder=None, catalog=None, catalog_p
                 }
             else:
                 policy = collect_3dgs.StudentAdapter(student_proc, goal_fn=goal_fn, rgb_transform=rgb_tf)
-        elif args.policy == "reactive" and grounder_kind in ("vlm", "blind_unknown"):
+        elif args.policy == "reactive" and grounder_kind in ("vlm", "compass", "blind_unknown"):
             policy = reactive.ReactiveBearingPolicy(goal_fn)
         elif is_multi_stage:
             policy = collect_3dgs.StudentAdapter(student_proc, goal_fn=goal_fn, rgb_transform=rgb_tf)
@@ -532,8 +551,8 @@ def run_scene(path, args, params, lexical_grounder=None, catalog=None, catalog_p
                 episode_error = f"无效仿真观测: validity={validity}, dynamics_anomaly={man.get('dynamics_anomaly')}"
             action_path = os.path.join(ep_dir, "actions.jsonl")
             actions = _read_jsonl(action_path) if not episode_error or os.path.isfile(action_path) else []
-            if vlm_tracker is not None and vlm_tracker.trace:
-                _write_grounding_trace(ep_dir, vlm_tracker.trace, actions)
+            if getattr(goal_fn, "trace", None):
+                _write_grounding_trace(ep_dir, goal_fn.trace, actions)
             if episode_error:
                 raise RuntimeError(episode_error)
             oracle = _read_jsonl(os.path.join(ep_dir, "oracle.jsonl"))
@@ -642,8 +661,11 @@ def main(argv=None):
     p.add_argument("--save-depth", action="store_true", help="采集时落盘渲染深度图供 --depth-aux 训练")
     p.add_argument("--dagger-beta", type=float, default=0.5, help="--policy student --collect 时的教师接管概率 β")
     p.add_argument("--dagger-round", type=int, default=1, help="DAgger 轮次编号")
-    p.add_argument("--grounder", choices=("none", "lexical", "phrase", "vlm", "blind_unknown"), default="none",
-                   help="lexical/phrase：目录检索；vlm：零特权视觉语言 Grounder（1 Hz）；blind_unknown：方位恒置 UNKNOWN(8) 消融")
+    p.add_argument("--grounder", choices=("none", "lexical", "phrase", "vlm", "compass", "blind_unknown"), default="none",
+                   help="lexical/phrase：目录检索；vlm：零样本视觉语言模型（1 Hz）；compass：训练好的罗盘（每步）；"
+                        "blind_unknown：方位恒置 UNKNOWN(8) 消融")
+    p.add_argument("--compass-ckpt", default=None,
+                   help="--grounder compass 的权重（proto.compass train 的产物）；要用带 transformers 的 vlm-venv 解释器跑")
     p.add_argument("--g0-mode", choices=("subgoal", "direct"), default="subgoal",
                    help="G0 特权方位来源：subgoal=占据 A* 局部绕障子目标；direct=纯直线欧氏终点方位（S1-PureDirect 剥离机载视觉绕障）")
     p.add_argument("--vlm-model", default=None, help="--grounder vlm 的模型路径（默认 UAV-PUR-4B）")
@@ -683,10 +705,12 @@ def main(argv=None):
         p.error("--policy student 必须提供存在的 --ckpt")
     if use_grounder and not args.catalog:
         p.error(f"--grounder {args.grounder} 必须同时提供 --catalog")
-    if args.grounder in ("lexical", "phrase", "vlm", "blind_unknown") and args.policy == "forward":
+    if args.grounder != "none" and args.policy == "forward":
         p.error(f"forward 不消费目标，不能与 --grounder {args.grounder} 一起使用")
-    if args.grounder in ("vlm", "blind_unknown") and args.policy == "teacher":
+    if args.grounder in ("vlm", "compass", "blind_unknown") and args.policy == "teacher":
         p.error(f"teacher 读取全局特权坐标，不能与零特权 --grounder {args.grounder} 混用")
+    if args.grounder == "compass" and not (args.compass_ckpt and os.path.isfile(args.compass_ckpt)):
+        p.error("--grounder compass 必须提供存在的 --compass-ckpt")
     if args.teacher_clearance != "ray" and args.policy != "teacher" and not (args.policy == "student" and args.collect):
         p.error(f"--teacher-clearance {args.teacher_clearance} 仅适用于 --policy teacher 或 student --collect")
     if not (math.isfinite(args.hold) and args.hold > 0):
@@ -743,6 +767,7 @@ def main(argv=None):
         if unused:
             p.error("未被 --scene 使用的 --catalog: " + ", ".join(unused))
     vlm_grounder = None
+    compass = None
     student_proc = None
     ckpt_sha256 = None
     plans = {}
@@ -765,10 +790,13 @@ def main(argv=None):
             import nav_cond
             ckpt_sha256 = collect_3dgs._sha256(args.ckpt)
             student_proc = student_mod.StudentPolicy(args.ckpt, infer_bin=args.infer_bin)
-            if args.grounder == "vlm" and student_proc.prev_dim != nav_cond.VLN_NAV_DIM:
-                p.error("VLM student 模式需要 prev_dim=15 的 VLN_NAV checkpoint，当前权重不会消费 VLM 方位")
+            if args.grounder in ("vlm", "compass") and student_proc.prev_dim != nav_cond.VLN_NAV_DIM:
+                p.error(f"--grounder {args.grounder} 给学生的是方位条件，需要 prev_dim=15 的 VLN_NAV checkpoint")
         if needs_policy and args.grounder == "vlm" and args.counterfactual != "zero":
             vlm_grounder = grounder_mod.VisualLanguageGrounder(model_path=args.vlm_model)
+        if needs_policy and args.grounder == "compass":
+            # 罗盘是 PyTorch 原型，只在用到时导入；主线其余部分不依赖 proto/。
+            compass = importlib.import_module("proto.compass").Compass(args.compass_ckpt)
         for path in args.scene:
             scene_catalog, catalog_path = None, None
             if lexical_grounder is not None:
@@ -780,7 +808,8 @@ def main(argv=None):
                 scene_catalog = grounder_mod.load_catalog(catalog_path, scene_name=scene_name, scene_path=path)
             r, f = run_scene(path, args, params, lexical_grounder=lexical_grounder,
                              catalog=scene_catalog, catalog_path=catalog_path,
-                             vlm_grounder=vlm_grounder, student_proc=student_proc, prepared=plans.get(path))
+                             vlm_grounder=vlm_grounder, student_proc=student_proc, prepared=plans.get(path),
+                             compass=compass)
             rows += r
             failures += f
     finally:
@@ -814,6 +843,8 @@ def main(argv=None):
               "dynamics": "cf_sitl", "dynamics_profile": params.profile(),
               "scenes": args.scene, "split_filter": args.split, "all_instructions": args.all_instructions,
               "grounder": args.grounder, "g0_mode": args.g0_mode,
+              "compass_ckpt": args.compass_ckpt,
+              "compass_ckpt_sha256": collect_3dgs._sha256(args.compass_ckpt) if args.compass_ckpt else None,
               "vlm_history_frames": args.vlm_history_frames if args.grounder == "vlm" else None,
               "vlm_every": args.vlm_every if args.grounder == "vlm" else None,
               "active_bearing_source": _active_bearing_source(args),

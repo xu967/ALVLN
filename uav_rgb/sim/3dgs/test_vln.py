@@ -1501,6 +1501,30 @@ class TestRunner(unittest.TestCase):
         self.assertEqual(first_action, dyn3dgs.YAW_LEFT)
         self.assertEqual(second_action, dyn3dgs.YAW_LEFT)
 
+    def test_compass_goal_sees_only_the_image_and_records_each_output(self):
+        compass = mock.Mock(return_value={"bin": 6, "near_prob": 0.7, "path_m": 0.8, "goal_vec": [0.5, -0.2]})
+        goal_fn = runner.CompassGoal(compass, "Go to the lamp.")
+        compass.set_instruction.assert_called_once_with("Go to the lamp.")
+        rgb = np.zeros((2, 2, 3), dtype=np.uint8)
+
+        self.assertEqual(goal_fn(rgb, SimpleNamespace(x=1.0, y=2.0, yaw=0.3)), (6, 1))
+        compass.assert_called_once_with(rgb)
+        compass.return_value = dict(compass.return_value, bin=1, near_prob=0.3)
+        self.assertEqual(goal_fn(rgb, None), (1, 0))
+        self.assertEqual([(row["step"], row["bearing_bin"], row["near_goal"]) for row in goal_fn.trace],
+                         [(0, 6, 1), (1, 1, 0)])
+
+    def test_compass_grounder_needs_a_checkpoint_and_a_goal_consuming_policy(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for policy, wanted in (("reactive", "--compass-ckpt"), ("teacher", "teacher"), ("forward", "forward")):
+                stderr = io.StringIO()
+                with self.subTest(policy=policy), contextlib.redirect_stderr(stderr), \
+                        self.assertRaises(SystemExit) as caught:
+                    runner.main(["--scene", "fixture", "--policy", policy, "--grounder", "compass",
+                                 "--out", os.path.join(tmp, policy)])
+                self.assertEqual(caught.exception.code, 2)
+                self.assertIn(wanted, stderr.getvalue())
+
     def test_reactive_bearing_records_depth_intervention(self):
         grounder_mod = importlib.import_module("sim.3dgs.grounder")
         goal_fn = mock.Mock(return_value=(0, 0))
