@@ -379,6 +379,9 @@ def run_closed_loop(run_dir, env):
         _run_cmd([_paths()["py_vlm"], "-m", "sim.3dgs.run_vln", *groups[group], *arms[arm],
                   "--seed", os.environ["UAVRGB_EVAL_SEED"], "--out", out],
                  dict(env, CUDA_VISIBLE_DEVICES=gpus[number % 2]), allow_rc1=True, log=f"{out}.log")
+        # run_vln 中途崩掉也返回 1，和「有失败集」分不开；分得开的是崩掉时没有报告。
+        if not (out / "vln_eval.json").is_file():
+            raise RuntimeError(f"{arm}/{group} 没写出报告，原因在 {out}.log 末尾")
         return json.loads((out / "vln_eval.json").read_text())["overall"]
 
     with ThreadPoolExecutor(int(os.environ["UAVRGB_EVAL_WORKERS"])) as pool:

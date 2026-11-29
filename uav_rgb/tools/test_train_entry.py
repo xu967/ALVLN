@@ -144,6 +144,25 @@ class TrainEntryTests(unittest.TestCase):
         os.environ["UAVRGB_COMPASS_POSES"] = "8000"
         self.assertEqual(self.main("--check")[0], 0)
 
+    def test_a_flight_that_dies_without_a_report_fails_the_run_and_names_its_log(self):
+        for scene in (*train.COMPASS_TRAIN_SCENES, *train.COMPASS_UNSEEN_SCENES):
+            self.write_library_scene(scene, 24000)
+
+        def fake_run(cmd, env, allow_rc1=False, log=None):
+            cmd = [str(part) for part in cmd]
+            if "proto.locator" in cmd:
+                Path(cmd[cmd.index("--out") + 1]).write_text('{"mean": {}}')
+            out = Path(cmd[cmd.index("--out") + 1]) if "sim.3dgs.run_vln" in cmd else None
+            if out is not None and (out.parent.name, out.name) != ("locator", "unseen"):     # 这一个显存不够，崩了
+                out.mkdir(parents=True)
+                (out / "vln_eval.json").write_text('{"overall": {}}')
+
+        with mock.patch.object(train, "_run_cmd", side_effect=fake_run), \
+                self.assertRaisesRegex(RuntimeError, r"locator/unseen 没写出报告.*locator/unseen\.log"), \
+                contextlib.redirect_stdout(io.StringIO()):
+            train.main([])
+        self.assertIn("rc=1 ", (self.root / "runs/unit/DONE").read_text())
+
     def test_locator_mode_builds_the_library_then_flies_every_arm_on_every_group(self):
         for scene in train.COMPASS_TRAIN_SCENES:
             self.write_library_scene(scene, 24000)
