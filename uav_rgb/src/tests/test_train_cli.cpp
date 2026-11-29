@@ -69,9 +69,33 @@ int main(int argc, char** argv) {
   const auto sd = uavrgb_test::write_synthetic_uavr(root + "/dataset.uavr", 24, 120, 160, 16, 9, 4);
   const std::string common = "--data " + sd.path + " --epochs 1 --batch 8 --lr 1e-3";
 
+  // 上一动作 dropout 范围在入口拒绝，不能等到读完真实数据后才报错。
+  {
+    Run zero = run_cli(exe, common + " --max-updates 0 --out " + root + "/max_updates_zero",
+                       root + "/max_updates_zero.log");
+    check(zero.rc == 2 && !fs::exists(root + "/max_updates_zero/config.json"),
+          "max-updates=0 应在入口拒绝");
+    Run negative = run_cli(exe, common + " --max-updates -1 --out " + root + "/max_updates_negative",
+                           root + "/max_updates_negative.log");
+    check(negative.rc == 2 && !fs::exists(root + "/max_updates_negative/config.json"),
+          "负 max-updates 应在入口拒绝");
+    Run one = run_cli(exe, common + " --prev-action-dropout 1 --out " + root + "/dropout_one",
+                      root + "/dropout_one.log");
+    check(one.rc == 2 && !fs::exists(root + "/dropout_one/config.json"),
+          "prev-action dropout=1 应在入口拒绝");
+    Run nan = run_cli(exe, common + " --prev-action-dropout nan --out " + root + "/dropout_nan",
+                      root + "/dropout_nan.log");
+    check(nan.rc == 2 && !fs::exists(root + "/dropout_nan/config.json"),
+          "非有限 prev-action dropout 应在入口拒绝");
+  }
+
   // 两个独立完成的 run：run_a 是被评估的权重来源，run_b 是「别人的」run 目录。
-  Run a = run_cli(exe, common + " --seed 3 --out " + root + "/run_a", root + "/a.log");
+  Run a = run_cli(exe, common + " --seed 3 --max-updates 1 --out " + root + "/run_a", root + "/a.log");
   check(a.rc == 0, "基线训练 run_a 应成功: " + a.output);
+  check(read_file(root + "/run_a/config.json").find("\"max_updates\":1") != std::string::npos,
+        "CLI 预算未记录到 run_a/config.json");
+  check(read_file(root + "/run_a/metrics.jsonl").find("\"total_steps\":1") != std::string::npos,
+        "CLI 固定预算未进入 train_step 调度");
   Run b = run_cli(exe, common + " --seed 4 --out " + root + "/run_b", root + "/b.log");
   check(b.rc == 0, "基线训练 run_b 应成功: " + b.output);
   if (g_fail) {

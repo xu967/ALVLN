@@ -141,6 +141,15 @@ Tensor Trainer::forward_batch(const UavrDataset& ds, const std::vector<std::uint
     flip_side_inputs(aug, model_.prev_dim, prev.empty() ? nullptr : &prev,
                      want_depth ? &depth_batch_ : nullptr, ds.aux.depth_h, ds.aux.depth_w);
   }
+  if (train_labels && cfg_.prev_action_dropout > 0.0f) {
+    std::bernoulli_distribution drop_prev(cfg_.prev_action_dropout);
+    for (std::uint8_t& code : prev) {
+      if (!drop_prev(prev_action_rng_)) continue;
+      code = model_.prev_dim == kVlnNavDim
+                 ? neutralize_vln_prev_action(code)
+                 : static_cast<std::uint8_t>(Action::SAFE_NEUTRAL);
+    }
+  }
   return dev_->forward(u8_batch_.data(), static_cast<int>(part.size()),
                        model_.text_dim > 0 ? text.data() : nullptr,
                        aug.empty() ? nullptr : aug.data(), prev.empty() ? nullptr : prev.data());

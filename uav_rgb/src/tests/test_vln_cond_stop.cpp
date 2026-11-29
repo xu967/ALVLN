@@ -7,6 +7,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <iterator>
 #include <random>
 #include <sstream>
 #include <stdexcept>
@@ -81,6 +82,14 @@ void write_vln_aux(const std::string& uavr_path, int n,
 }  // namespace
 
 int main() {
+  {
+    const auto code = encode_vln_nav(static_cast<int>(Action::YAW_RIGHT), 6, 1);
+    int prev = -1, bearing = -1, near = -1;
+    decode_vln_nav(neutralize_vln_prev_action(code), &prev, &bearing, &near);
+    check(prev == static_cast<int>(Action::SAFE_NEUTRAL) && bearing == 6 && near == 1,
+          "dropout 只重置上一动作并保留方位与 near_goal");
+  }
+
   // 1) 72 个导航条件码编解码与翻转镜像自反性。
   for (int ng = 0; ng < 2; ++ng) {
     for (int bb = 0; bb <= 8; ++bb) {
@@ -211,6 +220,7 @@ int main() {
     cfg.two_frame = true;
     cfg.vln_nav = true;
     cfg.stop_head = true;
+    cfg.prev_action_dropout = 0.5f;
     cfg.augment = "flip";
     Trainer tr(cfg);
     tr.run();
@@ -220,6 +230,15 @@ int main() {
           "ckpt_best.bin 记录 num_classes=5, prev_dim=15, in_c=6");
     check(meta.aux_sidecar_sha256 == sha256_file(aux_sidecar_path(sd.path)),
           "v7 ckpt_best.bin 记录精确的 aux_sidecar_sha256");
+    check(tr.state().contract.prev_action_dropout == 0.5f,
+          "checkpoint contract 记录训练期上一动作 dropout");
+    {
+      std::ifstream config(cfg.out_dir + "/config.json");
+      const std::string json((std::istreambuf_iterator<char>(config)),
+                             std::istreambuf_iterator<char>());
+      check(json.find("\"prev_action_dropout\":0.5") != std::string::npos,
+            "config.json 记录训练期上一动作 dropout");
+    }
 
     TrainConfig ev = cfg;
     ev.out_dir = root + "/eval";

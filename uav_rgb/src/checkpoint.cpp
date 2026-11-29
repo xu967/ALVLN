@@ -15,7 +15,7 @@ namespace uavrgb {
 namespace {
 
 constexpr char kMagic[8] = {'U', 'A', 'V', 'R', 'C', 'K', '0', '1'};
-constexpr std::uint32_t kVersion = 8;     // v8 固定三带列池化 + FiLM 前深度头，字节布局沿用 v7
+constexpr std::uint32_t kVersion = 9;     // v9 训练合同记录上一动作 dropout
 constexpr std::uint32_t kMinVersion = 2;  // v2 没有 best_macro_f1，读回 -1
 
 bool valid_weight_count(std::size_t nw, int num_classes) {
@@ -139,7 +139,7 @@ std::int32_t read_text_dim(std::ifstream& f, std::uint32_t version) {
 }
 
 // 读 v5 定长 113 B 训练契约；返回该契约是否由真实训练填写（非测试直接写出的全零占位）。
-bool read_v5_contract(std::ifstream& f, CheckpointContract& c) {
+bool read_v5_contract(std::ifstream& f, CheckpointContract& c, std::uint32_t version) {
   get_sha(f, c.dataset_sha256, "dataset_sha256");
   std::uint8_t flags = 0;
   get_le<std::uint8_t>(f, flags, "contract_flags");
@@ -152,7 +152,16 @@ bool read_v5_contract(std::ifstream& f, CheckpointContract& c) {
   c.seed = static_cast<unsigned>(seed);
   get_le<std::int32_t>(f, c.batch, "contract_batch");
   get_sha(f, c.split_scheme_sha256, "split_scheme_sha256");
-  if (!std::isfinite(c.distill_alpha) || !std::isfinite(c.lr)) bad("训练契约含非有限值");
+  if (version >= 9) {
+    get_le<float>(f, c.prev_action_dropout, "prev_action_dropout");
+  }
+  if (!std::isfinite(c.distill_alpha) || !std::isfinite(c.lr) ||
+      !std::isfinite(c.prev_action_dropout)) {
+    bad("训练契约含非有限值");
+  }
+  if (c.prev_action_dropout < 0.0f || c.prev_action_dropout >= 1.0f) {
+    bad("prev_action_dropout 须在 [0, 1) 内");
+  }
   return !(c.lr == 0.0f && c.batch == 0 && c.dataset_sha256 == Sha256{});
 }
 
@@ -191,7 +200,7 @@ void save_checkpoint(const std::string& path, const CnnModel& model, const Train
   for (float w : st.class_weights) put_le<float>(f, w);
   put_le<float>(f, st.best_macro_f1);
   put_le<std::int32_t>(f, model.text_dim);  // v4 追加，放在 best 之后：旧版本读端不受影响
-  // v5 训练契约（固定 113 B）：全部定长，续训比较不需要解析字符串。
+  // v5 训练契约 113 B，v9 在末尾追加上一动作 dropout。
   f.write(reinterpret_cast<const char*>(st.contract.dataset_sha256.data()), 32);
   put_le<std::uint8_t>(f, st.contract.drop_collision ? 1 : 0);
   f.write(reinterpret_cast<const char*>(st.contract.soft_targets_sha256.data()), 32);
@@ -200,6 +209,7 @@ void save_checkpoint(const std::string& path, const CnnModel& model, const Train
   put_le<std::uint32_t>(f, static_cast<std::uint32_t>(st.contract.seed));
   put_le<std::int32_t>(f, st.contract.batch);
   f.write(reinterpret_cast<const char*>(st.contract.split_scheme_sha256.data()), 32);
+  put_le<float>(f, st.contract.prev_action_dropout);
   put_le<std::int32_t>(f, model.aux_classes);  // v6 追加，放在契约之后：v5 读端的偏移不变
   put_le<std::int32_t>(f, model.prev_dim);
   f.write(reinterpret_cast<const char*>(st.aux_sidecar_sha256.data()), 32);  // v7 追加（36 B）
@@ -249,7 +259,7 @@ CheckpointMeta read_checkpoint_meta(const std::string& path) {
   bool has_drop = false, drop = false;
   if (h.version >= 5) {
     CheckpointContract c;
-    has_drop = read_v5_contract(f, c);
+    has_drop = read_v5_contract(f, c, h.version);
     drop = c.drop_collision;
   }
   const V6Fields v6 = read_v6(f, h.version);
@@ -299,7 +309,7 @@ void load_checkpoint(const std::string& path, CnnModel& model, TrainState& st) {
         std::to_string(model.text_dim) + "）");
   }
   if (version >= 5) {
-    (void)read_v5_contract(f, st.contract);
+    (void)read_v5_contract(f, st.contract, version);
     st.contract_present = true;
   }
   const V6Fields v6 = read_v6(f, version);

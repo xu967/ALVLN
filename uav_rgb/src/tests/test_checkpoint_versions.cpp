@@ -38,10 +38,12 @@ void spit(const std::string& p, const std::vector<char>& b) {
 }
 
 // 固定头 8+4+4+4*4 = 32 B；之后 adam_t(4) epoch(4) nw(4) best(4) text_dim(4)
-// 契约(113) aux_classes(4) prev_dim(4)。class_weights 为空时契约在 52，v6 字段在 165。
+// v8 契约(113)，v9 契约(117)，然后 aux_classes(4) 与 prev_dim(4)。
 constexpr std::size_t kContractOff = 52;
-constexpr std::size_t kV6Off = kContractOff + 113;
-constexpr std::size_t kV7Off = kV6Off + 8;
+constexpr std::size_t kContractBytesV8 = 113;
+constexpr std::size_t kContractBytesV9 = 117;
+constexpr std::size_t kV6OffV8 = kContractOff + kContractBytesV8;
+constexpr std::size_t kV7OffV8 = kV6OffV8 + 8;
 
 void set_version(std::vector<char>& b, std::uint32_t v) { std::memcpy(b.data() + 8, &v, 4); }
 
@@ -130,24 +132,40 @@ int main() {
     TrainState st = make_train_state(m, 1e-3f);
     st.stop_threshold = 0.65f;
     st.aux_sidecar_sha256[0] = 0xab;
+    st.contract.prev_action_dropout = 0.25f;
     const std::string tag = text_dim ? "film" : "vision";
-    const auto current_path = root + "/" + tag + "_v8.bin";
+    const auto current_path = root + "/" + tag + "_v9.bin";
     save_checkpoint(current_path, m, st);
     const CheckpointMeta meta = read_checkpoint_meta(current_path);
     check(meta.stop_threshold == 0.65f && meta.aux_sidecar_sha256[0] == 0xab,
-          tag + " v8 meta 读回 stop_threshold 与 aux_sidecar_sha256");
+          tag + " v9 meta 读回 stop_threshold 与 aux_sidecar_sha256");
     std::vector<char> b = slurp(current_path);
-    check(b[8] == 8, "新权重版本为 v8");
+    check(b[8] == 9, "新权重版本为 v9");
+    TrainState roundtrip = make_train_state(m, 1e-3f);
+    load_checkpoint(current_path, m, roundtrip);
+    check(roundtrip.contract.prev_action_dropout == 0.25f,
+          tag + " v9 roundtrip 保留 prev_action_dropout");
+    std::vector<char> v8 = b;
+    v8.erase(v8.begin() + kContractOff + kContractBytesV8,
+             v8.begin() + kContractOff + kContractBytesV9);
+    set_version(v8, 8);
+    spit(root + "/" + tag + "_v8.bin", v8);
+    CnnModel v8_model = make_cnn(16, 24, 77, 4, text_dim);
+    TrainState v8_state = make_train_state(v8_model, 1e-3f);
+    load_checkpoint(root + "/" + tag + "_v8.bin", v8_model, v8_state);
+    check(v8_state.contract.prev_action_dropout == 0.0f,
+          tag + " v8 旧格式默认 dropout 为 0");
+    b = std::move(v8);
     set_version(b, 7);
     spit(root + "/" + tag + "_v7.bin", b);
     // v6：去掉 v7 新增的 36 B（aux_sidecar_sha256 32B + stop_threshold 4B）。
     std::vector<char> v6 = b;
-    v6.erase(v6.begin() + kV7Off, v6.begin() + kV7Off + 36);
+    v6.erase(v6.begin() + kV7OffV8, v6.begin() + kV7OffV8 + 36);
     set_version(v6, 6);
     spit(root + "/" + tag + "_v6.bin", v6);
     // v5：去掉契约之后的 8 B（aux_classes/prev_dim）。
     std::vector<char> v5 = v6;
-    v5.erase(v5.begin() + kV6Off, v5.begin() + kV6Off + 8);
+    v5.erase(v5.begin() + kV6OffV8, v5.begin() + kV6OffV8 + 8);
     set_version(v5, 5);
     spit(root + "/" + tag + "_v5.bin", v5);
     // v4：再去掉 113 B 契约。
@@ -155,7 +173,7 @@ int main() {
     v4.erase(v4.begin() + kContractOff, v4.begin() + kContractOff + 113);
     set_version(v4, 4);
     spit(root + "/" + tag + "_v4.bin", v4);
-    for (const char* ver : {"v8", "v7", "v6", "v5", "v4"}) {
+    for (const char* ver : {"v9", "v8", "v7", "v6", "v5", "v4"}) {
       const std::string path = root + "/" + tag + "_" + ver + ".bin";
       CnnModel back = make_cnn(16, 24, 77, 4, text_dim);
       const bool ok = loads(path, back) && same_params(m, back);
@@ -175,7 +193,10 @@ int main() {
     TrainState st = make_train_state(current, 1e-3f);
     const std::string current_path = root + "/current_large.bin";
     save_checkpoint(current_path, current, st);
-    auto legacy = with_legacy_flat_fc(slurp(current_path), 209, 64 * 15 * 20);
+    auto legacy = slurp(current_path);
+    legacy.erase(legacy.begin() + kContractOff + kContractBytesV8,
+                 legacy.begin() + kContractOff + kContractBytesV9);
+    legacy = with_legacy_flat_fc(std::move(legacy), 209, 64 * 15 * 20);
     set_version(legacy, 7);
     spit(root + "/legacy_v7_flat.bin", legacy);
     CnnModel back = make_cnn(120, 160, 3, 4);
@@ -193,7 +214,7 @@ int main() {
   {
     std::vector<char> b = slurp(root + "/vision_v6.bin");
     const std::int32_t bad = kMaxAuxClasses + 1;
-    std::memcpy(b.data() + kV6Off, &bad, 4);
+    std::memcpy(b.data() + kV6OffV8, &bad, 4);
     spit(root + "/bad_aux.bin", b);
     CnnModel m = make_cnn(16, 24, 1, 4, 0);
     check(!loads(root + "/bad_aux.bin", m), "aux_classes 超上限被拒");

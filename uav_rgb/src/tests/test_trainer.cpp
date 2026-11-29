@@ -25,8 +25,8 @@ namespace {
 
 int g_failures = 0;
 
-// v5 checkpoint 在 text_dim 之后的固定训练契约长度。
-constexpr std::size_t kContractBytes = 32 + 1 + 32 + 4 + 4 + 4 + 4 + 32;
+// v9 checkpoint 在 text_dim 之后的固定训练契约长度。
+constexpr std::size_t kContractBytes = 32 + 1 + 32 + 4 + 4 + 4 + 4 + 32 + 4;
 
 std::string hex_sha(const Sha256& h) {
   static const char* d = "0123456789abcdef";
@@ -125,7 +125,9 @@ std::size_t count_diffs(const CnnModel& a, const CnnModel& b) {
   return n;
 }
 
-void check_metrics_jsonl(const std::string& path, std::vector<double>* losses) {
+void check_metrics_jsonl(const std::string& path, std::vector<double>* losses,
+                         int expected_steps = 20, int expected_validations = 10,
+                         int expected_total_steps = -1) {
   const auto want_ts = keys_of(metrics_json(make_train_step(1, 1, 0.1f, 0.1f, 1e-3f, 1.0, 1.0)));
   // validation 现在带不平衡口径的宏指标；参考事件必须把这些字段也填上，否则
   // 期望键集会比实际行少，检查就失效（或误报）。confusion 长度 = num_classes^2。
@@ -141,6 +143,9 @@ void check_metrics_jsonl(const std::string& path, std::vector<double>* losses) {
     if (line.find("\"event\":\"train_step\"") != std::string::npos) {
       ++n_step;
       check(keys_of(line) == want_ts, "train_step 字段名与 event.hpp 不一致: " + line);
+      const int total_steps = expected_total_steps > 0 ? expected_total_steps : expected_steps;
+      check(field_num(line, "\"total_steps\":") == total_steps,
+            "train_step total_steps 与固定更新预算不符: " + line);
       const double l = field_num(line, "\"loss\":");
       check(std::isfinite(l), "train_step loss 非法: " + line);
       losses->push_back(l);
@@ -159,8 +164,10 @@ void check_metrics_jsonl(const std::string& path, std::vector<double>* losses) {
     check(line.find("\"schema\":\"tinyvln.metrics.v1\"") != std::string::npos,
           "缺 schema 字段: " + line);
   }
-  check(n_step == 20, "train_step 应为 20 条（10 epoch × 2 步），实际 " + std::to_string(n_step));
-  check(n_val == 10, "validation 应为 10 条，实际 " + std::to_string(n_val));
+  check(n_step == expected_steps,
+        "train_step 条数不符，实际 " + std::to_string(n_step));
+  check(n_val == expected_validations,
+        "validation 条数不符，实际 " + std::to_string(n_val));
   check(n_other >= 1, "缺 status 事件");
 }
 
@@ -233,6 +240,78 @@ int main() {
 
   // 4) results.csv 字段
   check_results_csv(cfg.out_dir + "/results.csv", cfg.epochs);
+
+  // 固定更新预算允许最后一个 epoch 提前结束，但仍要执行该轮验证。
+  {
+    TrainConfig limited = cfg;
+    limited.out_dir = root + "/run_limited";
+    limited.epochs = 3;
+    limited.max_updates = 5;
+    limited.save_every_epoch = true;
+    Trainer limited_tr(limited);
+    limited_tr.run();
+    std::vector<double> limited_losses;
+    check_metrics_jsonl(limited.out_dir + "/metrics.jsonl", &limited_losses, 5, 3);
+    check(train_step(limited_tr.state()) == 5, "固定更新预算应恰好训练 5 步");
+    check(limited_tr.state().epoch == 3, "部分 epoch 结束前仍应完成第 3 轮验证");
+    check_results_csv(limited.out_dir + "/results.csv", 3);
+    const std::string limited_config = read_file(limited.out_dir + "/config.json");
+    check(limited_config.find("\"max_updates\":5") != std::string::npos,
+          "config.json 未记录 max_updates");
+    check(fs::exists(limited.out_dir + "/ckpt_ep01.bin"),
+          "固定预算训练应保存第一轮恢复点");
+
+    TrainConfig resumed = limited;
+    resumed.out_dir = root + "/run_limited_resume";
+    resumed.resume = limited.out_dir + "/ckpt_ep01.bin";
+    resumed.epochs = 2;
+    resumed.max_updates = 0;
+    resumed.max_updates_set = false;
+    Trainer resumed_tr(resumed);
+    resumed_tr.run();
+    std::vector<double> resumed_losses;
+    check_metrics_jsonl(resumed.out_dir + "/metrics.jsonl", &resumed_losses, 3, 2, 5);
+    check(train_step(resumed_tr.state()) == 5, "resume 应继承 max_updates 并跑到 step 5");
+    const std::string resumed_config = read_file(resumed.out_dir + "/config.json");
+    check(resumed_config.find("\"max_updates\":5") != std::string::npos,
+          "resume config 未继承 max_updates");
+  }
+
+  // 预算超出 epochs 可覆盖的 batch 数时，在建 CUDA trainer 与写 config 前拒绝。
+  {
+    TrainConfig too_many = cfg;
+    too_many.out_dir = root + "/run_budget_exceeded";
+    too_many.epochs = 2;
+    too_many.max_updates = 5;
+    bool rejected = false;
+    try {
+      Trainer over_budget(too_many);
+      over_budget.run();
+    } catch (const std::invalid_argument&) {
+      rejected = true;
+    }
+    check(rejected, "max_updates 超出 epoch 容量时应拒绝");
+    check(!fs::exists(too_many.out_dir + "/config.json"),
+          "预算无效时不应写训练配置");
+  }
+
+  // epoch 数与 batch 数相乘超出 checkpoint 的 step 表示范围时应拒绝，而不发生回绕。
+  {
+    TrainConfig overflow = cfg;
+    overflow.out_dir = root + "/run_step_overflow";
+    overflow.epochs = std::numeric_limits<int>::max();
+    overflow.batch = 1;
+    bool rejected = false;
+    try {
+      Trainer over_limit(overflow);
+      over_limit.run();
+    } catch (const std::invalid_argument&) {
+      rejected = true;
+    }
+    check(rejected, "超出 checkpoint 步数范围的 epoch 配置应拒绝");
+    check(!fs::exists(overflow.out_dir + "/config.json"),
+          "总步数溢出时不应写训练配置");
+  }
 
   // 文本分支必须能从 run 目录复现：config.json 要记录 text_dim（L2 的 A/B 全靠它）。
   // 事实字段（数据 SHA/口径/优化器超参）也必须在场，旧字段保持原样。
@@ -318,6 +397,8 @@ int main() {
         "v5 checkpoint 未保存训练契约（lr/seed/batch）");
   check(hex_sha(st2.contract.dataset_sha256) == hex_sha(sha256_file(sd.path)),
         "v5 checkpoint 的 dataset_sha256 不符");
+  check(st2.contract.prev_action_dropout == 0.0f,
+        "默认 checkpoint 合同记录 prev_action_dropout=0");
 
   // v2 兼容：旧 checkpoint 没有 best_macro_f1/text_dim/训练契约，读回应为 -1 且无契约。
   const std::string v2 = root + "/ckpt_v2.bin";

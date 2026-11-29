@@ -3,11 +3,11 @@
 //
 // 文件布局（偏移 B）：
 //   0    char[8]  magic "UAVRCK01"
-//   8    u32      version = 8（v2 起带类别权重；v3 追加 best_macro_f1；
+//   8    u32      version = 9（v2 起带类别权重；v3 追加 best_macro_f1；
 //                v4 追加 text_dim；v5 追加训练契约；v6 追加 aux_classes/prev_dim；
 //                v7 追加 32B aux_sidecar_sha256 与 f32 stop_threshold。
-//                v8 明确标记三带列池化和 FiLM 前深度头，字节布局同 v7。
-//                v2..v7 按原布局读取，旧全展平权重与当前结构不匹配时拒绝。）
+//                v8 明确标记三带列池化和 FiLM 前深度头，字节布局同 v7；
+//                v9 训练契约追加 f32 prev_action_dropout。）
 //   12   u32      param_count（顺序同 cnn_params：8 个 CNN/fc 参数 + 可选 text_emb
 //                + 可选 film.W, film.b + 可选 aux.W, aux.b）
 //   16   i32 in_h, i32 in_w, i32 in_c(3 单帧 / 6 双帧), i32 num_classes   ← 模型结构元信息
@@ -20,6 +20,7 @@
 //             32B soft targets SHA256（全 0 = 未蒸馏）、f32 distill_alpha、f32 lr、
 //             u32 seed、i32 batch、32B split_scheme 字符串的 SHA256（全 0 = 未记录）。
 //             旧 v2..v4 没有该段：续训按旧行为放行，由 trainer 打警告。
+//        (v9) f32 prev_action_dropout——追加在 v5 训练契约之后；v2..v8 读回 0。
 //        (v6) i32 aux_classes、i32 prev_dim（旧版本读回 0/0）——追加在契约之后
 //        逐参数（顺序同 cnn_params）：u32 ndim、i64 dims[ndim]、f32 data[numel]
 //        再逐参数：f32 m[numel]
@@ -50,6 +51,7 @@ struct CheckpointContract {
   unsigned seed = 0;
   int batch = 0;
   Sha256 split_scheme_sha256{};
+  float prev_action_dropout = 0.0f;
 };
 
 struct TrainState {

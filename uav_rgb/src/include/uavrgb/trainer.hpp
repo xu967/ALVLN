@@ -22,6 +22,7 @@ struct TrainConfig {
   std::string data_path;  // dataset.uavr
   std::string out_dir;    // results.csv / metrics.jsonl / ckpt 落盘目录
   int epochs = 10;
+  int max_updates = 0;    // 0 = 按 epochs；否则全程优化步数上限
   int batch = 32;
   float lr = 1e-3f;
   float max_grad_norm = 5.0f;
@@ -42,6 +43,7 @@ struct TrainConfig {
   float distill_alpha = 0.5f;  // 软标签项权重；0 = 退化为纯硬标签
   // CLI 是否显式给出：resume 时只有未显式给出的项才从源 run 的 config.json 继承。
   bool lr_set = false;
+  bool max_updates_set = false;
   bool max_grad_norm_set = false;
   bool batch_set = false;
   bool seed_set = false;
@@ -68,13 +70,15 @@ struct TrainConfig {
   bool two_frame = false;    // 输入 6 通道 [I_t ; I_{t-1}]（上一帧按侧车 prev_index 读）
   bool prev_action = false;  // 上一步执行的动作 one-hot 经 FiLM 进第三层
   bool vln_nav = false;      // 15 维动态导航条件 [prev(4)|bearing(9)|near_goal(2)]（侧车 nav_cond）
+  float prev_action_dropout = 0.0f;  // 训练时将上一动作条件重置为 SAFE_NEUTRAL 的概率
   bool stop_head = false;    // 第 5 维独立 STOP 输出头（侧车 stop_target 二分类 BCE）
   float stop_lambda = 1.0f;
   float stop_pos_weight = 0.0f;  // 0 = 按训练集负正例比自动计算并截断到 [1, 20]
   bool depth_aux = false;    // 1x1 深度分带辅助头，总损失 L = L_action + aux_lambda·L_depth
   float aux_lambda = 0.5f;
-  bool two_frame_set = false, prev_action_set = false, vln_nav_set = false, stop_head_set = false,
-       stop_lambda_set = false, stop_pos_weight_set = false, depth_aux_set = false,
+  bool two_frame_set = false, prev_action_set = false, vln_nav_set = false,
+       prev_action_dropout_set = false, stop_head_set = false, stop_lambda_set = false,
+       stop_pos_weight_set = false, depth_aux_set = false,
        aux_lambda_set = false;
   // 每轮多写一份 <out>/ckpt_ep{NN}.bin（NN = results.csv 的 epoch 列，格式同 ckpt.bin）。
   // 选模研究要对每一轮做离线探针/闭环（DISTILL §2.4：ckpt_best 是噪声序列上的最大值），
@@ -90,10 +94,12 @@ struct TrainConfig {
 
 // 从 <run_dir>/config.json 读回的续训事实；没有文件时返回 false（旧 run 兼容）。
 struct RunConfigSnapshot {
-  bool has_lr = false, has_batch = false, has_seed = false, has_drop_collision = false;
+  bool has_lr = false, has_max_updates = false, has_batch = false,
+       has_seed = false, has_drop_collision = false;
   bool has_soft_targets = false, has_distill_alpha = false, has_text_dim = false;
   bool has_vision_only = false;
   float lr = 0.0f;
+  int max_updates = 0;
   int batch = 0;
   unsigned seed = 0;
   bool drop_collision = false;
@@ -103,10 +109,12 @@ struct RunConfigSnapshot {
   bool vision_only = false;
   std::string dataset_sha256;
   bool has_two_frame = false, has_prev_action = false, has_vln_nav = false, has_stop_head = false,
-       has_stop_lambda = false, has_stop_pos_weight = false, has_depth_aux = false,
+       has_prev_action_dropout = false, has_stop_lambda = false, has_stop_pos_weight = false,
+       has_depth_aux = false,
        has_aux_lambda = false;
   bool two_frame = false, prev_action = false, vln_nav = false, stop_head = false,
        depth_aux = false;
+  float prev_action_dropout = 0.0f;
   float stop_lambda = 1.0f, stop_pos_weight = 0.0f, aux_lambda = 0.0f;
   bool has_augment = false, has_warmup_steps = false, has_cosine_lr = false,
        has_weight_decay = false, has_label_smoothing = false, has_max_grad_norm = false;
@@ -209,6 +217,7 @@ class Trainer {
   std::vector<std::uint8_t> u8_batch_;  // forward_batch 复用的像素缓冲
   std::vector<std::uint8_t> depth_batch_;  // 最近一批的深度分带目标（已按翻转镜像）
   std::mt19937 aug_rng_{0x9e3779b9u};   // 增强专用：按 cfg_.seed ^ 0x9e3779b9u 播种，与初始化/打乱流解耦
+  std::mt19937 prev_action_rng_{0x85ebca6bu};  // dropout 随机流独立于 shuffle 与图像增强
   std::vector<float> class_weights_;          // 最终生效权重（同时写进 state_/checkpoint）
   std::string class_weights_source_ = "none";  // "none"/"auto"/"explicit"/"checkpoint"
   std::vector<float> soft_targets_;  // [n*C]；空 = 不蒸馏

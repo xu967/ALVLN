@@ -20,6 +20,7 @@
 #include <ctime>
 #include <filesystem>
 #include <fstream>
+#include <limits>
 #include <random>
 #include <sstream>
 #include <stdexcept>
@@ -160,6 +161,7 @@ CheckpointContract make_contract(const TrainConfig& cfg, const Sha256& dataset_s
   c.seed = cfg.seed;
   c.batch = cfg.batch;
   if (!cfg.split_scheme.empty()) c.split_scheme_sha256 = sha_text(cfg.split_scheme);
+  c.prev_action_dropout = cfg.prev_action_dropout;
   return c;
 }
 
@@ -185,6 +187,7 @@ void check_resume_contract(const TrainConfig& cfg, const TrainState& st) {
   if (c.lr != cfg.lr) diff.push_back("lr");
   if (c.seed != cfg.seed) diff.push_back("seed");
   if (c.batch != cfg.batch) diff.push_back("batch");
+  if (c.prev_action_dropout != cfg.prev_action_dropout) diff.push_back("prev_action_dropout");
   const Sha256 scheme = cfg.split_scheme.empty() ? Sha256{} : sha_text(cfg.split_scheme);
   if (!(c.split_scheme_sha256 == scheme)) diff.push_back("split_scheme");
   if (diff.empty()) return;
@@ -208,6 +211,7 @@ void merge_resume_config(TrainConfig* cfg) {
     return;
   }
   if (!cfg->lr_set && snap.has_lr) cfg->lr = snap.lr;
+  if (!cfg->max_updates_set && snap.has_max_updates) cfg->max_updates = snap.max_updates;
   if (!cfg->batch_set && snap.has_batch) cfg->batch = snap.batch;
   if (!cfg->seed_set && snap.has_seed) cfg->seed = snap.seed;
   if (!cfg->drop_collision_set && snap.has_drop_collision) cfg->drop_collision = snap.drop_collision;
@@ -219,6 +223,9 @@ void merge_resume_config(TrainConfig* cfg) {
   if (!cfg->two_frame_set && snap.has_two_frame) cfg->two_frame = snap.two_frame;
   if (!cfg->prev_action_set && snap.has_prev_action) cfg->prev_action = snap.prev_action;
   if (!cfg->vln_nav_set && snap.has_vln_nav) cfg->vln_nav = snap.vln_nav;
+  if (!cfg->prev_action_dropout_set && snap.has_prev_action_dropout) {
+    cfg->prev_action_dropout = snap.prev_action_dropout;
+  }
   if (!cfg->stop_head_set && snap.has_stop_head) cfg->stop_head = snap.stop_head;
   if (!cfg->stop_lambda_set && snap.has_stop_lambda) cfg->stop_lambda = snap.stop_lambda;
   if (!cfg->stop_pos_weight_set && snap.has_stop_pos_weight) {
@@ -377,11 +384,27 @@ void Trainer::run() {
   if (cfg_.epochs <= 0 || cfg_.batch <= 0) {
     throw std::invalid_argument("trainer: epochs/batch 必须为正");
   }
+  if (cfg_.max_updates < 0) {
+    throw std::invalid_argument("trainer: max_updates 不能为负");
+  }
+  if (!std::isfinite(cfg_.prev_action_dropout) || cfg_.prev_action_dropout < 0.0f ||
+      cfg_.prev_action_dropout >= 1.0f) {
+    throw std::invalid_argument("trainer: prev_action_dropout 须在 [0, 1) 内");
+  }
+  if (cfg_.prev_action_dropout > 0.0f && !cfg_.prev_action && !cfg_.vln_nav) {
+    throw std::invalid_argument("trainer: prev_action_dropout 需要 --prev-action 或 --vln-nav");
+  }
   LoadOptions load_opts;
   load_opts.drop_collision = cfg_.drop_collision;
   load_opts.want_file_sha256 = true;  // 整文件 SHA 只在这里算一次，下面四处共用
   UavrDataset ds = load_uavr(cfg_.data_path, load_opts);
   if (ds.train_idx.empty()) throw std::runtime_error("trainer: 数据集没有 train split");
+  const std::size_t bs = static_cast<std::size_t>(cfg_.batch);
+  const std::uint64_t per_epoch_wide = (ds.train_idx.size() + bs - 1) / bs;
+  if (per_epoch_wide > std::numeric_limits<std::uint32_t>::max()) {
+    throw std::invalid_argument("trainer: 每 epoch batch 数超出支持范围");
+  }
+  const std::uint32_t per_epoch = static_cast<std::uint32_t>(per_epoch_wide);
   std::filesystem::create_directories(cfg_.out_dir);
 
   // 事实字段：写进 config.json，也是 resume 契约的比较基准。
@@ -454,6 +477,31 @@ void Trainer::run() {
     class_weights_source_ = merge_resume_weights(cfg_.class_weights, class_weights_,
                                                  state_.class_weights);
   }
+  const std::uint64_t step_wide = train_step(state_);
+  if (step_wide > std::numeric_limits<std::uint32_t>::max()) {
+    throw std::invalid_argument("trainer: checkpoint step 超出支持范围");
+  }
+  std::uint32_t step = static_cast<std::uint32_t>(step_wide);
+  std::uint64_t total_steps_wide = step;
+  if (cfg_.max_updates > 0) {
+    const std::uint64_t max_updates_available =
+        static_cast<std::uint64_t>(step) +
+        static_cast<std::uint64_t>(per_epoch) * static_cast<std::uint64_t>(cfg_.epochs);
+    if (static_cast<std::uint32_t>(cfg_.max_updates) <= step) {
+      throw std::invalid_argument("trainer: max_updates 必须大于 checkpoint 当前 step");
+    }
+    if (static_cast<std::uint64_t>(cfg_.max_updates) > max_updates_available) {
+      throw std::invalid_argument("trainer: max_updates 超出 epochs 可覆盖的 batch 数");
+    }
+    total_steps_wide = static_cast<std::uint64_t>(cfg_.max_updates);
+  } else {
+    total_steps_wide += static_cast<std::uint64_t>(per_epoch) *
+                        static_cast<std::uint64_t>(cfg_.epochs);
+    if (total_steps_wide > std::numeric_limits<std::uint32_t>::max()) {
+      throw std::invalid_argument("trainer: 总更新步数超出 checkpoint 支持范围");
+    }
+  }
+  const std::uint32_t total_steps = static_cast<std::uint32_t>(total_steps_wide);
   // 互斥查最终生效的权重而不是 CLI 原文：resume 时权重由 checkpoint 带入，否则 config/metrics
   // 记着一组权重而 loss 走软标签分支一个都没用上（AUDIT_SRC #2）。
   if (!soft_targets_.empty() && !class_weights_.empty()) {
@@ -499,12 +547,6 @@ void Trainer::run() {
     if (!f) throw std::runtime_error(std::string("trainer: 写 ") + name + " 失败（磁盘满/IO 错误）");
   };
 
-  const std::size_t bs = static_cast<std::size_t>(cfg_.batch);
-  const std::uint32_t per_epoch =
-      static_cast<std::uint32_t>((ds.train_idx.size() + bs - 1) / bs);
-  std::uint32_t step = static_cast<std::uint32_t>(train_step(state_));
-  const std::uint32_t total_steps = step + per_epoch * static_cast<std::uint32_t>(cfg_.epochs);
-
   metrics << metrics_json(make_status(
                  "resume from step " + std::to_string(step) + ", " + std::to_string(ds.n) +
                  " samples (" + std::to_string(ds.train_idx.size()) + " train / " +
@@ -534,19 +576,21 @@ void Trainer::run() {
   std::mt19937 rng(cfg_.seed);
   // 续训在 merge_resume_config 后才拿到继承的 seed，增强流必须按最终生效的 seed 重新播种。
   aug_rng_.seed(cfg_.seed ^ 0x9e3779b9u);
+  prev_action_rng_.seed(cfg_.seed ^ 0x85ebca6bu);
   std::vector<std::uint32_t> order = ds.train_idx;
   const Clock::time_point t0 = Clock::now();
   const int epoch_base = state_.epoch;  // 续训时 results.csv 接着编号
   const std::uint32_t start_step = step;  // eta 只按本次运行的步数算
   samples_seen_ = 0;
 
-  for (int ep = 1; ep <= cfg_.epochs; ++ep) {
+  for (int ep = 1; ep <= cfg_.epochs && step < total_steps; ++ep) {
     std::shuffle(order.begin(), order.end(), rng);
     double ce_sum = 0.0, aux_ce_sum = 0.0, stop_bce_sum = 0.0;
     std::uint64_t seen = 0, aux_valid = 0, aux_correct = 0, grad_clipped = 0;
     std::vector<float> grad_norms;
     if (cfg_.log_grad_norm) grad_norms.reserve(per_epoch);
     for (std::size_t s = 0; s < order.size(); s += bs) {
+      if (step >= total_steps) break;
       const std::size_t e = std::min(order.size(), s + bs);
       const std::vector<std::uint32_t> part = detail::slice(order, s, e);
       std::vector<int> y = detail::take_labels(ds, order, s, e);  // 增强翻转时会就地互换左右

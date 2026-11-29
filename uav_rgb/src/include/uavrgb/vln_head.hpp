@@ -38,6 +38,12 @@ inline void decode_vln_nav(std::uint8_t code, int* prev_action, int* bearing_bin
   *near_goal = static_cast<int>(code / 36u);
 }
 
+inline std::uint8_t neutralize_vln_prev_action(std::uint8_t code) {
+  int prev_action = 0, bearing_bin = 0, near_goal = 0;
+  decode_vln_nav(code, &prev_action, &bearing_bin, &near_goal);
+  return encode_vln_nav(static_cast<int>(Action::SAFE_NEUTRAL), bearing_bin, near_goal);
+}
+
 inline std::uint8_t flip_vln_nav_code(std::uint8_t code) {
   int pa = 0, bb = 0, ng = 0;
   decode_vln_nav(code, &pa, &bb, &ng);

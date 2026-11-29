@@ -26,9 +26,10 @@ void usage() {
                "--out <run_dir> [--resume <ckpt>] [--seed S] [--max-grad-norm G] "
                "[--class-weights auto|<w0,w1,w2,w3>] [--drop-collision] "
                "[--text-dim N | --vision-only] [--soft-targets <bin> [--distill-alpha A]] "
-               "[--allow-resume-mismatch] [--strict-distill] "
+               "[--max-updates N] [--allow-resume-mismatch] [--strict-distill] "
                "[--augment all|photo,shift,flip] [--warmup N] [--cosine-lr] [--weight-decay W] [--label-smoothing E]\n"
-               "       [--two-frame] [--prev-action | --vln-nav] [--stop-head [--stop-lambda L] [--stop-pos-weight W]]\n"
+               "       [--two-frame] [--prev-action | --vln-nav] [--prev-action-dropout P]\n"
+               "       [--stop-head [--stop-lambda L] [--stop-pos-weight W]]\n"
                "       [--depth-aux [--aux-lambda L]]  （需要 dataset.aux 侧车）\n"
                "       [--save-every-epoch] [--log-grad-norm] [--cuda-blocking-sync]\n"
                "  或: uavrgb_train --data <dataset.uavr> --eval-only <ckpt> --out "
@@ -96,6 +97,11 @@ int main(int argc, char** argv) {
       {"--out", [&](const std::string& v) { cfg.out_dir = v; }},
       {"--resume", [&](const std::string& v) { cfg.resume = v; }},
       {"--epochs", [&](const std::string& v) { cfg.epochs = std::stoi(v); }},
+      {"--max-updates", [&](const std::string& v) {
+         cfg.max_updates = parse_nonneg_int(v, "--max-updates 必须为正整数");
+         if (cfg.max_updates == 0) throw std::invalid_argument("--max-updates 必须为正整数");
+         cfg.max_updates_set = true;
+       }},
       {"--batch", [&](const std::string& v) { cfg.batch = std::stoi(v); cfg.batch_set = true; }},
       {"--lr", [&](const std::string& v) { cfg.lr = std::stof(v); cfg.lr_set = true; }},
       {"--seed", [&](const std::string& v) { cfg.seed = parse_seed_u32(v); cfg.seed_set = true; }},
@@ -126,6 +132,13 @@ int main(int argc, char** argv) {
          cfg.aux_lambda = std::stof(v);
          if (!(cfg.aux_lambda >= 0.0f)) throw std::invalid_argument("--aux-lambda 不能为负");
          cfg.aux_lambda_set = true;
+       }},
+      {"--prev-action-dropout", [&](const std::string& v) {
+         cfg.prev_action_dropout = parse_nonneg_finite(v, "--prev-action-dropout 必须为 [0, 1) 内的有限值");
+         if (cfg.prev_action_dropout >= 1.0f) {
+           throw std::invalid_argument("--prev-action-dropout 必须小于 1");
+         }
+         cfg.prev_action_dropout_set = true;
        }},
       {"--eval-only", [&](const std::string& v) { eval_ckpt = v; }},
       {"--split", [&](const std::string& v) {
