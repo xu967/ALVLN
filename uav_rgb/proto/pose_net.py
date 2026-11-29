@@ -132,12 +132,11 @@ def error_stats(said, pose):
             "yaw_median_deg": float(off_deg.median()), "yaw_within_22deg": float((off_deg < 22.5).float().mean())}
 
 
-def bearing_within_one(scene_dir, said, rows):
+def bearing_within_one(scene_dir, planner, radius, said, rows):
     """把估计位姿 said [n, 3] 拿去查测地场，方位桶与真值位姿处的标签差一桶以内的比例。
 
     这是学生真正拿到的东西；proto.locator eval 对检索定位报的是同一个量（7 个场地平均 0.931）。rows 是这些位姿在图像库里的下标。
     """
-    planner, radius = locator.site_planner(scene_dir)
     goals = compass.read_json(f"{scene_dir}/goals.json")
     true_bins = np.load(f"{scene_dir}/labels.npz")["bearing_bin"][rows]
     picks = np.random.default_rng(SEED).choice(len(goals), size=min(BEARING_GOALS, len(goals)), replace=False)
@@ -204,9 +203,10 @@ def main():
     split = {"test": index[is_test(index)], "dev": index[is_dev(index)], "train": index[~is_test(index) & ~is_dev(index)]}
     report = {"scene": args.scene, "image": [IMAGE_W, IMAGE_H], "epochs": EPOCHS,
               "poses": {name: len(rows) for name, rows in split.items()}, "models": []}
+    planner, radius = locator.site_planner(scene_dir)
     for width in (int(w) for w in args.widths.split(",")):
         result, said = train(width, images, pose, split, device)
-        result["test"]["bearing_within_1"] = bearing_within_one(scene_dir, said.cpu().numpy(), split["test"].cpu().numpy())
+        result["test"]["bearing_within_1"] = bearing_within_one(scene_dir, planner, radius, said.cpu().numpy(), split["test"].cpu().numpy())
         report["models"].append(result)
         print(f"宽 {width}（{result['parameters']} 个参数，{result['minutes']:.1f} 分钟，取第 {result['epoch']} 轮）"
               f"  测试：位置误差中位 {result['test']['position_median_m']:.2f} m，0.5 m 内 {result['test']['position_within_0.5m']:.3f}，"
