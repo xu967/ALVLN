@@ -32,7 +32,8 @@ ARMS = {
     "compass_zero": "学生 + 隐式罗盘，空指令",
 }
 GROUPS = {
-    "fresh": "前 4 个场地，学生没练过的航线",
+    "fresh": "前 4 个场地，第 26–40 条航线",
+    "holdout": "前 4 个场地，第 56–70 条航线",
     "seen_train": "前 4 个场地，学生练过的航线",
     "seen_test": "前 4 个场地，SAGE 测试航线",
     "unseen": "后 3 个场地",

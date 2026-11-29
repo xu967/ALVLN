@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """train.py 的配置检查、预检和收尾标记（不启动任何阶段，不碰 GPU）。"""
 import contextlib
+import importlib
 import io
 import json
 import os
@@ -133,18 +134,32 @@ class TrainEntryTests(unittest.TestCase):
                     self.assertRaisesRegex(SystemExit, f"{name}='7' 不在本机"):
                 train.main(["--check"])
 
-    def write_library_scene(self, scene, n_poses):
+    def write_library_scene(self, scene, n_poses, band_cells=4000):
+        """一个做完的场地图像库。band_cells 是可撒点的格子数；4000 格的小场地按规则要 24000 个位姿。"""
         directory = self.root / "compass-data" / scene
         directory.mkdir(parents=True)
-        (directory / "meta.json").write_text(json.dumps({"n_poses": n_poses}))
+        (directory / "meta.json").write_text(json.dumps({"n_poses": n_poses, "band_cells": band_cells}))
 
     def test_library_made_with_another_pose_count_is_refused(self):
         scene = train.COMPASS_TRAIN_SCENES[0]
         self.write_library_scene(scene, 8000)
         with self.assertRaisesRegex(SystemExit, f"{scene}: 已有 8000 个位姿，本次要 24000 个"):
             train.main(["--check"])
-        os.environ["UAVRGB_COMPASS_POSES"] = "8000"
+        os.environ.update(UAVRGB_COMPASS_POSES="8000", UAVRGB_COMPASS_POSES_PER_CELL="2")
         self.assertEqual(self.main("--check")[0], 0)
+
+    def test_a_large_site_needs_more_poses_than_the_minimum(self):
+        scene = train.COMPASS_TRAIN_SCENES[1]
+        self.write_library_scene(scene, 24000, band_cells=25961)         # 840139 的旧库：每格 0.92 个
+        with self.assertRaisesRegex(SystemExit, f"{scene}: 已有 24000 个位姿，本次要 78000 个"):
+            train.main(["--check"])
+
+    def test_pose_count_rule_is_the_same_here_and_in_the_library_tool(self):
+        tool = importlib.import_module("tools.make_compass_data")
+        self.main("--check")                                             # 把配置区的默认值放进环境
+        for band_cells, poses in ((4237, 24000), (7939, 24000), (11134, 33000), (11422, 34000), (25961, 78000)):
+            self.assertEqual(train._poses_wanted(band_cells), poses)     # 7 个场地里的 5 个，数取自各自的 meta.json
+            self.assertEqual(tool.pose_count(band_cells), poses)
 
     def test_a_flight_that_dies_without_a_report_fails_the_run_and_names_its_log(self):
         for scene in (*train.COMPASS_TRAIN_SCENES, *train.COMPASS_UNSEEN_SCENES):
@@ -185,6 +200,8 @@ class TrainEntryTests(unittest.TestCase):
         run_dir = self.root / "runs/unit"
         made = [cmd for cmd, _, _ in commands if "tools/make_compass_data.py" in cmd]
         self.assertEqual(len(made), len(train.COMPASS_UNSEEN_SCENES), "前 4 个场景已有库，只补后 3 个")
+        self.assertTrue(all((cmd[cmd.index("--poses") + 1], cmd[cmd.index("--per-cell") + 1]) == ("24000", "3") for cmd in made),
+                        "撒多少位姿交给建库工具按场地大小定，入口只传规则的两个数")
         pairs_made = [cmd for cmd, _, _ in commands if cmd[1:3] == ["tools/make_same_start_pairs.py", "make"]]
         self.assertEqual(len(pairs_made), len(train.COMPASS_TRAIN_SCENES))
         self.assertTrue(all(cmd[cmd.index("--skip") + 1] == "25" for cmd in pairs_made), "任务对的起点避开学生练过的航线")
@@ -192,17 +209,19 @@ class TrainEntryTests(unittest.TestCase):
         flights = [(cmd, gpu, log) for cmd, gpu, log in commands if "sim.3dgs.run_vln" in cmd]
         arms = ("teacher", "gt_bearing", "no_bearing", "locator", "locator_true_goal", "locator_no_odometry")
         self.assertEqual(sorted(Path(cmd[cmd.index("--out") + 1]).relative_to(run_dir).as_posix() for cmd, _, _ in flights),
-                         sorted(f"{arm}/{group}" for arm in arms for group in ("fresh", "seen_test", "unseen", "pairs")))
+                         sorted(f"{arm}/{group}" for arm in arms
+                                for group in ("fresh", "holdout", "seen_test", "unseen", "pairs")))
         self.assertEqual({gpu for _, gpu, _ in flights}, {GPU, "0"}, "两张卡都用上")
         for cmd, _, log in flights:
             self.assertEqual(cmd[cmd.index("--seed") + 1], "0")
             self.assertEqual(log, cmd[cmd.index("--out") + 1] + ".log")
             self.assertEqual(cmd[0], str(self.paths["py_vlm"]), "定位器要 transformers，各臂统一用 vlm-venv")
         located = [cmd for cmd, _, _ in flights if "locator" in cmd]
-        self.assertEqual(len(located), 12)
-        fresh = [cmd for cmd, _, _ in flights if cmd[cmd.index("--out") + 1].endswith("/fresh")]
-        self.assertTrue(all(cmd[cmd.index("--skip") + 1] == "25" and cmd[cmd.index("--limit") + 1] == "15" for cmd in fresh),
-                        "主表这一组避开学生练过的前 25 条航线")
+        self.assertEqual(len(located), 15)
+        for group, skipped in (("fresh", "25"), ("holdout", "55")):
+            flown = [cmd for cmd, _, _ in flights if cmd[cmd.index("--out") + 1].endswith(f"/{group}")]
+            self.assertTrue(all(cmd[cmd.index("--skip") + 1] == skipped and cmd[cmd.index("--limit") + 1] == "15" for cmd in flown),
+                            "两组都避开学生练过的前 25 条航线，互相也不重叠")
         self.assertTrue(all(cmd[cmd.index("--locator-data") + 1] == os.environ["UAVRGB_COMPASS_DATA"] for cmd in located))
 
         score, _, score_log = commands[-1]

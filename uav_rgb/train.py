@@ -35,8 +35,10 @@ ENV_REGISTRY = {
     "UAVRGB_SEED": "20261117",                          # 训练随机种子
     "UAVRGB_VIDEOS_PER_SCENE": "999",                   # s1 和 g3 模式每个场景录几集四格视频；999 = 全录
     # ---- 场地的图像库和测地方位标签（tools/make_compass_data.py）：定位器拿它当库，隐式罗盘拿它当训练集 ----
-    "UAVRGB_COMPASS_DATA": "/root/rivermind-data/uav_rgb/datasets/compass-v3",  # 已有 meta.json 的场景直接复用，缺的现做
-    "UAVRGB_COMPASS_POSES": "24000",    # 每个场景撒多少位姿。8000 时留出位姿的定位误差中位 0.52 m，24000 时 0.31 m；渲染加标签每场景约 11 分钟
+    "UAVRGB_COMPASS_DATA": "/root/rivermind-data/uav_rgb/datasets/compass-v4",  # 已有 meta.json 的场景直接复用，缺的现做
+    "UAVRGB_COMPASS_POSES": "24000",    # 每个场景至少撒这么多位姿。8000 时留出位姿的定位误差中位 0.52 m，24000 时 0.31 m；渲染加标签每千个约 26 秒
+    "UAVRGB_COMPASS_POSES_PER_CELL": "3",  # 场地大就按每个可撒点的格子（0.1 m 见方）3 个加，取整到千：840139 要 78000 个。
+                                           # 它每格只有 0.92 个时，定位给方位的闭环 SR 0.333；加到 3 个后 0.533（45 集）
     # ---- 闭环对照（locator 模式的最后一步）：同一个学生，换「谁告诉它目标在哪」----
     "UAVRGB_STUDENT_CKPT": "/root/rivermind-data/uav_rgb/exp-s1-dagger-r2-cleanaug-20261123/train_r2_subgoal/model/ckpt_best.bin",  # 闭环对照和 g3_vlm 用的学生权重；默认是 R2-subgoal
     "UAVRGB_COMPASS_CKPT": "",          # 填一个 compass.pt，闭环对照就加跑隐式罗盘的两条臂
@@ -87,8 +89,8 @@ COMPASS_UNSEEN_SCENES = ("sage3d_840865", "sage3d_841980", "sage3d_839934")
 STUDENT_ROUTES = "25"
 # 每个阶段在 RTX 2080 Ti 上的实测分钟数，--check 用它们报预计耗时。
 STAGE_MINUTES = {"collect": 7.5, "train": 6.5, "eval": 7.5, "vlm": 8.5, "gallery": 0.5,
-                 "compass_data": 85.0, "compass_train": 30.0, "compass_eval": 2.0,   # compass_data 是 7 个场景全部重做的时间
-                 "locator_eval": 2.0, "closed_loop": 35.0}                           # closed_loop：六条臂 × 四组任务，6 个进程
+                 "compass_data": 105.0, "compass_train": 30.0, "compass_eval": 2.0,  # compass_data 是 7 个场景（24.1 万个位姿）全部重做的时间
+                 "locator_eval": 6.0, "closed_loop": 47.0}                           # closed_loop：六条臂 × 五组任务，6 个进程；四组时实测 35，按集数折算
 # =======================================================================
 
 
@@ -242,17 +244,24 @@ def _preflight(mode):
         raise SystemExit("[train.py] 预检失败，缺少:\n  " + "\n  ".join(missing))
 
 
+def _poses_wanted(band_cells):
+    """可撒点的格子数 -> 这个场景该有多少位姿。规则与 tools/make_compass_data.py 的 pose_count 相同；库由它建，这里只核对。"""
+    at_least, per_cell = int(os.environ["UAVRGB_COMPASS_POSES"]), float(os.environ["UAVRGB_COMPASS_POSES_PER_CELL"])
+    return max(at_least, round(per_cell * band_cells / 1000) * 1000)
+
+
 def _compass_scenes_to_make():
-    """图像库里还没做的场景 -> 要撒的位姿数。做完的场景有 meta.json；它记的位姿数与本次设置不同就停下，不悄悄沿用。"""
+    """图像库里还没做的场景。做完的场景有 meta.json；它的位姿数与本次的设置对不上就停下，不悄悄沿用。"""
     data = Path(os.environ["UAVRGB_COMPASS_DATA"])
-    wanted = dict.fromkeys((*COMPASS_TRAIN_SCENES, *COMPASS_UNSEEN_SCENES), int(os.environ["UAVRGB_COMPASS_POSES"]))
-    made = {scene: json.loads((data / scene / "meta.json").read_text())["n_poses"]
-            for scene in wanted if (data / scene / "meta.json").is_file()}
-    stale = [f"{scene}: 已有 {made[scene]} 个位姿，本次要 {wanted[scene]} 个" for scene in made if made[scene] != wanted[scene]]
+    scenes = (*COMPASS_TRAIN_SCENES, *COMPASS_UNSEEN_SCENES)
+    made = {scene: json.loads((data / scene / "meta.json").read_text())
+            for scene in scenes if (data / scene / "meta.json").is_file()}
+    stale = [f"{scene}: 已有 {meta['n_poses']} 个位姿，本次要 {_poses_wanted(meta['band_cells'])} 个"
+             for scene, meta in made.items() if meta["n_poses"] != _poses_wanted(meta["band_cells"])]
     if stale:
-        raise SystemExit(f"[train.py] {data} 是按另一个位姿数做的，换 UAVRGB_COMPASS_DATA 或改 UAVRGB_COMPASS_POSES：\n  "
-                         + "\n  ".join(stale))
-    return {scene: count for scene, count in wanted.items() if scene not in made}
+        raise SystemExit(f"[train.py] {data} 是按另一个位姿数做的，换 UAVRGB_COMPASS_DATA，"
+                         "或改 UAVRGB_COMPASS_POSES / UAVRGB_COMPASS_POSES_PER_CELL：\n  " + "\n  ".join(stale))
+    return [scene for scene in scenes if scene not in made]
 
 
 def _eta_stages(mode):
@@ -331,9 +340,9 @@ def _build_library(env):
     """场地图像库：缺哪个场景就撒位姿、渲染、算测地方位标签；再给图像和指令缓存 CLIP 特征（缓存过的场景跳过）。"""
     p = _paths()
     data = Path(os.environ["UAVRGB_COMPASS_DATA"])
-    for scene, poses in _compass_scenes_to_make().items():
-        _run_cmd([p["py_3dgs"], "tools/make_compass_data.py", "--scene", _scene_json(scene),
-                  "--out", data / scene, "--poses", poses], env)
+    for scene in _compass_scenes_to_make():
+        _run_cmd([p["py_3dgs"], "tools/make_compass_data.py", "--scene", _scene_json(scene), "--out", data / scene,
+                  "--poses", os.environ["UAVRGB_COMPASS_POSES"], "--per-cell", os.environ["UAVRGB_COMPASS_POSES_PER_CELL"]], env)
     _run_cmd([p["py_vlm"], "-m", "proto.compass", "features", "--data", data],
              dict(env, CUDA_VISIBLE_DEVICES=os.environ["UAVRGB_GPU_TRAIN"]))
     return data
@@ -343,10 +352,13 @@ def _closed_loop_plan():
     """闭环对照的两张表：任务组 -> run_vln 的场景与筛选参数，臂 -> run_vln 的策略参数。"""
     pairs = Path(os.environ["UAVRGB_PAIRS_DATA"])
     groups = {
-        # 四组任务里飞的每一句，定位罗盘的指令分类器都没训练过（proto/locator.py 的 pick_goal 会把它从例句里拿掉）。
+        # 各组任务里飞的每一句，定位罗盘的指令分类器都没训练过（proto/locator.py 的 pick_goal 会把它从例句里拿掉）。
         # 前 4 个场景的 train 航线，每场景第 26–40 条。前 25 条不用：学生 R2 的示范、DAgger 和选模都取自它们，
         # 定位罗盘的滤波参数也是在前 10 条的回放上挑的。
         "fresh": [*_scene_flags(COMPASS_TRAIN_SCENES), "--split", "train", "--skip", STUDENT_ROUTES, "--limit", "15"],
+        # 同样 4 个场景，每场景第 56–70 条 train 航线。fresh 那一组的结果看过很多遍，图像库的疏密就是看着它定的；
+        # 这一组到 2026-11-30 为止没有任何一条臂飞过，报成功率以它为准。第 41–55 条不用：840139 的那 15 条定疏密时飞过。
+        "holdout": [*_scene_flags(COMPASS_TRAIN_SCENES), "--split", "train", "--skip", "55", "--limit", "15"],
         # 同样 4 个场景里 SAGE 的测试航线。其中 Trajectory_Unseen 的目标一句例句都没有，只能靠名字认。
         "seen_test": [*_scene_flags(COMPASS_TRAIN_SCENES),
                       "--split", "test_Instruction_Unseen", "--split", "test_Trajectory_Unseen"],

@@ -53,7 +53,7 @@ class TableTests(unittest.TestCase):
                          ["0.650（0.600–0.700）", "0.500（0.500–0.500）", "0.750（0.500–1.000）"])
         self.assertFalse(any("教师" in line for line in lines), "没跑过的臂不出行")
         head = next(line for line in lines if line.startswith("| 臂"))
-        self.assertIn("学生没练过的航线 (60)", head)
+        self.assertIn("第 26–40 条航线 (60)", head)
         self.assertNotIn("后 3 个场地", head, "没跑过的组不出列")
 
 

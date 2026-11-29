@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""罗盘训练数据：在一个 3DGS 场景里随机撒位姿、渲染机载图像，给每个（位姿，目标）打测地方位标签。
+"""场地图像库：在一个 3DGS 场景里随机撒位姿、渲染机载图像，给每个（位姿，目标）打测地方位标签。
 
   $DATA_ROOT/uav_rgb/3dgs-venv/bin/python tools/make_compass_data.py \
       --scene $DATA_ROOT/uav_rgb/3dgs-scenes/sage3d_839992/scene.json \
-      --out $DATA_ROOT/uav_rgb/datasets/compass-v1/sage3d_839992
+      --out $DATA_ROOT/uav_rgb/datasets/compass-v4/sage3d_839992
 
+定位罗盘拿它当检索库，隐式罗盘和位姿网络拿它当训练集。撒多少位姿看场地大小，规则在配置区（POSES、POSES_PER_CELL）。
 一张图配场景里的全部目标：同一张图、换一句指令，正确方向就不同，模型不读指令就学不对。
 产物（--out 下）：
   images/<编号>.jpg   机载相机画面，分辨率取 scene.json 的 camera 段
@@ -38,7 +39,9 @@ vln = importlib.import_module("sim.3dgs.vln")
 reach_radius_of = importlib.import_module("sim.3dgs.eval_3dgs").reach_radius_of
 
 # ---------------------------------------------------------------- 配置区
-POSES = 8000                  # 每个场景的位姿数；公寓里可撒点的格子约 6 千到 1 万个，大致每格一个朝向
+POSES = 24000                 # 每个场景至少撒这么多位姿。8,000 个时留出位姿的检索定位误差中位 0.52 m，24,000 个时 0.31 m
+POSES_PER_CELL = 3.0          # 场地大就按每个可撒点的格子（0.1 m 见方）这么多个加。840139 有 2.6 万格，24,000 个位姿每格只有 0.92 个，
+                              # 定位给方位的闭环 SR 0.333；加到每格 3.0 个（78,000 个）后 0.533（第 41–55 条航线，三个种子 45 集）
 SEED = 0
 ROUTE_BAND_M = 1.0            # 只在离航线参考路径这么近的地方撒点；更远的是墙外和没有任务的角落
 MIN_CLEARANCE_M = 0.20        # 到最近占据体素中心的水平距离下限；现有航线的最小净空就是 0.2
@@ -96,6 +99,11 @@ def route_band(planner, scene):
                 walk_m[ni, nj] = there_m
                 heapq.heappush(heap, (there_m, (ni, nj)))
     return np.isfinite(walk_m)
+
+
+def pose_count(band_cells, at_least=POSES, per_cell=POSES_PER_CELL):
+    """一个场景撒多少位姿：每个可撒点的格子 per_cell 个，取整到千，不少于 at_least。"""
+    return max(at_least, round(per_cell * band_cells / 1000) * 1000)
 
 
 def sample_poses(planner, occ, band, count, spawn_z, rng):
@@ -172,7 +180,8 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--scene", required=True, help="SAGE-3D 导入的 scene.json")
     p.add_argument("--out", required=True, help="输出目录，必须不存在或为空")
-    p.add_argument("--poses", type=int, default=POSES)
+    p.add_argument("--poses", type=int, default=POSES, help="至少撒多少位姿")
+    p.add_argument("--per-cell", type=float, default=POSES_PER_CELL, help="每个可撒点的格子撒几个；场地大时位姿数按它加")
     p.add_argument("--seed", type=int, default=SEED)
     args = p.parse_args()
     if os.path.isdir(args.out) and os.listdir(args.out):
@@ -190,12 +199,13 @@ def main():
 
     rng = np.random.default_rng(args.seed)
     band = route_band(planner, scene)
+    count = pose_count(int(band.sum()), args.poses, args.per_cell)
     # 多抽一成：一个目标都到不了的位姿（封闭的小块空地）要丢掉。
-    candidates = sample_poses(planner, occ, band, int(args.poses * 1.1) + 1, float(scene["spawn"]["z"]), rng)
+    candidates = sample_poses(planner, occ, band, int(count * 1.1) + 1, float(scene["spawn"]["z"]), rng)
     bearing, near, path_m = label_all(planner, candidates, goals, radius)
-    keep = np.flatnonzero((bearing != UNREACHABLE).any(axis=1))[:args.poses]
-    if len(keep) < args.poses:
-        p.error(f"只有 {len(keep)} 个位姿能到达至少一个目标，不足 {args.poses}")
+    keep = np.flatnonzero((bearing != UNREACHABLE).any(axis=1))[:count]
+    if len(keep) < count:
+        p.error(f"只有 {len(keep)} 个位姿能到达至少一个目标，不足 {count}")
     poses, bearing, near, path_m = candidates[keep], bearing[keep], near[keep], path_m[keep]
     labeled_s = time.time() - started
 
@@ -215,7 +225,8 @@ def main():
         "reachable_pairs": int(reachable.sum()), "near_pairs": int(near.sum()),
         "bearing_histogram": np.bincount(bearing[reachable], minlength=8).tolist(),
         "band_cells": int(band.sum()), "reach_radius_m": radius, "seed": args.seed,
-        "config": {"route_band_m": ROUTE_BAND_M, "min_clearance_m": MIN_CLEARANCE_M, "z_jitter_m": Z_JITTER_M,
+        "config": {"min_poses": args.poses, "poses_per_cell": args.per_cell,
+                   "route_band_m": ROUTE_BAND_M, "min_clearance_m": MIN_CLEARANCE_M, "z_jitter_m": Z_JITTER_M,
                    "pitch_std_deg": PITCH_STD_DEG, "speed_mps": SPEED_MPS, "jpeg_quality": JPEG_QUALITY},
         "bearing_contract": vln.SUBGOAL_BEARING_CONTRACT, "unreachable_bin": UNREACHABLE,
         "render": {key: render_stats[key] for key in ("width", "height", "fov_deg", "mean_ms")},
