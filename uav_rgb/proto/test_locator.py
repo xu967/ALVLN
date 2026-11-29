@@ -5,8 +5,10 @@
 """
 import os
 import sys
+import tempfile
 from types import SimpleNamespace
 import unittest
+from unittest import mock
 
 import numpy as np
 import torch
@@ -76,6 +78,15 @@ class LocatorPoseTests(unittest.TestCase):
 
     def test_without_odometry_every_frame_trusts_the_best_match(self):
         self.assertEqual(self.fly(odometry=False), [5.0, 5.0, 90.0])
+
+    def test_library_descriptors_are_the_same_read_in_chunks(self):
+        tokens = np.random.default_rng(0).normal(size=(7, 50, locator.compass.IMAGE_DIM)).astype(np.float16)
+        rows = np.array([0, 2, 3, 6])
+        with tempfile.TemporaryDirectory() as scene_dir:
+            np.save(f"{scene_dir}/clip_image.npy", tokens)
+            with mock.patch.object(locator, "LIBRARY_CHUNK", 3):          # 4 行分成 3 + 1 两块
+                chunked = locator.library_descriptors(scene_dir, rows, torch.device("cpu"))
+        self.assertTrue(torch.allclose(chunked, locator.describe(torch.as_tensor(tokens[rows]))))
 
 
 class InstructionTests(unittest.TestCase):

@@ -39,6 +39,7 @@ NEAR_RADIUS_M = 0.7        # 估计位置离目标这么近才报「到了」。
 SPEED_MPS = 0.2            # 查场时瞄准点前瞻用的地速，与造数据时相同
 CLASSIFIER_STEPS = 800     # 指令分类器全量训练的步数
 BEARING_UNKNOWN = 8        # 学生条件里的「不知道往哪」：没有指令，或估计位置到不了目标
+LIBRARY_CHUNK = 2048       # 图像库的 token 一次搬上显卡这么多行，约 0.5 GB
 # ----------------------------------------------------------------
 
 
@@ -52,6 +53,17 @@ def describe(tokens):
     留出位姿上它比 CLS token 定位略准（位置误差中位 0.48 m 对 0.55 m）。
     """
     return F.normalize(tokens[:, 1:].float().mean(1), dim=1)
+
+
+def library_descriptors(scene_dir, rows, device):
+    """场地图像库里的第 rows 行（下标数组）-> 描述子 [n, 768]。
+
+    一个场地的 token 文件有 1.8 GB，整份搬上显卡再转 float32 要 5 GB；六个闭环进程同时起，显存就不够了。
+    这里按内存映射一块一块读，显存里同时只有一块。
+    """
+    tokens = np.load(f"{scene_dir}/clip_image.npy", mmap_mode="r")
+    return torch.cat([describe(torch.as_tensor(tokens[rows[start:start + LIBRARY_CHUNK]], device=device))
+                      for start in range(0, len(rows), LIBRARY_CHUNK)])
 
 
 def sentence_feature(tokens, lengths):
@@ -125,9 +137,9 @@ class Site:
         """
         labels = np.load(f"{scene_dir}/labels.npz")
         text = np.load(f"{scene_dir}/clip_text.npz")
-        library = slice(None) if library is None else library
-        self.pose = labels["pose"][:, [0, 1, 3]][library].astype(float)             # x, y, yaw°
-        self.descriptor = describe(torch.as_tensor(np.load(f"{scene_dir}/clip_image.npy")[library], device=device))
+        rows = np.arange(len(labels["pose"])) if library is None else np.flatnonzero(library)
+        self.pose = labels["pose"][:, [0, 1, 3]][rows].astype(float)                # x, y, yaw°
+        self.descriptor = library_descriptors(scene_dir, rows, device)
         self.goals = compass.read_json(f"{scene_dir}/goals.json")
         seen = ~torch.as_tensor(text["heldout"], device=device)
         features = sentence_feature(torch.as_tensor(text["tokens"], device=device), torch.as_tensor(text["length"], device=device))
@@ -217,7 +229,7 @@ def evaluate(args):
         labels = np.load(f"{scene_dir}/labels.npz")
         held = np.array([compass.pose_is_val(n) for n in range(len(labels["pose"]))])
         site = Site(scene_dir, device, encode_text, library=~held)
-        queries = describe(torch.as_tensor(np.load(f"{scene_dir}/clip_image.npy")[held], device=device))
+        queries = library_descriptors(scene_dir, np.flatnonzero(held), device)
         found = site.pose[(queries @ site.descriptor.T).argmax(1).cpu().numpy()]
         truth = labels["pose"][held][:, [0, 1, 3]]
         off_m = np.hypot(found[:, 0] - truth[:, 0], found[:, 1] - truth[:, 1])
