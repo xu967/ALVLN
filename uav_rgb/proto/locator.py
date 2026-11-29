@@ -18,6 +18,7 @@ import argparse
 import importlib
 import json
 import math
+import re
 
 import numpy as np
 import torch
@@ -62,12 +63,24 @@ def sentence_feature(tokens, lengths):
     return torch.cat([F.normalize(last, dim=1), F.normalize(mean, dim=1)], dim=1)
 
 
-def fit_goal_classifier(features, goal, n_goals):
-    """线性分类器：句向量 -> 场景里的第几个目标。从零初始化、全量梯度下降，同样的输入得到同样的权重。"""
-    weight = torch.zeros(features.shape[1], n_goals, device=features.device, requires_grad=True)
-    bias = torch.zeros(n_goals, device=features.device, requires_grad=True)
+def name_prompt(goal):
+    """目标表里的物体名（如 downlights_16）写成一句最短的指令。场地扫描只给了名字、没有例句时，靠它认目标。"""
+    names = sorted({re.sub(r"_\d+$", "", name).replace("_", " ") for name in goal["objects"]})
+    return f"Go to the {' and '.join(names[:3])}."
+
+
+def fit_goal_classifier(features, goal, name_features):
+    """线性分类器：句向量 -> 场景里的第几个目标。
+
+    features [T, 1024] 和 goal [T] 是这个场地的例句；name_features [G, 1024] 是每个目标名字的句向量。
+    权重从名字出发（减掉各目标共有的部分），再用例句全量梯度下降。一句例句都没有的场地就停在名字上，等于按名字匹配：
+    841980 的 25 句全是测试句，从零出发只能恒选 0 号目标（对 0.20），从名字出发对 0.80；有例句的场地两种出发点一样准。
+    """
+    start = (name_features - name_features.mean(0, keepdim=True)).T.contiguous()
+    weight = start.clone().requires_grad_(True)
+    bias = torch.zeros(len(name_features), device=features.device, requires_grad=True)
     optimizer = torch.optim.AdamW([weight, bias], lr=1e-2, weight_decay=1e-3)
-    for _ in range(CLASSIFIER_STEPS):
+    for _ in range(CLASSIFIER_STEPS if len(goal) else 0):
         loss = F.cross_entropy(features @ weight * 20 + bias, goal)
         optimizer.zero_grad()
         loss.backward()
@@ -106,8 +119,10 @@ def dead_reckon(pose, action):
 class Site:
     """一个预扫描场地：图像库（描述子和位姿）、目标表、指令分类器。"""
 
-    def __init__(self, scene_dir, device, library=None):
-        """library：只把这些位姿放进图像库（bool 掩码）；缺省全放。离线评测时把留出位姿排除在库外。"""
+    def __init__(self, scene_dir, device, encode_text, library=None):
+        """encode_text：一组句子 -> 句向量 [T, 1024]。
+        library：只把这些位姿放进图像库（bool 掩码）；缺省全放。离线评测时把留出位姿排除在库外。
+        """
         labels = np.load(f"{scene_dir}/labels.npz")
         text = np.load(f"{scene_dir}/clip_text.npz")
         library = slice(None) if library is None else library
@@ -117,7 +132,8 @@ class Site:
         seen = ~torch.as_tensor(text["heldout"], device=device)
         features = sentence_feature(torch.as_tensor(text["tokens"], device=device), torch.as_tensor(text["length"], device=device))
         text_goal = torch.as_tensor(text["goal"], device=device)
-        self.weight, self.bias = fit_goal_classifier(features[seen], text_goal[seen], len(self.goals))
+        names = encode_text([name_prompt(goal) for goal in self.goals])
+        self.weight, self.bias = fit_goal_classifier(features[seen], text_goal[seen], names)
         self.heldout_features, self.heldout_goal = features[~seen], text_goal[~seen]
 
     def goal_of(self, features):
@@ -138,20 +154,22 @@ class Locator:
         self.vision, self.text_model, self.tokenizer = compass.load_clip(self.device)
         self.sites = {}
 
+    def encode_text(self, sentences):
+        return sentence_feature(*compass.encode_texts(self.text_model, self.tokenizer, sentences, self.device))
+
     def start(self, scene_name, planner, instruction, goal_xy=None):
         """新的一集：换到这个场地，按指令选目标并算它的测地场，忘掉上一集的位姿。空指令没有目标。
 
         goal_xy 是消融用的：跳过选目标，直接飞向这个坐标（只量定位这一半）。
         """
         if scene_name not in self.sites:
-            self.sites[scene_name] = Site(f"{self.data_root}/{scene_name}", self.device)
+            self.sites[scene_name] = Site(f"{self.data_root}/{scene_name}", self.device, self.encode_text)
         self.site, self.planner = self.sites[scene_name], planner
         self.pose, self.misses, self.goal = None, 0, None
         if goal_xy is not None:
             self.goal = {"x": goal_xy[0], "y": goal_xy[1], "objects": ["given"]}
         elif instruction.strip():
-            feature = sentence_feature(*compass.encode_texts(self.text_model, self.tokenizer, [instruction], self.device))
-            self.goal = self.site.goals[int(self.site.goal_of(feature))]
+            self.goal = self.site.goals[int(self.site.goal_of(self.encode_text([instruction])))]
         if self.goal is not None:
             self.field = geodesic.goal_field(planner, (self.goal["x"], self.goal["y"]))
 
@@ -189,6 +207,8 @@ def evaluate(args):
     planner_mod = importlib.import_module("sim.3dgs.planner")
     reach_radius_of = importlib.import_module("sim.3dgs.eval_3dgs").reach_radius_of
     device = torch.device("cuda")
+    _, text_model, tokenizer = compass.load_clip(device)
+    encode_text = lambda sentences: sentence_feature(*compass.encode_texts(text_model, tokenizer, sentences, device))  # noqa: E731
     rng = np.random.default_rng(0)
     lcr = compass.LCR_OF_BIN.numpy()
     report = {}
@@ -196,7 +216,7 @@ def evaluate(args):
         scene_dir = f"{args.data}/{name}"
         labels = np.load(f"{scene_dir}/labels.npz")
         held = np.array([compass.pose_is_val(n) for n in range(len(labels["pose"]))])
-        site = Site(scene_dir, device, library=~held)
+        site = Site(scene_dir, device, encode_text, library=~held)
         queries = describe(torch.as_tensor(np.load(f"{scene_dir}/clip_image.npy")[held], device=device))
         found = site.pose[(queries @ site.descriptor.T).argmax(1).cpu().numpy()]
         truth = labels["pose"][held][:, [0, 1, 3]]

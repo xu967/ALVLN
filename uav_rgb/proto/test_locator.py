@@ -87,14 +87,23 @@ class InstructionTests(unittest.TestCase):
         self.assertEqual(tuple(feature.shape), (2, 2 * locator.compass.TEXT_DIM))
         self.assertTrue(torch.allclose(feature[0], feature[1]))
 
-    def test_goal_classifier_separates_clear_cases(self):
+    def test_goal_classifier_learns_from_sentences_and_falls_back_to_names(self):
+        names = torch.eye(6)[[3, 4, 5]]                               # 3 个目标的名字，互不相同
         features = torch.eye(6)[[0, 0, 1, 1, 2, 2]] + 0.01
         goal = torch.tensor([0, 0, 1, 1, 2, 2])
-        weight, bias = locator.fit_goal_classifier(features, goal, n_goals=3)
+        weight, bias = locator.fit_goal_classifier(features, goal, names)
         self.assertEqual((features @ weight * 20 + bias).argmax(1).tolist(), goal.tolist())
-        again = locator.fit_goal_classifier(features, goal, n_goals=3)
+        again = locator.fit_goal_classifier(features, goal, names)
         self.assertTrue(torch.equal(weight, again[0]), "同样的输入要得到同样的权重")
 
+        # 一句例句都没有：按名字匹配，说哪个名字就选哪个目标
+        weight, bias = locator.fit_goal_classifier(features[:0], goal[:0], names)
+        self.assertEqual((names @ weight * 20 + bias).argmax(1).tolist(), [0, 1, 2])
+
+    def test_name_prompt_drops_instance_numbers(self):
+        self.assertEqual(locator.name_prompt({"objects": ["downlights_16"]}), "Go to the downlights.")
+        self.assertEqual(locator.name_prompt({"objects": ["plant_1", "plant_2", "multi_person_sofa_2"]}),
+                         "Go to the multi person sofa and plant.")
 
 if __name__ == "__main__":
     unittest.main()
