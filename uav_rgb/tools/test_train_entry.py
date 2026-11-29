@@ -33,9 +33,10 @@ def write_collection(directory, scenes, policy):
 
 
 def make_inputs(root):
-    """一套最小的假依赖：6 个场景、一次教师采集、各个二进制与解释器。返回 (_paths 的替身, 采集目录)。"""
+    """一套最小的假依赖：各模式用到的场景、一次教师采集、各个二进制与解释器。返回 (_paths 的替身, 采集目录)。"""
     data = root / "data"
-    for name in (*train.TRAIN_SCENES, train.VAL_SCENE, "sage3d_841980", "sage3d_840865", "wanderland_1MlUucug"):
+    for name in {*train.TRAIN_SCENES, train.VAL_SCENE, *train.COMPASS_TRAIN_SCENES, *train.COMPASS_UNSEEN_SCENES,
+                 "wanderland_1MlUucug"}:
         directory = data / "3dgs-scenes" / name
         directory.mkdir(parents=True)
         (directory / "scene.ply").write_bytes(b"gaussians")
@@ -62,6 +63,8 @@ class TrainEntryTests(unittest.TestCase):
             "UAVRGB_OUT_ROOT": str(self.root / "runs"),
             "UAVRGB_NAME": "unit",
             "UAVRGB_GPU": GPU,
+            "UAVRGB_GPU_TRAIN": "0",
+            "UAVRGB_COMPASS_DATA": str(self.root / "compass-data"),
             "UAVRGB_EXISTING_S1_COLLECT": str(collection),
             "UAVRGB_S1_DEMO_LIMIT": "1",
             "UAVRGB_S1_VAL_LIMIT": "1",
@@ -120,9 +123,34 @@ class TrainEntryTests(unittest.TestCase):
 
     def test_gpu_must_exist_and_children_are_pinned_to_it(self):
         self.assertEqual(train._base_env()["CUDA_VISIBLE_DEVICES"], GPU)
-        os.environ["UAVRGB_GPU"] = "7"
-        with self.assertRaisesRegex(SystemExit, "不在本机"):
-            train.main(["--check"])
+        for name in ("UAVRGB_GPU", "UAVRGB_GPU_TRAIN"):
+            with self.subTest(name=name), mock.patch.dict(os.environ, {name: "7"}), \
+                    self.assertRaisesRegex(SystemExit, f"{name}='7' 不在本机"):
+                train.main(["--check"])
+
+    def test_compass_mode_makes_missing_scenes_then_trains_and_evaluates(self):
+        ready = self.root / "compass-data" / train.COMPASS_TRAIN_SCENES[0]
+        ready.mkdir(parents=True)
+        (ready / "meta.json").write_text("{}")
+        commands = []
+
+        def fake_run(cmd, env, allow_rc1=False):
+            cmd = [str(part) for part in cmd]
+            commands.append((cmd, env["CUDA_VISIBLE_DEVICES"]))
+            if "eval" in cmd:
+                Path(cmd[cmd.index("--out") + 1]).parent.mkdir(parents=True)
+                Path(cmd[cmd.index("--out") + 1]).write_text('{"summary": {"起点未见": {"lcr_mean_recall": 0.7}}}')
+
+        with mock.patch.object(train, "_run_cmd", side_effect=fake_run):
+            self.assertEqual(self.main()[0], 0)        # 默认模式就是 compass
+        made = [cmd[cmd.index("--scene") + 1] for cmd, gpu in commands if "tools/make_compass_data.py" in cmd]
+        self.assertEqual(len(made), 6, "7 个场景里已有 1 个做完，只补另外 6 个")
+        self.assertNotIn(train.COMPASS_TRAIN_SCENES[0], " ".join(made))
+        learned = [(cmd[3], gpu) for cmd, gpu in commands if "proto.compass" in cmd]
+        self.assertEqual(learned, [("features", "0"), ("train", "0"), ("eval", "0")], "罗盘的三步都在训练卡上")
+        self.assertTrue(all(gpu == GPU for cmd, gpu in commands if "tools/make_compass_data.py" in cmd))
+        summary = json.loads((self.root / "runs/unit/summary.json").read_text())
+        self.assertEqual(summary["compass"]["offline_eval"]["起点未见"]["lcr_mean_recall"], 0.7)
 
     def test_vlm_mode_needs_a_student_checkpoint(self):
         with self.assertRaisesRegex(SystemExit, "UAVRGB_STUDENT_CKPT"):
@@ -141,7 +169,7 @@ class TrainEntryTests(unittest.TestCase):
 
     def test_done_marker_records_success_and_failure(self):
         with mock.patch.object(train, "run_stage_s1", return_value={"ckpt_best": "student.bin"}) as stage:
-            self.assertEqual(self.main()[0], 0)
+            self.assertEqual(self.main("s1_subgoal")[0], 0)
         stage.assert_called_once()
         self.assertEqual(stage.call_args.kwargs["g0_mode"], "subgoal")
         run_dir = self.root / "runs/unit"
@@ -152,7 +180,7 @@ class TrainEntryTests(unittest.TestCase):
         os.environ["UAVRGB_NAME"] = "failing"
         with mock.patch.object(train, "run_stage_s1", side_effect=RuntimeError("命令失败 rc=2")), \
                 self.assertRaises(RuntimeError), contextlib.redirect_stdout(io.StringIO()):
-            train.main([])
+            train.main(["s1_subgoal"])
         self.assertIn("rc=1 ", (self.root / "runs/failing/DONE").read_text())
 
     def test_video_gallery_links_videos_and_tolerates_missing_spl(self):
