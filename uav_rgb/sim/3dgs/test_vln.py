@@ -1519,6 +1519,9 @@ class TestRunner(unittest.TestCase):
         self.assertEqual(goal_fn(rgb, None), (1, 0))
         self.assertEqual([(row["step"], row["bearing_bin"], row["near_goal"]) for row in goal_fn.trace],
                          [(0, 6, 1), (1, 1, 0)])
+        compass.return_value = dict(compass.return_value, near_prob=0.7)
+        self.assertEqual(runner.CompassGoal(compass, "Go to the lamp.", near_prob=0.9)(rgb, None), (1, 0),
+                         "门限提高到 0.9 时，0.7 不算到达")
 
     def test_compass_grounder_needs_a_checkpoint_and_a_goal_consuming_policy(self):
         with tempfile.TemporaryDirectory() as tmp:

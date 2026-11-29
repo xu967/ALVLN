@@ -277,15 +277,21 @@ def score(pred, truth):
     lcr_truth, lcr_pred = lcr[truth["bearing"]], lcr[pred["bin"]]
     apart = (pred["bin"] - truth["bearing"]) % 8
     recalls = [(lcr_pred[lcr_truth == k] == k).float().mean().item() for k in range(3)]
-    said_near, is_near = pred["near_prob"] >= 0.5, truth["near"] > 0.5
-    hits = (said_near & is_near).sum().item()
+    is_near = truth["near"] > 0.5
+
+    def near_at(threshold):
+        """到达概率过这个门限算「到了」时的 (精确率, 召回率)。闭环里一报到达学生就停，门限要按精确率挑。"""
+        said_near = pred["near_prob"] >= threshold
+        hits = (said_near & is_near).sum().item()
+        return hits / max(1, said_near.sum().item()), hits / max(1, is_near.sum().item())
+
     return {
         "n": len(apart),
         "bin_acc": (apart == 0).float().mean().item(),
         "bin_within_1": (torch.minimum(apart, 8 - apart) <= 1).float().mean().item(),
         "lcr_recall": recalls, "lcr_mean_recall": sum(recalls) / 3,
-        "near_precision": hits / max(1, said_near.sum().item()),
-        "near_recall": hits / max(1, is_near.sum().item()),
+        "near_precision": near_at(0.5)[0], "near_recall": near_at(0.5)[1],
+        "near_precision_at_0.9": near_at(0.9)[0], "near_recall_at_0.9": near_at(0.9)[1],
         "path_mae_m": (pred["path_m"] - truth["path_m"]).abs().mean().item(),
         "goal_vec_median_err_m": (pred["goal_vec"] - truth["goal_vec"]).norm(dim=1).median().item(),
     }
@@ -326,7 +332,8 @@ def pair_accuracy(head, scene, generator, poses, goals, texts):
 
 
 SUMMARY_KEYS = ("bin_acc", "bin_within_1", "lcr_mean_recall", "pair_both_correct", "near_precision", "near_recall",
-                "path_mae_m", "goal_vec_median_err_m", "no_instruction_lcr", "no_image_lcr")
+                "near_precision_at_0.9", "near_recall_at_0.9", "path_mae_m", "goal_vec_median_err_m",
+                "no_instruction_lcr", "no_image_lcr")
 
 
 def evaluate(args):

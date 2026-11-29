@@ -191,16 +191,15 @@ class VlmBeliefTracker:
 class CompassGoal:
     """把训练好的罗盘接成 goal_fn：每步只把机载图像交给它，位姿不看。逐步输出记进 trace。"""
 
-    NEAR_PROB = 0.5
-
-    def __init__(self, compass, instruction):
+    def __init__(self, compass, instruction, near_prob=0.5):
         compass.set_instruction(instruction)
         self.compass = compass
+        self.near_prob = near_prob      # 到达概率过这个门限才告诉学生「到了」；学生一收到就会停
         self.trace = []
 
     def __call__(self, rgb, _state):
         out = self.compass(rgb)
-        near_goal = int(out["near_prob"] >= self.NEAR_PROB)
+        near_goal = int(out["near_prob"] >= self.near_prob)
         self.trace.append({"step": len(self.trace), "bearing_bin": out["bin"], "near_goal": near_goal,
                            "near_prob": round(out["near_prob"], 3), "path_m": round(out["path_m"], 2),
                            "goal_vec_m": [round(v, 2) for v in out["goal_vec"]]})
@@ -480,7 +479,7 @@ def run_scene(path, args, params, lexical_grounder=None, catalog=None, catalog_p
                                            stage_instructions=stage_instructions if supplied_text else None)
             goal_fn = vlm_tracker
         elif grounder_kind == "compass":
-            goal_fn = CompassGoal(compass, supplied_text)
+            goal_fn = CompassGoal(compass, supplied_text, getattr(args, "compass_near_prob", 0.5))
         elif grounder_kind == "blind_unknown":
             goal_fn = lambda _rgb, _st: (grounder_mod.BEARING_SEARCH, 0)
         elif is_multi_stage:
@@ -666,6 +665,8 @@ def main(argv=None):
                         "blind_unknown：方位恒置 UNKNOWN(8) 消融")
     p.add_argument("--compass-ckpt", default=None,
                    help="--grounder compass 的权重（proto.compass train 的产物）；要用带 transformers 的 vlm-venv 解释器跑")
+    p.add_argument("--compass-near-prob", type=float, default=0.5,
+                   help="罗盘的到达概率过这个门限才算到了；按离线评测里的精确率挑（eval.json 的 near_precision_at_0.9）")
     p.add_argument("--g0-mode", choices=("subgoal", "direct"), default="subgoal",
                    help="G0 特权方位来源：subgoal=占据 A* 局部绕障子目标；direct=纯直线欧氏终点方位（S1-PureDirect 剥离机载视觉绕障）")
     p.add_argument("--vlm-model", default=None, help="--grounder vlm 的模型路径（默认 UAV-PUR-4B）")
@@ -844,6 +845,7 @@ def main(argv=None):
               "scenes": args.scene, "split_filter": args.split, "all_instructions": args.all_instructions,
               "grounder": args.grounder, "g0_mode": args.g0_mode,
               "compass_ckpt": args.compass_ckpt,
+              "compass_near_prob": args.compass_near_prob if args.grounder == "compass" else None,
               "compass_ckpt_sha256": collect_3dgs._sha256(args.compass_ckpt) if args.compass_ckpt else None,
               "vlm_history_frames": args.vlm_history_frames if args.grounder == "vlm" else None,
               "vlm_every": args.vlm_every if args.grounder == "vlm" else None,
