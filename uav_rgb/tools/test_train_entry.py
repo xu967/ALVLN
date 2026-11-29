@@ -1,104 +1,174 @@
 #!/usr/bin/env python3
-"""唯一训练与评测入口 train.py 的配置守卫、拼写检查、防覆盖与预设模式单测（不碰 GPU）。"""
+"""train.py 的配置检查、预检和收尾标记（不启动任何阶段，不碰 GPU）。"""
+import contextlib
+import io
+import json
 import os
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-TRAIN_PY = REPO_ROOT / "train.py"
+sys.path.insert(0, str(REPO_ROOT))
+import train  # noqa: E402
+
+GPU = "GPU-test"
 
 
-class TrainEntryGuardTests(unittest.TestCase):
-    def _run_entry(self, *args, extra_env=None):
+def write_collection(directory, scenes, policy):
+    rows = []
+    for index, scene in enumerate(scenes):
+        episode = directory / scene / f"episode_{index:03d}"
+        (episode / "depth").mkdir(parents=True)
+        (episode / "episode_manifest.json").write_text("{}\n")
+        (episode / "depth/depth_00000.npy").write_bytes(b"depth")
+        rows.append({"scene": scene, "dir": f"{scene}/{episode.name}"})
+    (directory / "episodes.jsonl").write_text("".join(json.dumps(row) + "\n" for row in rows))
+    report = {"policy": policy, "collect": True, "teacher_clearance": "braking", "split_filter": ["train"],
+              "overall": {"n_requested": len(rows)}, "failures": []}
+    (directory / "vln_eval.json").write_text(json.dumps(report) + "\n")
+
+
+def make_inputs(root):
+    """一套最小的假依赖：6 个场景、一次教师采集、各个二进制与解释器。返回 (_paths 的替身, 采集目录)。"""
+    data = root / "data"
+    for name in (*train.TRAIN_SCENES, train.VAL_SCENE, "sage3d_841980", "sage3d_840865", "wanderland_1MlUucug"):
+        directory = data / "3dgs-scenes" / name
+        directory.mkdir(parents=True)
+        (directory / "scene.ply").write_bytes(b"gaussians")
+        (directory / "collision_mesh.ply").write_bytes(b"collision")
+        scene = {"ply": "scene.ply", "collision": {"source": "mesh", "geometry": "collision_mesh.ply"}}
+        (directory / "scene.json").write_text(json.dumps(scene) + "\n")
+    collection = root / "collection"
+    write_collection(collection / "collect_train", train.TRAIN_SCENES, "teacher")
+    write_collection(collection / "collect_val", (train.VAL_SCENE,), "teacher")
+    paths = {"data": data, "gsplat_ext": root / "ext", "cache_root": root / "cache"}
+    for name in ("train_bin", "infer_bin", "cf_sitl_proc", "soc100_json", "py_tools", "py_3dgs", "py_vlm"):
+        paths[name] = root / name
+        paths[name].write_bytes(name.encode())
+    return paths, collection
+
+
+class TrainEntryTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.paths, collection = make_inputs(self.root / "inputs")
+        self.env = {
+            "UAVRGB_OUT_ROOT": str(self.root / "runs"),
+            "UAVRGB_NAME": "unit",
+            "UAVRGB_GPU": GPU,
+            "UAVRGB_EXISTING_S1_COLLECT": str(collection),
+            "UAVRGB_S1_DEMO_LIMIT": "1",
+            "UAVRGB_S1_VAL_LIMIT": "1",
+        }
+        for patch in (mock.patch.dict(os.environ, self.env, clear=True),
+                      mock.patch.object(train, "_paths", return_value=self.paths),
+                      mock.patch.object(train, "_visible_gpus", return_value={"0", GPU})):
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def main(self, *argv):
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            rc = train.main(list(argv))
+        return rc, output.getvalue()
+
+    def test_check_passes_and_creates_nothing(self):
+        rc, output = self.main("--check")
+        self.assertEqual(rc, 0)
+        self.assertIn("--check 通过", output)
+        self.assertIn("预计", output)
+        self.assertFalse((self.root / "runs/unit").exists())
+
+    def test_unknown_env_is_rejected_with_the_likely_name(self):
         env = {k: v for k, v in os.environ.items() if not k.startswith("UAVRGB_")}
-        env["CUDA_VISIBLE_DEVICES"] = ""
-        env["PYTHONDONTWRITEBYTECODE"] = "1"
-        if extra_env:
-            env.update(extra_env)
-        return subprocess.run(
-            [sys.executable, str(TRAIN_PY), *args],
-            cwd=str(REPO_ROOT),
-            env=env,
-            capture_output=True,
-            text=True,
-            check=False,
-        )
+        env.update(UAVRGB_S1_BATCh="16", PYTHONDONTWRITEBYTECODE="1")
+        result = subprocess.run([sys.executable, str(REPO_ROOT / "train.py"), "--check"],
+                                env=env, capture_output=True, text=True, check=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("UAVRGB_S1_BATCh", result.stderr)
+        self.assertIn("UAVRGB_S1_BATCH", result.stderr)
 
-    def test_check_only_succeeds_without_gpu(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            res = self._run_entry("--check", extra_env={"UAVRGB_OUT_ROOT": tmp, "UAVRGB_NAME": "unit_check"})
-            self.assertEqual(res.returncode, 0, msg=res.stderr + res.stdout)
-            self.assertIn("--check 预检全部通过", res.stdout)
-            self.assertIn("总预计耗时", res.stdout)
+    def test_mode_comes_from_the_argument_and_names_the_run(self):
+        del os.environ["UAVRGB_NAME"]
+        for mode in train.MODES:
+            with self.subTest(mode=mode), mock.patch.dict(os.environ):
+                _, chosen, run_dir = train._load_config([mode, "--check"])
+                self.assertEqual(chosen, mode)
+                self.assertTrue(run_dir.name.startswith(f"exp-{mode.replace('_', '-')}-"))
+        with self.assertRaisesRegex(SystemExit, "未知模式"):
+            train._load_config(["openfly_eval"])
 
-    def test_unknown_uavrgb_env_is_rejected_with_suggestion(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            res = self._run_entry(
-                "--check",
-                extra_env={"UAVRGB_OUT_ROOT": tmp, "UAVRGB_S1_BATCh": "16"},
-            )
-            self.assertNotEqual(res.returncode, 0)
-            combined = res.stdout + res.stderr
-            self.assertIn("UAVRGB_S1_BATCh", combined)
-            self.assertIn("UAVRGB_S1_BATCH", combined)
+    def test_run_dir_with_artifacts_is_refused(self):
+        run_dir = self.root / "runs/unit"
+        run_dir.mkdir(parents=True)
+        (run_dir / "run.log").touch()
+        self.assertEqual(self.main("--check")[0], 0)
+        (run_dir / "summary.json").touch()
+        with self.assertRaisesRegex(SystemExit, "已有产物"):
+            train.main(["--check"])
 
-    def test_completed_run_dir_refuses_overwrite_by_default(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            run_dir = Path(tmp) / "done_run"
-            run_dir.mkdir()
-            (run_dir / "DONE").write_text("rc=0 finished_at=2026-11-17T00:00:00+0800\n")
-            res = self._run_entry("--check", extra_env={"UAVRGB_OUT_ROOT": tmp, "UAVRGB_NAME": "done_run"})
-            self.assertNotEqual(res.returncode, 0)
-            self.assertIn("拒绝启动：目标目录已完成", res.stdout + res.stderr)
+    def test_output_on_rivermind_fs_is_refused(self):
+        os.environ["UAVRGB_OUT_ROOT"] = "/root/rivermind-fs/tmp"
+        with self.assertRaisesRegex(SystemExit, "rivermind-fs"):
+            train.main(["--check"])
 
-            res_ok = self._run_entry(
-                "--check",
-                extra_env={"UAVRGB_OUT_ROOT": tmp, "UAVRGB_NAME": "done_run", "UAVRGB_OVERWRITE": "1"},
-            )
-            self.assertEqual(res_ok.returncode, 0, msg=res_ok.stderr + res_ok.stdout)
+    def test_gpu_must_exist_and_children_are_pinned_to_it(self):
+        self.assertEqual(train._base_env()["CUDA_VISIBLE_DEVICES"], GPU)
+        os.environ["UAVRGB_GPU"] = "7"
+        with self.assertRaisesRegex(SystemExit, "不在本机"):
+            train.main(["--check"])
 
-    def test_presets_set_expected_modes(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            for preset in ("vln_3dgs", "s1_direct", "s1_subgoal", "g3_vlm", "openfly_eval", "openfly_v2", "full_all"):
-                res = self._run_entry(preset, "--check", extra_env={"UAVRGB_OUT_ROOT": tmp})
-                self.assertEqual(res.returncode, 0, msg=f"{preset}: {res.stderr}\n{res.stdout}")
-                self.assertIn(f"模式={preset}", res.stdout)
+    def test_vlm_mode_needs_a_student_checkpoint(self):
+        with self.assertRaisesRegex(SystemExit, "UAVRGB_STUDENT_CKPT"):
+            train.main(["g3_vlm", "--check"])
 
-    def test_rivermind_fs_output_is_rejected(self):
-        res = self._run_entry("--check", extra_env={"UAVRGB_OUT_ROOT": "/root/rivermind-fs/tmp"})
-        self.assertNotEqual(res.returncode, 0)
-        self.assertIn("rivermind-fs", res.stdout + res.stderr)
+    def test_preflight_lists_a_missing_scene_asset(self):
+        train._preflight("s1_direct")
+        (self.paths["data"] / "3dgs-scenes" / train.TRAIN_SCENES[0] / "collision_mesh.ply").unlink()
+        with self.assertRaisesRegex(SystemExit, "collision_mesh.ply"):
+            train._preflight("s1_direct")
 
-    def test_video_gallery_parses_openfly_episode_fields(self):
-        sys.path.insert(0, str(REPO_ROOT))
-        import train
-        with tempfile.TemporaryDirectory() as tmp:
-            rdir = Path(tmp)
-            ep_dir = rdir / "openfly_v2/closedloop/seen20_test/episode_000"
-            ep_dir.mkdir(parents=True)
-            (ep_dir / "decisions.mp4").write_bytes(b"\x00\x00\x00\x18ftypmp42")
-            sdoc = {
-                "episodes": [{
-                    "output": str(ep_dir),
-                    "route_id": "env_airsim_18/astar_data/r0",
-                    "termination": "predicted_stop",
-                    "final_goal_distance_m": 14.25,
-                    "stopped_within_20m_diagnostic": True,
-                    "within_20m_diagnostic": True,
-                    "executed_actions": 6,
-                    "supplied_instruction": "fly straight",
-                }]
-            }
-            (ep_dir.parent / "summary.json").write_text(__import__("json").dumps(sdoc))
-            res = train.build_video_gallery(rdir)
-            self.assertEqual(res["total_videos"], 1)
-            html_txt = Path(res["index_html"]).read_text(encoding="utf-8")
-            self.assertIn("SUCCESS", html_txt)
-            self.assertIn("NE=14.25m", html_txt)
-            self.assertIn("steps=6", html_txt)
+    def test_reused_collection_must_match_the_requested_size(self):
+        os.environ["UAVRGB_S1_DEMO_LIMIT"] = "2"
+        with self.assertRaisesRegex(SystemExit, "无法复用采集"):
+            train._preflight("s1_subgoal")
+
+    def test_done_marker_records_success_and_failure(self):
+        with mock.patch.object(train, "run_stage_s1", return_value={"ckpt_best": "student.bin"}) as stage:
+            self.assertEqual(self.main()[0], 0)
+        stage.assert_called_once()
+        self.assertEqual(stage.call_args.kwargs["g0_mode"], "subgoal")
+        run_dir = self.root / "runs/unit"
+        self.assertTrue((run_dir / "DONE").read_text().startswith("rc=0 "))
+        self.assertEqual(json.loads((run_dir / "summary.json").read_text())["mode"], "s1_subgoal")
+        self.assertEqual(int((run_dir / "run.pid").read_text()), os.getpid())
+
+        os.environ["UAVRGB_NAME"] = "failing"
+        with mock.patch.object(train, "run_stage_s1", side_effect=RuntimeError("命令失败 rc=2")), \
+                self.assertRaises(RuntimeError), contextlib.redirect_stdout(io.StringIO()):
+            train.main([])
+        self.assertIn("rc=1 ", (self.root / "runs/failing/DONE").read_text())
+
+    def test_video_gallery_links_videos_and_tolerates_missing_spl(self):
+        arm = self.root / "run/s1/eval"
+        arm.mkdir(parents=True)
+        (arm / "vln_eval.json").touch()
+        (arm / "clip.mp4").touch()
+        row = {"scene": "s1", "route_name": "r1", "instruction_index": 0, "video": "clip.mp4",
+               "ne_m": 4.0, "spl": None, "collision": True}
+        (arm / "episodes.jsonl").write_text(json.dumps(row) + "\n")
+        self.assertEqual(train.build_video_gallery(self.root / "run")["total_videos"], 1)
+        page = (self.root / "run/index.html").read_text()
+        self.assertIn("SPL=N/A", page)
+        self.assertIn("COLLISION", page)
+        self.assertTrue((self.root / "run/videos/s1__eval__s1__r1_0.mp4").is_symlink())
+
 
 if __name__ == "__main__":
     unittest.main()
