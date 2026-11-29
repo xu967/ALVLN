@@ -22,6 +22,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "sim" / "tools"))
 sys.path.insert(0, str(REPO / "tools"))
+import preprocess  # noqa: E402
 import nav_cond  # noqa: E402
 from preprocess_testlib import SharedFixture, make_synthetic, run_preprocess, run_preprocess_cli  # noqa: E402
 
@@ -360,6 +361,39 @@ class PreprocessCondTests(unittest.TestCase):
         _, r_bad_pose = self.pack("vln_bad_pose", "--cond", "vln-nav", "--vln-bearing-source", "direct", check=False)
         self.assertNotEqual(r_bad_pose.returncode, 0)
         self.assertIn("pose_before", r_bad_pose.stderr)
+
+    def test_subgoal_speed_uses_previous_window_final_trace_and_checks_alignment(self):
+        trace = {
+            0: [
+                {"step": 0, "t": 0.4, "pos": [1.0, 2.0, 1.2], "vel": [0.1, 0.0, 0.0]},
+                {"step": 0, "t": 0.5, "pos": [1.25, 2.0, 1.2], "vel": [0.3, 0.4, 0.0]},
+            ]
+        }
+        row = {"timestamp_ns": 500_000_000, "pose_before": {"x": 1.25, "y": 2.0}}
+        speed = preprocess._subgoal_speed_mps(1, row, trace, 0.0, "actions.jsonl", 2)
+        self.assertAlmostEqual(speed, 0.5)
+        self.assertEqual(preprocess._subgoal_speed_mps(0, {}, {}, 0.125, "actions.jsonl", 1), 0.125)
+
+        row["pose_before"] = {"x": 2.0, "y": 2.0}
+        with self.assertRaises(SystemExit):
+            preprocess._subgoal_speed_mps(1, row, trace, 0.0, "actions.jsonl", 2)
+
+    def test_search_dropout_mask_is_shared_across_direct_and_subgoal_bearings(self):
+        def make_condition(bearing):
+            episode = {"dir": "fixture", "split": "train", "scene_id": 11, "seed": 7,
+                       "sample_start": 0, "samples": [{
+                           "step": 0, "prev_action": 1, "heading_code": 0, "label": 2,
+                           "stop_target": 0, "bearing_bin": bearing, "dropout_bearing_bin": 0,
+                           "near_goal": 0, "depth": None,
+                       }]}
+            result = preprocess.aux_payload([episode], (160, 120), 0.102,
+                                             cond=nav_cond.COND_VLN_NAV, vln_search_dropout=1.0)
+            return int(result[5][0])
+
+        direct = make_condition(0)
+        subgoal = make_condition(1)
+        self.assertEqual(direct, 1)
+        self.assertEqual(subgoal, 5)
 
 
 if __name__ == "__main__":

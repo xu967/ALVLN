@@ -37,6 +37,7 @@ pose_before / yaw_before、manifest.vehicle 对应的相机安装位姿与同目
 """
 import argparse
 import hashlib
+import importlib
 import json
 import math
 import os
@@ -92,7 +93,7 @@ DEPTH_GRID_DOWN = 8
 # analytic = 由 pose_before / yaw_before、相机安装位姿与 scene.json 的柱子真值解析算（analytic_depth_bands）。
 DEPTH_SOURCES = ("file", "analytic")
 DEFAULT_DEPTH_SOURCE = "file"
-VLN_BEARING_SOURCES = ("recorded", "direct")
+VLN_BEARING_SOURCES = ("recorded", "direct", "subgoal")
 DEFAULT_VLN_BEARING_SOURCE = "recorded"
 ANALYTIC_RAYS = 3  # 每格每个方向 3 条子射线，3×3 = 9 条取最小
 # 相机相对机体中心的安装位置（前向 m，上方 m）= sim/dynamics/e1_mini.json camera_mount.xyz 的 x 与 z；
@@ -122,6 +123,171 @@ RESAMPLE = (Image.Resampling.BILINEAR if hasattr(Image, "Resampling")
 
 def die(msg):
     sys.exit("preprocess: %s" % msg)
+
+
+def _subgoal_modules():
+    if REPO_ROOT not in sys.path:
+        sys.path.insert(0, REPO_ROOT)
+    return {
+        "scene": importlib.import_module("sim.3dgs.scene"),
+        "collision": importlib.import_module("sim.3dgs.collision"),
+        "planner": importlib.import_module("sim.3dgs.planner"),
+        "eval": importlib.import_module("sim.3dgs.eval_3dgs"),
+        "vln": importlib.import_module("sim.3dgs.vln"),
+    }
+
+
+def _subgoal_context(ep_dir, context_cache):
+    scene_path = os.path.join(ep_dir, "scene.json")
+    if not os.path.isfile(scene_path):
+        die("%s: --vln-bearing-source subgoal 需要 scene.json" % ep_dir)
+    modules = _subgoal_modules()
+    try:
+        scene = modules["scene"].load_scene(scene_path)
+    except (OSError, ValueError) as exc:
+        die("%s: subgoal 读取 3DGS scene 失败：%s" % (scene_path, exc))
+    scene["dir"] = os.path.dirname(scene["ply_path"])
+    try:
+        with open(scene_path, "rb") as f:
+            scene_sha = hashlib.sha256(f.read()).hexdigest()
+    except OSError as exc:
+        die("%s: subgoal 读取 scene.json 哈希失败：%s" % (scene_path, exc))
+    key = (scene["name"], scene["ply_path"], scene_sha)
+    if key not in context_cache:
+        try:
+            occ = modules["collision"].from_scene(scene)
+            occ_planner = modules["planner"].OccPlanner(occ)
+            radius = modules["eval"].reach_radius_of(scene)
+        except (OSError, ValueError) as exc:
+            die("%s: subgoal 构造运行时碰撞 planner 失败：%s" % (scene_path, exc))
+        context_cache[key] = (occ_planner, radius, scene, modules)
+    return context_cache[key]
+
+
+def _subgoal_trace(ep_dir, man, actions_path):
+    trace_ref = man.get("trace_ref")
+    if not isinstance(trace_ref, str) or not trace_ref:
+        die("%s: subgoal bearing 需要 trace_ref" % actions_path)
+    trace_path = os.path.join(ep_dir, trace_ref)
+    try:
+        f = open(trace_path, encoding="utf-8")
+    except OSError as exc:
+        die("%s: subgoal bearing 读取 trace 失败：%s" % (trace_path, exc))
+    by_step = {}
+    with f:
+        try:
+            for lineno, line in enumerate(f, 1):
+                if not line.strip():
+                    continue
+                try:
+                    row = json.loads(line)
+                except ValueError as exc:
+                    die("%s 第 %d 行: trace JSON 解析失败（%s）" % (trace_path, lineno, exc))
+                if not isinstance(row, dict):
+                    die("%s 第 %d 行: trace 必须是 JSON 对象" % (trace_path, lineno))
+                step, timestamp = row.get("step"), row.get("t")
+                if (isinstance(step, bool) or not isinstance(step, int) or step < 0
+                        or isinstance(timestamp, bool) or not isinstance(timestamp, (int, float))
+                        or not math.isfinite(timestamp)):
+                    die("%s 第 %d 行: trace step/t 非法" % (trace_path, lineno))
+                by_step.setdefault(step, []).append(row)
+        except OSError as exc:
+            die("%s: trace 读取失败：%s" % (trace_path, exc))
+    if not by_step:
+        die("%s: trace.jsonl 为空，不能重建 subgoal bearing" % trace_path)
+    return by_step
+
+
+def _replay_initial_speed(man, first_row, scene, actions_path):
+    recorded_velocity = first_row.get("velocity_before")
+    if recorded_velocity is not None:
+        if (not isinstance(recorded_velocity, (list, tuple)) or len(recorded_velocity) < 2
+                or any(isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v)
+                       for v in recorded_velocity[:2])):
+            die("%s: step 0 velocity_before 必须是有限的 [vx,vy,...]" % actions_path)
+        return math.hypot(float(recorded_velocity[0]), float(recorded_velocity[1]))
+
+    if man.get("dynamics_backend") != "cf_sitl":
+        die("%s: subgoal step 0 缺少 velocity_before，且 dynamics_backend 不是 cf_sitl，无法精确重放起飞速度"
+            % actions_path)
+    dynamics_meta = man.get("dynamics_params")
+    if not isinstance(dynamics_meta, dict):
+        die("%s: subgoal step 0 缺少 dynamics_params，无法重放起飞速度" % actions_path)
+    params_path = dynamics_meta.get("params_file")
+    proc_path = dynamics_meta.get("sitl_proc")
+    seed = man.get("seed")
+    lib_version = dynamics_meta.get("lib_version")
+    spawn = (man.get("scene") or {}).get("spawn")
+    pose = first_row.get("pose_before")
+    yaw_before = first_row.get("yaw_before")
+    if (not isinstance(params_path, str) or not os.path.isfile(params_path)
+            or not isinstance(proc_path, str) or not os.path.isfile(proc_path)
+            or isinstance(seed, bool) or not isinstance(seed, int)
+            or isinstance(lib_version, bool) or not isinstance(lib_version, int)
+            or not isinstance(spawn, dict) or not all(k in spawn for k in ("x", "y", "z", "yaw_deg"))
+            or not isinstance(pose, dict) or not all(k in pose for k in ("x", "y", "z"))
+            or yaw_before is None or isinstance(yaw_before, bool)):
+        die("%s: step 0 缺少可复现 CF-SITL 的 seed、参数、进程、spawn 或首帧位姿" % actions_path)
+    try:
+        with open(params_path, "rb") as f:
+            params_sha = hashlib.sha256(f.read()).hexdigest()
+        if params_sha != dynamics_meta.get("params_sha256"):
+            die("%s: CF-SITL 参数文件 SHA256 与 manifest 不一致" % actions_path)
+        dynamics = importlib.import_module("sim.3dgs.dynamics")
+        params = dynamics.CfSitlParams.from_json(params_path, lib_version=lib_version)
+        if (params.values_sha256 != dynamics_meta.get("params_values_sha256")
+                or params.profile() != man.get("dynamics_profile")):
+            die("%s: CF-SITL 参数 profile 与 manifest 不一致" % actions_path)
+        replay_scene = dict(scene)
+        replay_scene["spawn"] = dict(spawn)
+        sim = dynamics.CfSitlDynamics(replay_scene, params, seed=seed, proc=proc_path)
+        try:
+            state = sim.reset(float(spawn["x"]), float(spawn["y"]), float(spawn["yaw_deg"]), episode=0)
+        finally:
+            sim.close()
+    except (OSError, RuntimeError, ValueError, KeyError) as exc:
+        die("%s: CF-SITL step 0 起飞重放失败：%s" % (actions_path, exc))
+    try:
+        xy_error = math.hypot(state["x"] - float(pose["x"]), state["y"] - float(pose["y"]))
+        z_error = abs(state["z"] - float(pose["z"]))
+        yaw_error = abs((state["yaw_deg"] - float(yaw_before) + 180.0) % 360.0 - 180.0)
+    except (TypeError, ValueError, KeyError) as exc:
+        die("%s: CF-SITL 重放首帧位姿不可比对：%s" % (actions_path, exc))
+    if max(xy_error, z_error) > 1e-4 or yaw_error > 1e-4:
+        die("%s: CF-SITL 起飞重放与 step 0 pose_before/yaw_before 不匹配 "
+            "(xy=%.6gm,z=%.6gm,yaw=%.6gdeg)，不能重建速度"
+            % (actions_path, xy_error, z_error, yaw_error))
+    return math.hypot(float(state["vx"]), float(state["vy"]))
+
+
+def _subgoal_speed_mps(step, row, trace_by_step, first_speed_mps, actions_path, lineno):
+    if step == 0:
+        return first_speed_mps
+    prior = trace_by_step.get(step - 1)
+    if not prior:
+        die("%s 第 %d 行 (step %d): trace 缺少前一动作窗口" % (actions_path, lineno, step))
+    final = max(prior, key=lambda item: float(item["t"]))
+    timestamp_ns = row.get("timestamp_ns")
+    pose = row.get("pose_before")
+    position, velocity = final.get("pos"), final.get("vel")
+    if (isinstance(timestamp_ns, bool) or not isinstance(timestamp_ns, int)
+            or not isinstance(pose, dict) or not all(k in pose for k in ("x", "y"))
+            or not isinstance(position, (list, tuple)) or len(position) < 2
+            or not isinstance(velocity, (list, tuple)) or len(velocity) < 2):
+        die("%s 第 %d 行 (step %d): 缺少 timestamp_ns、pose_before 或 trace pos/vel" % (actions_path, lineno, step))
+    try:
+        values = [float(timestamp_ns) * 1e-9, float(final["t"]),
+                  float(pose["x"]), float(pose["y"]),
+                  float(position[0]), float(position[1]),
+                  float(velocity[0]), float(velocity[1])]
+    except (TypeError, ValueError, KeyError):
+        die("%s 第 %d 行 (step %d): trace 时间、位姿或速度不是数值" % (actions_path, lineno, step))
+    if not all(math.isfinite(v) for v in values):
+        die("%s 第 %d 行 (step %d): trace 时间、位姿或速度不是有限数值" % (actions_path, lineno, step))
+    if abs(values[0] - values[1]) > 0.02 or math.hypot(values[2] - values[4], values[3] - values[5]) > 1e-3:
+        die("%s 第 %d 行 (step %d): 前一窗口末尾 trace 与当前 pose_before/timestamp 不对齐"
+            % (actions_path, lineno, step))
+    return math.hypot(values[6], values[7])
 
 
 def diag_split(gid, salt):
@@ -347,7 +513,8 @@ def _fill_cond_segment(seg, out):
 def load_episode(ep_dir, drop_collision=False, exclude_collision_episodes=False,
                  split_salt=None, allow_frozen=False, allow_diagnostic=False,
                  exclude_failed_teacher=False, stats=None, drop_late_and_stall=False,
-                 vln_bearing_source=DEFAULT_VLN_BEARING_SOURCE):
+                 vln_bearing_source=DEFAULT_VLN_BEARING_SOURCE,
+                 subgoal_context_cache=None):
     """读 manifest + actions.jsonl，只建立样本索引，不碰像素（内存友好）。
 
     exclude_collision_episodes=True 时，只要该集有 collision=true 就返回 None
@@ -458,19 +625,19 @@ def load_episode(ep_dir, drop_collision=False, exclude_collision_episodes=False,
     if vln_bearing_source not in VLN_BEARING_SOURCES:
         die("未知的 vln_bearing_source=%r（支持 %s）" % (vln_bearing_source, "/".join(VLN_BEARING_SOURCES)))
     direct_wx = direct_wy = None
-    if vln_bearing_source == "direct":
+    if vln_bearing_source in ("direct", "subgoal"):
         if (not isinstance(waypoint, dict) or "x" not in waypoint or "y" not in waypoint
                 or isinstance(waypoint["x"], bool) or isinstance(waypoint["y"], bool)):
-            die("%s: --vln-bearing-source direct 需要 manifest.waypoint 含数值 x/y（实际 %r）"
-                % (man_path, waypoint))
+            die("%s: --vln-bearing-source %s 需要 manifest.waypoint 含数值 x/y（实际 %r）"
+                % (man_path, vln_bearing_source, waypoint))
         try:
             direct_wx, direct_wy = float(waypoint["x"]), float(waypoint["y"])
         except (TypeError, ValueError):
-            die("%s: --vln-bearing-source direct 的 waypoint x/y 不是数值（实际 %r）"
-                % (man_path, waypoint))
+            die("%s: --vln-bearing-source %s 的 waypoint x/y 不是数值（实际 %r）"
+                % (man_path, vln_bearing_source, waypoint))
         if not (math.isfinite(direct_wx) and math.isfinite(direct_wy)):
-            die("%s: --vln-bearing-source direct 的 waypoint x/y 不是有限数值（实际 %r）"
-                % (man_path, waypoint))
+            die("%s: --vln-bearing-source %s 的 waypoint x/y 不是有限数值（实际 %r）"
+                % (man_path, vln_bearing_source, waypoint))
     task_version = man.get("task_version")
     target_color = man.get("target_color")
     camera = man.get("camera") or {}
@@ -500,6 +667,24 @@ def load_episode(ep_dir, drop_collision=False, exclude_collision_episodes=False,
                 stats.setdefault("filtered_split_example", {}).setdefault(
                     split, os.path.join(ep_dir, man.get("oracle_ref") or "oracle.jsonl"))
             return SKIP_FAILED_TEACHER
+
+    subgoal_planner = subgoal_radius = first_speed_mps = None
+    subgoal_trace = subgoal_vln = None
+    subgoal_scene = None
+    if vln_bearing_source == "subgoal":
+        if vln_obj.get("route_contract") == "sage.multi_stage.v2":
+            die("%s: subgoal bearing 目前只支持单目标 waypoint episode" % man_path)
+        if subgoal_context_cache is None:
+            subgoal_context_cache = {}
+        subgoal_planner, subgoal_radius, subgoal_scene, subgoal_modules = _subgoal_context(
+            ep_dir, subgoal_context_cache)
+        subgoal_vln = subgoal_modules["vln"]
+        subgoal_trace = _subgoal_trace(ep_dir, man, actions_path)
+        first_rows = [row for row in rows if row.get("step") == 0]
+        if len(first_rows) != 1:
+            die("%s: subgoal bearing 要求恰好有一个 step 0 以恢复初始速度" % actions_path)
+        first_speed_mps = _replay_initial_speed(
+            man, first_rows[0], subgoal_scene, actions_path)
 
     samples, dropped = [], 0
     # 逐行直接校验自身 step / action_expert / action_executed（旧数据无 action_executed 键时退回 action_expert）。
@@ -603,6 +788,29 @@ def load_episode(ep_dir, drop_collision=False, exclude_collision_episodes=False,
                     "（pose_before=%r, yaw_before=%r）" % (actions_path, lineno, step, pb, yb))
             bb_val = nav_cond.bearing_bin_xy(math.radians(yaw_deg), (px, py), (direct_wx, direct_wy))
             ng_val = int(math.hypot(px - direct_wx, py - direct_wy) <= stop_radius_m)
+            dropout_bearing_bin = bb_val
+        elif vln_bearing_source == "subgoal":
+            pb, yb = row.get("pose_before"), row.get("yaw_before")
+            if (not isinstance(pb, dict) or "x" not in pb or "y" not in pb
+                    or isinstance(pb["x"], bool) or isinstance(pb["y"], bool)
+                    or yb is None or isinstance(yb, bool)):
+                die("%s 第 %d 行 (step %d): --vln-bearing-source subgoal 需要 pose_before{x,y} 与 yaw_before"
+                    "（实际 pose_before=%r, yaw_before=%r）" % (actions_path, lineno, step, pb, yb))
+            try:
+                px, py, yaw_deg = float(pb["x"]), float(pb["y"]), float(yb)
+            except (TypeError, ValueError):
+                die("%s 第 %d 行 (step %d): --vln-bearing-source subgoal 的位姿不是数值"
+                    "（pose_before=%r, yaw_before=%r）" % (actions_path, lineno, step, pb, yb))
+            if not (math.isfinite(px) and math.isfinite(py) and math.isfinite(yaw_deg)):
+                die("%s 第 %d 行 (step %d): --vln-bearing-source subgoal 的位姿不是有限数值"
+                    "（pose_before=%r, yaw_before=%r）" % (actions_path, lineno, step, pb, yb))
+            speed_mps = _subgoal_speed_mps(
+                step, row, subgoal_trace, first_speed_mps, actions_path, lineno)
+            bb_val, ng_val = subgoal_vln.subgoal_bearing_bin(
+                subgoal_planner, math.radians(yaw_deg), (px, py), (direct_wx, direct_wy),
+                speed_mps, subgoal_radius)
+            dropout_bearing_bin = nav_cond.bearing_bin_xy(
+                math.radians(yaw_deg), (px, py), (direct_wx, direct_wy))
         elif (bb_val is None or ng_val is None) and isinstance(waypoint, dict):
             pb, yb = row.get("pose_before"), row.get("yaw_before")
             if isinstance(pb, dict) and yb is not None and "x" in pb and "y" in pb and "x" in waypoint and "y" in waypoint:
@@ -612,11 +820,15 @@ def load_episode(ep_dir, drop_collision=False, exclude_collision_episodes=False,
                     bb_val = nav_cond.bearing_bin_xy(math.radians(float(yb)), (px, py), (wx, wy))
                 if ng_val is None:
                     ng_val = int(math.hypot(px - wx, py - wy) <= stop_radius_m)
+            dropout_bearing_bin = None
+        else:
+            dropout_bearing_bin = None
         samples.append({"png": png, "label": action, "step": step,
                         "collision": collision, "prev_action": prev_action,
                         "heading_code": heading_code,
                         "stop_target": stop_val,
                         "bearing_bin": bb_val,
+                        "dropout_bearing_bin": dropout_bearing_bin,
                         "near_goal": ng_val,
                         "depth": depth, "depth_format": depth_format,
                         # 位姿只给 --depth-source analytic 用（缺也不在这里报错：file 路径不需要）
@@ -731,6 +943,7 @@ def scan(ep_dirs, drop_collision=False, exclude_collision_episodes=False,
     skipped = failed_teacher = emptied = 0
     if skip_stats is None:
         skip_stats = {}
+    subgoal_context_cache = {}
     seen_dirs = set()
     for d in ep_dirs:
         # 同一目录经两个 glob/软链传两次会静默双打包，同一批样本被算两遍。
@@ -741,7 +954,8 @@ def scan(ep_dirs, drop_collision=False, exclude_collision_episodes=False,
         ep = load_episode(d, drop_collision, exclude_collision_episodes, split_salt,
                           allow_frozen, allow_diagnostic, exclude_failed_teacher, skip_stats,
                           drop_late_and_stall=drop_late_and_stall,
-                          vln_bearing_source=vln_bearing_source)
+                          vln_bearing_source=vln_bearing_source,
+                          subgoal_context_cache=subgoal_context_cache)
         if ep == SKIP_FAILED_TEACHER:
             failed_teacher += 1
             continue
@@ -918,6 +1132,21 @@ def build_meta(episodes, total, size, dropped=0, split_scheme=None,
             die("几何组 %s 跨 split（%s 与 %s）"
                 % (gid, groups[gid], ep["split"]))
     split_policy, split_scheme, split_salt = split_facts(episodes, split_scheme, allow_mixed)
+    condition_meta = {}
+    if cond == nav_cond.COND_HEADING_CODE:
+        condition_meta = {"cond": nav_cond.DATASET_COND_TAG}
+    elif cond == nav_cond.COND_VLN_NAV:
+        condition_meta = {"cond": nav_cond.DATASET_VLN_COND_TAG,
+                          "vln_bearing_source": vln_bearing_source}
+        if vln_bearing_source == "subgoal":
+            contract = dict(_subgoal_modules()["vln"].SUBGOAL_BEARING_CONTRACT)
+            contract.update({
+                "trace_velocity": "last trace sample from previous action window",
+                "first_step_velocity": "recorded velocity_before or deterministic CF-SITL reset replay",
+                "first_step_replay_check": "pose_before and yaw_before within 1e-4 of replay",
+                "search_dropout_mask_source": "direct waypoint bearing",
+            })
+            condition_meta["vln_bearing_contract"] = contract
     meta = {
         "schema": "uavrgb.dataset.v1",
         "created_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -969,9 +1198,7 @@ def build_meta(episodes, total, size, dropped=0, split_scheme=None,
         "aux_sidecar": aux_info,
         # --cond heading-code（W1-9）：侧车里 prev_action 那一列是航向码而不是上一步动作；评测端闸门读这个键判断模型训练时的条件类型。
         # 只在 heading-code 时写键（默认 meta 逐位不变；没有这个键 = prev-action 语义）。
-        **({"cond": nav_cond.DATASET_COND_TAG} if cond == nav_cond.COND_HEADING_CODE
-           else {"cond": nav_cond.DATASET_VLN_COND_TAG,
-                 "vln_bearing_source": vln_bearing_source} if cond == nav_cond.COND_VLN_NAV else {}),
+        **condition_meta,
         "splits": counts,
         # 每 split 的每类样本数：T3 的「四类 recall >0」需要先确认 val/test 有 support。
         "class_counts": class_counts,
@@ -1265,9 +1492,13 @@ def aux_payload(episodes, size, envelope_radius_m, cond=nav_cond.COND_PREV_ACTIO
                     die("%s (step %d): --cond vln-nav 需要 stop_requested/stop_expert 与目标方位（waypoint 或 bearing_bin/near_goal）"
                         % (ep["dir"], s["step"]))
                 bb = s["bearing_bin"]
+                dropout_bb = s.get("dropout_bearing_bin")
+                if dropout_bb is None:
+                    dropout_bb = bb
                 if (vln_search_dropout > 0.0 and ep.get("split") == "train"
                         and s["stop_target"] == 0 and s["near_goal"] == 0
-                        and s["label"] == 2 and (bb in (1, 2, 3, 4, 5, 6) or s["prev_action"] == 0)):
+                        and s["label"] == 2
+                        and (dropout_bb in (1, 2, 3, 4, 5, 6) or s["prev_action"] == 0)):
                     # 目标偏离正前（1..6）或初始悬停起转（prev_action==0）且教师左转扫描时，按确定性哈希置为 BEARING_UNKNOWN(8)；
                     # prev_action==0 放大至 1.8 倍概率压制制动帧悬停偏置，确保 step 0 收到 SEARCH(8) 立即旋转扫描。
                     drop_p = min(1.0, vln_search_dropout * 1.8) if s["prev_action"] == 0 else vln_search_dropout
@@ -1563,7 +1794,8 @@ def main():
     p.add_argument("--cond", choices=nav_cond.COND_CHOICES, default=nav_cond.COND_PREV_ACTION,
                    help="侧车 dataset.aux 条件列：prev-action / heading-code / vln-nav")
     p.add_argument("--vln-bearing-source", choices=VLN_BEARING_SOURCES, default=DEFAULT_VLN_BEARING_SOURCE,
-                   help="--cond vln-nav 时目标方位来源：recorded=优先读采集记录的子目标方位；direct=强制用当前位姿到终点 waypoint 的纯直线欧氏方位（剥离 A* 绕障信息）")
+                   help="--cond vln-nav 时目标方位来源：recorded=采集记录；direct=当前位姿到 waypoint 的直线方位；"
+                        "subgoal=按运行时 Occupancy A*、速度 lookahead 与 scene.reach_radius_m 重建")
     p.add_argument("--vln-search-dropout", type=float, default=0.0,
                    help="--cond vln-nav 时将 train 分区视野外左转步按该比例映射为 BEARING_UNKNOWN(8)，训练搜索扫描行为")
     p.add_argument("--depth-source", choices=DEPTH_SOURCES, default=DEFAULT_DEPTH_SOURCE,
