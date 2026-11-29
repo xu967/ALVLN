@@ -126,6 +126,8 @@ class TrainEntryTests(unittest.TestCase):
 
     def test_gpu_must_exist_and_children_are_pinned_to_it(self):
         self.assertEqual(train._base_env()["CUDA_VISIBLE_DEVICES"], GPU)
+        with mock.patch.dict(os.environ, {"CUDA_HOME": "/usr/local/cuda"}):
+            self.assertEqual(train._base_env()["CUDA_HOME"], "/usr/local/cuda-12.8", "编译命令里的 CUDA 路径不随调用者的环境变")
         for name in ("UAVRGB_GPU", "UAVRGB_GPU_TRAIN"):
             with self.subTest(name=name), mock.patch.dict(os.environ, {name: "7"}), \
                     self.assertRaisesRegex(SystemExit, f"{name}='7' 不在本机"):

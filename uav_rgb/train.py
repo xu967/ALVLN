@@ -284,6 +284,9 @@ def _base_env():
     env = os.environ.copy()
     env.update({
         "DATA_ROOT": "/root/rivermind-data",
+        # 与 env.sh 相同。torch 现编 gsplat 的 CUDA 扩展时把这个路径写进编译命令，命令一变 ninja 就整个重编（约 5 分钟，
+        # 六个 run_vln 还会同时抢着编）。不钉死的话，source 过 env.sh 的终端和没 source 的终端轮流起任务，每换一次就重编一次。
+        "CUDA_HOME": "/usr/local/cuda-12.8",
         "UAV_RGB_BUILD_DIR": str(REPO_ROOT / "build/check"),
         "CF_SITL_PROC": str(p["cf_sitl_proc"]),
         "TORCH_EXTENSIONS_DIR": str(p["gsplat_ext"]),
