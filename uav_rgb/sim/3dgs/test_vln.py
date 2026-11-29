@@ -176,10 +176,10 @@ class TestEpisodes(unittest.TestCase):
             directory = root / "3dgs-scenes/sage3d_840865"
             directory.mkdir(parents=True)
             (directory / "scene.json").write_bytes(source)
-            with mock.patch.object(train, "_paths", return_value={"data_uav": root}), \
+            with mock.patch.object(train, "_paths", return_value={"data": root}), \
                     mock.patch.object(train, "G3_CF_SOURCE_SHA256", sha256(source).hexdigest()), \
                     mock.patch.object(train.subprocess, "run") as launch:
-                with self.assertRaisesRegex(ValueError, "没有完整互配"):
+                with self.assertRaisesRegex(ValueError, "没有互为交换对象"):
                     train.run_stage_g3_vlm(root / "run", {}, root / "fixture.bin")
             launch.assert_not_called()
             self.assertFalse((root / "run").exists())
