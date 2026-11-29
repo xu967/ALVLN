@@ -50,6 +50,7 @@ def make_inputs(root):
     for name in ("train_bin", "infer_bin", "cf_sitl_proc", "soc100_json", "py_tools", "py_3dgs", "py_vlm"):
         paths[name] = root / name
         paths[name].write_bytes(name.encode())
+    (root / "student.bin").write_bytes(b"student")
     return paths, collection
 
 
@@ -65,6 +66,8 @@ class TrainEntryTests(unittest.TestCase):
             "UAVRGB_GPU": GPU,
             "UAVRGB_GPU_TRAIN": "0",
             "UAVRGB_COMPASS_DATA": str(self.root / "compass-data"),
+            "UAVRGB_PAIRS_DATA": str(self.root / "pairs-data"),
+            "UAVRGB_STUDENT_CKPT": str(self.root / "inputs/student.bin"),
             "UAVRGB_EXISTING_S1_COLLECT": str(collection),
             "UAVRGB_S1_DEMO_LIMIT": "1",
             "UAVRGB_S1_VAL_LIMIT": "1",
@@ -135,17 +138,71 @@ class TrainEntryTests(unittest.TestCase):
 
     def test_library_made_with_another_pose_count_is_refused(self):
         scene = train.COMPASS_TRAIN_SCENES[0]
-        self.write_library_scene(scene, 3000)
-        with self.assertRaisesRegex(SystemExit, f"{scene}: 已有 3000 个位姿，本次要 8000 个"):
+        self.write_library_scene(scene, 8000)
+        with self.assertRaisesRegex(SystemExit, f"{scene}: 已有 8000 个位姿，本次要 24000 个"):
             train.main(["--check"])
-        os.environ["UAVRGB_COMPASS_POSES"] = "3000"
+        os.environ["UAVRGB_COMPASS_POSES"] = "8000"
         self.assertEqual(self.main("--check")[0], 0)
 
-    def test_compass_mode_makes_missing_scenes_then_trains_and_evaluates(self):
-        self.write_library_scene(train.COMPASS_TRAIN_SCENES[0], 8000)
+    def test_locator_mode_builds_the_library_then_flies_every_arm_on_every_group(self):
+        for scene in train.COMPASS_TRAIN_SCENES:
+            self.write_library_scene(scene, 24000)
         commands = []
 
-        def fake_run(cmd, env, allow_rc1=False):
+        def fake_run(cmd, env, allow_rc1=False, log=None):
+            cmd = [str(part) for part in cmd]
+            commands.append((cmd, env["CUDA_VISIBLE_DEVICES"], log))
+            if "proto.locator" in cmd:
+                Path(cmd[cmd.index("--out") + 1]).write_text('{"mean": {"position_median_m": 0.35}}')
+            if "sim.3dgs.run_vln" in cmd:
+                out = Path(cmd[cmd.index("--out") + 1])
+                out.mkdir(parents=True)
+                (out / "vln_eval.json").write_text(json.dumps({"overall": {"sr": 0.5, "arm": out.parent.name}}))
+
+        with mock.patch.object(train, "_run_cmd", side_effect=fake_run):
+            self.assertEqual(self.main()[0], 0)        # 默认模式就是 locator
+        run_dir = self.root / "runs/unit"
+        made = [cmd for cmd, _, _ in commands if "tools/make_compass_data.py" in cmd]
+        self.assertEqual(len(made), len(train.COMPASS_UNSEEN_SCENES), "前 4 个场景已有库，只补后 3 个")
+        pairs_made = [cmd for cmd, _, _ in commands if cmd[1:3] == ["tools/make_same_start_pairs.py", "make"]]
+        self.assertEqual(len(pairs_made), len(train.COMPASS_TRAIN_SCENES))
+
+        flights = [(cmd, gpu, log) for cmd, gpu, log in commands if "sim.3dgs.run_vln" in cmd]
+        arms = ("teacher", "gt_bearing", "no_bearing", "locator", "locator_zero", "locator_true_goal", "locator_no_odometry")
+        self.assertEqual(sorted(Path(cmd[cmd.index("--out") + 1]).relative_to(run_dir).as_posix() for cmd, _, _ in flights),
+                         sorted(f"{arm}/{group}" for arm in arms for group in ("seen_train", "seen_test", "unseen", "pairs")))
+        self.assertEqual({gpu for _, gpu, _ in flights}, {GPU, "0"}, "两张卡都用上")
+        for cmd, _, log in flights:
+            self.assertEqual(cmd[cmd.index("--seed") + 1], "0")
+            self.assertEqual(log, cmd[cmd.index("--out") + 1] + ".log")
+            self.assertEqual(cmd[0], str(self.paths["py_vlm"]), "定位器要 transformers，各臂统一用 vlm-venv")
+        located = [cmd for cmd, _, _ in flights if "locator" in cmd]
+        self.assertEqual(len(located), 16)
+        self.assertTrue(all(cmd[cmd.index("--locator-data") + 1] == os.environ["UAVRGB_COMPASS_DATA"] for cmd in located))
+
+        score, _, score_log = commands[-1]
+        self.assertEqual(score[1:3], ["tools/make_same_start_pairs.py", "score"])
+        self.assertEqual(score[3:], [str(run_dir / arm / "pairs") for arm in arms])
+        self.assertEqual(score_log, run_dir / "pairs_score.txt")
+        summary = json.loads((run_dir / "summary.json").read_text())["locator"]
+        self.assertEqual(summary["offline_eval"], {"position_median_m": 0.35})
+        self.assertEqual(summary["closed_loop"]["locator_zero"]["unseen"], {"sr": 0.5, "arm": "locator_zero"})
+
+    def test_compass_checkpoint_adds_the_implicit_compass_arms(self):
+        self.main("--check")
+        self.assertNotIn("compass", train._closed_loop_plan()[1])
+        os.environ["UAVRGB_COMPASS_CKPT"] = str(self.root / "missing.pt")
+        with self.assertRaisesRegex(SystemExit, "missing.pt"):
+            train.main(["--check"])
+        arms = train._closed_loop_plan()[1]
+        self.assertEqual(list(arms)[-2:], ["compass", "compass_zero"])
+        self.assertIn(os.environ["UAVRGB_COMPASS_CKPT"], arms["compass"])
+
+    def test_compass_mode_makes_missing_scenes_then_trains_and_evaluates(self):
+        self.write_library_scene(train.COMPASS_TRAIN_SCENES[0], 24000)
+        commands = []
+
+        def fake_run(cmd, env, allow_rc1=False, log=None):
             cmd = [str(part) for part in cmd]
             commands.append((cmd, env["CUDA_VISIBLE_DEVICES"]))
             if "eval" in cmd:
@@ -153,7 +210,7 @@ class TrainEntryTests(unittest.TestCase):
                 Path(cmd[cmd.index("--out") + 1]).write_text('{"summary": {"起点未见": {"lcr_mean_recall": 0.7}}}')
 
         with mock.patch.object(train, "_run_cmd", side_effect=fake_run):
-            self.assertEqual(self.main()[0], 0)        # 默认模式就是 compass
+            self.assertEqual(self.main("compass")[0], 0)
         made = [cmd[cmd.index("--scene") + 1] for cmd, gpu in commands if "tools/make_compass_data.py" in cmd]
         self.assertEqual(len(made), 6, "7 个场景里已有 1 个做完，只补另外 6 个")
         self.assertNotIn(train.COMPASS_TRAIN_SCENES[0], " ".join(made))
@@ -163,9 +220,12 @@ class TrainEntryTests(unittest.TestCase):
         summary = json.loads((self.root / "runs/unit/summary.json").read_text())
         self.assertEqual(summary["compass"]["offline_eval"]["起点未见"]["lcr_mean_recall"], 0.7)
 
-    def test_vlm_mode_needs_a_student_checkpoint(self):
-        with self.assertRaisesRegex(SystemExit, "UAVRGB_STUDENT_CKPT"):
-            train.main(["g3_vlm", "--check"])
+    def test_modes_that_fly_the_student_need_its_checkpoint(self):
+        for ckpt in ("", str(self.root / "missing.bin")):
+            for mode in ("locator", "g3_vlm"):
+                with self.subTest(mode=mode, ckpt=ckpt), mock.patch.dict(os.environ, {"UAVRGB_STUDENT_CKPT": ckpt}), \
+                        self.assertRaisesRegex(SystemExit, f"{mode} 需要 UAVRGB_STUDENT_CKPT"):
+                    train.main([mode, "--check"])
 
     def test_preflight_lists_a_missing_scene_asset(self):
         train._preflight("s1_direct")

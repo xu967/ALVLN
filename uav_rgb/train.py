@@ -2,7 +2,9 @@
 # uav_rgb 唯一实验入口：数据 → 训练 → 评测 → 录像汇总。
 # 参数都在下面的配置区，改字面量，或用同名环境变量临时覆盖：
 #   python3 train.py --check                只检查配置、显卡和依赖文件，打印预计耗时，不启动任何阶段
-#   python3 train.py                        compass：离机罗盘（指令 + 图像 -> 方位），测地方位数据 → CLIP 特征 → 训练 → 离线评测
+#   python3 train.py                        locator：场地定位罗盘（图像库定位 + 指令选目标 + 查测地场），建库 → 离线评测 → 闭环对照
+#   python3 train.py compass                对照：隐式罗盘（一个网络把 指令 + 图像 -> 方位 背下来），训练 → 离线评测
+#   UAVRGB_COMPASS_CKPT=<compass.pt> python3 train.py     闭环对照里加跑隐式罗盘的两条臂
 #   python3 train.py s1_subgoal             机载学生拿 A* 局部方位训练，再做闭环评测
 #   python3 train.py s1_direct              对照：学生只拿到终点的直线方位，没有绕障信息
 #   UAVRGB_STUDENT_CKPT=<权重> python3 train.py g3_vlm    零样本 VLM 给方位，正确 / 交换 / 空指令三臂
@@ -10,6 +12,8 @@
 # 每次运行要一个新的输出目录。长任务用守护进程起，进程号在 <输出目录>/run.pid，结束时写 <输出目录>/DONE：
 #   OUT=/root/rivermind-data/uav_rgb/<目录名>; mkdir -p "$OUT"
 #   UAVRGB_NAME=<目录名> setsid nohup .venv-tools/bin/python train.py >> "$OUT/run.log" 2>&1 < /dev/null &
+from concurrent.futures import ThreadPoolExecutor
+import contextlib
 import difflib
 import html
 import json
@@ -23,16 +27,23 @@ import time
 # 名字 -> 默认值，行尾写取值依据。环境里出现表外的 UAVRGB_* 会拒绝启动，免得拼错的开关悄悄不生效。
 ENV_REGISTRY = {
     # ---- 运行 ----
-    "UAVRGB_MODE": "compass",                           # compass | s1_subgoal | s1_direct | g3_vlm
+    "UAVRGB_MODE": "locator",                           # locator | compass | s1_subgoal | s1_direct | g3_vlm
     "UAVRGB_NAME": "",                                  # 输出目录名；空 = exp-<模式>-<月日-时分>
     "UAVRGB_OUT_ROOT": "/root/rivermind-data/uav_rgb",  # 产物都放数据盘：根分区只剩 1.5G，rivermind-fs 的 inode 已满
     "UAVRGB_GPU": "GPU-b544b42e-15d3-c9c8-1bdb-4c339775a740",  # 仿真和渲染用 0 号卡。填 UUID 或编号 0 / 1；卡换过几次，以 nvidia-smi -L 为准
-    "UAVRGB_GPU_TRAIN": "GPU-e9d01956-88db-b317-ea53-be3fb6cf7190",  # 罗盘的特征缓存、训练和评测用 1 号卡
+    "UAVRGB_GPU_TRAIN": "GPU-e9d01956-88db-b317-ea53-be3fb6cf7190",  # 特征缓存、罗盘训练和离线评测用 1 号卡；闭环对照两张卡轮流用
     "UAVRGB_SEED": "20261117",                          # 训练随机种子
-    "UAVRGB_VIDEOS_PER_SCENE": "999",                   # 每个场景录几集四格视频；999 = 全录
-    # ---- 离机罗盘（PyTorch 原型 proto/compass.py：冻结 CLIP + 小 Transformer 头）----
-    "UAVRGB_COMPASS_DATA": "/root/rivermind-data/uav_rgb/datasets/compass-v1",  # 已有 meta.json 的场景直接复用，缺的现做
-    "UAVRGB_COMPASS_POSES": "8000",     # 每个训练场景撒多少位姿；渲染每帧 5 ms，8000 个约 3 分钟
+    "UAVRGB_VIDEOS_PER_SCENE": "999",                   # s1 和 g3 模式每个场景录几集四格视频；999 = 全录
+    # ---- 场地的图像库和测地方位标签（tools/make_compass_data.py）：定位器拿它当库，隐式罗盘拿它当训练集 ----
+    "UAVRGB_COMPASS_DATA": "/root/rivermind-data/uav_rgb/datasets/compass-v3",  # 已有 meta.json 的场景直接复用，缺的现做
+    "UAVRGB_COMPASS_POSES": "24000",    # 每个场景撒多少位姿。8000 时留出位姿的定位误差中位 0.52 m，24000 时 0.31 m；渲染加标签每场景约 11 分钟
+    # ---- 闭环对照（locator 模式的最后一步）：同一个学生，换「谁告诉它目标在哪」----
+    "UAVRGB_STUDENT_CKPT": "/root/rivermind-data/uav_rgb/exp-s1-dagger-r2-cleanaug-20261123/train_r2_subgoal/model/ckpt_best.bin",  # 闭环对照和 g3_vlm 用的学生权重；默认是 R2-subgoal
+    "UAVRGB_COMPASS_CKPT": "",          # 填一个 compass.pt，闭环对照就加跑隐式罗盘的两条臂
+    "UAVRGB_PAIRS_DATA": "/root/rivermind-data/uav_rgb/datasets/same-start-pairs-v1",  # 同起点换目标的任务；缺哪个场景现做
+    "UAVRGB_EVAL_SEED": "0",            # 闭环对照的种子：每条航线抽哪一句指令、仿真噪声
+    "UAVRGB_EVAL_WORKERS": "4",         # 闭环对照同时跑几个 run_vln；每个约占 5 个核，本机 24 核
+    # ---- 隐式罗盘（PyTorch 原型 proto/compass.py：冻结 CLIP + 小 Transformer 头）----
     "UAVRGB_COMPASS_STEPS": "12000",    # 批 512 时约 610 万个样本；宽 384 的头在 2080 Ti 上约 27 分钟
     "UAVRGB_COMPASS_BATCH": "512",
     "UAVRGB_COMPASS_LR": "0.0003",      # AdamW + OneCycle
@@ -40,7 +51,6 @@ ENV_REGISTRY = {
     "UAVRGB_COMPASS_LAYERS": "4",
     # ---- 机载学生（C++/CUDA，双帧 + 15 维导航条件 + 独立 STOP 头 + 深度辅助头）----
     "UAVRGB_EXISTING_S1_COLLECT": "/root/rivermind-data/uav_rgb/exp-full_1019-1117-0828/s1_direct",  # 复用这 90 集教师示范；设为空就重采（约 8 分钟）
-    "UAVRGB_STUDENT_CKPT": "",          # g3_vlm 用的学生权重
     "UAVRGB_S1_DEMO_LIMIT": "25",       # 每个训练场景的教师示范集数（3 个场景共 75 集）
     "UAVRGB_S1_VAL_LIMIT": "15",        # 验证场景 839992 的示范集数，只用来选模
     "UAVRGB_S1_DAGGER_LIMIT": "15",     # 每个训练场景的 DAgger 集数：学生自己飞，教师给标签
@@ -69,14 +79,14 @@ REPO_ROOT = Path(__file__).resolve().parent
 TRAIN_SCENES = ("sage3d_840139", "sage3d_841012", "sage3d_841150")  # 840865 / 841980 留作未见场景
 VAL_SCENE = "sage3d_839992"                                         # 只取它的 train split 选模
 S1_MODES = ("s1_subgoal", "s1_direct")
-MODES = ("compass", *S1_MODES, "g3_vlm")
-# 罗盘在前 4 个场景上训练。后 3 个它从没见过，只用来评测，值是撒的位姿数（841980 只有 5 个目标）。
-# 840818 封存，不在这里。
+MODES = ("locator", "compass", *S1_MODES, "g3_vlm")
+# 隐式罗盘在前 4 个场景上训练，后 3 个它从没见过。定位器不训练图像模型，7 个场景都只建图像库。840818 封存，不在这里。
 COMPASS_TRAIN_SCENES = ("sage3d_839992", "sage3d_840139", "sage3d_841012", "sage3d_841150")
-COMPASS_UNSEEN_SCENES = {"sage3d_840865": 3000, "sage3d_841980": 2000, "sage3d_839934": 3000}
+COMPASS_UNSEEN_SCENES = ("sage3d_840865", "sage3d_841980", "sage3d_839934")
 # 每个阶段在 RTX 2080 Ti 上的实测分钟数，--check 用它们报预计耗时。
 STAGE_MINUTES = {"collect": 7.5, "train": 6.5, "eval": 7.5, "vlm": 8.5, "gallery": 0.5,
-                 "compass_data": 9.0, "compass_train": 30.0, "compass_eval": 2.0}
+                 "compass_data": 85.0, "compass_train": 30.0, "compass_eval": 2.0,   # compass_data 是 7 个场景全部重做的时间
+                 "locator_eval": 2.0, "closed_loop": 70.0}
 # =======================================================================
 
 
@@ -199,11 +209,17 @@ def _preflight(mode):
     """启动前把要用到的文件查一遍，缺哪个一次列全。"""
     p = _paths()
     required = [p["py_tools"], p["py_3dgs"]]
-    if mode == "compass":
+    if mode in ("locator", "compass"):
         required += [p["py_vlm"]]
         required += _scene_assets([_scene_json(name) for name in (*COMPASS_TRAIN_SCENES, *COMPASS_UNSEEN_SCENES)])
     if mode != "compass":
         required += [p["infer_bin"], p["cf_sitl_proc"]]
+    if mode in ("locator", "g3_vlm"):
+        ckpt = os.environ["UAVRGB_STUDENT_CKPT"].strip()
+        if not ckpt or not Path(ckpt).is_file():
+            raise SystemExit(f"[train.py] {mode} 需要 UAVRGB_STUDENT_CKPT 指向已有的学生权重")
+    if mode == "locator" and (compass_ckpt := os.environ["UAVRGB_COMPASS_CKPT"].strip()):
+        required += [Path(compass_ckpt)]
     if mode in S1_MODES:
         required += [p["train_bin"], p["soc100_json"]]
         required += _scene_assets([_scene_json(name) for name in
@@ -214,9 +230,6 @@ def _preflight(mode):
             except (OSError, ValueError, KeyError) as exc:
                 raise SystemExit(f"[train.py] 无法复用采集: {exc}") from exc
     if mode == "g3_vlm":
-        ckpt = os.environ["UAVRGB_STUDENT_CKPT"].strip()
-        if not ckpt or not Path(ckpt).is_file():
-            raise SystemExit("[train.py] g3_vlm 需要 UAVRGB_STUDENT_CKPT 指向已有的学生权重")
         required += [p["py_vlm"], Path(os.environ["UAVRGB_VLM_MODEL"])]
         required += _scene_assets([_scene_json(name) for name in ("sage3d_840865", "sage3d_841980")])
     missing = [str(path) for path in required if not path.exists()]
@@ -227,7 +240,7 @@ def _preflight(mode):
 def _compass_scenes_to_make():
     """图像库里还没做的场景 -> 要撒的位姿数。做完的场景有 meta.json；它记的位姿数与本次设置不同就停下，不悄悄沿用。"""
     data = Path(os.environ["UAVRGB_COMPASS_DATA"])
-    wanted = {**dict.fromkeys(COMPASS_TRAIN_SCENES, int(os.environ["UAVRGB_COMPASS_POSES"])), **COMPASS_UNSEEN_SCENES}
+    wanted = dict.fromkeys((*COMPASS_TRAIN_SCENES, *COMPASS_UNSEEN_SCENES), int(os.environ["UAVRGB_COMPASS_POSES"]))
     made = {scene: json.loads((data / scene / "meta.json").read_text())["n_poses"]
             for scene in wanted if (data / scene / "meta.json").is_file()}
     stale = [f"{scene}: 已有 {made[scene]} 个位姿，本次要 {wanted[scene]} 个" for scene in made if made[scene] != wanted[scene]]
@@ -238,8 +251,11 @@ def _compass_scenes_to_make():
 
 
 def _eta_stages(mode):
+    data = ["compass_data"] if mode in ("locator", "compass") and _compass_scenes_to_make() else []
+    if mode == "locator":
+        return [*data, "locator_eval", "closed_loop", "gallery"]
     if mode == "compass":
-        return [*(["compass_data"] if _compass_scenes_to_make() else []), "compass_train", "compass_eval"]
+        return [*data, "compass_train", "compass_eval"]
     if mode == "g3_vlm":
         return ["vlm", "gallery"]
     collect = [] if os.environ["UAVRGB_EXISTING_S1_COLLECT"].strip() else ["collect"]
@@ -282,10 +298,15 @@ def _base_env():
     return env
 
 
-def _run_cmd(cmd, env, allow_rc1=False):
-    """跑一个阶段。闭环评测有失败集时 run_vln 返回 1，这种情况用 allow_rc1 放行。"""
+def _run_cmd(cmd, env, allow_rc1=False, log=None):
+    """跑一个阶段。闭环评测有失败集时 run_vln 返回 1，这种情况用 allow_rc1 放行。
+
+    log：把这条命令的输出写进这个文件。几条命令并行跑时用，不然它们的输出会在 run.log 里搅在一起。
+    """
     print(f"\n[CMD {time.strftime('%H:%M:%S')}] {' '.join(str(c) for c in cmd)}", flush=True)
-    result = subprocess.run([str(c) for c in cmd], cwd=str(REPO_ROOT), env=env, check=False)
+    with (open(log, "w") if log else contextlib.nullcontext()) as sink:
+        result = subprocess.run([str(c) for c in cmd], cwd=str(REPO_ROOT), env=env, check=False,
+                                stdout=sink, stderr=subprocess.STDOUT if sink else None)
     if result.returncode != 0 and not (allow_rc1 and result.returncode == 1):
         raise RuntimeError(f"命令失败 rc={result.returncode}: {' '.join(str(c) for c in cmd)}")
 
@@ -298,19 +319,104 @@ def _scene_flags(names):
     return [item for name in names for item in ("--scene", _scene_json(name))]
 
 
-def run_stage_compass(run_dir, env):
-    """离机罗盘：测地方位数据（缺哪个场景做哪个）→ 缓存 CLIP 特征 → 训练小头 → 分层离线评测。"""
+def _build_library(env):
+    """场地图像库：缺哪个场景就撒位姿、渲染、算测地方位标签；再给图像和指令缓存 CLIP 特征（缓存过的场景跳过）。"""
     p = _paths()
     data = Path(os.environ["UAVRGB_COMPASS_DATA"])
     for scene, poses in _compass_scenes_to_make().items():
         _run_cmd([p["py_3dgs"], "tools/make_compass_data.py", "--scene", _scene_json(scene),
                   "--out", data / scene, "--poses", poses], env)
+    _run_cmd([p["py_vlm"], "-m", "proto.compass", "features", "--data", data],
+             dict(env, CUDA_VISIBLE_DEVICES=os.environ["UAVRGB_GPU_TRAIN"]))
+    return data
 
+
+def _closed_loop_plan():
+    """闭环对照的两张表：任务组 -> run_vln 的场景与筛选参数，臂 -> run_vln 的策略参数。"""
+    pairs = Path(os.environ["UAVRGB_PAIRS_DATA"])
+    groups = {
+        # 前 4 个场景的 train 航线，每场景前 10 条：句子大多是指令分类器训练过的（每 10 句留 1 句没训），起点位姿不在图像库里。
+        "seen_train": [*_scene_flags(COMPASS_TRAIN_SCENES), "--split", "train", "--limit", "10"],
+        # 同样 4 个场景里 SAGE 的测试航线：句子没见过。
+        "seen_test": [*_scene_flags(COMPASS_TRAIN_SCENES),
+                      "--split", "test_Instruction_Unseen", "--split", "test_Trajectory_Unseen"],
+        # 后 3 个场景，每场景前 8 条：隐式罗盘没训练过；定位器只给它们建了库，没有为它们训练任何图像模型。
+        "unseen": [*_scene_flags(COMPASS_UNSEEN_SCENES), "--limit", "8"],
+        # 同起点换目标，每场景 10 对：一对任务起点相同、目标不同，两个都成功才说明是指令在决定飞去哪。
+        "pairs": [item for name in COMPASS_TRAIN_SCENES for item in ("--scene", pairs / name / "scene.json")],
+    }
+    student = ["--policy", "student", "--ckpt", os.environ["UAVRGB_STUDENT_CKPT"], "--infer-bin", _paths()["infer_bin"]]
+    locator = [*student, "--grounder", "locator", "--locator-data", os.environ["UAVRGB_COMPASS_DATA"]]
+    arms = {
+        "teacher": ["--policy", "teacher", "--teacher-clearance", "braking", "--videos", "1"],   # 上界：A* 加真值位姿
+        "gt_bearing": [*student, "--g0-mode", "subgoal", "--videos", "1"],          # 学生拿真值方位：方位来源能到的上限
+        "no_bearing": [*student, "--grounder", "blind_unknown", "--videos", "0"],   # 学生拿不到方位：下界
+        "locator": [*locator, "--videos", "3"],
+        "locator_zero": [*locator, "--counterfactual", "zero", "--videos", "0"],    # 空指令：应当掉到下界
+        "locator_true_goal": [*locator, "--locator-goal", "true", "--videos", "0"],   # 消融：给真目标坐标，只量定位这一半
+        "locator_no_odometry": [*locator, "--locator-no-odometry", "--videos", "0"],  # 消融：不做航位推算
+    }
+    if ckpt := os.environ["UAVRGB_COMPASS_CKPT"].strip():
+        compass = [*student, "--grounder", "compass", "--compass-ckpt", ckpt]
+        arms["compass"] = [*compass, "--videos", "3"]
+        arms["compass_zero"] = [*compass, "--counterfactual", "zero", "--videos", "0"]
+    return groups, arms
+
+
+def run_closed_loop(run_dir, env):
+    """每条臂在每组任务上跑一遍，同一批任务、同一个种子。返回 {臂: {组: 总体指标}}。
+
+    UAVRGB_EVAL_WORKERS 个 run_vln 同时跑，两张卡轮流用；每个的输出在 <臂>/<组>.log。
+    """
+    groups, arms = _closed_loop_plan()
+    gpus = (os.environ["UAVRGB_GPU"], os.environ["UAVRGB_GPU_TRAIN"])
+    jobs = [(arm, group) for arm in arms for group in groups]
+
+    def fly(numbered_job):
+        number, (arm, group) = numbered_job
+        out = run_dir / arm / group
+        out.parent.mkdir(parents=True, exist_ok=True)
+        _run_cmd([_paths()["py_vlm"], "-m", "sim.3dgs.run_vln", *groups[group], *arms[arm],
+                  "--seed", os.environ["UAVRGB_EVAL_SEED"], "--out", out],
+                 dict(env, CUDA_VISIBLE_DEVICES=gpus[number % 2]), allow_rc1=True, log=f"{out}.log")
+        return json.loads((out / "vln_eval.json").read_text())["overall"]
+
+    with ThreadPoolExecutor(int(os.environ["UAVRGB_EVAL_WORKERS"])) as pool:
+        overall = list(pool.map(fly, enumerate(jobs)))
+    results = {arm: {} for arm in arms}
+    for (arm, group), row in zip(jobs, overall):
+        results[arm][group] = row
+    return results
+
+
+def run_stage_locator(run_dir, env):
+    """场地定位罗盘：图像库 → 离线评测（定位误差、方位、选目标）→ 闭环对照 → 同起点任务按对汇总。"""
+    p = _paths()
+    data = _build_library(env)
+    _run_cmd([p["py_vlm"], "-m", "proto.locator", "eval", "--data", data,
+              "--scenes", ",".join((*COMPASS_TRAIN_SCENES, *COMPASS_UNSEEN_SCENES)), "--out", run_dir / "locator_eval.json"],
+             dict(env, CUDA_VISIBLE_DEVICES=os.environ["UAVRGB_GPU_TRAIN"]))
+
+    pairs = Path(os.environ["UAVRGB_PAIRS_DATA"])
+    for scene in COMPASS_TRAIN_SCENES:
+        if not (pairs / scene / "scene.json").is_file():
+            _run_cmd([p["py_3dgs"], "tools/make_same_start_pairs.py", "make",
+                      "--scene", _scene_json(scene), "--out", pairs / scene], env)
+
+    closed_loop = run_closed_loop(run_dir, env)
+    _run_cmd([p["py_3dgs"], "tools/make_same_start_pairs.py", "score", *(run_dir / arm / "pairs" for arm in closed_loop)],
+             env, log=run_dir / "pairs_score.txt")
+    return {"offline_eval": json.loads((run_dir / "locator_eval.json").read_text())["mean"],
+            "closed_loop": closed_loop, "pairs_score": str(run_dir / "pairs_score.txt")}
+
+
+def run_stage_compass(run_dir, env):
+    """隐式罗盘（定位器的对照）：图像库 → 训练小头 → 分层离线评测。"""
+    data = _build_library(env)
     train_env = dict(env, CUDA_VISIBLE_DEVICES=os.environ["UAVRGB_GPU_TRAIN"])
-    compass = [p["py_vlm"], "-m", "proto.compass"]
+    compass = [_paths()["py_vlm"], "-m", "proto.compass"]
     out = run_dir / "compass"
     seen, unseen = ",".join(COMPASS_TRAIN_SCENES), ",".join(COMPASS_UNSEEN_SCENES)
-    _run_cmd([*compass, "features", "--data", data], train_env)
     _run_cmd([*compass, "train", "--data", data, "--out", out, "--scenes", seen,
               "--steps", os.environ["UAVRGB_COMPASS_STEPS"], "--batch", os.environ["UAVRGB_COMPASS_BATCH"],
               "--lr", os.environ["UAVRGB_COMPASS_LR"], "--width", os.environ["UAVRGB_COMPASS_WIDTH"],
@@ -542,6 +648,7 @@ def build_video_gallery(run_dir):
 
 # 模式 -> 要跑的阶段。用 lambda 包一层，测试给阶段函数打桩时这里取到的是替身。
 RUNNERS = {
+    "locator": lambda run_dir, env: run_stage_locator(run_dir, env),
     "compass": lambda run_dir, env: run_stage_compass(run_dir, env),
     "s1_subgoal": lambda run_dir, env: run_stage_s1(run_dir, env, g0_mode="subgoal"),
     "s1_direct": lambda run_dir, env: run_stage_s1(run_dir, env, g0_mode="direct"),
