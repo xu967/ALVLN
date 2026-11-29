@@ -1,0 +1,178 @@
+#!/usr/bin/env python3
+"""把 train.py（locator 模式）的闭环对照结果排成文档里用的表。只读已经落盘的文件。
+
+  table  一个或几个运行目录（几个种子）-> Markdown 表：SR、撞墙率、每米动作切换次数；几个种子时写「均值（最小–最大）」
+  why    定位罗盘某一组的 run_vln 输出目录 -> 选对目标的有几集、选对时的 SR、定位误差；加 --episodes 逐集列出
+
+  python3 tools/closed_loop_report.py table $D/exp-locator-full-seed{0,1,2}-20261129
+  python3 tools/closed_loop_report.py why $D/exp-locator-full-seed0-20261129/locator/seen_test --episodes
+"""
+import argparse
+import importlib
+import json
+import math
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+pair_results = importlib.import_module("tools.make_same_start_pairs").pair_results
+
+# ---------------------------------------------------------------- 配置区
+# 表里的行和列：train.py 的 _closed_loop_plan 里的臂名、组名 -> 文档里的叫法。运行目录里没有的臂和组不出现。
+# seen_train 和 locator_zero 是 11 月 29 日傍晚之前那三遍才有的：前者是学生练过的前 10 条航线，后者与 no_bearing 逐集相同。
+ARMS = {
+    "teacher": "教师（A* + 真值位姿）",
+    "gt_bearing": "学生 + 真值方位",
+    "locator": "**学生 + 定位罗盘**",
+    "locator_true_goal": "消融：目标给真值，只靠定位",
+    "locator_no_odometry": "消融：不做航位推算",
+    "locator_zero": "学生 + 定位罗盘，空指令",
+    "no_bearing": "学生，没有方位",
+    "compass": "学生 + 隐式罗盘",
+    "compass_zero": "学生 + 隐式罗盘，空指令",
+}
+GROUPS = {
+    "fresh": "前 4 个场地，学生没练过的航线",
+    "seen_train": "前 4 个场地，学生练过的航线",
+    "seen_test": "前 4 个场地，SAGE 测试航线",
+    "unseen": "后 3 个场地",
+    "pairs": "同起点任务对",
+}
+TABLES = {"sr": "SR", "collision_rate": "撞墙率", "action_switches_per_m": "每米动作切换次数"}
+REACH_M = 1.0      # why 用：选中的目标离真目标在这以内，飞到它那里也算成功
+# ----------------------------------------------------------------
+
+
+def read_json(path):
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def read_jsonl(path):
+    with open(path, encoding="utf-8") as f:
+        return [json.loads(line) for line in f if line.strip()]
+
+
+def overall(run, arm, group):
+    """这条臂在这组任务上的总体指标；没跑过就是空字典。"""
+    path = os.path.join(run, arm, group, "vln_eval.json")
+    return read_json(path)["overall"] if os.path.isfile(path) else {}
+
+
+def both_rate(run, arm):
+    """同起点任务对里两个都成功的比例；这条臂没跑任务对时为 None。"""
+    path = os.path.join(run, arm, "pairs")
+    if not os.path.isfile(os.path.join(path, "vln_eval.json")):
+        return None
+    pairs = pair_results(path).values()
+    return sum(pair.get("own", False) and pair.get("other", False) for pair in pairs) / len(pairs)
+
+
+def cell(values):
+    """一格：一个种子写数值，几个种子写「均值（最小–最大）」，一个都没有写 –。"""
+    values = [value for value in values if value is not None]
+    if not values:
+        return "–"
+    if len(values) == 1:
+        return f"{values[0]:.3f}"
+    return f"{sum(values) / len(values):.3f}（{min(values):.3f}–{max(values):.3f}）"
+
+
+def print_table(runs, key):
+    arms = [arm for arm in ARMS if any(overall(run, arm, group) for run in runs for group in GROUPS)]
+    groups = [group for group in GROUPS if any(overall(run, arm, group) for run in runs for arm in arms)]
+    episodes = [max(overall(run, arm, group).get("n", 0) for run in runs for arm in arms) for group in groups]
+    head = [f"{GROUPS[group]} ({n})" for group, n in zip(groups, episodes)]
+    if key == "sr":
+        head.append("任务对两个都成功")
+    print(f"\n{TABLES[key]}\n")
+    print("| 臂 | " + " | ".join(head) + " |")
+    print("| --- |" + " ---: |" * len(head))
+    for arm in arms:
+        cells = [cell([overall(run, arm, group).get(key) for run in runs]) for group in groups]
+        if key == "sr":
+            cells.append(cell([both_rate(run, arm) for run in runs]))
+        print(f"| {ARMS[arm]} | " + " | ".join(cells) + " |")
+
+
+def table(args):
+    seeds = "，".join(os.path.basename(os.path.normpath(run)) for run in args.run)
+    print(f"{len(args.run)} 个运行目录：{seeds}")
+    for key in TABLES:
+        print_table(args.run, key)
+
+
+def chosen_goal_xy(said):
+    """定位罗盘选中的目标的世界坐标：它估计的位姿，加上它报的「目标在我前方、左方多少米」。"""
+    x, y, yaw_deg = said["pose_est"]
+    ahead, left = said["goal_vec_m"]
+    yaw = math.radians(yaw_deg)
+    return x + ahead * math.cos(yaw) - left * math.sin(yaw), y + ahead * math.sin(yaw) + left * math.cos(yaw)
+
+
+def explain(run_dir, row):
+    """一集的归因：选中的目标离真目标多远，定位差多少，怎么结束的。row 是 episodes.jsonl 的一行。"""
+    episode_dir = os.path.join(run_dir, row["scene"], os.path.basename(row["dir"]))
+    task = read_json(os.path.join(episode_dir, "episode_manifest.json"))
+    trace = read_jsonl(os.path.join(episode_dir, "grounding_trace.jsonl"))
+    truth = read_jsonl(os.path.join(episode_dir, "actions.jsonl"))
+    off_m = sorted(math.hypot(said["pose_est"][0] - true["pose_before"]["x"], said["pose_est"][1] - true["pose_before"]["y"])
+                   for said, true in zip(trace, truth))
+    with_goal = [said for said in trace if said.get("goal_vec_m") is not None]
+    goal_off_m = math.dist(chosen_goal_xy(with_goal[0]), (task["waypoint"]["x"], task["waypoint"]["y"])) if with_goal else None
+    ending = "success" if row["success"] else "collision" if row["collision"] else "wrong_stop" if row["stopped"] else "no_stop"
+    return {"scene": row["scene"], "route": row["route_name"], "type": row["type"], "ending": ending,
+            "goal_off_m": goal_off_m, "goal_right": goal_off_m is not None and goal_off_m < REACH_M,
+            "wanted": row["goal_object"], "chosen": with_goal[0]["chosen_goal"] if with_goal else None,
+            "position_off_m": off_m[len(off_m) // 2]}
+
+
+def won(rows):
+    return sum(row["ending"] == "success" for row in rows)
+
+
+def print_summary(run_dir, rows):
+    right = [row for row in rows if row["goal_right"]]
+    wrong = [row for row in rows if not row["goal_right"]]
+    position = sorted(row["position_off_m"] for row in rows)
+    print(f"\n{run_dir}")
+    print(f"  {len(rows)} 集，成功 {won(rows)}；选对目标 {len(right)} 集，其中成功 {won(right)}；"
+          f"选错 {len(wrong)} 集，其中成功 {won(wrong)}；"
+          f"定位误差（每集取中位数，再取各集的中位数）{position[len(position) // 2]:.2f} m")
+    for scene in sorted({row["scene"] for row in rows}):
+        here = [row for row in rows if row["scene"] == scene]
+        endings = {kind: sum(row["ending"] == kind for row in here) for kind in ("success", "collision", "wrong_stop", "no_stop")}
+        print(f"    {scene}: {len(here)} 集 {endings}，选对目标 {sum(row['goal_right'] for row in here)}")
+
+
+def print_episodes(rows):
+    for row in rows:
+        apart = "  –  " if row["goal_off_m"] is None else f"{row['goal_off_m']:5.2f}"
+        print(f"    {row['scene'][-6:]} {row['route']:>10s} {row['ending']:10s} 选中的目标离真目标 {apart} m  "
+              f"定位 {row['position_off_m']:.2f} m  {row['type']:22s} 要 {row['wanted']}，选 {row['chosen']}")
+
+
+def why(args):
+    for run_dir in args.run:
+        rows = [explain(run_dir, row) for row in read_jsonl(os.path.join(run_dir, "episodes.jsonl"))]
+        print_summary(run_dir, rows)
+        if args.episodes:
+            print_episodes(rows)
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = p.add_subparsers(dest="command", required=True)
+    t = sub.add_parser("table", help="几个种子的闭环对照表")
+    t.add_argument("run", nargs="+", help="train.py 的运行目录，一个种子一个")
+    t.set_defaults(go=table)
+    w = sub.add_parser("why", help="定位罗盘逐集归因")
+    w.add_argument("run", nargs="+", help="run_vln --out 的目录，如 <运行目录>/locator/seen_train")
+    w.add_argument("--episodes", action="store_true", help="逐集列出")
+    w.set_defaults(go=why)
+    args = p.parse_args()
+    args.go(args)
+
+
+if __name__ == "__main__":
+    main()
