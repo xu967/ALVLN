@@ -40,9 +40,9 @@ ENV_REGISTRY = {
     # ---- 闭环对照（locator 模式的最后一步）：同一个学生，换「谁告诉它目标在哪」----
     "UAVRGB_STUDENT_CKPT": "/root/rivermind-data/uav_rgb/exp-s1-dagger-r2-cleanaug-20261123/train_r2_subgoal/model/ckpt_best.bin",  # 闭环对照和 g3_vlm 用的学生权重；默认是 R2-subgoal
     "UAVRGB_COMPASS_CKPT": "",          # 填一个 compass.pt，闭环对照就加跑隐式罗盘的两条臂
-    "UAVRGB_PAIRS_DATA": "/root/rivermind-data/uav_rgb/datasets/same-start-pairs-v1",  # 同起点换目标的任务；缺哪个场景现做
+    "UAVRGB_PAIRS_DATA": "/root/rivermind-data/uav_rgb/datasets/same-start-pairs-v2",  # 同起点换目标的任务；缺哪个场景现做。v1 的起点是学生练过的航线，不再用
     "UAVRGB_EVAL_SEED": "0",            # 闭环对照的种子：每条航线抽哪一句指令、仿真噪声
-    "UAVRGB_EVAL_WORKERS": "4",         # 闭环对照同时跑几个 run_vln；每个约占 5 个核，本机 24 核
+    "UAVRGB_EVAL_WORKERS": "6",         # 闭环对照同时跑几个 run_vln；6 个时整机负载约 12 核（本机 24 核，显卡和别的项目共用）
     # ---- 隐式罗盘（PyTorch 原型 proto/compass.py：冻结 CLIP + 小 Transformer 头）----
     "UAVRGB_COMPASS_STEPS": "12000",    # 批 512 时约 610 万个样本；宽 384 的头在 2080 Ti 上约 27 分钟
     "UAVRGB_COMPASS_BATCH": "512",
@@ -83,6 +83,8 @@ MODES = ("locator", "compass", *S1_MODES, "g3_vlm")
 # 隐式罗盘在前 4 个场景上训练，后 3 个它从没见过。定位器不训练图像模型，7 个场景都只建图像库。840818 封存，不在这里。
 COMPASS_TRAIN_SCENES = ("sage3d_839992", "sage3d_840139", "sage3d_841012", "sage3d_841150")
 COMPASS_UNSEEN_SCENES = ("sage3d_840865", "sage3d_841980", "sage3d_839934")
+# 每个场景 train split 的前这么多条航线学生练过（UAVRGB_S1_DEMO_LIMIT 的 25 条示范，DAgger 和选模取其中前 15 条），闭环对照避开它们。
+STUDENT_ROUTES = "25"
 # 每个阶段在 RTX 2080 Ti 上的实测分钟数，--check 用它们报预计耗时。
 STAGE_MINUTES = {"collect": 7.5, "train": 6.5, "eval": 7.5, "vlm": 8.5, "gallery": 0.5,
                  "compass_data": 85.0, "compass_train": 30.0, "compass_eval": 2.0,   # compass_data 是 7 个场景全部重做的时间
@@ -221,6 +223,9 @@ def _preflight(mode):
     if mode == "locator" and (compass_ckpt := os.environ["UAVRGB_COMPASS_CKPT"].strip()):
         required += [Path(compass_ckpt)]
     if mode in S1_MODES:
+        if int(os.environ["UAVRGB_S1_DEMO_LIMIT"]) > int(STUDENT_ROUTES):
+            raise SystemExit(f"[train.py] 闭环对照只避开每个场景的前 {STUDENT_ROUTES} 条航线（STUDENT_ROUTES），"
+                             "UAVRGB_S1_DEMO_LIMIT 比它大，示范就会取到评测用的航线。两个一起改")
         required += [p["train_bin"], p["soc100_json"]]
         required += _scene_assets([_scene_json(name) for name in
                                    (*TRAIN_SCENES, VAL_SCENE, "sage3d_841980", "wanderland_1MlUucug")])
@@ -335,14 +340,16 @@ def _closed_loop_plan():
     """闭环对照的两张表：任务组 -> run_vln 的场景与筛选参数，臂 -> run_vln 的策略参数。"""
     pairs = Path(os.environ["UAVRGB_PAIRS_DATA"])
     groups = {
-        # 前 4 个场景的 train 航线，每场景前 10 条：句子大多是指令分类器训练过的（每 10 句留 1 句没训），起点位姿不在图像库里。
-        "seen_train": [*_scene_flags(COMPASS_TRAIN_SCENES), "--split", "train", "--limit", "10"],
-        # 同样 4 个场景里 SAGE 的测试航线：句子没见过。
+        # 四组任务里飞的每一句，定位罗盘的指令分类器都没训练过（proto/locator.py 的 pick_goal 会把它从例句里拿掉）。
+        # 前 4 个场景的 train 航线，每场景第 26–40 条。前 25 条不用：学生 R2 的示范、DAgger 和选模都取自它们，
+        # 定位罗盘的滤波参数也是在前 10 条的回放上挑的。
+        "fresh": [*_scene_flags(COMPASS_TRAIN_SCENES), "--split", "train", "--skip", STUDENT_ROUTES, "--limit", "15"],
+        # 同样 4 个场景里 SAGE 的测试航线。其中 Trajectory_Unseen 的目标一句例句都没有，只能靠名字认。
         "seen_test": [*_scene_flags(COMPASS_TRAIN_SCENES),
                       "--split", "test_Instruction_Unseen", "--split", "test_Trajectory_Unseen"],
-        # 后 3 个场景，每场景前 8 条：隐式罗盘没训练过；定位器只给它们建了库，没有为它们训练任何图像模型。
+        # 后 3 个场景，每场景前 8 条：学生和隐式罗盘都没在这里训练过；定位罗盘给它们建了图像库。
         "unseen": [*_scene_flags(COMPASS_UNSEEN_SCENES), "--limit", "8"],
-        # 同起点换目标，每场景 10 对：一对任务起点相同、目标不同，两个都成功才说明是指令在决定飞去哪。
+        # 同起点换目标，每场景 10 对，起点也避开前 25 条航线：一对任务起点相同、目标不同，两个都成功才说明是指令在决定飞去哪。
         "pairs": [item for name in COMPASS_TRAIN_SCENES for item in ("--scene", pairs / name / "scene.json")],
     }
     student = ["--policy", "student", "--ckpt", os.environ["UAVRGB_STUDENT_CKPT"], "--infer-bin", _paths()["infer_bin"]]
@@ -352,7 +359,7 @@ def _closed_loop_plan():
         "gt_bearing": [*student, "--g0-mode", "subgoal", "--videos", "1"],          # 学生拿真值方位：方位来源能到的上限
         "no_bearing": [*student, "--grounder", "blind_unknown", "--videos", "0"],   # 学生拿不到方位：下界
         "locator": [*locator, "--videos", "3"],
-        "locator_zero": [*locator, "--counterfactual", "zero", "--videos", "0"],    # 空指令：应当掉到下界
+        # 定位罗盘没有「空指令」臂：没有指令它就报方位未知，和 no_bearing 逐集相同。指令起没起作用看 pairs 这一组。
         "locator_true_goal": [*locator, "--locator-goal", "true", "--videos", "0"],   # 消融：给真目标坐标，只量定位这一半
         "locator_no_odometry": [*locator, "--locator-no-odometry", "--videos", "0"],  # 消融：不做航位推算
     }
@@ -404,7 +411,7 @@ def run_stage_locator(run_dir, env):
     for scene in COMPASS_TRAIN_SCENES:
         if not (pairs / scene / "scene.json").is_file():
             _run_cmd([p["py_3dgs"], "tools/make_same_start_pairs.py", "make",
-                      "--scene", _scene_json(scene), "--out", pairs / scene], env)
+                      "--scene", _scene_json(scene), "--out", pairs / scene, "--skip", STUDENT_ROUTES], env)
 
     closed_loop = run_closed_loop(run_dir, env)
     _run_cmd([p["py_3dgs"], "tools/make_same_start_pairs.py", "score", *(run_dir / arm / "pairs" for arm in closed_loop)],

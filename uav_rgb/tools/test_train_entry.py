@@ -185,18 +185,22 @@ class TrainEntryTests(unittest.TestCase):
         self.assertEqual(len(made), len(train.COMPASS_UNSEEN_SCENES), "前 4 个场景已有库，只补后 3 个")
         pairs_made = [cmd for cmd, _, _ in commands if cmd[1:3] == ["tools/make_same_start_pairs.py", "make"]]
         self.assertEqual(len(pairs_made), len(train.COMPASS_TRAIN_SCENES))
+        self.assertTrue(all(cmd[cmd.index("--skip") + 1] == "25" for cmd in pairs_made), "任务对的起点避开学生练过的航线")
 
         flights = [(cmd, gpu, log) for cmd, gpu, log in commands if "sim.3dgs.run_vln" in cmd]
-        arms = ("teacher", "gt_bearing", "no_bearing", "locator", "locator_zero", "locator_true_goal", "locator_no_odometry")
+        arms = ("teacher", "gt_bearing", "no_bearing", "locator", "locator_true_goal", "locator_no_odometry")
         self.assertEqual(sorted(Path(cmd[cmd.index("--out") + 1]).relative_to(run_dir).as_posix() for cmd, _, _ in flights),
-                         sorted(f"{arm}/{group}" for arm in arms for group in ("seen_train", "seen_test", "unseen", "pairs")))
+                         sorted(f"{arm}/{group}" for arm in arms for group in ("fresh", "seen_test", "unseen", "pairs")))
         self.assertEqual({gpu for _, gpu, _ in flights}, {GPU, "0"}, "两张卡都用上")
         for cmd, _, log in flights:
             self.assertEqual(cmd[cmd.index("--seed") + 1], "0")
             self.assertEqual(log, cmd[cmd.index("--out") + 1] + ".log")
             self.assertEqual(cmd[0], str(self.paths["py_vlm"]), "定位器要 transformers，各臂统一用 vlm-venv")
         located = [cmd for cmd, _, _ in flights if "locator" in cmd]
-        self.assertEqual(len(located), 16)
+        self.assertEqual(len(located), 12)
+        fresh = [cmd for cmd, _, _ in flights if cmd[cmd.index("--out") + 1].endswith("/fresh")]
+        self.assertTrue(all(cmd[cmd.index("--skip") + 1] == "25" and cmd[cmd.index("--limit") + 1] == "15" for cmd in fresh),
+                        "主表这一组避开学生练过的前 25 条航线")
         self.assertTrue(all(cmd[cmd.index("--locator-data") + 1] == os.environ["UAVRGB_COMPASS_DATA"] for cmd in located))
 
         score, _, score_log = commands[-1]
@@ -205,7 +209,7 @@ class TrainEntryTests(unittest.TestCase):
         self.assertEqual(score_log, run_dir / "pairs_score.txt")
         summary = json.loads((run_dir / "summary.json").read_text())["locator"]
         self.assertEqual(summary["offline_eval"], {"position_median_m": 0.35})
-        self.assertEqual(summary["closed_loop"]["locator_zero"]["unseen"], {"sr": 0.5, "arm": "locator_zero"})
+        self.assertEqual(summary["closed_loop"]["locator_true_goal"]["unseen"], {"sr": 0.5, "arm": "locator_true_goal"})
 
     def test_compass_checkpoint_adds_the_implicit_compass_arms(self):
         self.main("--check")
@@ -255,6 +259,11 @@ class TrainEntryTests(unittest.TestCase):
     def test_reused_collection_must_match_the_requested_size(self):
         os.environ["UAVRGB_S1_DEMO_LIMIT"] = "2"
         with self.assertRaisesRegex(SystemExit, "无法复用采集"):
+            train._preflight("s1_subgoal")
+
+    def test_demos_may_not_reach_into_the_routes_kept_for_evaluation(self):
+        os.environ["UAVRGB_S1_DEMO_LIMIT"] = str(int(train.STUDENT_ROUTES) + 1)
+        with self.assertRaisesRegex(SystemExit, "STUDENT_ROUTES"):
             train._preflight("s1_subgoal")
 
     def test_done_marker_records_success_and_failure(self):
