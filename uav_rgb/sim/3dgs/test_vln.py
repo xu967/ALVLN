@@ -146,6 +146,10 @@ class TestEpisodes(unittest.TestCase):
 
         partners = vln.swap_partners(scene, episodes, episodes)
         self.assertEqual(partners, {"s/r0/0": episodes[5], "s/r5/0": episodes[0]})
+        rewrite = dict(episodes[0], key="s/r0/1", text="Go to the lamp.")
+        outside = dict(episodes[5], key="s/r5/1", text="Find the other seat.")
+        requests = [episodes[0], rewrite, episodes[5]]
+        self.assertEqual(vln.swap_partners(scene, requests, [*requests, outside])[rewrite["key"]], episodes[5])
         # --limit 1 限制执行的请求，候选中第六条仍可作为输入。
         self.assertEqual(vln.swap_partners(scene, episodes[:1], episodes), {"s/r0/0": episodes[5]})
         del scene["routes"][5]["waypoint"]
@@ -909,12 +913,14 @@ class TestRunner(unittest.TestCase):
         self.assertEqual([f["key"] for f in report["failures"]], [r["key"] for r in coverage["rejected"]])
 
     def test_swap_runtime_failures_count_and_preserve_request_seeds(self):
-        scene = {"name": "s", "collision": {"source": "mesh"}, "routes": []}
+        scene = {"name": "s", "max_steps": 8, "collision": {"source": "mesh"}, "routes": []}
         for name, start_x in (("isolated", 9), ("lamp", 0), ("desk", 0)):
             scene["routes"].append({"name": name, "max_steps": 8, "spawn": {"x": start_x, "y": 0, "z": 1},
                                     "waypoint": {"x": len(scene["routes"]), "y": 0, "z": 1},
                                     "sage": {"split": "train", "instructions": [
                                         {"text": f"Go to {name}", "instruction_type": "A", "end": name}]}})
+        scene["routes"][0]["max_steps"] = 14
+        del scene["routes"][1]["max_steps"]
         with ExitStack() as stack:
             tmp = stack.enter_context(tempfile.TemporaryDirectory())
             for module, name, result in ((scene_mod, "load_scene", scene), (collect, "scene_identity",
@@ -924,15 +930,20 @@ class TestRunner(unittest.TestCase):
                 stack.enter_context(mock.patch.object(module, name, return_value=result))
             flight = stack.enter_context(mock.patch.object(collect, "run_episode", side_effect=RuntimeError("SITL")))
             rc = runner.main(["--scene", "fixture", "--policy", "teacher", "--seed", "5",
-                              "--counterfactual", "swap", "--out", tmp])
-            report = json.loads((Path(tmp) / "vln_eval.json").read_text())
+                              "--counterfactual", "swap", "--out", str(Path(tmp) / "swap")])
+            report = json.loads((Path(tmp) / "swap/vln_eval.json").read_text())
+            swap_seeds = [call.kwargs["seed"] for call in flight.call_args_list]
+            flight.reset_mock()
+            runner.main(["--scene", "fixture", "--policy", "teacher", "--seed", "5", "--out", str(Path(tmp) / "correct")])
+            self.assertEqual([call.args[6] for call in flight.call_args_list], [14, 8, 8])
         self.assertEqual(rc, 1)
-        self.assertEqual([call.kwargs["seed"] for call in flight.call_args_list], [6, 7])
+        self.assertEqual(swap_seeds, [6, 7])
         self.assertEqual(report["supplied_goal_metrics"]["n_failed"], 3)
         paired = report["paired_supplied_goal_metrics"]
         self.assertEqual((paired["n_requested"], paired["n_failed"], paired["sr"]), (2, 2, 0.0))
         self.assertEqual([ep.get("supplied_instruction_key") for ep in report["failures"]],
                          [None, "s/desk/0", "s/lamp/0"])
+        self.assertEqual([ep["step_budget"] for ep in report["failures"] if "supplied_instruction_key" in ep], [8, 8])
 
     def test_route_waypoint_success_does_not_hide_catalog_goal_miss(self):
         scene = copy.deepcopy(SCENE)
@@ -1050,13 +1061,11 @@ class TestRunner(unittest.TestCase):
                                counterfactual="correct", blind_rgb=False, collect=False,
                                teacher_clearance="ray")
 
-        class Tracker:
-            trace = []
+        def check_original_geometry(call):
+            episode_scene = call.args[0]
+            self.assertEqual((episode_scene["spawn"]["x"], episode_scene["waypoint"]["x"], episode_scene["max_steps"]),
+                             (0.0, 4.0, 20))
 
-            def __call__(self, _rgb, _state):
-                return 0, 0
-
-        tracker = None
         with ExitStack() as stack:
             stack.enter_context(mock.patch.object(scene_mod, "load_scene", return_value=scene))
             stack.enter_context(mock.patch.object(scene_mod, "read_gaussian_ply", return_value=None))
@@ -1065,27 +1074,48 @@ class TestRunner(unittest.TestCase):
             stack.enter_context(mock.patch.object(runner.planner_mod, "OccPlanner", return_value=None))
             stack.enter_context(mock.patch.object(collect, "_sha256", return_value="fixture-ply"))
             run = stack.enter_context(mock.patch.object(collect, "run_episode", return_value=(manifest, None)))
-            stack.enter_context(mock.patch.object(runner, "_read_jsonl", side_effect=[actions, oracle]))
+            read = stack.enter_context(mock.patch.object(runner, "_read_jsonl", side_effect=[actions, oracle]))
             shortest = stack.enter_context(mock.patch.object(runner, "route_shortest_path_m", return_value=4.0))
             rows, failures = runner.run_scene("fixture.json", args, SimpleNamespace(camera_mount={}),
                                                vlm_grounder=object())
-        self.assertEqual((len(rows), len(failures)), (1, 0), failures)
-        call = run.call_args
-        self.assertEqual((call.args[0]["spawn"]["x"], call.args[0]["waypoint"]["x"], call.args[0]["max_steps"]),
-                         (0.0, 4.0, 20))
-        policy = call.args[5]
-        self.assertIsInstance(policy, reactive.ReactiveBearingPolicy)
-        self.assertIsInstance(policy.goal_fn, runner.VlmBeliefTracker)
-        self.assertFalse(hasattr(policy, "goal_x"))
-        self.assertTrue(rows[0]["success"])
-        self.assertEqual((rows[0]["stage_reached_count"], rows[0]["stage_csr"],
-                          rows[0]["stage_task_success"]), (2, 1.0, True))
-        self.assertEqual(policy.goal_fn.stage_instructions,
-                         [stage["instruction"] for stage in scene["multi_stage_routes"][0]["stages"]])
-        self.assertIsNone(rows[0]["shortest_m"])
-        self.assertIsNone(rows[0]["spl"])
-        self.assertIsNone(rows[0]["supplied_goal_spl"])
-        shortest.assert_not_called()
+            self.assertEqual((len(rows), len(failures)), (1, 0), failures)
+            check_original_geometry(run.call_args)
+            policy = run.call_args.args[5]
+            self.assertIsInstance(policy, reactive.ReactiveBearingPolicy)
+            self.assertIsInstance(policy.goal_fn, runner.VlmBeliefTracker)
+            self.assertFalse(hasattr(policy, "goal_x"))
+            self.assertTrue(rows[0]["success"])
+            self.assertEqual((rows[0]["stage_reached_count"], rows[0]["stage_csr"],
+                              rows[0]["stage_task_success"]), (2, 1.0, True))
+            self.assertEqual(policy.goal_fn.stage_instructions,
+                             [stage["instruction"] for stage in scene["multi_stage_routes"][0]["stages"]])
+            self.assertIsNone(rows[0]["shortest_m"])
+            self.assertIsNone(rows[0]["spl"])
+            self.assertIsNone(rows[0]["supplied_goal_spl"])
+            shortest.assert_not_called()
+
+            args.counterfactual = "swap"
+            run.reset_mock()
+            rows, failures = runner.run_scene("fixture.json", args, SimpleNamespace(camera_mount={}),
+                                               vlm_grounder=object())
+            self.assertFalse(rows)
+            self.assertEqual(vln.summarize(rows, failures)["n_requested"], 1)
+            run.assert_not_called()
+
+            alternate = copy.deepcopy(scene["multi_stage_routes"][0])
+            alternate.update(name="alternate", instruction="First go to the bed, then stop at the desk.")
+            alternate["stages"][0].update(goal_object="bed", instruction="Go to the bed.")
+            alternate["stages"][1].update(goal_object="desk", instruction="Then go to the desk.")
+            scene["multi_stage_routes"].append(alternate)
+            read.side_effect = [actions, oracle] * 2
+            rows, failures = runner.run_scene("fixture.json", args, SimpleNamespace(camera_mount={}),
+                                               vlm_grounder=object())
+            self.assertEqual((len(rows), failures), (2, []))
+            swapped = run.call_args_list[0].args[5].goal_fn
+            self.assertEqual(swapped.instruction, alternate["instruction"])
+            self.assertEqual(swapped.stage_instructions, [stage["instruction"] for stage in alternate["stages"]])
+            self.assertEqual(rows[0]["stage_names"], ["chair", "lamp"])
+            self.assertEqual(rows[0]["supplied_instruction_key"], rows[1]["key"])
 
     def test_manual_instruction_uses_vlm_without_waypoint_scoring(self):
         scene = {"name": "s", "ply_path": "unused.ply", "reach_radius_m": 0.5,
@@ -1241,7 +1271,7 @@ class TestRunner(unittest.TestCase):
         renderer.assert_not_called()
         run.assert_not_called()
 
-    def test_manual_student_rejects_checkpoint_without_vln_condition_before_vlm_load(self):
+    def test_vlm_student_rejects_checkpoint_without_vln_condition_before_vlm_load(self):
         with tempfile.TemporaryDirectory() as tmp:
             ckpt = os.path.join(tmp, "student.bin")
             with open(ckpt, "wb") as f:
@@ -1255,14 +1285,14 @@ class TestRunner(unittest.TestCase):
                 stack.enter_context(mock.patch.object(
                     runner.CfSitlParams, "from_json", return_value=SimpleNamespace(profile=lambda: "test")))
                 stderr = io.StringIO()
-                with contextlib.redirect_stderr(stderr), self.assertRaises(SystemExit) as caught:
-                    runner.main(["--scene", "fixture", "--policy", "student", "--ckpt", ckpt,
-                                 "--grounder", "vlm", "--instruction", "Go to the sofa.",
-                                 "--out", os.path.join(tmp, "out")])
-            self.assertEqual(caught.exception.code, 2)
+                for command in ([], ["--instruction", "Go to the sofa."]):
+                    with contextlib.redirect_stderr(stderr), self.assertRaises(SystemExit) as caught:
+                        runner.main(["--scene", "fixture", "--policy", "student", "--ckpt", ckpt,
+                                     "--grounder", "vlm", "--out", os.path.join(tmp, "out"), *command])
+                    self.assertEqual(caught.exception.code, 2)
             self.assertIn("prev_dim=15", stderr.getvalue())
             vlm.assert_not_called()
-            student.close.assert_called_once_with()
+            self.assertEqual(student.close.call_count, 2)
 
     def test_multistage_runner_rejects_coordinate_teacher_policy(self):
         scene = {"name": "s", "ply_path": "unused.ply", "collision": {"source": "mesh"},
@@ -1426,6 +1456,51 @@ class TestRunner(unittest.TestCase):
         self.assertEqual(second_action, dyn3dgs.YAW_LEFT)
         self.assertEqual(policy.last_bearing_bin, 1)
 
+    def test_reactive_bearing_maps_all_bins_and_turns_toward_rear_goal(self):
+        expected = (
+            dyn3dgs.FORWARD_SLOW,
+            dyn3dgs.YAW_LEFT, dyn3dgs.YAW_LEFT, dyn3dgs.YAW_LEFT,
+            dyn3dgs.YAW_LEFT,
+            dyn3dgs.YAW_RIGHT, dyn3dgs.YAW_RIGHT, dyn3dgs.YAW_RIGHT,
+            dyn3dgs.YAW_LEFT,
+        )
+        depth = np.full((10, 12), 4.0, dtype=np.float32)
+        for bearing_bin, wanted in enumerate(expected):
+            with self.subTest(bearing_bin=bearing_bin):
+                policy = reactive.ReactiveBearingPolicy(mock.Mock(return_value=(bearing_bin, 0)))
+                action, _ = policy(None, depth, SimpleNamespace())
+                self.assertEqual(action, wanted)
+                self.assertEqual(policy.last_decision["action_proposed"], wanted)
+
+        depth[4:6, 0:4] = 1.0
+        depth[4:6, 8:12] = 3.0
+        policy = reactive.ReactiveBearingPolicy(mock.Mock(return_value=(4, 0)))
+        action, _ = policy(None, depth, SimpleNamespace())
+        self.assertEqual(action, dyn3dgs.YAW_RIGHT)
+
+    def test_reactive_bearing_rear_goal_holds_when_clearance_is_unknown(self):
+        depth = np.full((10, 12), 0.0, dtype=np.float32)
+        depth[4:6, 4:8] = 4.0
+        policy = reactive.ReactiveBearingPolicy(mock.Mock(return_value=(4, 0)))
+
+        action, _ = policy(None, depth, SimpleNamespace())
+
+        self.assertEqual(action, dyn3dgs.SAFE_NEUTRAL)
+        self.assertEqual(policy.last_decision["action_proposed"], dyn3dgs.SAFE_NEUTRAL)
+
+    def test_reactive_bearing_rear_turn_uses_clearance_hysteresis(self):
+        depth = np.full((10, 12), 4.0, dtype=np.float32)
+        policy = reactive.ReactiveBearingPolicy(mock.Mock(return_value=(4, 0)))
+        first_action, _ = policy(None, depth, SimpleNamespace())
+        policy.note_executed(first_action)
+
+        depth[4:6, 0:4] = 1.9
+        depth[4:6, 8:12] = 2.0
+        second_action, _ = policy(None, depth, SimpleNamespace())
+
+        self.assertEqual(first_action, dyn3dgs.YAW_LEFT)
+        self.assertEqual(second_action, dyn3dgs.YAW_LEFT)
+
     def test_reactive_bearing_records_depth_intervention(self):
         grounder_mod = importlib.import_module("sim.3dgs.grounder")
         goal_fn = mock.Mock(return_value=(0, 0))
@@ -1515,6 +1590,7 @@ class TestRunner(unittest.TestCase):
             stack.enter_context(mock.patch.object(runner, "route_shortest_path_m", return_value=4.0))
             rows, failures = runner.run_scene("fixture.json", args, SimpleNamespace(camera_mount={}), student_proc=object())
         self.assertEqual((len(rows), len(failures), len(captured_goal_fns)), (1, 0, 1))
+        self.assertEqual(rows[0]["seed"], 0)
         gfn = captured_goal_fns[0]
         # (0,0), yaw=0 朝 +x，终点 (0,4) 在正左 (+y) -> 纯直线欧氏方位桶 2，距终点 4.0m > 1.0m -> near_goal=0
         self.assertEqual(gfn(None, SimpleNamespace(x=0.0, y=0.0, yaw=0.0)), (2, 0))
@@ -1532,11 +1608,31 @@ class TestRunner(unittest.TestCase):
                     mock.patch.object(runner, "run_scene", return_value=(rows, [])), \
                     mock.patch.object(runner.CfSitlParams, "from_json", return_value=SimpleNamespace(profile=lambda: "test")):
                 rc = runner.main(["--scene", "fixture", "--policy", "student", "--ckpt", dummy_ckpt,
-                                  "--g0-mode", "direct", "--out", out_dir])
+                                  "--g0-mode", "direct", "--seed", "17", "--out", out_dir])
             self.assertEqual(rc, 0)
             with open(os.path.join(out_dir, "vln_eval.json"), encoding="utf-8") as f:
                 rep = json.load(f)
             self.assertEqual(rep["g0_mode"], "direct")
+            self.assertEqual(rep["active_bearing_source"], "g0_direct")
+            self.assertEqual(rep["seed"], 17)
+            self.assertEqual(rep["ckpt_sha256"], collect._sha256(dummy_ckpt))
+
+    def test_vlm_grounder_report_records_active_bearing_source(self):
+        rows, _, _, _ = self.run_scene()
+        with tempfile.TemporaryDirectory() as tmp, \
+                mock.patch.object(runner, "run_scene", return_value=(rows, [])), \
+                mock.patch.object(runner.CfSitlParams, "from_json",
+                                  return_value=SimpleNamespace(profile=lambda: "test")):
+            out_dir = os.path.join(tmp, "eval")
+            rc = runner.main([
+                "--scene", "fixture", "--policy", "reactive", "--grounder", "vlm",
+                "--counterfactual", "zero", "--g0-mode", "direct", "--out", out_dir,
+            ])
+            self.assertEqual(rc, 0)
+            with open(os.path.join(out_dir, "vln_eval.json"), encoding="utf-8") as f:
+                report = json.load(f)
+        self.assertEqual(report["g0_mode"], "direct")
+        self.assertEqual(report["active_bearing_source"], "vlm_grounder")
 
 
 class TestBanner(unittest.TestCase):

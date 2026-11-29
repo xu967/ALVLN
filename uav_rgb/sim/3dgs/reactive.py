@@ -8,6 +8,12 @@ import math
 
 from .dynamics import FORWARD_SLOW, SAFE_NEUTRAL, YAW_LEFT, YAW_RIGHT
 
+BEARING_TURNS = {
+    1: YAW_LEFT, 2: YAW_LEFT, 3: YAW_LEFT,
+    5: YAW_RIGHT, 6: YAW_RIGHT, 7: YAW_RIGHT,
+    8: YAW_LEFT,
+}
+
 
 def _wrap_deg(angle):
     """把角度折到 [-180, 180)。"""
@@ -132,13 +138,24 @@ class ReactiveBearingPolicy:
         self.stop_requested = False
         self.last_bearing_bin = None
         self.last_near_goal = None
-        self.avoid_turn = None
+        self.last_turn = None
         self.last_decision = {}
 
     def note_executed(self, action):
         note_step = getattr(self.goal_fn, "note_step", None)
         if note_step is not None:
             note_step(action)
+        if action in (YAW_LEFT, YAW_RIGHT):
+            self.last_turn = action
+
+    def _choose_clear_side(self, left, right):
+        if left <= 0.0 and right <= 0.0:
+            return SAFE_NEUTRAL
+        if self.last_turn == YAW_LEFT and left + 0.25 >= right:
+            return YAW_LEFT
+        if self.last_turn == YAW_RIGHT and right + 0.25 >= left:
+            return YAW_RIGHT
+        return YAW_LEFT if left >= right else YAW_RIGHT
 
     def __call__(self, rgb, depth, state):
         del state  # 严禁读取真值位姿
@@ -153,21 +170,16 @@ class ReactiveBearingPolicy:
         center = _sector_min(depth, x1, x2, y0, y1)
         right = _sector_min(depth, x2, w, y0, y1)
 
-        if self.last_bearing_bin == 8 or 1 <= self.last_bearing_bin <= 3:
-            proposed = YAW_LEFT
-        elif 5 <= self.last_bearing_bin <= 7:
-            proposed = YAW_RIGHT
-        else:
-            proposed = FORWARD_SLOW
+        proposed = BEARING_TURNS.get(self.last_bearing_bin, FORWARD_SLOW)
+        if self.last_bearing_bin == 4:
+            proposed = self._choose_clear_side(left, right)
 
         self.stop_requested = bool(self.last_near_goal == 1
                                    and (center <= 0.0 or center <= self.stop_depth_m))
         if self.stop_requested:
             action = SAFE_NEUTRAL
-        elif self.last_bearing_bin == 8 or 1 <= self.last_bearing_bin <= 3:
-            action = YAW_LEFT
-        elif 5 <= self.last_bearing_bin <= 7:
-            action = YAW_RIGHT
+        elif proposed != FORWARD_SLOW:
+            action = proposed
         elif center <= 0.0:
             action = SAFE_NEUTRAL
         elif center < self.emergency_m:
