@@ -88,7 +88,7 @@ STUDENT_ROUTES = "25"
 # 每个阶段在 RTX 2080 Ti 上的实测分钟数，--check 用它们报预计耗时。
 STAGE_MINUTES = {"collect": 7.5, "train": 6.5, "eval": 7.5, "vlm": 8.5, "gallery": 0.5,
                  "compass_data": 85.0, "compass_train": 30.0, "compass_eval": 2.0,   # compass_data 是 7 个场景全部重做的时间
-                 "locator_eval": 2.0, "closed_loop": 70.0}
+                 "locator_eval": 2.0, "closed_loop": 35.0}                           # closed_loop：六条臂 × 四组任务，6 个进程
 # =======================================================================
 
 

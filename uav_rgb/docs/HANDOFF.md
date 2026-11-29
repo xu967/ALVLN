@@ -12,22 +12,33 @@
 
 ## 2. 现在走到哪
 
-| 环节 | 状态 | 证据 |
-| --- | --- | --- |
-| 地图教师（知道目标坐标和地图） | 9/10 | 上界 |
-| 机载学生 R2-subgoal + 真值局部方位 | 0.650（40 集） | [R2 配方与对照](experiments/2026-11-23-s1-dagger-r2-fixed-updates.md)；它是任何方位来源的上限 |
-| 学生 + 零样本 VLM 方位 | 0/N | VLM 在 11-23 之后 95.9% 的回答是「右」，去偏后平均召回 0.39（随机 0.33） |
-| 学生 + 隐式罗盘（一个网络从图像和指令直接读方位） | 0.100，训练位姿加到三倍后 0.275 | [M1](experiments/2026-11-29-compass-m1.md)；没过 M2 判据，留作对照臂 |
-| **学生 + 定位罗盘**（本轮的做法） | **0.625**（40 集）；空指令 0；同起点换目标两个都成功 0.475 | [定位罗盘实验记录](experiments/2026-11-29-locator.md)；过了 M2 判据 |
-| 同上，新句子 / 后 3 个场地 | 0.538（13 集）/ 0.429（21 集） | 新句子的失败都是选错目标（目标给真值是 0.769）；后 3 个场地的失败是学生撞墙（真值方位 0.476） |
-| 语言直接进机载小模型 | 没做 | 计划 M4，做法要重新定（计划 §8 的 D7） |
+闭环数字是 11 月 29 日晚改过口径之后的（[EVAL_STANDARD.md §5.7](EVAL_STANDARD.md)）：同一个学生 R2-subgoal，种子 0，
+前 4 个场地里学生没练过的 60 条航线，飞的句子指令分类器都没训练过。`$D/exp-locator-fresh-seed0-20261129/`。
 
-上表的闭环数字都是同一批任务、种子 0、同一个学生（`$D/exp-locator-full-seed0-20261129/`），口径见 [EVAL_STANDARD.md §5.7](EVAL_STANDARD.md)。
-闭环是确定性的：同一个种子重跑，逐集结果相同。种子 1、2 的两遍在 11 月 29 日傍晚起跑，读法见 [progress.md](../progress.md)。
+| 环节 | SR（60 集） | 说明 |
+| --- | ---: | --- |
+| 地图教师（A* + 真值位姿） | 0.917 | 任务本身的上界 |
+| 学生 + 真值方位 | 0.750 | 方位来源能到的上限；与教师的差是学生自己撞墙 |
+| 学生 + 定位给的方位，目标给真值 | 0.600 | 定位用地面站的 CLIP 检索；差在 840139 一个场地，都是撞墙 |
+| 同上，定位换成 32 万参数的位姿网络 | 0.550 | 机上跑得动的做法，与 CLIP 检索没有显著差别（[M4-0](experiments/2026-11-29-pose-net-m4-0.md)） |
+| **学生 + 定位罗盘，按指令选目标** | **0.450** | 60 句里选对目标 44 句，选错的没有一集成功（[实验记录](experiments/2026-11-29-locator.md#新口径的结果)） |
+| 学生，没有方位 | 0.000 | 下界 |
+| 学生 + 隐式罗盘（一个网络从图像和指令直接读方位） | 0.100 → 0.275（旧口径） | 没走通，留作对照臂（[M1](experiments/2026-11-29-compass-m1.md)） |
+| 学生 + 零样本 VLM 方位 | 0（旧口径） | VLM 在 11-23 之后 95.9% 的回答是「右」，去偏后平均召回 0.39（随机 0.33） |
 
-学生 `text_dim=0`，没有读过一个词。语言由地面站的定位罗盘变成「方位桶 + 是否到达」两个量，经 3 字节条件送给学生。
-现在的短板：学生自己撞墙（840139、841150 两个场地拿真值方位也只有 5/10、3/10），以及新句子选对目标只有 0.72。
+指令在起作用：同起点换目标的 80 个任务，给正确指令成功 34 个，改给同起点的另一句之后还停在原目标的 2 个，McNemar p = 4.7e-10。
+
+**离门槛还差什么**（ROADMAP 阶段 3 要 SR ≥ 0.50）。从教师的 0.917 到 0.450，三段各丢 15–17 个点：
+
+1. 学生自己撞墙（0.917 → 0.750）。动作契约和重训，计划 M3。
+2. 定位给的方位不如真值方位（0.750 → 0.600）。估计位置偏 0.3 m，在门和窄走道旁查出来的方位就可能指向门框。还没有修法。
+3. 新说法选错目标（0.600 → 0.450）。分类器在没训练过的句子上选对 0.70；一句例句都没有的目标它从来不选。计划 M2-7。
+
+**11 月 29 日傍晚之前的 0.625 偏高，不要再引用。** 那时飞的是学生练过的航线，句子九成是分类器训练过的。三个种子的旧口径数字和审核过程在实验记录里。
 11 月 24 日到 27 日那批带语言的闭环实验都建立在恒为「右」的 VLM 输出上，结论不能用。
+
+学生 `text_dim=0`，没有读过一个词。语言由定位罗盘变成「方位桶 + 是否到达」两个量，经 3 字节条件送给学生。
+语言怎么上机还没定（计划 §8 的 D7）。M4-0 的结果支持「地面站读指令选目标，机上只做定位和查表」这条路线。
 
 ## 3. 本轮的方法：测地方位场 + 定位罗盘
 
@@ -42,12 +53,16 @@
 | --- | --- | --- |
 | 图像库 | `tools/make_compass_data.py` | 每个场地撒 24,000 个位姿渲染，每张图记着位姿；产物 `$D/datasets/compass-v3/<场景>/` |
 | 定位 | `proto/locator.py` 的 `Site.candidates`、`fuse`、`dead_reckon` | CLIP 特征检索最像的 5 张库图，用航位推算筛掉不连贯的；图像一侧没有要训练的参数 |
-| 选目标 | `proto/locator.py` 的 `fit_goal_classifier` | 指令句向量过线性分类器，分到目标表里的某一个；每个场地现训，约 1 秒 |
+| 选目标 | `proto/locator.py` 的 `fit_goal_classifier`、`Site.pick_goal` | 指令句向量过线性分类器，分到目标表里的某一个；每个场地现训，约 1 秒。要认的句子如果在例句里，先拿掉它重训再分 |
 | 查场 | `sim/3dgs/geodesic.py` | 在估计位姿处查方位桶；离目标 0.7 m 内报「到了」 |
 | 闭环 | `sim/3dgs/run_vln.py --grounder locator --locator-data <图像库>` | 顶替 VLM 和隐式罗盘，给学生方位 |
 
 它是 PyTorch 原型，在地面站跑，每步要一帧图像下行，不进机载 C++ 栈。上机怎么做是计划 M4。
 隐式罗盘（`proto/compass.py`，`--grounder compass`）用同一份数据训练一个网络直接出方位，闭环不行，留着当对照。
+
+**定位这一步可以换成位姿网络**（`proto/pose_net.py`，`run_vln --locator-pose-net '<目录>/{scene}/pose_net_w16.pt'`）：
+每个场地用图像库训一个 32 万参数的小 CNN，一帧 128×96 的图像直接回归位姿，约 2 分钟。闭环里它和 CLIP 检索没有显著差别；4.5 万参数不行。
+训好的权重在 `$D/exp-m4-0-pose-net-20261129/nets/<场景>/`。它还没进 `train.py` 的默认对照，也没移到 C++ 栈。
 
 ## 4. 目录
 
@@ -57,8 +72,8 @@ src/                  自研 C++/CUDA 训练与推理（uavrgb_train、uavrgb_in
 sim/3dgs/             3DGS 闭环：场景、渲染、碰撞、规划与教师、任务与指标、录像
 sim/cf_sitl/          E1 MINI 固件在环（CF-Drone 固件原样编入）
 sim/tools/            学生适配、导航条件、动力学封装；其余是 Gazebo 柱阵线（待移出，见 §8）
-tools/                打包（preprocess.py）、场景导入、场地图像库、同起点任务对、check.sh、镜像脚本、串口占位协议
-proto/                PyTorch 原型：定位罗盘 locator.py，对照用的隐式罗盘 compass.py
+tools/                打包（preprocess.py）、场景导入、场地图像库、同起点任务对、闭环对照出表（closed_loop_report.py）、check.sh、镜像脚本、串口占位协议
+proto/                PyTorch 原型：定位罗盘 locator.py，对照用的隐式罗盘 compass.py，机上尺寸的位姿回归 pose_net.py（M4-0）
 ui/studio.py          桌面工作台
 docs/                 本页、计划、口径、规范、结果
 ```
@@ -80,12 +95,13 @@ docs/                 本页、计划、口径、规范、结果
 | C++ 构建 | `build/check/`（`tools/check.sh` 建的）；固件在环进程 `$D/tmp/build-cf-sitl/cf_sitl_proc` |
 | 场景 | `$D/3dgs-scenes/sage3d_{839934,839992,840139,840865,841012,841150,841980}`（839934 是软链接，实体在 `$D/exp-vln-new-scenes-20261124/`） |
 | 场地图像库 | `$D/datasets/compass-v3/`：7 个场地各 24,000 个位姿（前 4 个软链接到 `compass-v2/`）。`compass-v1/` 是 8,000 个的旧版，后 3 个场地只有 2,000–3,000 个 |
-| 同起点任务对 | `$D/datasets/same-start-pairs-v1/`：前 4 个场地各 10 对 |
+| 同起点任务对 | `$D/datasets/same-start-pairs-v2/`：前 4 个场地各 10 对，起点取自第 26 条之后的航线。`v1/` 的起点是学生练过的前 10 条，只有 11 月 29 日傍晚之前的三遍用过 |
 | 旧实验 | 11 月 17 日之前的 71 项（63 GB）在 `$D/trash-2026-11-29/`，只移动没有删，`MANIFEST.txt` 里有清单和恢复方法 |
 | 现存最好的学生 | `$D/exp-s1-dagger-r2-cleanaug-20261123/train_r2_subgoal/model/ckpt_best.bin`（sha256 `513e95a7…`，checkpoint v9） |
 
 场景划分：隐式罗盘在 839992、840139、841012、841150 上训练，840865、841980、839934 它没见过；定位罗盘不训练图像模型，7 个场地都只建库。840818 封存，最后只测一次。
-学生 R2 的示范来自 840139、841012、841150，839992 的 train split 只用来选模。
+学生 R2 的示范来自 840139、841012、841150 每个场地 train split 的前 25 条航线，DAgger 取其中前 15 条；839992 的前 15 条只用来选模。
+**评测不能用这些航线**：闭环对照从每个场地的第 26 条取起（`run_vln --skip 25`，`train.py` 的 `STUDENT_ROUTES`）。
 
 ## 6. 常用命令
 
@@ -96,15 +112,19 @@ D=/root/rivermind-data/uav_rgb
 # 提交前的门禁（约 6 分钟）：C++ 构建 + CTest + 固件在环 + 全部 Python 测试
 CF_DRONE_DIR=../CF-Drone bash tools/check.sh
 
-# 一键跑定位罗盘（默认模式）：建库（已有就跳过）→ 离线评测 → 七条臂 × 四组任务的闭环对照 → 按对汇总 → 录像页
-# UAVRGB_EVAL_WORKERS=6 时实测 44 分钟；默认 4 个进程，--check 报的 81 分钟是估计
+# 一键跑定位罗盘（默认模式）：建库（已有就跳过）→ 离线评测 → 六条臂 × 四组任务的闭环对照 → 按对汇总（含 McNemar）→ 录像页
 .venv-tools/bin/python train.py --check                                   # 先看配置和预计耗时
 UAVRGB_NAME=<目录名> .venv-tools/bin/python train.py                        # 结果在 <目录>/summary.json、pairs_score.txt、index.html
 UAVRGB_EVAL_SEED=1 UAVRGB_NAME=<目录名> .venv-tools/bin/python train.py     # 换种子
 UAVRGB_COMPASS_CKPT=<compass.pt> UAVRGB_NAME=<目录名> .venv-tools/bin/python train.py   # 加跑隐式罗盘两条臂
+# 几个种子的运行目录 -> 文档里的 Markdown 表；某一组的逐集归因（选对目标没有、定位差多少、怎么结束的）
+.venv-tools/bin/python tools/closed_loop_report.py table $D/<目录 1> $D/<目录 2> $D/<目录 3>
+.venv-tools/bin/python tools/closed_loop_report.py why $D/<目录>/locator/fresh --episodes
 # 隐式罗盘的训练和离线评测；机载学生
 UAVRGB_NAME=<目录名> .venv-tools/bin/python train.py compass
 UAVRGB_NAME=<目录名> .venv-tools/bin/python train.py s1_subgoal
+# M4-0：机上尺寸的小 CNN 从一帧图像回归位姿，一个场地三档大小约 8 分钟
+$D/envs/vlm-venv/bin/python -m proto.pose_net --data $D/datasets/compass-v3 --scene <场景> --out <新目录>
 
 # 单独跑某一步（train.py 里就是这些命令）
 $D/3dgs-venv/bin/python tools/make_compass_data.py --scene <scene.json> --out $D/datasets/compass-v3/<场景> --poses 24000
@@ -140,20 +160,27 @@ git -C ../ALVLN status --short --branch       # 应为 main...origin/main，没�
 
 ## 8. 已知问题和没做完的
 
-- **学生是现在的上限。** 840139、841150 两个场地，学生拿真值方位也只有 5/10、3/10，都是撞墙。定位罗盘再准也越不过它。
-- **选目标只有 0.72**（留出句子）。同类物体有好几个时，句子不带上下文就分不清；换文本特征、加距离先验都试过，没用。
-- **定位罗盘在地面站跑**，每步一帧图像下行；图像库是渲染的，真机图像去检索准不准没有量过。
-- **闭环数字是种子 0。** 40 集里差一集就是 2.5 个点，13 集那一组差一集是 7.7 个点；种子 1、2 跑完之前，几个点的差距不能当结论。
+- **三个短板，各占 15 个点左右**（§2）：学生自己撞墙；定位给的方位不如真值方位；新说法选错目标。
+  第二条是 11 月 29 日晚换了评测航线才露出来的，原因只查到「集中在 840139、都是撞墙、定位误差中位只有 0.2–0.4 m」。
+- **评测口径上的三个坑，都踩过**（[EVAL_STANDARD.md §5.7](EVAL_STANDARD.md)）：学生练过的航线不能进主表（`--skip 25`）；
+  要认的句子不能进指令分类器的训练（`Site.pick_goal`）；调定位罗盘的参数只能用每个场地的前 10 条航线，第 26–40 条留着只量一次。
+- **选目标要这个场地、这个目标的例句。** 有例句时新说法选对 0.70；一句例句都没有的目标从来不被选中（SAGE 的 Trajectory_Unseen 25 句全错）；
+  只按名字匹配是 0.17–0.41。换文本特征、加距离先验、把名字或邻居物体当训练样本都试过，没用。前 5 名里有真目标 0.95，重排还没试。
+- **定位罗盘在地面站跑**，每步一帧图像下行。换成位姿网络可以上机（§3），但图像库和训练图都是渲染的，真机图像上准不准没有量过。
+- **新口径只有种子 0。** 60 集里差一集是 1.7 个点，13 集那一组差一集是 7.7 个点。种子 1、2 在跑，见 `progress.md`。
+- **从 `source env.sh` 过的终端和没 source 的终端起任务，以前会来回触发 gsplat 扩展重编**（约 5 分钟，六个进程抢着编）。
+  `train.py` 已把子进程的 `CUDA_HOME` 钉死。自己写脚本直接起 `run_vln` 时也要 `export CUDA_HOME=/usr/local/cuda-12.8`。
 - **Gazebo 柱阵线还在主线里**（约 1.7 万行）。用户已同意移出，但它和 3DGS 线共用几个模块，不能直接删：
   `sim/3dgs/eval_3dgs.py` 从 `sim/tools/eval_closed_loop.py` 取指标函数；`sim/tools/cf_sitl_exec.py` 依赖 `gz_io.py`；
   `sim/tools/split_manifest.py` 和 `tools/preprocess.py` 依赖 `scene_gen` / `campus` / `asset_campus` / `scene_forest` / `instruction`；
   `tools/test_uart_action.py` 读 `sim/tools/collect.py` 里的步周期常数；Studio 的 Gazebo 页。先把这几处解开，打标签，再删。
 - **Studio 的 3DGS 评测入口不带指令**（`tools/train_student_with_video.py` → `sim.3dgs.eval_3dgs`），看到的是避障巡航。计划 M0-4 要加「语言飞行」页。
-- **录像**：跟拍机位会落进墙里、机载格每 0.5 s 才换一张、状态栏不是人话。计划 M0-2。
+- **录像**：机载格每 0.5 s 才换一张，看着卡。跟拍机位落进墙里、状态栏不是人话这两条 11 月 29 日已修（`af9f82c`）。
 - **抖动**：动作只有前进和原地转，转弯必须先停。用户已选定加两个弧线动作和加速度限幅，排在语言闭环之后（计划 M3）。
 - **`train.py` 的学生阶段不是 R2-subgoal 的原样配方**。R2-subgoal 多一轮 DAgger、固定 8,375 步、打包用 `--vln-bearing-source subgoal`，
   命令在 [R2 记录](experiments/2026-11-23-s1-dagger-r2-fixed-updates.md)。等 M3 换动作契约、学生重训时再把配方并进入口。
-- **11 月 27 日的 fork 系列工具**（`tools/*vln_fork*`、`design/verify/score_vln_shared_forks.py`、`label_vln_forks.py`、`probe_vln_waypoints.py`）
-  已被测地方位标签取代。M2 判据已过，可以删了，还没动手。那次补采 58 秒就 `rc=1`，没有结果。
+- **本地仓库里还有 16 个 11 月 12 日前后的旧分支**（`p12-*`、`experiment/20261127-region-bearing`），共 217 个提交不在 main 上，也没推到 GitHub；
+  数据盘上有两个 11 月 27 日的旧 worktree（`$D/exp-vln-fork-region-20261127/source`、`$D/exp-vln-shared-prefix-20261127/source`）。
+  11 月 27 日的 fork 系列工具已经删了（`95bec2b`），这些分支和 worktree 删不删等用户定。
 - 碰撞判定是占据代理，不是接触物理；没有真机数据。所有成功率都带这两个前提。
 - C++ 单文件 280 行的上限有几个旧文件超了（`src/trainer.cpp` 805 行等），没有动。
