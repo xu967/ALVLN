@@ -93,3 +93,15 @@
   定位器现在每个进程约 2.5 GB；别人的任务再占得多，六个进程并行仍可能不够，把 `UAVRGB_EVAL_WORKERS` 调小。
 - `$D/exp-locator-20261129/` 下的 `run.sh`、`run_v3_unseen.sh`、`analyze.py` 和 `$D/tmp/loc-dev/` 下的探针脚本是一次性的，不在仓库里。
   第一轮的数出自它们；最终表出自 `train.py`，归因表（选对目标几集、定位误差）出自 `analyze.py` 读最终表那一轮的落盘文件。
+
+## 提交之后
+
+| 项目 | 结果 |
+| --- | --- |
+| 干净导出上的 `tools/check.sh` | 提交 `5a7fbdf`（含上面全部代码提交和文档）：17:51 `rc=0`，7 分钟，日志 `$D/tmp/export-5a7fbdf.check.log` |
+| 推送 | 17:54 `210be33`、`74bd7a5`、`cf4b62d`、`5a7fbdf` 镜像到 ALVLN（`29fd321`），`main...origin/main` 同步 |
+| 这一节所在的提交 | 只改了本文件和 `CLAUDE.md` 的一句说明，没有再跑门禁 |
+
+门禁第一次秒退（`rc=127`）：干净导出里没有 `.venv-tools`，它不在 Git 里。补上软链接后通过，`CLAUDE.md` 的那句说明已经补了这一步。
+
+留给下一次的：种子 1、2 跑完后出三个种子的表，补进 `docs/results.md` 和实验记录；`train.py` 里闭环对照的预计耗时换成实测值。

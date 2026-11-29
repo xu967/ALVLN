@@ -31,8 +31,9 @@
 
 1. 动手前说清这次改哪些文件。先复现再改；改之前查所有调用方（包括用 `importlib` 导入的测试）。
 2. 最小改动。不加没人要的抽象、开关、依赖；替换掉的旧实现当场删干净。细则见 [docs/ENGINEERING_RULES.md](docs/ENGINEERING_RULES.md)。
-3. 改完跑 `CF_DRONE_DIR=../CF-Drone bash tools/check.sh`。提交前最好在干净导出上再跑一遍（`git archive HEAD | tar -x -C <数据盘目录>`），
-   工作区里没提交的文件会让测试假通过。
+3. 改完跑 `CF_DRONE_DIR=../CF-Drone bash tools/check.sh`。提交前最好在干净导出上再跑一遍，工作区里没提交的文件会让测试假通过：
+   `git archive HEAD | tar -x -C <数据盘目录>`，再 `ln -s $PWD/.venv-tools <数据盘目录>/.venv-tools`（解释器不在 Git 里，缺了它门禁秒退），
+   然后在那个目录里跑同一条命令，`CF_DRONE_DIR` 写绝对路径。
 4. 报数字前读 [docs/EVAL_STANDARD.md](docs/EVAL_STANDARD.md)。每个数带分母；没跑的写「未跑」。
 5. 实验超过两分钟就用守护进程起（`setsid nohup … &`，写 `run.pid` 和 `DONE`），只确认一次存活，把预计完成时刻告诉用户，不轮询。
    停用 `kill -- -<PGID>`，不用 `pkill -f`。
