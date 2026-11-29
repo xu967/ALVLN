@@ -394,8 +394,11 @@ def cf_stab_model():
     return out
 
 
-class FakeSil:
-    """collect_one 的 cf_sil 后端替身：记录派发/停桨，不碰 Gazebo。"""
+class FakeSitl:
+    """cf_sitl 执行器替身：截止从窗口起点算、关卡滞、带末速度。"""
+    until_from_window_start = True
+    stuck_detection = False
+    name = "cf_sitl"
 
     def __init__(self, error=None):
         self.actions = []
@@ -410,81 +413,6 @@ class FakeSil:
 
     def zero_now(self):
         self.zeroed += 1
-
-
-def cf_sil_window():
-    """collect_one + cf_sil：动作交给 sil，不走 twist，也不误判卡滞。"""
-    w, h = 4, 6
-    rgb = image_msg(w, h, 10)
-    pose = ClockPoseSub(pose_msg(10.02))
-    subs = {"rgb": FakeSub(after=rgb), "depth": FakeSub(frames=[(1, _fresh_depth(w, h))]),
-            "pose": pose, "contact": FakeSub()}
-
-    class RecordingPub(FakePub):
-        def __init__(self):
-            super().__init__()
-            self.sent = []
-
-        def start(self, *args):
-            self.sent.append(args)
-            return super().start(*args)
-
-    t = [10.02]
-
-    def advance(_secs):
-        t[0] = round(t[0] + 0.05, 3)
-        pose.current = pose_msg(t[0])
-
-    pub, sil = RecordingPub(), FakeSil()
-    with tempfile.TemporaryDirectory() as d, \
-            patch.object(collect, "write_rgb_png", return_value=(True, None)), \
-            patch.object(collect.time, "sleep", side_effect=advance):
-        row, err = collect.collect_one(d, 0, 0.2, "forward", subs, pub, sil=sil)
-    return {
-        "ran": row is not None and err is None,
-        "dispatched": sil.actions == [(collect.FORWARD_SLOW, 10_020_000_000)],
-        "no_twist": pub.sent == [],
-        "no_false_stuck": row is not None and row["src"] is None,
-        "action_unchanged": row is not None
-                            and row["action_executed"] == collect.FORWARD_SLOW,
-    }
-
-
-def cf_sil_stale_pose_zeroes():
-    """cf_sil 动作窗口超时：必须让 sil 停桨，而不是只发 twist 零速。"""
-    w, h = 4, 6
-    rgb = image_msg(w, h, 10)
-    pose = ClockPoseSub(pose_msg(10.02))
-    subs = {"rgb": FakeSub(after=rgb), "depth": FakeSub(frames=[(1, _fresh_depth(w, h))]),
-            "pose": pose, "contact": FakeSub()}
-    sil = FakeSil()
-    with tempfile.TemporaryDirectory() as d, \
-            patch.object(collect, "write_rgb_png", return_value=(True, None)):
-        row, err = collect.collect_one(d, 0, 0.01, "teacher", subs, FakePub(), sil=sil)
-    return (row is None and "动作窗口超时" in (err or "")
-            and sil.zeroed > 0 and len(sil.actions) == 1)
-
-
-def cf_sil_error_fails():
-    """后台线程报错后，本步必须失败并停桨。"""
-    w, h = 4, 6
-    rgb = image_msg(w, h, 10)
-    pose = ClockPoseSub(pose_msg(10.02))
-    subs = {"rgb": FakeSub(after=rgb), "depth": FakeSub(frames=[(1, _fresh_depth(w, h))]),
-            "pose": pose, "contact": FakeSub()}
-    sil = FakeSil(error="boom")
-    with tempfile.TemporaryDirectory() as d, \
-            patch.object(collect, "write_rgb_png", return_value=(True, None)):
-        row, err = collect.collect_one(d, 0, 0.2, "forward", subs, FakePub(), sil=sil)
-    return (row is None and "cf_sil 执行器故障" in (err or "")
-            and sil.zeroed > 0)
-
-
-class FakeSitl(FakeSil):
-    """cf_sitl 执行器替身：截止从窗口起点算、关卡滞、带末速度。"""
-    until_from_window_start = True
-    stuck_detection = False
-    name = "cf_sitl"
 
     def speed_mps(self):
         return 0.012
@@ -519,18 +447,9 @@ def cf_sitl_window():
         out[f"ran_{window_from}"] = err is None
         # 两种语义下 FakeSub 的观测位姿与派发位姿是同一帧（10.02 s），截止起点都应等于 action_start_ns
         out[f"anchor_{window_from}"] = sil.actions == [(collect.FORWARD_SLOW, row["action_start_ns"])]
-        # 1 s 窗口、位姿不动：cf_sil 会判 stuck，cf_sitl 关掉卡滞只认 contact
+        # 1 s 窗口、位姿不动：cf_sitl 关掉卡滞只认 contact
         out[f"no_stuck_{window_from}"] = row["src"] is None and row["collision"] is False
         out[f"speed_{window_from}"] = row["speed_after_mps"] == 0.012
-    # 对照：同样的静止 1 s 窗口，cf_sil 应判 stuck（证明豁免只对 cf_sitl 生效）
-    sil = FakeSil()
-    pose.current = pose_msg(10.02)
-    t[0] = 10.02
-    with tempfile.TemporaryDirectory() as d, \
-            patch.object(collect, "write_rgb_png", return_value=(True, None)), \
-            patch.object(collect.time, "sleep", side_effect=advance):
-        row, err = collect.collect_one(d, 0, 1.0, "forward", subs, FakePub(), sil=sil)
-    out["cf_sil_control_stuck"] = row is not None and row["src"] == "stuck" and row["speed_after_mps"] is None
     return out
 
 
@@ -571,18 +490,6 @@ def vehicle_checks():
     out["camera_info_by_vehicle"] = (
         collect.camera_from_info(info) is None
         and collect.camera_from_info(info, collect.VEHICLES["e1_mini"]["rgb_frame_id"])["fx"] == 277.0)
-    return out
-
-
-def rl_delay_checks():
-    """N1：teacher-rl 的 delay_remaining 按仿真时间算，不再恒等于 latency_s。"""
-    dyn = collect.CfStab(latency_s=0.15)
-    out = {"idle_zero": collect.rl_delay_remaining(dyn, 5_000_000_000) == 0.0}
-    dyn.dispatch(collect.FORWARD_SLOW, 10_000_000_000)        # 生效于 10.15 s
-    out["mid_delay"] = abs(collect.rl_delay_remaining(dyn, 10_050_000_000) - 0.10) < 1e-9
-    out["after_hold"] = collect.rl_delay_remaining(dyn, 10_200_000_000) == 0.0   # 0.2 s 后：训练侧也是 0
-    dyn.step(10_200_000_000, 0.0)                               # 推进后 pending 清空
-    out["popped_zero"] = collect.rl_delay_remaining(dyn, 10_250_000_000) == 0.0 and not dyn.pending
     return out
 
 
@@ -928,7 +835,7 @@ def switch_checks():
         code_c is None and man_c["planner"] == "costmap" and man_c["teacher"] == "plan_action"
         and man_c["teacher_version"] == collect.TEACHER_COST_VERSION
         and man_c["costmap_tol_deg"] == 25.0 and man_c["costmap_lookahead_steps"] == 1
-        and man_c["experimental_policy"] is False and man_c["teacher_tiebreak"] == "legacy")
+        and man_c["teacher_tiebreak"] == "legacy")
     out["costmap 采集：生效规则 = cost 版本的规则（B2 开、A* 不重试）"] = (
         active_rules_match(man_c) and teacher.GOAL_LINE_AFTER_PILLARS and teacher.ASTAR_RETRY_CLEARANCES == ())
     out["costmap 行多 q_costs（4 浮点）"] = all(set(a) == ROW_KEYS_DEFAULT | {"q_costs"} and len(a["q_costs"]) == 4
@@ -983,30 +890,19 @@ def main():
         check(f"cf_stab 模型: {k}", v)
     for k, v in (cf_stab_window() | cf_stab_window(cruise=True)).items():
         check(f"cf_stab 采集窗口: {k}", v)
-    check("cf_sil 在 DYNAMICS 且默认参数存在",
-          "cf_sil" in collect.DYNAMICS and os.path.isfile(collect.DEFAULT_CF_SIL_PARAMS))
-    check("cf_sil 只保留为手动实验档", collect.DYNAMICS_EXPERIMENTAL == ("cf_sil",))
-    # 2026-11-05 决定：cf_sil 退出默认训练/评测矩阵，cf_blackbox 只留名字给 3DGS。
     import collect_parallel as cp
-    check("编排器默认矩阵去掉 cf_sil", "cf_sil" not in cp.DYNAMICS_CHOICES)
-    check("编排器默认矩阵含 cf_blackbox",
+    check("编排器默认矩阵含 cf_blackbox/x3_velocity/cf_stab",
           "cf_blackbox" in cp.DYNAMICS_CHOICES
           and "x3_velocity" in cp.DYNAMICS_CHOICES
           and "cf_stab" in cp.DYNAMICS_CHOICES)
     check("cf_blackbox 在 collect 且默认参数存在",
           "cf_blackbox" in collect.DYNAMICS
           and os.path.isfile(collect.DEFAULT_CF_BLACKBOX_PARAMS))
-    for k, v in cf_sil_window().items():
-        check(f"cf_sil 采集窗口: {k}", v)
-    check("cf_sil 窗口超时 -> 停桨", cf_sil_stale_pose_zeroes())
-    check("cf_sil 执行器故障 -> 该步失败并停桨", cf_sil_error_fails())
     for k, v in cf_sitl_window().items():
         check(f"cf_sitl 采集窗口: {k}", v)
     check("cf_sitl 执行器故障 -> 文案点名 cf_sitl", cf_sitl_error_text())
     for k, v in vehicle_checks().items():
         check(f"载具: {k}", v)
-    for k, v in rl_delay_checks().items():
-        check(f"N1 delay_remaining: {k}", v)
     check("编排器矩阵含 cf_sitl", "cf_sitl" in cp.DYNAMICS_CHOICES
           and cp.DYNAMICS_VEHICLE["cf_sitl"] == "e1_mini")
     contact("contact 有元素 -> True", b'{"contact":[{}]}', want=True)

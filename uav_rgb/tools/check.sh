@@ -51,8 +51,6 @@ if [[ "${1:-}" != "--python-only" ]]; then
   cmake --build "$uav_check_build" --parallel "${UAV_RGB_BUILD_JOBS:-8}"
   # --no-tests=error：注册表为空时 ctest 默认 rc=0，会让「没跑测试」显示成 PASS。
   ctest --test-dir "$uav_check_build" --output-on-failure --no-tests=error
-  "$UAV_RGB_PYTHON" "$uav_check_root/tools/test_join_soft_targets.py" \
-    --native-check "$uav_check_build/test_soft_targets_identity"
 
   # UAVR 格式有三份实现：preprocess.py（写）、dataset.cpp（读）、synthetic_dataset.hpp
   # （测试夹具，另一份写）。CTest 只用夹具喂 C++ 读端，真正的 Python 产物没人校验——
@@ -64,8 +62,8 @@ if [[ "${1:-}" != "--python-only" ]]; then
     echo "缺 instructions.jsonl（L0 侧车未写出）" >&2; exit 1; }
   [[ "$(wc -l < "$uav_check_fmt/ds/instructions.jsonl")" -eq 3 ]] || {
     echo "instructions.jsonl 行数 != 3" >&2; exit 1; }
-  g++ -std=c++17 -O2 -Wall -Wextra "$uav_check_root/tools/read_dataset.cpp" \
-    -o "$uav_check_fmt/read_dataset"
+  g++ -std=c++17 -O2 -Wall -Wextra -I"$uav_check_root/src/include" \
+    "$uav_check_root/tools/read_dataset.cpp" -o "$uav_check_fmt/read_dataset"
   "$uav_check_fmt/read_dataset" "$uav_check_fmt/ds/dataset.uavr" --selfcheck >/dev/null
 
   # cf_sitl（固件在环 E1 MINI）：固件源码在仓库外（CF_DRONE_DIR，默认仓库旁的 ../CF-Drone），
@@ -88,7 +86,6 @@ if [[ "${1:-}" != "--python-only" ]]; then
 else
   echo "SKIP: 用户指定 --python-only，未验证 C++/CUDA 构建和 GPU 测试。" >&2
   uav_check_skipped+=("C++/CUDA 构建、CTest、GPU 测试、cf_sitl")
-  "$UAV_RGB_PYTHON" "$uav_check_root/tools/test_join_soft_targets.py"
 fi
 
 # 以下纯 Python 打包门禁负例在 --python-only 下也执行。
@@ -178,17 +175,12 @@ PY
 echo "PASS: preprocess 教师标签/几何隔离/重复目录/split 门禁 负例"
 "$UAV_RGB_PYTHON" "$uav_check_root/sim/tools/teacher.py"
 "$UAV_RGB_PYTHON" "$uav_check_root/sim/tools/scene_gen.py" --self-check
-"$UAV_RGB_PYTHON" "$uav_check_root/sim/tools/scene_course.py" --self-check
 "$UAV_RGB_PYTHON" "$uav_check_root/sim/tools/gz_io.py" --self-check
-"$UAV_RGB_PYTHON" "$uav_check_root/tools/airsim_to_uavr.py" --self-check
-"$UAV_RGB_PYTHON" "$uav_check_root/tools/baseline_priors.py" --self-check
 for uav_check_test in "$uav_check_root"/sim/tools/test_*.py; do
   "$UAV_RGB_PYTHON" "$uav_check_test"
 done
-# tools/ 下的纯 Python 测试（打包侧车/深度分带、seed 独立性、统计公式、3DGS 工具的 mock 路径）之前没进门禁
-# （REVIEW-P2 #4 / R2-SRC Should fix #2）：P2 的全部打包侧测试只靠人手跑。test_train_student_with_video 在下面单列。
 for uav_check_test in "$uav_check_root"/tools/test_*.py; do
-  [[ "$uav_check_test" == */test_join_soft_targets.py || "$uav_check_test" == */test_train_student_with_video.py ]] && continue
+  [[ "$uav_check_test" == */test_train_student_with_video.py ]] && continue
   "$UAV_RGB_PYTHON" "$uav_check_test"
 done
 # sim/3dgs/test_*.py（mock 渲染器、纯 CPU，不起 Gazebo）要 3dgs-venv 的解释器，.venv-tools 不是同一套依赖。
@@ -208,8 +200,6 @@ else
        "建法见 docs/HANDOFF_3DGS_20261105.md）" >&2
   uav_check_skipped+=("3DGS 测试")
 fi
-"$UAV_RGB_PYTHON" "$uav_check_root/ui/test_monitor.py"
-"$UAV_RGB_PYTHON" "$uav_check_root/ui/test_trainer_demo.py"
 "$UAV_RGB_PYTHON" "$uav_check_root/ui/test_studio.py"
 "$UAV_RGB_PYTHON" "$uav_check_root/tools/test_train_student_with_video.py"
 if [[ ${#uav_check_skipped[@]} -gt 0 ]]; then

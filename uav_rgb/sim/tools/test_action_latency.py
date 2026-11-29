@@ -45,10 +45,10 @@ PILLARS = [{"x": 0.8, "y": 0.0, "z": 1.5, "size": [0.4, 0.4, 3.0]}]   # 正前�
 # 旧代码（2026-11-10 main 4498177）默认路径写出的 manifest 键集合；不给 --action-latency 时必须一字不差。
 MANIFEST_KEYS_TEACHER = {
     "actions_ref", "appearance_version", "camera", "camera_profile", "camera_source", "dynamics",
-    "dynamics_experimental", "dynamics_profile", "episode_id", "error", "experimental_policy", "family",
+    "dynamics_profile", "episode_id", "error", "family",
     "geometry_gid", "geometry_version", "goal_line_x", "goal_radius", "hold_s", "instruction", "map_id",
     "num_steps", "oracle_ref", "performance", "planner", "relation", "render_backend_requested",
-    "requested_steps", "resource_sha256", "rl_checkpoint", "scene_id", "scene_meta_sha256", "schema", "seed",
+    "requested_steps", "resource_sha256", "scene_id", "scene_meta_sha256", "schema", "seed",
     "split", "split_policy", "stop_radius", "stopped_on_collision", "stopped_on_goal", "success_criterion",
     "target_color", "task_version", "teacher", "teacher_tiebreak", "teacher_version", "template_sha256",
     "validity", "vehicle", "version", "waypoint", "window_from", "world_sha256"}

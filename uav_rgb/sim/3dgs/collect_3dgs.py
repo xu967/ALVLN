@@ -270,7 +270,7 @@ class StudentAdapter:
 class DaggerPolicy:
     """DAgger 采集（Ross 2011）：学生看图出动作并执行，占据栅格 A* 教师按特权状态给标签。
 
-    每步以概率 beta 改执行教师动作（β 混合；第 1 轮 0.5，之后 0）。标签口径与 --policy astar
+    每步以概率 beta 执行教师动作；beta 由采集参数指定。标签口径与 --policy astar
     完全一样（teacher=plan_action, planner=astar_occ），只是 executed_by=student；
     信念软标签由 sim/tools/teacher_belief.py 离线按位姿重标，不在这里算。
     """

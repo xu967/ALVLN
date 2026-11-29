@@ -14,10 +14,6 @@ GZ_PARTITION 的 gz sim -> collect.py --policy student --stop-on-collision ->
   # --rule-hfov-deg 60 = 学生相机，81 = 真机 GC4653 的水平视场
   python3 sim/tools/eval_closed_loop.py --policy rule-oracle --rule-hfov-deg 60 --episodes 3 \
       --out /tmp/eval-rule --split test
-  # teacher-nn 用训练好的特权教师闭环（必须用带 torch 的解释器跑，见 --teacher-ckpt）
-  $DATA_ROOT/uav_rgb/teacher-venv/bin/python sim/tools/eval_closed_loop.py \
-      --policy teacher-nn --teacher-ckpt $DATA_ROOT/uav_rgb/teacher-run-pilot/ckpt_best.pth \
-      --episodes 3 --out /tmp/eval-teacher --split test
   # T7 三个基线用同一批场景：把 student 的 seeds 回传给 --seeds。
   # 动作窗口默认 observation（唯一被采纳基线）；--window-from dispatch 仅用于复现
   # T7-R，其 SR/碰撞率不可与 observation 结果混报。
@@ -564,13 +560,6 @@ def collision_window(oracle, actions, goal_x, waypoint=None, stop_radius=None, g
     return path_m, win_collision
 
 
-def flight_path_m(oracle, actions, goal_x, waypoint=None, stop_radius=None, goal_radius=None,
-                  corridor_half_width=None):
-    """collisions_per_100m 的分母（一集）：从起点量到第一个终局事件的路程（m），见 collision_window。"""
-    return collision_window(oracle, actions, goal_x, waypoint=waypoint, stop_radius=stop_radius,
-                            goal_radius=goal_radius, corridor_half_width=corridor_half_width)[0]
-
-
 # W1-3：相邻两帧的间隔大于 hold 的这个倍数，per_episode 记 frame_gap_flag: true。
 FRAME_GAP_FLAG_FACTOR = 1.2
 
@@ -997,10 +986,6 @@ def run_episode(seed, args, workdir, seen_gids):
             cmd += ["--rule-hfov-deg", str(args.rule_hfov_deg)]       # 只给 rule-oracle 传：其它策略的命令行逐字不变
             if args.rule_version != "v0":
                 cmd += ["--rule-version", args.rule_version]          # v0 不传：v0 的命令行与 v0 实验逐字相同
-        elif args.policy == "teacher-nn":
-            cmd += ["--teacher-ckpt", args.teacher_ckpt]
-        elif args.policy == "teacher-rl":
-            cmd += ["--rl-checkpoint", args.rl_checkpoint]
         if args.policy == "teacher" and args.teacher_planner != "astar":
             cmd += ["--teacher-planner", args.teacher_planner]
         if args.policy == "teacher" and args.teacher_planner == "costmap":
@@ -1267,21 +1252,17 @@ def main():
     p = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--ckpt", default=None, help="学生 checkpoint（--policy student 必填）")
-    p.add_argument("--policy", choices=("student", "forward", "teacher-nn", "teacher", "teacher-rl", "rule-oracle"),
+    p.add_argument("--policy", choices=("student", "forward", "teacher", "rule-oracle"),
                    default="student",
                    help="student=模型闭环；forward=盲前进基线（T7）；"
-                        "teacher-nn=特权教师网络闭环（可解性闸门）；"
                         "teacher=柱子真值 A* 专家闭环（新动力学下的可解性上界）；"
                         "rule-oracle=柱子真值列距离 + 固定规则 v0（零训练的规则层上限，不需要 --ckpt）")
-    p.add_argument("--teacher-planner", choices=("astar", "predictive", "costmap"), default="astar",
+    p.add_argument("--teacher-planner", choices=("astar", "costmap"), default="astar",
                    help="--policy teacher 的规划器：costmap=测地场代价 argmin（teacher.plan_action_costmap）")
     p.add_argument("--costmap-tol", type=float, default=25.0,
                    help="透传给 collect.py：costmap 教师航向罚死区（度）；仅 --teacher-planner costmap")
     p.add_argument("--costmap-lookahead-steps", type=int, default=1,
                    help="透传给 collect.py：costmap 教师前瞻步数；仅 --teacher-planner costmap")
-    p.add_argument("--rl-checkpoint", default="")
-    p.add_argument("--teacher-ckpt", default=None,
-                   help="PrivilegedTeacher checkpoint（--policy teacher-nn 必填）")
     p.add_argument("--episodes", type=int, default=None,
                    help="请求评测的 episode 数 = SR 分母（失败集也占名额并计入分母，列在 failed；"
                         "缺省：给了 --seeds 用其个数，否则 3）")
@@ -1485,28 +1466,6 @@ def main():
     if abs(args.goal_margin - GOAL_MARGIN_M) > 1e-9:
         p.error(f"--goal-margin 只接受 {GOAL_MARGIN_M:g}：collect.py --stop-at-goal 的停线是最远柱 x + "
                 f"collect.GOAL_MARGIN_M，评测线必须与它重合（sim09.v2）")
-    if args.policy == "teacher-nn":
-        if not args.teacher_ckpt:
-            p.error("--policy teacher-nn 需要 --teacher-ckpt")
-        if not os.path.isfile(args.teacher_ckpt):
-            p.error(f"teacher checkpoint 不存在: {args.teacher_ckpt}")
-        # collect.py 由 run_episode 用 sys.executable 起，所以这里探的就是子进程解释器。
-        # 不能只看 find_spec：本机 conda 的 torch 装了但缺 libcudnn，import 会失败。
-        try:
-            torch_ok = subprocess.run([sys.executable, "-c", "import torch"],
-                                      capture_output=True,
-                                      timeout=120).returncode == 0
-        except (OSError, subprocess.TimeoutExpired):
-            torch_ok = False
-        if not torch_ok:
-            p.error("teacher-nn 需要带 torch 的解释器，例如 "
-                    "$DATA_ROOT/uav_rgb/teacher-venv/bin/python")
-    if (args.teacher_planner == "predictive" or args.policy == "teacher-rl") and (
-            args.dynamics != "cf_stab" or args.task not in ("campus", "campus_assets")
-            or abs(args.hold-0.2)>1e-6):
-        p.error("新 Teacher 需要 --dynamics cf_stab --hold 0.2 --task campus_assets/campus")
-    if args.policy == "teacher-rl" and not args.rl_checkpoint:
-        p.error("teacher-rl 需要 --rl-checkpoint")
     if args.teacher_planner == "costmap" and args.policy != "teacher":
         p.error("--teacher-planner costmap 只能和 --policy teacher 一起用")
     if args.teacher_planner != "costmap" and (args.costmap_tol != 25.0 or args.costmap_lookahead_steps != 1):
@@ -1657,7 +1616,6 @@ def write_report(args, out, state, interrupted, protocol, mismatches, ood, text_
                              if e.get("stop_radius") is not None), None)
     report = {"schema": "uavrgb.eval.v1", "policy": args.policy,
               "teacher_planner": args.teacher_planner,
-              "rl_checkpoint": args.rl_checkpoint if args.policy == "teacher-rl" else None,
               "task": args.task, "window_from": args.window_from,
               "dynamics": args.dynamics,
               "vehicle": args.vehicle or "x3",

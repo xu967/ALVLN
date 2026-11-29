@@ -91,7 +91,7 @@ DENSITY_DEFAULT = "sparse"   # 森林密度档：sparse 最窄缝 0.45 m，是 e
 sys.path.insert(0, str(UI_DIR))
 sys.path.insert(0, str(SIM_TOOLS))
 sys.path.insert(0, str(REPO_ROOT / "tools"))
-import monitor as monitor_io  # noqa: E402
+import tail_io as monitor_io  # noqa: E402
 import gz_io  # noqa: E402
 import save_frame  # noqa: E402
 import collect_parallel  # noqa: E402  （只用 DYNAMICS_VEHICLE / gz_env，顶层只有标准库）
@@ -1975,22 +1975,20 @@ class StudioApp:
                               font=("TkDefaultFont", 9))
 
     def _update_event_text(self):
+        fmt_map = {
+            "train_step": lambda e: f"[TRAIN] step {e.get('step')}/{e.get('total_steps')}  loss={e.get('loss')}  acc={e.get('action_accuracy')}  lr={e.get('lr')}  ETA={e.get('eta_sec')}",
+            "validation": lambda e: f"[VALIDATION/{e.get('split')}] loss={e.get('loss')} acc={e.get('action_accuracy')} macro_f1={e.get('macro_f1')} balanced_acc={e.get('balanced_accuracy')}",
+            "error": lambda e: f"[ERROR/{e.get('severity')}] {e.get('code')}: {e.get('message')}",
+            "status": lambda e: f"[STATUS] {e.get('message')}",
+            "class_weights": lambda e: f"[CLASS WEIGHTS] epoch={e.get('epoch')} weights={e.get('class_weights')} source={e.get('class_weights_source')}",
+        }
         lines = []
         if self._latest_train_event:
-            e = self._latest_train_event
-            lines.append(f"[TRAIN LIVE] step {e.get('step')}/{e.get('total_steps')}  loss={e.get('loss')}  acc={e.get('action_accuracy')}  lr={e.get('lr')}  ETA={e.get('eta_sec')}")
+            lines.append(fmt_map["train_step"](self._latest_train_event).replace("[TRAIN]", "[TRAIN LIVE]", 1))
         for e in list(self._events)[-120:]:
-            typ = e.get("event", "?")
-            if typ == "train_step":
-                lines.append(f"[TRAIN] step {e.get('step')}/{e.get('total_steps')}  loss={e.get('loss')}  acc={e.get('action_accuracy')}  lr={e.get('lr')}  ETA={e.get('eta_sec')}")
-            elif typ == "validation":
-                lines.append(f"[VALIDATION/{e.get('split')}] loss={e.get('loss')} acc={e.get('action_accuracy')} macro_f1={e.get('macro_f1')} balanced_acc={e.get('balanced_accuracy')}")
-            elif typ == "error":
-                lines.append(f"[ERROR/{e.get('severity')}] {e.get('code')}: {e.get('message')}")
-            elif typ == "status":
-                lines.append(f"[STATUS] {e.get('message')}")
-            elif typ == "class_weights":
-                lines.append(f"[CLASS WEIGHTS] epoch={e.get('epoch')} weights={e.get('class_weights')} source={e.get('class_weights_source')}")
+            fn = fmt_map.get(e.get("event"))
+            if fn is not None:
+                lines.append(fn(e))
         self.event_text.delete("1.0", "end")
         self.event_text.insert("1.0", "\n".join(lines) if lines else "等待 C++ trainer 写入 metrics.jsonl…")
         self.event_text.see("end")

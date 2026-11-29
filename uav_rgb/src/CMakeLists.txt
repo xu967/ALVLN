@@ -35,7 +35,6 @@ add_library(uavrgb_core
   augment_dev.cu
   dataset.cpp
   aux_sidecar.cpp
-  batch_reader.cpp
   run_owner.cpp
   checkpoint.cpp
   class_weights.cpp
@@ -47,16 +46,6 @@ add_library(uavrgb_core
   infer.cpp
 )
 target_include_directories(uavrgb_core PUBLIC include)
-
-# 新设备状态层不反向依赖 trainer；现有 host Tensor 路径继续独立使用。
-add_library(uavrgb_device
-  device/buffer.cpp
-  device/context.cpp
-  device/state_validation.cpp
-  device/state.cpp
-)
-target_include_directories(uavrgb_device PUBLIC include)
-target_link_libraries(uavrgb_device PUBLIC uavrgb_core CUDA::cudart)
 
 enable_testing()
 add_executable(test_action tests/test_action.cpp)
@@ -178,27 +167,10 @@ add_executable(test_eval_metrics tests/test_eval_metrics.cpp)
 target_link_libraries(test_eval_metrics PRIVATE uavrgb_core)
 add_test(NAME test_eval_metrics COMMAND test_eval_metrics)
 
-# 首批并行训练基础设施；GPU 用例串行运行，CPU reader/锁包含故障注入。
-add_executable(test_device_state tests/test_device_state.cpp)
-target_link_libraries(test_device_state PRIVATE uavrgb_device)
-target_link_options(test_device_state PRIVATE "-Wl,--wrap=cudaEventSynchronize")
-add_test(NAME test_device_state COMMAND test_device_state)
-
-add_executable(test_device_transfer_errors tests/test_device_transfer_errors.cpp)
-target_link_libraries(test_device_transfer_errors PRIVATE uavrgb_device)
-target_link_options(test_device_transfer_errors PRIVATE
-  "-Wl,--wrap=cudaStreamSynchronize" "-Wl,--wrap=cudaSetDevice")
-add_test(NAME test_device_transfer_errors COMMAND test_device_transfer_errors)
-
 # L2 文本分支：token 影响 logits、embedding 解析梯度对拍、侧车展开、checkpoint v4 往返。
 add_executable(test_text_branch tests/test_text_branch.cpp)
 target_link_libraries(test_text_branch PRIVATE uavrgb_core)
 add_test(NAME test_text_branch COMMAND test_text_branch)
-
-add_executable(test_batch_reader tests/test_batch_reader.cpp)
-target_link_libraries(test_batch_reader PRIVATE uavrgb_core)
-target_link_options(test_batch_reader PRIVATE "-Wl,--wrap=pread")
-add_test(NAME test_batch_reader COMMAND test_batch_reader)
 
 # STUDENT-P2：逐格 CE 算子、UAVRAUX1 侧车读写、checkpoint v4/v5/v6 交叉读。
 add_executable(test_spatial_ce tests/test_spatial_ce.cpp)

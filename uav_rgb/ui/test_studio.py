@@ -1166,6 +1166,188 @@ class HistoryScanTests(unittest.TestCase):
             self.assertEqual(studio._walk_eval_json(root), [keep])
 
 
+class TailIoAndNativeTrainerTests(unittest.TestCase):
+    """原 test_monitor.py 中覆盖活跃 Studio I/O（tail_io）与 trainer_native.py 的无界面单测。"""
+
+    def test_tail_events_incremental_halfline_truncate_replace_and_window(self):
+        import tail_io
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "metrics.jsonl")
+            state = {}
+            with open(p, "w", encoding="utf-8") as f:
+                f.write('{"event":"a"}\n{"event":"b"}\n')
+            got, reset = tail_io.tail_events(d, state)
+            self.assertTrue(len(got) == 2 and reset)
+
+            with open(p, "a", encoding="utf-8") as f:
+                f.write('{"event":"c"}\n')
+            got, reset = tail_io.tail_events(d, state)
+            self.assertEqual(len(got), 1)
+            self.assertEqual(got[0]["event"], "c")
+            self.assertFalse(reset)
+
+            with open(p, "a", encoding="utf-8") as f:
+                f.write('{"event":"d"')
+            self.assertEqual(tail_io.tail_events(d, state)[0], [])
+            with open(p, "a", encoding="utf-8") as f:
+                f.write('}\n')
+            got, _ = tail_io.tail_events(d, state)
+            self.assertEqual(len(got), 1)
+            self.assertEqual(got[0]["event"], "d")
+
+            with open(p, "w", encoding="utf-8") as f:
+                f.write('{"event":"new"}\n')
+            got, reset = tail_io.tail_events(d, state)
+            self.assertTrue(reset and len(got) == 1 and got[0]["event"] == "new")
+
+            tmp = p + ".new"
+            with open(tmp, "w", encoding="utf-8") as f:
+                f.write('{"event":"replaced"}\n')
+            os.replace(tmp, p)
+            got, reset = tail_io.tail_events(d, state)
+            self.assertTrue(reset and len(got) == 1 and got[0]["event"] == "replaced")
+
+            with open(p, "w", encoding="utf-8") as f:
+                for i in range(5):
+                    f.write(json.dumps({"event": "e", "step": i}) + "\n")
+            got = tail_io.load_events(d, limit=2)
+            self.assertEqual([e["step"] for e in got], [3, 4])
+
+            # 同 inode 截断后写回更大文件：不能按旧 offset 切进新文件中间。
+            with open(p, "w", encoding="utf-8") as f:
+                for i in range(4):
+                    f.write(json.dumps({"event": "old", "step": i, "pad": "x" * 40}) + "\n")
+            state = {}
+            tail_io.tail_events(d, state)
+            old_size = os.path.getsize(p)
+            with open(p, "w", encoding="utf-8") as f:
+                for i in range(6):
+                    f.write(json.dumps({"event": "new", "step": i, "pad": "y" * 60}) + "\n")
+            self.assertGreater(os.path.getsize(p), old_size)
+            got, reset = tail_io.tail_events(d, state)
+            self.assertTrue(reset and len(got) == 6 and [e["event"] for e in got] == ["new"] * 6)
+
+            os.remove(p)
+            got, reset = tail_io.tail_events(d, state)
+            self.assertEqual((got, reset), ([], True))
+
+            with open(p, "w", encoding="utf-8") as f:
+                f.write('{"event":"x"}\n{"event":"y"}\n')
+            self.assertEqual(tail_io.load_events(d, limit=0), [])
+
+            # Studio 用 limit=None/window=None 读全量：大文件首次读取不能只剩末尾窗口（REVIEW #6）
+            with open(p, "w", encoding="utf-8") as f:
+                for i in range(3000):
+                    f.write(json.dumps({"event": "train_step", "step": i, "pad": "x" * 400}) + "\n")
+            part, _ = tail_io.tail_events(d, {})
+            full, _ = tail_io.tail_events(d, {}, limit=None, window=None)
+            self.assertGreater(os.path.getsize(p), tail_io.TAIL_WINDOW)
+            self.assertEqual(len(part), tail_io.EVENT_LIMIT)
+            self.assertEqual(len(full), 3000)
+            self.assertEqual(full[0]["step"], 0)
+
+    def test_tail_text_incremental_chunking_utf8_and_halfline(self):
+        import tail_io
+        with tempfile.TemporaryDirectory() as d:
+            logp = os.path.join(d, "train.log")
+            state = {}
+            with open(logp, "w", encoding="utf-8") as f:
+                f.write("a\nb\n")
+            text, reset = tail_io.tail_text(logp, state)
+            self.assertEqual((text, reset), ("a\nb\n", True))
+            with open(logp, "a", encoding="utf-8") as f:
+                f.write("c\n")
+            text, reset = tail_io.tail_text(logp, state)
+            self.assertEqual((text, reset), ("c\n", False))
+            with open(logp, "w", encoding="utf-8") as f:
+                f.write("z\n")
+            text, reset = tail_io.tail_text(logp, state)
+            self.assertEqual((text, reset), ("z\n", True))
+
+            line = "epoch 0001 loss=0.12345 action_acc=0.678\n"
+            logq = os.path.join(d, "big.log")
+            with open(logq, "w", encoding="utf-8") as f:
+                f.write(line * 3000)  # 123 KB，必然分块
+            st2 = {}
+            first, _ = tail_io.tail_text(logq, st2)
+            second, _ = tail_io.tail_text(logq, st2)
+            self.assertTrue(first.endswith("\n") and second.startswith("epoch 0001"))
+            self.assertEqual(first.count("\n") + second.count("\n"), 3000)
+
+            zhq = os.path.join(d, "zh.log")
+            with open(zhq, "w", encoding="utf-8") as f:
+                f.write("中文日志行：epoch 完成\n" * 6000)  # 186 KB 短行日志
+            st3 = {}
+            zh1, _ = tail_io.tail_text(zhq, st3)
+            zh2, _ = tail_io.tail_text(zhq, st3)
+            self.assertNotIn("\ufffd", zh1 + zh2)
+            self.assertTrue(zh1.endswith("\n"))
+
+            # 文件末尾还没有换行：半行要留到下一次追加后整行显示。
+            half = os.path.join(d, "half.log")
+            with open(half, "w", encoding="utf-8") as f:
+                f.write("abc")
+            st4 = {}
+            h1, _ = tail_io.tail_text(half, st4)
+            with open(half, "a", encoding="utf-8") as f:
+                f.write("def\n")
+            h2, _ = tail_io.tail_text(half, st4)
+            self.assertEqual((h1, h2), ("", "abcdef\n"))
+
+            # 多字节字符被块边界切开：半行缓存必须按字节保留，不能 decode 成替换符。
+            mb = os.path.join(d, "mb.log")
+            raw = "中文\n".encode("utf-8")
+            with open(mb, "wb") as f:
+                f.write(raw[:1])
+            st5 = {}
+            m1, _ = tail_io.tail_text(mb, st5)
+            with open(mb, "ab") as f:
+                f.write(raw[1:])
+            m2, _ = tail_io.tail_text(mb, st5)
+            self.assertEqual((m1, m2), ("", "中文\n"))
+
+    def test_trainer_native_cli_wrapper(self):
+        native = str(studio.TRAIN_NATIVE)
+        with tempfile.TemporaryDirectory() as d:
+            fake_bin = os.path.join(d, "fake_train")
+            dump = os.path.join(d, "argv.txt")
+            with open(fake_bin, "w", encoding="utf-8") as f:
+                f.write(f"#!/bin/sh\nprintf '%s\\n' \"$@\" > {dump}\n")
+            os.chmod(fake_bin, 0o755)
+            cfp = os.path.join(d, "train_config.json")
+            cfg = {"schema": "uavrgb.train.v1", "run_dir": os.path.join(d, "run"),
+                   "epochs": 3, "steps_per_epoch": 9, "batch_size": 16,
+                   "lr": 0.001, "seed": 7, "data": "/tmp/bench_ds.uavr"}
+            with open(cfp, "w", encoding="utf-8") as f:
+                json.dump(cfg, f)
+            env = dict(os.environ, UAVRGB_TRAIN_BIN=fake_bin, UAV_RGB_TRAIN_BIN="")
+            rc = subprocess.call([sys.executable, native, "--config", cfp,
+                                  "--resume", "/x/ckpt.bin"], env=env)
+            with open(dump, encoding="utf-8") as f:
+                got = f.read().split()
+            self.assertEqual(rc, 0)
+            self.assertEqual(got[:2], ["--data", "/tmp/bench_ds.uavr"])
+            self.assertEqual(got[got.index("--batch") + 1], "16")
+            self.assertEqual(got[got.index("--out") + 1], os.path.join(d, "run"))
+            self.assertNotIn("--config", got)
+            self.assertEqual(got[-2:], ["--resume", "/x/ckpt.bin"])
+
+            del cfg["data"]
+            with open(cfp, "w", encoding="utf-8") as f:
+                json.dump(cfg, f)
+            rc = subprocess.call([sys.executable, native, "--config", cfp,
+                                  "--data", "/tmp/other.uavr"], env=env)
+            with open(dump, encoding="utf-8") as f:
+                got = f.read().split()
+            self.assertEqual(rc, 0)
+            self.assertEqual(got.count("--data"), 1)
+            self.assertEqual(got[got.index("--data") + 1], "/tmp/other.uavr")
+
+            rc = subprocess.call([sys.executable, native, "--config", cfp], env=env,
+                                 stderr=subprocess.DEVNULL)
+            self.assertEqual(rc, 2)
+
+
 @unittest.skipIf(studio.tk is None or not os.environ.get("DISPLAY"), "需要 tkinter + DISPLAY")
 class StudioGuiTests(unittest.TestCase):
     """真实 Tk 窗口（DISPLAY=:20）。DATA_ROOT/RUNS_ROOT 指向临时目录，不扫真实数据盘。"""

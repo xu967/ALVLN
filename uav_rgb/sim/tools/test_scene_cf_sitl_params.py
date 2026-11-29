@@ -120,7 +120,7 @@ class SceneGenCfSitlParams(unittest.TestCase):
         self.assertEqual(meta["world_sha256"], hashlib.sha256(world.encode("utf-8")).hexdigest())
 
     def test_other_tasks_use_the_same_plugin_block(self):
-        for extra in (["--task", "course_base", "--blocks", "3"], ["--task", "forest_e1", "--density", "sparse"]):
+        for extra in (["--task", "forest_e1", "--density", "sparse"],):
             base, _ = gen_world(extra)
             world, meta = gen_world(extra + ["--cf-sitl-params", self.copy])
             self.assertEqual(world, base.replace(DEFAULT_PARAMS_LINE, f"<params>{self.copy}</params>"), extra)
@@ -270,7 +270,7 @@ class CollectParallelCfSitlParams(unittest.TestCase):
 
     @staticmethod
     def _ns(**over):
-        base = dict(steps=40, hold=1.0, policy="teacher", teacher_planner="astar", rl_checkpoint="",
+        base = dict(steps=40, hold=1.0, policy="teacher", teacher_planner="astar",
                     window_from="observation", dynamics="cf_sitl", save_depth=False, vehicle="e1_mini",
                     student_ckpt=None, infer_bin=None, beta=0.0, dagger_round=0,
                     stop_at_goal=False, tiebreak="legacy")

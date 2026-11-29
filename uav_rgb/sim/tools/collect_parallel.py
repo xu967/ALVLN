@@ -419,8 +419,6 @@ def collect_command(task, args):
             cmd += ["--costmap-tol", str(args.costmap_tol)]
         if getattr(args, "costmap_lookahead_steps", 1) != 1:
             cmd += ["--costmap-lookahead-steps", str(args.costmap_lookahead_steps)]
-    if args.policy == "teacher-rl":
-        cmd += ["--rl-checkpoint", args.rl_checkpoint]
     if args.policy == "student":
         # DAgger 自采（DISTILL §3.2）：学生 ckpt 必传；β/轮次 0 是 collect.py 默认值，不传
         cmd += ["--student-ckpt", args.student_ckpt]
@@ -643,15 +641,14 @@ def main():
                    help="透传给 scene_gen：forest_e1 密度档（最窄缝 0.45/0.35/0.28 m）；forest_e1 必填")
     p.add_argument("--appearance", choices=("legacy", "v1"), default="v1",
                    help="透传给 scene_gen：v1 删固定地标并随机化光照/天空（几何不变）；旧数据复现请显式 legacy")
-    p.add_argument("--policy", choices=("teacher", "forward", "teacher-rl", "student"), default="teacher",
+    p.add_argument("--policy", choices=("teacher", "forward", "student"), default="teacher",
                    help="student=DAgger 自采：学生闭环飞、A* 影子教师给标签（需 --student-ckpt）")
-    p.add_argument("--teacher-planner", choices=("astar", "predictive", "costmap"), default="astar",
+    p.add_argument("--teacher-planner", choices=("astar", "costmap"), default="astar",
                    help="透传给 collect.py：costmap=测地场代价 argmin 教师（每行多记 q_costs）")
     p.add_argument("--costmap-tol", type=float, default=25.0,
                    help="透传给 collect.py：costmap 教师航向罚死区（度）；仅 --teacher-planner costmap")
     p.add_argument("--costmap-lookahead-steps", type=int, default=1,
                    help="透传给 collect.py：costmap 教师前瞻步数；仅 --teacher-planner costmap")
-    p.add_argument("--rl-checkpoint", default="")
     p.add_argument("--student-ckpt", default=None, help="透传给 collect.py：--policy student 的 checkpoint")
     p.add_argument("--infer-bin", default=None,
                    help="透传给 collect.py：uavrgb_infer 路径（默认 UAV_RGB_BUILD_DIR 或 build/check）")
@@ -712,13 +709,6 @@ def main():
     # 等到生成世界才失败会白跑一轮，命令行阶段就拒绝。
     if args.task == "l1" and args.spawn_mode != "random":
         p.error("--task l1 必须配 --spawn-mode random")
-    if (args.teacher_planner == "predictive" or args.policy == "teacher-rl") and (
-            args.dynamics != "cf_stab" or args.task not in ("campus", "campus_assets")):
-        p.error("新 Teacher 需要 --dynamics cf_stab 和校园场景")
-    if (args.teacher_planner == "predictive" or args.policy == "teacher-rl") and abs(args.hold-0.2)>1e-6:
-        p.error("新 Teacher 当前与 --hold 0.2s 配套")
-    if args.policy == "teacher-rl" and not args.rl_checkpoint:
-        p.error("teacher-rl 需要 --rl-checkpoint")
     if args.policy == "student" and not (args.student_ckpt and os.path.isfile(args.student_ckpt)):
         p.error("--policy student 需要存在的 --student-ckpt")
     if args.policy != "student" and (args.beta != 0.0 or args.dagger_round != 0 or args.student_ckpt
@@ -931,7 +921,6 @@ def main():
                                     asset_campus.VERSION if args.task == "campus_assets" else args.appearance),
             "policy": args.policy,
             "teacher_planner": args.teacher_planner,
-            "rl_checkpoint": args.rl_checkpoint if args.policy == "teacher-rl" else None,
             # 可开关的采集特性（2026-11-07 DEV-DATA）；关着时就是旧值，便于按批次区分数据。
             "stop_at_goal": bool(args.stop_at_goal),
             "teacher_tiebreak": args.tiebreak,

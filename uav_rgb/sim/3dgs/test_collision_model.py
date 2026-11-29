@@ -534,19 +534,6 @@ class TestB4Consumers(unittest.TestCase):
         i, j = occ._cell(np.array([[1.0, 0.0, 1.2]]))[0][:2]
         self.assertTrue(planner.OccPlanner(occ, z=1.2).hard[i, j])
 
-    def test_rule_columns_follow_unified_band(self):
-        ro = importlib.import_module("sim.3dgs.rule_oracle")
-        for model, expect_equal in (("v1", False), ("v2", True)):
-            occ = wall(1.25, model)                                  # 墙只在层 2
-            lo = ro.occ_columns(occ, 0.0, 0.0, 1.19, 0.0)             # 动作前 z=1.19（半高 0.028 伸到 1.218，进入层 2）
-            hi = ro.occ_columns(occ, 0.0, 0.0, 1.21, 0.0)             # 动作前 z=1.21 在层 2
-            mid = len(lo) // 2
-            with self.subTest(model=model):
-                self.assertLess(hi[mid], ro.MAX_RANGE_M, "层 2 里的墙在 z=1.21 时看得见")
-                self.assertEqual(bool(abs(lo[mid] - hi[mid]) < 1e-9), expect_equal)
-                if not expect_equal:
-                    self.assertEqual(lo[mid], ro.MAX_RANGE_M, "v1：z=1.19 单层，墙在层 2 看不见")
-
     def test_teacher_forward_check_follows_unified_band(self):
         """教师 0.4 m 前向检查（occ.sweep）：墙在层 2、机体 z=1.19（层 1，上沿 1.218 入层 2）。v1 放行（FORWARD），v2 先转（turn_blocked）。"""
         out = {}
