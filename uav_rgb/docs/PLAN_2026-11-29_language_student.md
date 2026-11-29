@@ -1,6 +1,6 @@
 # 计划 2026-11-29：把语言放回机载小模型
 
-写给接手实现的人或 AI。本文是现行入口，替代 `archive/PLAN_2026-11-13_vln.md` 和 `archive/experiments/2026-11-21-vln-paper-plan.md`。
+写给接手实现的人或 AI。本文是现行入口，替代 11 月 13 日和 11 月 21 日的两份旧计划（Git 历史里，提交 `e868f94` 的 `docs/archive/PLAN_2026-11-13_vln.md` 和 `docs/archive/experiments/2026-11-21-vln-paper-plan.md`）。
 计划写于 11 月 29 日中午的只读审计（[过程记录](worklog/2026-11-29-1215-readonly-audit-and-plan.md)）。用户当天确认：D1 按推荐，D2 按推荐，清理范围开始执行。
 执行进度记在 §6 的勾选框和 [progress.md](../progress.md)；下面 §2 的 Git 与测试数字是审计当时的状态，P0 做完后已经变了。
 

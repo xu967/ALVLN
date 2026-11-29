@@ -88,5 +88,5 @@
 | CUDA 单测只有单 block；softmax N>256 / maxpool 重叠窗口未覆盖 | `src/tests/test_*_cuda.cpp` | 补多 block parity 用例 |
 | `collect_parallel` 对 SIGTERM 无清理；actions.jsonl 含位姿派生量 | `sim/tools/collect_parallel.py`、`collect.py` | 进程级测试/契约变更，独立处理 |
 
-详细证据在 `docs/archive/experiments/2026-10-29-teacher-traverse-ablations.md` 和
+详细证据在 Git 历史里（提交 `e868f94`）的 `docs/archive/experiments/2026-10-29-teacher-traverse-ablations.md` 和
 `docs/archive/worklog/` 下 2026-10-29 的三份记录（audit-fixes、data-integrity-fixes、src-silent-failure-fixes）。

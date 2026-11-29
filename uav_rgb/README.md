@@ -41,7 +41,7 @@ CF_DRONE_DIR=../CF-Drone bash tools/check.sh         # 门禁：C++ 构建、CTe
 | `tools/` | 数据打包、场景导入、罗盘数据、门禁、GitHub 镜像脚本 |
 | `proto/` | PyTorch 原型（离机罗盘） |
 | `ui/` | 桌面工作台 |
-| `docs/` | 活文档 13 份；历史文档在 `docs/archive/` |
+| `docs/` | 交接、计划、口径、规范、结果；11 月 29 日之前的历史文档在 Git 历史里（取法见 `docs/HANDOFF.md`） |
 
 ## 边界
 

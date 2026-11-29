@@ -1,7 +1,7 @@
 # progress.md（新开会话先读这个）
 
 现行计划：[PLAN_2026-11-29](docs/PLAN_2026-11-29_language_student.md)。现状和命令：[HANDOFF](docs/HANDOFF.md)。
-11 月 29 日之前的全部进度记录在 [docs/archive/progress-until-2026-11-29.md](docs/archive/progress-until-2026-11-29.md)。
+11 月 29 日之前的全部进度记录在 Git 历史里：`git show e868f94:docs/archive/progress-until-2026-11-29.md`。
 
 ## 2026-11-29 下午 · 仓库收口，测地方位监督 M1 出数，M2 在跑
 

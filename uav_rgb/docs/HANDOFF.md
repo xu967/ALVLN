@@ -1,7 +1,7 @@
 # 交接：uav_rgb 无人机视觉语言导航
 
 最后更新 2026-11-29。接手先读这一页，再读 [现行计划](PLAN_2026-11-29_language_student.md) 和 [progress.md](../progress.md)。
-11 月 27 日之前的交接全文在 [archive/HANDOFF-until-2026-11-27.md](archive/HANDOFF-until-2026-11-27.md)，只作溯源。
+11 月 27 日之前的交接全文在 Git 历史里（`git show e868f94:docs/archive/HANDOFF-until-2026-11-27.md`），只作溯源。
 
 ## 1. 要做的事
 
@@ -49,10 +49,12 @@ sim/tools/            学生适配、导航条件、动力学封装；其余是 
 tools/                打包（preprocess.py）、场景导入、罗盘数据、check.sh、镜像脚本、串口占位协议
 proto/                PyTorch 原型（罗盘）
 ui/studio.py          桌面工作台
-docs/                 本页、计划、口径、规范、结果；历史文档都在 docs/archive/
+docs/                 本页、计划、口径、规范、结果
 ```
 
-代码注释里提到的 `docs/experiments/…`、`docs/worklog/…` 旧文档，在 `docs/archive/` 下的同名路径。
+11 月 29 日之前的 184 份历史文档已从工作区删掉，都在提交 `e868f94` 的 `docs/archive/` 下。代码注释和文档里提到的旧路径
+（`docs/experiments/…`、`docs/worklog/…`、`docs/archive/…`）到那里找：`git show e868f94:docs/archive/<路径>`；
+整个目录取回来用 `git checkout e868f94 -- docs/archive`。
 
 ## 5. 环境
 

@@ -41,7 +41,7 @@
   返回 `action_rtf=null`，不会把立即停止解释为异常高倍速。
   该比值仍是位姿采样估算，不是 Gazebo `/stats` 的精确同步测量。
   最终 `eval.json` 的每集记录保留上述两个字段，即使未设置 `--keep-work`。
-  测量与后续优化见 [GPU 仿真实验](../docs/experiments/2026-11-03-gpu-rendering.md)。
+  测量与后续优化见 Git 历史里的 `docs/archive/experiments/2026-11-03-gpu-rendering.md`（提交 `e868f94`）。
 
 ## 1. 启动世界
 
