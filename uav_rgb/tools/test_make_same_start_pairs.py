@@ -125,6 +125,43 @@ class ScoreTests(unittest.TestCase):
                                   ("s", "p01"): {"own": True, "other": False},
                                   ("t", "p00"): {"own": False, "other": True}})
 
+    def test_instruction_effect_scores_the_other_sentence_against_this_goal(self):
+        # 三对任务都从原点出发，own 的目标在 (5, 0)，other 的目标在 (0, 5)。
+        #   p00 两句都飞到了各自的目标：跟着指令走。
+        #   p01 两句都停在 own 的目标：没读指令。
+        #   p02 own 那一集撞了，other 那一集跑崩了没有记录。
+        stops = {"p00_own": (5.0, 0.2), "p00_other": (0.3, 5.0), "p01_own": (5.0, 0.0), "p01_other": (4.5, 0.0), "p02_own": (5.0, 0.0)}
+        goals = {"own": (5.0, 0.0), "other": (0.0, 5.0)}
+        with tempfile.TemporaryDirectory() as run_dir:
+            routes = [{"name": f"p{number:02d}_{kind}", "waypoint": {"x": goals[kind][0], "y": goals[kind][1]}}
+                      for number in range(3) for kind in ("own", "other")]
+            with open(os.path.join(run_dir, "scene.json"), "w", encoding="utf-8") as f:
+                json.dump({"name": "s", "reach_radius_m": RADIUS, "routes": routes}, f)
+            with open(os.path.join(run_dir, "vln_eval.json"), "w", encoding="utf-8") as f:
+                json.dump({"scenes": [os.path.join(run_dir, "scene.json")], "failures": []}, f)
+            rows = []
+            for name, (x, y) in stops.items():
+                os.makedirs(os.path.join(run_dir, "s", name))
+                with open(os.path.join(run_dir, "s", name, "oracle.jsonl"), "w", encoding="utf-8") as f:
+                    f.write(json.dumps({"pose_gt": {"x": 0.0, "y": 0.0}}) + "\n" + json.dumps({"pose_gt": {"x": x, "y": y}}) + "\n")
+                goal = goals[name.rsplit("_", 1)[1]]
+                collided = name == "p02_own"
+                rows.append({"scene": "s", "route_name": name, "dir": f"/elsewhere/s/{name}", "stopped": True, "collision": collided,
+                             "success": not collided and float(np.hypot(x - goal[0], y - goal[1])) <= RADIUS})
+            with open(os.path.join(run_dir, "episodes.jsonl"), "w", encoding="utf-8") as f:
+                f.writelines(json.dumps(row) + "\n" for row in rows)
+            effect = pairs.instruction_effect(run_dir)
+        self.assertEqual(effect, [(True, False), (True, False),      # p00：自己的指令成功，换一句就不在这儿了
+                                  (True, True), (False, False),      # p01：own 的目标换不换指令都到；other 的目标怎么都不到
+                                  (False, False), (False, False)])   # p02：撞了的不算停在目标；没有记录的按否算
+
+    def test_mcnemar_is_the_exact_two_sided_binomial_test(self):
+        self.assertEqual(pairs.mcnemar_p(0, 0), 1.0)
+        self.assertEqual(pairs.mcnemar_p(3, 3), 1.0)
+        self.assertAlmostEqual(pairs.mcnemar_p(5, 0), 2 / 2 ** 5)
+        self.assertAlmostEqual(pairs.mcnemar_p(0, 5), 2 / 2 ** 5)
+        self.assertAlmostEqual(pairs.mcnemar_p(9, 1), 2 * (1 + 10) / 2 ** 10)
+
 
 if __name__ == "__main__":
     unittest.main()

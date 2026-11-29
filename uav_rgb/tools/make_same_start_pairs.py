@@ -6,11 +6,11 @@ SAGE 的航线各有各的起点，没有两条从同一个位姿出发，run_vl
 一对任务起点相同、目标圈不相交，不读指令的策略最多做对其中一个。
 
   make   写一份只含这些任务的 scene.json，交给 run_vln 按普通任务评测（不用 --counterfactual）
-  score  读 run_vln 的输出目录，按对汇总
+  score  读 run_vln 的输出目录，按对汇总；再按任务比「给正确指令」和「改给同起点的另一句」，出 McNemar 的 p 值
 
   $DATA_ROOT/uav_rgb/3dgs-venv/bin/python tools/make_same_start_pairs.py make \
       --scene $DATA_ROOT/uav_rgb/3dgs-scenes/sage3d_839992/scene.json \
-      --out $DATA_ROOT/uav_rgb/datasets/same-start-pairs-v1/sage3d_839992
+      --out $DATA_ROOT/uav_rgb/datasets/same-start-pairs-v2/sage3d_839992 --skip 25
   python3 tools/make_same_start_pairs.py score <run_vln 的输出目录> [...]
 """
 import argparse
@@ -30,7 +30,8 @@ vln = importlib.import_module("sim.3dgs.vln")
 reach_radius_of = importlib.import_module("sim.3dgs.eval_3dgs").reach_radius_of
 
 # ---------------------------------------------------------------- 配置区
-PAIRS = 10                    # 每个场景做几对；起点按航线顺序取，与闭环对照里 --limit 10 选中的是同一批
+PAIRS = 10                    # 每个场景做几对；起点按航线顺序取
+SKIP = 0                      # 起点跳过前几条航线。train.py 传 25：学生的示范、DAgger 和选模都取自每个场景的前 25 条
 SPLIT = "train"               # 起点和借来的目标都出自这个 SAGE split
 SEED = 0                      # 每条航线用哪一句指令，与 run_vln --seed 0 的选法相同
 GOAL_GAP_M = 1.0              # 两个目标圈之间至少隔这么远；圈不相交才谈得上「只做对一个」
@@ -118,10 +119,10 @@ def make(args):
     tasks = tasks_of(scene)
 
     routes = []
-    for task in tasks:
+    for task in tasks[args.skip:]:
         if len(routes) == 2 * args.pairs:
             break
-        found = other_goal(planner, task, tasks, radius)
+        found = other_goal(planner, task, tasks, radius)        # 另一个目标可以借自任何一条航线，包括被跳过的
         if found is None:
             print(f"{task['route']['name']}: 没有合格的另一个目标，跳过", file=sys.stderr)
             continue
@@ -154,14 +155,58 @@ def pair_results(run_dir):
     return pairs
 
 
+def stopped_inside(run_dir, row, goal_xy, radius):
+    """这一集是不是没撞、自己停下、停在 goal_xy 的到达圈里。判定与 vln.episode_metrics 的成功相同，只是目标可以换。"""
+    if not row["stopped"] or row["collision"]:
+        return False
+    with open(os.path.join(run_dir, row["scene"], os.path.basename(row["dir"]), "oracle.jsonl"), encoding="utf-8") as f:
+        pose = json.loads(f.readlines()[-1])["pose_gt"]
+    return math.dist((pose["x"], pose["y"]), goal_xy) <= radius
+
+
+def instruction_effect(run_dir):
+    """每个任务一行：(给它自己的指令，成功了吗；从同一个起点改给另一句指令，还停在它的目标吗)。
+
+    ROADMAP 阶段 3 的「正确指令对打乱指令」就按这两列配对检验。不读指令的策略两列相同。
+    跑崩的集不在 episodes.jsonl 里，两列都按否算。
+    """
+    with open(os.path.join(run_dir, "vln_eval.json"), encoding="utf-8") as f:
+        scene_paths = json.load(f)["scenes"]
+    with open(os.path.join(run_dir, "episodes.jsonl"), encoding="utf-8") as f:
+        flown = {(row["scene"], row["route_name"]): row for row in map(json.loads, f)}
+    rows = []
+    for path in scene_paths:
+        with open(path, encoding="utf-8") as f:
+            scene = json.load(f)
+        for route in scene["routes"]:
+            number, kind = route["name"].rsplit("_", 1)
+            mine = flown.get((scene["name"], route["name"]))
+            partner = flown.get((scene["name"], f"{number}_{'other' if kind == 'own' else 'own'}"))
+            rows.append((bool(mine and mine["success"]),
+                         bool(partner and stopped_inside(run_dir, partner, _xy(route["waypoint"]), reach_radius_of(scene)))))
+    return rows
+
+
+def mcnemar_p(only_first, only_second):
+    """双侧精确 McNemar 检验的 p 值。两个参数是两种条件结果不同的那些对：只有第一种成功的对数、只有第二种成功的对数。"""
+    differ = only_first + only_second
+    tail = sum(math.comb(differ, k) for k in range(min(only_first, only_second) + 1)) / 2 ** differ
+    return min(1.0, 2 * tail)
+
+
 def score(args):
-    print("对数\t原任务SR\t换目标SR\t两个都成功\t目录")
+    print("对数\t原任务SR\t换目标SR\t两个都成功\t任务数\t正确指令成功\t换指令仍到原目标\tMcNemar_p\t目录")
     for run_dir in args.run_dir:
         pairs = list(pair_results(run_dir).values())
         own = sum(pair["own"] for pair in pairs) / len(pairs)
         other = sum(pair["other"] for pair in pairs) / len(pairs)
         both = sum(pair["own"] and pair["other"] for pair in pairs) / len(pairs)
-        print(f"{len(pairs)}\t{own:.3f}\t{other:.3f}\t{both:.3f}\t{run_dir}")
+        effect = instruction_effect(run_dir)
+        right = sum(correct for correct, _ in effect)
+        stray = sum(swapped for _, swapped in effect)
+        p = mcnemar_p(sum(correct and not swapped for correct, swapped in effect),
+                      sum(swapped and not correct for correct, swapped in effect))
+        print(f"{len(pairs)}\t{own:.3f}\t{other:.3f}\t{both:.3f}\t{len(effect)}\t{right}\t{stray}\t{p:.1e}\t{run_dir}")
 
 
 def main():
@@ -171,6 +216,7 @@ def main():
     m.add_argument("--scene", required=True, help="SAGE-3D 导入的 scene.json")
     m.add_argument("--out", required=True, help="输出目录，里面写 scene.json")
     m.add_argument("--pairs", type=int, default=PAIRS)
+    m.add_argument("--skip", type=int, default=SKIP, help="起点从第几条航线之后取")
     m.set_defaults(run=make)
     s = sub.add_parser("score", help="按对汇总 run_vln 的结果")
     s.add_argument("run_dir", nargs="+", help="run_vln --out 的目录")
