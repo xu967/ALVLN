@@ -1,0 +1,249 @@
+#!/usr/bin/env python3
+"""场地罗盘的显式做法：先认出自己在哪，再查地图。
+
+proto/compass.py 让一个网络把「图像 + 指令 -> 方位」整个背下来，新位姿上方位桶只有一半对。
+这里把三件事拆开，每一件都能单独量：
+  1. 定位  机载图像的 CLIP 特征在场地的图像库（tools/make_compass_data.py 撒的位姿）里找最像的几张，取它们的位姿；
+           再用自己发出的动作做航位推算，把不连贯的检索结果丢掉。图像这一侧没有要训练的参数。
+  2. 选目标  指令的 CLIP 句向量过一个线性分类器，分到场景里的某个目标。分类器用这个场景的训练句子现训，约 1 秒。
+  3. 查场  sim/3dgs/geodesic.py 对选中的目标算一次全图最短路，估计位姿处的方位、是否到达、剩余路程直接查出来。
+前提与 compass.py 相同：场地预先扫描过，有占据地图和图像库。换一个场地只要重新建库，不用训练图像模型。
+
+用 vlm-venv 跑，从仓库根：
+  python -m proto.locator eval --data <compass 数据集> --scenes a,b --out eval.json    留出位姿上的定位误差和方位正确率、留出句子上的选目标正确率
+闭环：python -m sim.3dgs.run_vln --grounder locator --locator-data <compass 数据集> …
+"""
+import argparse
+import importlib
+import json
+import math
+
+import numpy as np
+import torch
+from torch.nn import functional as F
+
+from proto import compass
+
+geodesic = importlib.import_module("sim.3dgs.geodesic")
+
+# ---------------------------------------------------------------- 配置区
+TOP_K = 5                  # 每帧取最像的 K 张库图当候选位姿；K = 10 在回放里只多对 0.3%
+GATE_M, GATE_DEG = 1.0, 30.0   # 候选位姿离航位推算的结果在这个范围内才采纳
+FIX_GAIN = 0.5             # 采纳时向候选位姿靠拢的比例
+REINIT_AFTER = 3           # 连续这么多帧没有候选落进门内，就当作跟丢了，用最像的那张重新开始
+# 每个动作执行一步（0.5 s）后机体的平均前移（米）和偏航（度），取自真值方位臂 3,635 步的飞行日志。
+STEP_MOTION = {0: (0.11, 0.0), 1: (0.14, 0.0), 2: (0.04, 14.5), 3: (0.04, -14.5)}    # 悬停、前进、左转、右转
+NEAR_RADIUS_M = 0.7        # 估计位置离目标这么近才报「到了」。成功半径 1 m，定位误差中位 0.24 m，留 0.3 m 余量
+SPEED_MPS = 0.2            # 查场时瞄准点前瞻用的地速，与造数据时相同
+CLASSIFIER_STEPS = 800     # 指令分类器全量训练的步数
+BEARING_UNKNOWN = 8        # 学生条件里的「不知道往哪」：没有指令，或估计位置到不了目标
+# ----------------------------------------------------------------
+
+
+def wrap_deg(angle):
+    return (angle + 180.0) % 360.0 - 180.0
+
+
+def describe(tokens):
+    """CLIP 图像 token [B, 50, 768] -> 检索用的描述子 [B, 768]：49 个 patch 的均值，再归一化。
+
+    留出位姿上它比 CLS token 定位略准（位置误差中位 0.48 m 对 0.55 m）。
+    """
+    return F.normalize(tokens[:, 1:].float().mean(1), dim=1)
+
+
+def sentence_feature(tokens, lengths):
+    """指令的 token 特征 [T, L, 512] 和有效长度 [T] -> 句向量 [T, 1024]：句末 token 与全部 token 的均值，各自归一化后拼接。"""
+    tokens = tokens.float()
+    last = tokens[torch.arange(len(tokens)), lengths - 1]
+    valid = torch.arange(tokens.shape[1], device=tokens.device)[None] < lengths[:, None]
+    mean = (tokens * valid[:, :, None]).sum(1) / lengths[:, None]
+    return torch.cat([F.normalize(last, dim=1), F.normalize(mean, dim=1)], dim=1)
+
+
+def fit_goal_classifier(features, goal, n_goals):
+    """线性分类器：句向量 -> 场景里的第几个目标。从零初始化、全量梯度下降，同样的输入得到同样的权重。"""
+    weight = torch.zeros(features.shape[1], n_goals, device=features.device, requires_grad=True)
+    bias = torch.zeros(n_goals, device=features.device, requires_grad=True)
+    optimizer = torch.optim.AdamW([weight, bias], lr=1e-2, weight_decay=1e-3)
+    for _ in range(CLASSIFIER_STEPS):
+        loss = F.cross_entropy(features @ weight * 20 + bias, goal)
+        optimizer.zero_grad()
+        loss.backward()
+        optimizer.step()
+    return weight.detach(), bias.detach()
+
+
+def fuse(pose, misses, candidates):
+    """把一帧的检索结果并进位姿估计，返回 (新位姿, 连续落空的帧数)。
+
+    pose 是 [x, y, yaw°] 或 None（还没有估计）；candidates [K, 3] 按相似度从高到低。
+    落在门内的候选里取最像的一张，向它靠拢一半；一张都不在门内就先信航位推算，连续落空几帧后重新开始。
+    """
+    if pose is None:
+        return candidates[0].astype(float), 0
+    offset = candidates - pose
+    offset[:, 2] = wrap_deg(offset[:, 2])
+    inside = (np.hypot(offset[:, 0], offset[:, 1]) < GATE_M) & (np.abs(offset[:, 2]) < GATE_DEG)
+    if inside.any():
+        fixed = pose + FIX_GAIN * offset[np.argmax(inside)]
+        fixed[2] = wrap_deg(fixed[2])
+        return fixed, 0
+    if misses + 1 >= REINIT_AFTER:
+        return candidates[0].astype(float), 0
+    return pose, misses + 1
+
+
+def dead_reckon(pose, action):
+    """按刚执行的动作把位姿估计往前推一步。"""
+    forward_m, turn_deg = STEP_MOTION[action]
+    heading = math.radians(pose[2])
+    return np.array([pose[0] + forward_m * math.cos(heading), pose[1] + forward_m * math.sin(heading),
+                     wrap_deg(pose[2] + turn_deg)])
+
+
+class Site:
+    """一个预扫描场地：图像库（描述子和位姿）、目标表、指令分类器。"""
+
+    def __init__(self, scene_dir, device, library=None):
+        """library：只把这些位姿放进图像库（bool 掩码）；缺省全放。离线评测时把留出位姿排除在库外。"""
+        labels = np.load(f"{scene_dir}/labels.npz")
+        text = np.load(f"{scene_dir}/clip_text.npz")
+        library = slice(None) if library is None else library
+        self.pose = labels["pose"][:, [0, 1, 3]][library].astype(float)             # x, y, yaw°
+        self.descriptor = describe(torch.as_tensor(np.load(f"{scene_dir}/clip_image.npy")[library], device=device))
+        self.goals = compass.read_json(f"{scene_dir}/goals.json")
+        seen = ~torch.as_tensor(text["heldout"], device=device)
+        features = sentence_feature(torch.as_tensor(text["tokens"], device=device), torch.as_tensor(text["length"], device=device))
+        text_goal = torch.as_tensor(text["goal"], device=device)
+        self.weight, self.bias = fit_goal_classifier(features[seen], text_goal[seen], len(self.goals))
+        self.heldout_features, self.heldout_goal = features[~seen], text_goal[~seen]
+
+    def goal_of(self, features):
+        """句向量 [T, 1024] -> 目标编号 [T]。"""
+        return (features @ self.weight * 20 + self.bias).argmax(1)
+
+    def candidates(self, descriptor):
+        """一帧的描述子 [768] -> 最像的 TOP_K 张库图的位姿 [K, 3]。"""
+        return self.pose[(descriptor @ self.descriptor.T).topk(TOP_K).indices.cpu().numpy()]
+
+
+class Locator:
+    """闭环用：每一集先 start，之后每帧调用一次，每执行一个动作调一次 note_action。只用图像、指令和自己的动作。"""
+
+    def __init__(self, data_root, device="cuda"):
+        self.data_root, self.device = data_root, torch.device(device)
+        self.vision, self.text_model, self.tokenizer = compass.load_clip(self.device)
+        self.sites = {}
+
+    def start(self, scene_name, planner, instruction):
+        """新的一集：换到这个场地，按指令选目标并算它的测地场，忘掉上一集的位姿。空指令没有目标。"""
+        if scene_name not in self.sites:
+            self.sites[scene_name] = Site(f"{self.data_root}/{scene_name}", self.device)
+        self.site, self.planner = self.sites[scene_name], planner
+        self.pose, self.misses, self.goal = None, 0, None
+        if not instruction.strip():
+            return
+        feature = sentence_feature(*compass.encode_texts(self.text_model, self.tokenizer, [instruction], self.device))
+        self.goal = self.site.goals[int(self.site.goal_of(feature))]
+        self.field = geodesic.goal_field(planner, (self.goal["x"], self.goal["y"]))
+
+    def note_action(self, action):
+        if self.pose is not None:
+            self.pose = dead_reckon(self.pose, action)
+
+    @torch.no_grad()
+    def __call__(self, rgb):
+        """rgb uint8 [H, W, 3] -> {"bin", "near", "path_m", "goal_vec", "pose", "goal"}。"""
+        tokens = self.vision(pixel_values=compass.clip_pixels(rgb[None], self.device)).last_hidden_state
+        self.pose, self.misses = fuse(self.pose, self.misses, self.site.candidates(describe(tokens)[0]))
+        x, y, yaw_deg = (float(v) for v in self.pose)
+        out = {"bin": BEARING_UNKNOWN, "near": 0, "path_m": None, "goal_vec": None,
+               "pose": [x, y, yaw_deg], "goal": None}
+        if self.goal is None:
+            return out
+        goal_xy = (self.goal["x"], self.goal["y"])
+        label = geodesic.bearing_label(self.planner, self.field, (x, y), math.radians(yaw_deg), goal_xy,
+                                       SPEED_MPS, NEAR_RADIUS_M)
+        if label is None:
+            return out
+        heading = math.radians(yaw_deg)
+        east, north = goal_xy[0] - x, goal_xy[1] - y
+        ahead_left = [east * math.cos(heading) + north * math.sin(heading), north * math.cos(heading) - east * math.sin(heading)]
+        return {**out, "bin": label[0], "near": label[1], "path_m": label[2], "goal_vec": ahead_left,
+                "goal": "/".join(self.goal["objects"])}
+
+
+def evaluate(args):
+    """离线评测。定位：留出位姿（每 10 个留 1 个）不进图像库，单帧检索，没有航位推算。选目标：留出句子。"""
+    scene_mod = importlib.import_module("sim.3dgs.scene")
+    collision = importlib.import_module("sim.3dgs.collision")
+    planner_mod = importlib.import_module("sim.3dgs.planner")
+    reach_radius_of = importlib.import_module("sim.3dgs.eval_3dgs").reach_radius_of
+    device = torch.device("cuda")
+    rng = np.random.default_rng(0)
+    lcr = compass.LCR_OF_BIN.numpy()
+    report = {}
+    for name in args.scenes.split(","):
+        scene_dir = f"{args.data}/{name}"
+        labels = np.load(f"{scene_dir}/labels.npz")
+        held = np.array([compass.pose_is_val(n) for n in range(len(labels["pose"]))])
+        site = Site(scene_dir, device, library=~held)
+        queries = describe(torch.as_tensor(np.load(f"{scene_dir}/clip_image.npy")[held], device=device))
+        found = site.pose[(queries @ site.descriptor.T).argmax(1).cpu().numpy()]
+        truth = labels["pose"][held][:, [0, 1, 3]]
+        off_m = np.hypot(found[:, 0] - truth[:, 0], found[:, 1] - truth[:, 1])
+        off_deg = np.abs(wrap_deg(found[:, 2] - truth[:, 2]))
+
+        scene = scene_mod.load_scene(compass.read_json(f"{scene_dir}/meta.json")["scene_json"])
+        planner, radius = planner_mod.OccPlanner(collision.from_scene(scene)), reach_radius_of(scene)
+        true_bins = labels["bearing_bin"][held]
+        hits = {"n": 0, "bin": 0, "within_1": 0, "lcr_n": 0, "lcr": 0}
+        for g in rng.choice(len(site.goals), size=min(args.goals, len(site.goals)), replace=False):
+            goal_xy = (site.goals[g]["x"], site.goals[g]["y"])
+            field = geodesic.goal_field(planner, goal_xy)
+            for (x, y, yaw_deg), true_bin in zip(found, true_bins[:, g]):
+                label = geodesic.bearing_label(planner, field, (x, y), math.radians(yaw_deg), goal_xy, SPEED_MPS, radius)
+                if true_bin == compass.UNREACHABLE:
+                    continue
+                apart = 4 if label is None else (label[0] - int(true_bin)) % 8          # 估计位置到不了目标，按答错算
+                hits["n"] += 1
+                hits["bin"] += apart == 0
+                hits["within_1"] += min(apart, 8 - apart) <= 1
+                if lcr[true_bin] >= 0:
+                    hits["lcr_n"] += 1
+                    hits["lcr"] += label is not None and lcr[label[0]] == lcr[true_bin]
+
+        goal_xy = torch.tensor([[goal["x"], goal["y"]] for goal in site.goals], device=device)
+        picked = site.goal_of(site.heldout_features)
+        goal_off = (goal_xy[picked] - goal_xy[site.heldout_goal]).norm(dim=1)
+        report[name] = {
+            "library_poses": int((~held).sum()), "query_poses": int(held.sum()),
+            "position_median_m": float(np.median(off_m)), "position_within_1m": float(np.mean(off_m < 1.0)),
+            "yaw_median_deg": float(np.median(off_deg)), "yaw_within_22deg": float(np.mean(off_deg < 22.5)),
+            "bin_acc": hits["bin"] / hits["n"], "bin_within_1": hits["within_1"] / hits["n"],
+            "lcr_acc": hits["lcr"] / hits["lcr_n"], "bearing_samples": hits["n"],
+            "heldout_sentences": int(len(picked)),
+            "goal_exact": float((picked == site.heldout_goal).float().mean()),
+            "goal_within_1m": float((goal_off < 1.0).float().mean()),
+        }
+        del site, queries
+    keys = [key for key, value in next(iter(report.values())).items() if isinstance(value, float)]
+    report["mean"] = {key: round(float(np.mean([row[key] for row in report.values()])), 4) for key in keys}
+    with open(args.out, "w", encoding="utf-8") as f:
+        json.dump(report, f, ensure_ascii=False, indent=1)
+    print(json.dumps(report["mean"], ensure_ascii=False, indent=1))
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = p.add_subparsers(dest="command", required=True)
+    evaluation = sub.add_parser("eval")
+    for flag in ("--data", "--scenes", "--out"):
+        evaluation.add_argument(flag, required=True)
+    evaluation.add_argument("--goals", type=int, default=6, help="每个场景抽几个目标量方位正确率")
+    evaluate(p.parse_args())
+
+
+if __name__ == "__main__":
+    main()

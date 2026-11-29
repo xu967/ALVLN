@@ -182,6 +182,9 @@ class TestPurposeOverlays(unittest.TestCase):
     def test_told_line_reads_in_plain_words(self):
         compass = {"bearing_bin": 7, "path_m": 3.72, "near_prob": 0.118, "goal_vec_m": [2.0, -1.5]}
         self.assertEqual(video._told_line({}, compass, True), "Compass: goal FRONT-RIGHT | 3.7 m to go | arrived p=0.12")
+        located = {"source": "Locator", "bearing_bin": 0, "path_m": 1.25, "pose_est": [0.0, 0.0, 0.0]}
+        self.assertEqual(video._told_line({}, located, False), "Locator: goal AHEAD | 1.2 m to go")
+        self.assertEqual(video._told_line({}, dict(located, bearing_bin=8, path_m=None), False), "Locator: no goal to head for")
         self.assertEqual(video._told_line({"bearing_bin": 2}, {}, False), "Given bearing: goal LEFT")
         self.assertEqual(video._told_line({"bearing_bin": 8}, {}, False), "Given bearing: goal UNKNOWN")
         self.assertIsNone(video._told_line({}, {}, False))
@@ -205,6 +208,7 @@ class TestPurposeOverlays(unittest.TestCase):
         self.assertGreater(arrow, plain)
         self.assertGreater(both, arrow)
         self.assertEqual(told(top.draw([(0.0, 0.0)], 0.0, bearing_bin=8)), plain, "方位未知时不画箭头")
+        self.assertGreater(told(top.draw([(0.0, 0.0)], 0.0, pose_est=[1.0, 1.0, 90.0])), plain, "定位器认为的位姿画成斜十字")
 
 
 class TestVlnReplay(unittest.TestCase):

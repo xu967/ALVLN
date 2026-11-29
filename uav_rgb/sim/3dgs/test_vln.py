@@ -1523,6 +1523,34 @@ class TestRunner(unittest.TestCase):
         self.assertEqual(runner.CompassGoal(compass, "Go to the lamp.", near_prob=0.9)(rgb, None), (1, 0),
                          "门限提高到 0.9 时，0.7 不算到达")
 
+    def test_locator_goal_gets_the_image_and_the_executed_actions_but_never_the_true_pose(self):
+        answer = {"bin": 7, "near": 0, "path_m": 3.456, "goal_vec": [2.0, -1.0], "pose": [1.0, 2.0, 30.0], "goal": "lamp_1"}
+        locator = mock.Mock(return_value=answer)
+        planner = object()
+        goal_fn = runner.LocatorGoal(locator, "sage3d_1", planner, "Go to the lamp.")
+        locator.start.assert_called_once_with("sage3d_1", planner, "Go to the lamp.")
+        rgb = np.zeros((2, 2, 3), dtype=np.uint8)
+
+        self.assertEqual(goal_fn(rgb, SimpleNamespace(x=9.0, y=9.0, yaw=1.0)), (7, 0))
+        locator.assert_called_once_with(rgb)
+        goal_fn.note_step(dyn3dgs.YAW_LEFT)
+        locator.note_action.assert_called_once_with(dyn3dgs.YAW_LEFT)
+        row = goal_fn.trace[0]
+        self.assertEqual((row["source"], row["bearing_bin"], row["path_m"], row["pose_est"]), ("Locator", 7, 3.46, [1.0, 2.0, 30.0]))
+
+        locator.return_value = dict(answer, bin=8, path_m=None, goal_vec=None, goal=None)      # 空指令：没有目标
+        self.assertEqual(goal_fn(rgb, None), (8, 0))
+        self.assertIsNone(goal_fn.trace[1]["path_m"])
+
+    def test_locator_grounder_needs_an_image_library(self):
+        stderr = io.StringIO()
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stderr(stderr), \
+                self.assertRaises(SystemExit) as caught:
+            runner.main(["--scene", "fixture", "--policy", "reactive", "--grounder", "locator",
+                         "--out", os.path.join(tmp, "out")])
+        self.assertEqual(caught.exception.code, 2)
+        self.assertIn("--locator-data", stderr.getvalue())
+
     def test_compass_grounder_needs_a_checkpoint_and_a_goal_consuming_policy(self):
         with tempfile.TemporaryDirectory() as tmp:
             for policy, wanted in (("reactive", "--compass-ckpt"), ("teacher", "teacher"), ("forward", "forward")):

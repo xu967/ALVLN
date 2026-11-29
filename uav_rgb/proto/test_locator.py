@@ -1,0 +1,71 @@
+#!/usr/bin/env python3
+"""场地定位罗盘里不依赖 CLIP 的部分：位姿融合、航位推算、句向量和指令分类器。只用 CPU。
+
+  $DATA_ROOT/uav_rgb/3dgs-venv/bin/python proto/test_locator.py
+"""
+import os
+import sys
+import unittest
+
+import numpy as np
+import torch
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from proto import locator  # noqa: E402
+
+
+class PoseFusionTests(unittest.TestCase):
+    def test_first_frame_takes_the_best_match(self):
+        pose, misses = locator.fuse(None, 0, np.array([[1.0, 2.0, 30.0], [9.0, 9.0, 0.0]]))
+        self.assertEqual((pose.tolist(), misses), ([1.0, 2.0, 30.0], 0))
+
+    def test_takes_the_best_match_inside_the_gate_and_moves_halfway(self):
+        # 最像的一张在 5 m 外（看错了地方），第二张离估计 0.4 m、差 20°，采纳第二张。
+        candidates = np.array([[5.0, 0.0, 0.0], [0.4, 0.0, 20.0], [0.2, 0.0, 0.0]])
+        pose, misses = locator.fuse(np.array([0.0, 0.0, 0.0]), 2, candidates)
+        np.testing.assert_allclose(pose, [0.2, 0.0, 10.0])
+        self.assertEqual(misses, 0)
+
+    def test_yaw_is_blended_across_the_wraparound(self):
+        pose, _ = locator.fuse(np.array([0.0, 0.0, 175.0]), 0, np.array([[0.0, 0.0, -175.0]]))
+        np.testing.assert_allclose(pose, [0.0, 0.0, -180.0])      # 175° 和 −175° 只差 10°，中点是 ±180°，不是 0°
+        pose, _ = locator.fuse(np.array([0.0, 0.0, 175.0]), 0, np.array([[0.0, 0.0, -170.0]]))
+        np.testing.assert_allclose(pose, [0.0, 0.0, -177.5])
+
+    def test_outliers_are_ignored_until_they_persist(self):
+        far = np.array([[5.0, 0.0, 0.0], [0.0, 0.0, 90.0]])          # 一张太远，一张朝向差太多
+        pose, misses = np.array([0.0, 0.0, 0.0]), 0
+        for expected_misses in range(1, locator.REINIT_AFTER):
+            pose, misses = locator.fuse(pose, misses, far)
+            self.assertEqual((pose.tolist(), misses), ([0.0, 0.0, 0.0], expected_misses))
+        pose, misses = locator.fuse(pose, misses, far)                # 连续落空够久：承认跟丢，重新开始
+        self.assertEqual((pose.tolist(), misses), ([5.0, 0.0, 0.0], 0))
+
+    def test_dead_reckoning_moves_along_the_heading(self):
+        forward_m, _ = locator.STEP_MOTION[1]
+        np.testing.assert_allclose(locator.dead_reckon(np.array([1.0, 1.0, 90.0]), 1), [1.0, 1.0 + forward_m, 90.0], atol=1e-9)
+        turned = locator.dead_reckon(np.array([0.0, 0.0, 170.0]), 2)
+        self.assertAlmostEqual(turned[2], -175.5)                     # 170° 再左转 14.5°，折回 (−180, 180]
+        self.assertGreater(locator.dead_reckon(np.array([0.0, 0.0, 0.0]), 3)[2], -15.0)
+
+
+class InstructionTests(unittest.TestCase):
+    def test_sentence_feature_ignores_padding(self):
+        tokens = torch.zeros(2, 4, locator.compass.TEXT_DIM)
+        tokens[0, :2, 0], tokens[1, :2, 0] = 1.0, 1.0
+        tokens[1, 2:, 1] = 50.0                                       # 第二句在补位处有垃圾值
+        feature = locator.sentence_feature(tokens, torch.tensor([2, 2]))
+        self.assertEqual(tuple(feature.shape), (2, 2 * locator.compass.TEXT_DIM))
+        self.assertTrue(torch.allclose(feature[0], feature[1]))
+
+    def test_goal_classifier_separates_clear_cases(self):
+        features = torch.eye(6)[[0, 0, 1, 1, 2, 2]] + 0.01
+        goal = torch.tensor([0, 0, 1, 1, 2, 2])
+        weight, bias = locator.fit_goal_classifier(features, goal, n_goals=3)
+        self.assertEqual((features @ weight * 20 + bias).argmax(1).tolist(), goal.tolist())
+        again = locator.fit_goal_classifier(features, goal, n_goals=3)
+        self.assertTrue(torch.equal(weight, again[0]), "同样的输入要得到同样的权重")
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -244,11 +244,12 @@ class _TopMap:
         return (int(round(self.w / 2 + (x - self.cx) / self.scale)),
                 int(round(self.h / 2 - (y - self.cy) / self.scale)))
 
-    def draw(self, path_xy, yaw, bearing_bin=None, goal_vec=None):
+    def draw(self, path_xy, yaw, bearing_bin=None, goal_vec=None, pose_est=None):
         """轨迹 + 当前位置的四旋翼图标（e1_body.draw_top_icon，按比例、最小 18·s px；图右 = +x、图上 = +y）。
 
         bearing_bin：这一步被告知的方位桶（0..7），画成从机体出发的 1 m 箭头。
-        goal_vec：罗盘认为的目标相对机体的位置（前、左，米），画成一个空心圈。
+        goal_vec：它认为的目标相对自己的位置（前、左，米），画成一个空心圈。
+        pose_est：定位器认为自己在哪 [x, y, yaw°]，画成一个斜十字；给了它，目标圈就从这个位姿算起。
         """
         import cv2
         img = self.base.copy()
@@ -260,9 +261,13 @@ class _TopMap:
             told = yaw + bearing_bin * math.pi / 4
             cv2.arrowedLine(img, self.px(x, y), self.px(x + math.cos(told), y + math.sin(told)),
                             MAP_TOLD, 2 * self.s, tipLength=0.3)
+        own_x, own_y, own_yaw = (x, y, yaw) if pose_est is None else (pose_est[0], pose_est[1], math.radians(pose_est[2]))
+        if pose_est is not None:
+            cv2.drawMarker(img, self.px(own_x, own_y), MAP_TOLD, cv2.MARKER_TILTED_CROSS, 12 * self.s, 2 * self.s)
         if goal_vec is not None:
             ahead, left = goal_vec
-            believed = (x + ahead * math.cos(yaw) - left * math.sin(yaw), y + ahead * math.sin(yaw) + left * math.cos(yaw))
+            believed = (own_x + ahead * math.cos(own_yaw) - left * math.sin(own_yaw),
+                        own_y + ahead * math.sin(own_yaw) + left * math.cos(own_yaw))
             cv2.circle(img, self.px(*believed), 7 * self.s, MAP_TOLD, 2 * self.s)
         e1_body.draw_top_icon(cv2, img, self.px(x, y), yaw, 1.0 / self.scale, min_px=18 * self.s)
         return img
@@ -340,10 +345,13 @@ def _grounding_line(action, evidence):
 
 
 def _told_line(action, evidence, vlm_episode):
-    """状态面板的一行：这一步被告知目标在哪个方向。罗盘和真值方位写成人话，VLM 沿用原来的诊断格式。"""
+    """状态面板的一行：这一步被告知目标在哪个方向。罗盘、定位器和真值方位写成人话，VLM 沿用原来的诊断格式。"""
+    if evidence.get("path_m") is not None:
+        arrived = f" | arrived p={evidence['near_prob']:.2f}" if "near_prob" in evidence else ""
+        return (f"{evidence.get('source', 'Compass')}: goal {BEARING_WORDS[evidence['bearing_bin']]}"
+                f" | {evidence['path_m']:.1f} m to go{arrived}")
     if "path_m" in evidence:
-        return (f"Compass: goal {BEARING_WORDS[evidence['bearing_bin']]} | {evidence['path_m']:.1f} m to go"
-                f" | arrived p={evidence['near_prob']:.2f}")
+        return f"{evidence.get('source', 'Compass')}: no goal to head for"
     if vlm_episode:
         return _grounding_line(action, evidence)
     bearing = action.get("bearing_bin")
@@ -493,7 +501,7 @@ def compose_views_video(ep_dir, scene, renderer, mount, occ, out_path=None, png_
                 if box is not None:
                     body_px.append((box[2] - box[0]) / s)      # 折算到原生 640 宽
                 cells = (onboard, follow, topmap.draw(path_xy, yaw, step_row.get("bearing_bin", evidence.get("bearing_bin")),
-                                                      evidence.get("goal_vec_m")))
+                                                      evidence.get("goal_vec_m"), evidence.get("pose_est")))
             onboard, follow, top = cells
             label = "ONBOARD | RE-RENDERED"
             onboard_note = note
