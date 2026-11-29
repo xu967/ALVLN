@@ -101,6 +101,14 @@ def ndtw_sdtw(pred_pts, ref_pts, threshold_m, success):
     return ndtw, (float(bool(success)) * ndtw)
 
 
+def path_smoothness(yaws_deg):
+    """SAGE-Bench 的 PS：1 − 相邻两步航向变化的平均值（按 180° 归一，截到 1）。越接近 1 越平顺；不足两个航向时为 None。"""
+    if len(yaws_deg) < 2:
+        return None
+    turns = [abs((after - before + 180.0) % 360.0 - 180.0) for before, after in zip(yaws_deg, yaws_deg[1:])]
+    return 1.0 - sum(min(turn / 180.0, 1.0) for turn in turns) / len(turns)
+
+
 def _matching_reference_path(route, points):
     """截断任务可能沿用旧参考路径。单段路径首尾须与当前任务各相距不超过 5 cm。"""
     if not isinstance(points, list) or len(points) < 2:
@@ -421,8 +429,10 @@ def episode_metrics(actions, oracle, goal, radius, stopped, shortest_m=None,
     ndtw, sdtw = (ndtw_sdtw(resample_polyline(safe_pts, ndtw_step_m),
                             resample_polyline(ref_path, ndtw_step_m), radius, success)
                   if ref_path else (None, None))
+    yaws = [actions[0].get("yaw_before")] + [row["pose_gt"].get("yaw_deg") for row in oracle]
+    smoothness = path_smoothness(yaws) if all(isinstance(yaw, (int, float)) for yaw in yaws) else None
     metrics = {"success": success, "oracle_success": (all_stages_reached if stage_count else min(safe) <= radius), "ne_m": ne,
-            "spl": spl, "ndtw": ndtw, "sdtw": sdtw, "path_m": path, "shortest_m": shortest_m,
+            "spl": spl, "ndtw": ndtw, "sdtw": sdtw, "ps": smoothness, "path_m": path, "shortest_m": shortest_m,
             "stopped": bool(stopped), "collision": collided, "steps": step_count, **motion}
     if stage_count:
         metrics.update({"stage_count": stage_count, "stage_reached_count": stage_reached,
@@ -462,11 +472,16 @@ def summarize(rows, failures=()):
     ndtw = [r["ndtw"] for r in rows if r.get("ndtw") is not None]
     sdtw = [r["sdtw"] for r in rows if r.get("sdtw") is not None]
     ne = [r["ne_m"] for r in rows]
+    ps = [r["ps"] for r in rows if r.get("ps") is not None]
+    switches = [r["action_switches_per_m"] for r in rows if r.get("action_switches_per_m") is not None]
     return {"n": n, "n_requested": requested, "n_failed": len(failures),
             "error_rate": len(failures) / requested if requested else None,
             "denominators": {"sr": requested, "osr": requested, "spl": len(spl),
-                             "ndtw": len(ndtw), "sdtw": len(sdtw),
+                             "ndtw": len(ndtw), "sdtw": len(sdtw), "ps": len(ps),
                              "ne": n, "collision_rate": n, "stop_rate": n},
+            # 平顺性：ps 是 SAGE-Bench 的公开指标；每米换动作次数是本项目自己的诊断量。只量有效集。
+            "ps": sum(ps) / len(ps) if ps else None,
+            "action_switches_per_m": sum(switches) / len(switches) if switches else None,
             "sr": sum(r["success"] for r in rows) / requested if requested else None,
             "osr": sum(r["oracle_success"] for r in rows) / requested if requested else None,
             "spl": sum(spl) / len(spl) if spl else None, "n_spl": len(spl),

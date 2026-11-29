@@ -303,6 +303,12 @@ class TestMetrics(unittest.TestCase):
         self.assertIsNone(zero["supplied_goal_object"])
         self.assertIsNone(zero["supplied_goal_success"])
 
+    def test_path_smoothness_follows_the_sage_bench_definition(self):
+        self.assertIsNone(vln.path_smoothness([0.0]))
+        self.assertEqual(vln.path_smoothness([0.0, 0.0, 0.0]), 1.0)
+        self.assertAlmostEqual(vln.path_smoothness([0.0, 90.0, 90.0]), 1.0 - 0.5 / 2)      # 两步里转了一次 90°
+        self.assertAlmostEqual(vln.path_smoothness([170.0, -170.0]), 1.0 - 20.0 / 180.0)   # 跨 ±180° 取最短角
+
     def test_flying_through_without_stop_is_only_oracle_success(self):
         # 旧 3dgs.pilot.v2 判据会算成功；VLN 要求自己停在半径里
         a, o = _steps([(0, 0), (2, 0), (4, 0), (6, 0)])
