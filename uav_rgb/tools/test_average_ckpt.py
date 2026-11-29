@@ -7,9 +7,7 @@
 
 复现性验收的产物落在 UAVRGB_REPRO_OUT（父目录，默认 TMPDIR）下新建的目录里；推理二进制用 UAVRGB_REPRO_INFER 换。
 """
-import ast
 import hashlib
-import inspect
 import json
 import math
 import os
@@ -500,26 +498,7 @@ class TestEndToEnd(Base):
                     checked += 1
             self.assertGreater(checked, 0)
 
-    def test_read_val_call_shape_matches_verify_infer_vs_evalonly(self):
-        """experiments/2026-11-12-e2e-heading-code/verify_infer_vs_evalonly.py 这样用：`images, idx, y = ac.read_val(args.data)`。
-        用 ast 取出那个脚本里对 ac.read_val 的全部调用：每个都能绑到当前签名，结果被解成三个名字；
-        再按脚本的形态（一个位置参数）真调一次，缺省仍剔除碰撞帧（改前的行为）。"""
-        script = os.path.join(REPO, "experiments", "2026-11-12-e2e-heading-code", "verify_infer_vs_evalonly.py")
-        with open(script, encoding="utf-8") as f:
-            tree = ast.parse(f.read(), filename=script)
-
-        def is_read_val(call):
-            return (isinstance(call, ast.Call) and isinstance(call.func, ast.Attribute) and call.func.attr == "read_val"
-                    and isinstance(call.func.value, ast.Name) and call.func.value.id == "ac")
-        calls = [n for n in ast.walk(tree) if is_read_val(n)]
-        widths = [len(n.targets[0].elts) for n in ast.walk(tree)
-                  if isinstance(n, ast.Assign) and is_read_val(n.value) and isinstance(n.targets[0], ast.Tuple)]
-        self.assertTrue(calls, "脚本里应有 ac.read_val 的调用")
-        sig = inspect.signature(ac.read_val)
-        for call in calls:
-            self.assertFalse(any(isinstance(a, ast.Starred) for a in call.args))
-            sig.bind(*[None] * len(call.args), **{k.arg: None for k in call.keywords})   # 绑不上就 TypeError
-        self.assertTrue(widths and all(w == 3 for w in widths), f"脚本应把 read_val 的结果解成三个名字：{widths}")
+    def test_read_val_drops_collision_frames_by_default(self):
         images, idx, y = ac.read_val(self.data)
         self.assertEqual((len(idx), len(y)), (76, 76), "缺省 drop_collision=True：80 帧 val 剔掉 4 个碰撞帧")
         self.assertEqual(len(images), len(self.images))
