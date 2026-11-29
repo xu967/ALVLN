@@ -1,7 +1,8 @@
 # 计划 2026-11-29：把语言放回机载小模型
 
-写给接手实现的人或 AI。用户确认后，本文替代 `PLAN_2026-11-13_vln.md` 和 `experiments/2026-11-21-vln-paper-plan.md` 成为现行入口，那两份保留作历史记录。
-11 月 29 日这一轮只读了代码、日志并跑了现有测试，没有改任何代码，没有删文件，没有提交。过程记录见 [worklog](worklog/2026-11-29-1215-readonly-audit-and-plan.md)。
+写给接手实现的人或 AI。本文是现行入口，替代 `archive/PLAN_2026-11-13_vln.md` 和 `archive/experiments/2026-11-21-vln-paper-plan.md`。
+计划写于 11 月 29 日中午的只读审计（[过程记录](worklog/2026-11-29-1215-readonly-audit-and-plan.md)）。用户当天确认：D1 按推荐，D2 按推荐，清理范围开始执行。
+执行进度记在 §6 的勾选框和 [progress.md](../progress.md)；下面 §2 的 Git 与测试数字是审计当时的状态，P0 做完后已经变了。
 
 ## 0. 结论
 
@@ -293,24 +294,26 @@ ui/studio.py              加「语言飞行」页
 
 ### P0 仓库收口（约 1 天，基本不占 GPU）
 
-- [ ] **P0-1** `tools/check.sh`：`tools/` 和 `sim/3dgs/` 的测试改成在仓库根目录用 `python -m unittest <模块名>` 跑，两种导入写法都能过。做完：`bash tools/check.sh` 末行 PASS，`rc=0`。
-- [ ] **P0-2** 工作区对账，按主题分开提交，不用 `git add -A`：
+- [x] **P0-1** `tools/check.sh`：`tools/` 和 `sim/3dgs/` 的测试改成在仓库根目录用 `python -m unittest <模块名>` 跑，两种导入写法都能过。做完：`bash tools/check.sh` 末行 PASS，`rc=0`。
+  实际做法更小：`check.sh` 里把仓库根加进 `PYTHONPATH`，测试仍按脚本逐个跑（很多旧测试不是 unittest，换成 `-m unittest` 会空跑）。
+- [x] **P0-2** 工作区对账，按主题分开提交，不用 `git add -A`：
   - 删除类（先按 §5.2 第一行恢复三个保留文件）；
   - `src/` 的改动（先跑 CTest 42/42）；
   - `tools/preprocess.py` 的方位来源改动及测试；
   - `sim/3dgs/reactive.py` 的后方目标修复及测试；
   - 11 个未跟踪的文档；
   - `train.py` 不照搬工作区版本，直接按 P0-3 处理。
-- [ ] **P0-3** `train.py` 瘦身（§5.2）。新增 `UAVRGB_GPU`，按 UUID 钉卡。做完：`python3 train.py --check` 通过，`tools/test_train_entry.py` 通过。
-- [ ] **P0-4** 删 OpenFly 代码和文档。做完：全仓搜不到 `openfly` 的活引用。
-- [ ] **P0-5** 文档收口（§5.3）。`HANDOFF.md` 和 `progress.md` 里把 11 月 27 日补采的状态改成「rc=1，已停，不再续」。
-- [ ] **P0-6** `bash tools/git_mirror_alvln.sh` 推 GitHub，`git ls-remote` 核对。
-- [ ] **P0-7** 数据盘清理（§5.4），等用户点头后做，删之前写一份清单到 `$D/archive/`。
+- [x] **P0-3** `train.py` 瘦身（§5.2）。新增 `UAVRGB_GPU`，按 UUID 钉卡。做完：`python3 train.py --check` 通过，`tools/test_train_entry.py` 通过。结果是 523 行，没有压到 500。
+- [x] **P0-4** 删 OpenFly 代码和文档。做完：全仓搜不到 `openfly` 的活引用。
+- [x] **P0-5** 文档收口（§5.3）。`HANDOFF.md` 和 `progress.md` 里把 11 月 27 日补采的状态改成「rc=1，已停，不再续」。
+- [x] **P0-6** `bash tools/git_mirror_alvln.sh` 推 GitHub，`git ls-remote` 核对。
+- [ ] **P0-7** 数据盘清理（§5.4），删之前写一份清单到 `$D/archive/`。用户已同意，11 月 29 日这一轮没有做。
+- [ ] **P0-8**（新增）Gazebo 柱阵线移出主线。它和 3DGS 线共用 5 处模块，先解耦再删，清单在 [HANDOFF §8](HANDOFF.md#8-已知问题和没做完的)。
 
 ### M0 看得出目的的演示（约 1–2 天，GPU0）
 
 - [ ] **M0-1** 已知地图基线：从 `$D/pubdata/sage3d/interiorgs_labels/<场景>/labels.json` 生成每个场景的地标目录（`uavrgb.vln_landmark_catalog.v1`），用 `run_vln --grounder phrase --catalog … --policy student --g0-mode subgoal` 跑。本地 6 个场景各 10 句。报检索准确率、拒绝率、SR、碰撞。结果标注「已知地图 + 真值定位」。
-- [ ] **M0-2** 录像四处修改（`sim/3dgs/video.py`）：
+- [ ] **M0-2** 录像四处修改（`sim/3dgs/video.py`）。11 月 29 日做了第 1、3、4 条的主体（机位拉近、顶视图最短路与方向箭头、状态栏人话）；机载格 10 帧每秒和目标距离曲线没做：
   - 跟拍机位到机体之间有占据就缩短距离，最短 0.3 m；
   - 机载格按 trace 以 10 帧每秒重渲染，决策帧加边框；
   - 顶视图画 A* 参考路径和当前方位箭头；
@@ -321,15 +324,19 @@ ui/studio.py              加「语言飞行」页
 
 ### M1 测地方位监督与离机罗盘（约 2–3 天）
 
-- [ ] **M1-1** `sim/3dgs/geodesic.py`：`cost_field(planner, goal_xy)`、`label(planner, field, pose, speed, reach_radius)`。单测：随机 200 个位姿上与 `vln.subgoal_bearing_bin` 逐个相等。
-- [ ] **M1-2** `tools/make_compass_data.py`：每场景 8,000 个位姿（净空 ≥ 0.35 m，yaw 均匀，roll / pitch ±5° 抖动），渲染 320×240 存 jpg，写 `poses.jsonl` 和 `goals.jsonl`。4 个训练场景（839992、840139、841012、841150）加 3 个留出场景（840865、841980、839934），产物放 `$D/datasets/compass-v1/`。GPU0，估计 1 小时。839992 以前当开发房间用，这里改成训练场景；它那 32 对同图双指令样本取自教师轨迹，不在随机位姿里，正好当「见过的场景、留出的位姿」检验。
-- [ ] **M1-3** `proto/train_compass.py`（vlm-venv，GPU1）：冻结 CLIP ViT-B/32，图像特征先缓存；每个 batch 取 B 张图，每张配 8 个终点的指令；损失 = 方位交叉熵 + 到达 BCE + 距离回归。
-- [ ] **M1-4** `proto/eval_compass.py`：按 §3.4 的四层划分出表；在 839992 的 32 对上出整对正确数；出指令置零对照。
+- [x] **M1-1** `sim/3dgs/geodesic.py`：`goal_field(planner, goal_xy)`、`bearing_label(planner, field, pos, yaw, goal, speed, reach_radius)`。
+  单测改了口径：最短路代价与 A* 逐个相等、到达标志逐个相等、方位桶最多差一个。逐个相等做不到，因为等代价的 8 邻接路径很多，A* 和 Dijkstra 各取一条（839992 上 354/393 相同）。
+- [x] **M1-2** `tools/make_compass_data.py`（撒点范围按路程量，净空下限 0.20 m，俯仰抖动 σ 2°，没有横滚抖动；产物是 `labels.npz` 和 `goals.json`）：每场景 8,000 个位姿（净空 ≥ 0.35 m，yaw 均匀，roll / pitch ±5° 抖动），渲染 320×240 存 jpg，写 `poses.jsonl` 和 `goals.jsonl`。4 个训练场景（839992、840139、841012、841150）加 3 个留出场景（840865、841980、839934），产物放 `$D/datasets/compass-v1/`。GPU0，估计 1 小时。839992 以前当开发房间用，这里改成训练场景；它那 32 对同图双指令样本取自教师轨迹，不在随机位姿里，正好当「见过的场景、留出的位姿」检验。
+- [x] **M1-3** `proto/compass.py train`（vlm-venv）：冻结 CLIP ViT-B/32，图像和指令特征先缓存；每步抽一批（位姿，目标，指令）；
+  损失 = 方位交叉熵 + 到达 BCE + 剩余路程回归 + 目标相对位置回归（最后一项是计划外加的辅助监督）。
+- [x] **M1-4** `proto/compass.py eval`：按 §3.4 的四层划分出表，同图换指令的整对正确率从数据集里现抽，另出指令置零和图像置零两个对照。
+  没有用 839992 那 32 对旧样本。
 - [ ] **M1-5** 判据见 §3.4。结果写进 `docs/results.md`，一页以内。
 
 ### M2 接回闭环（约 1–2 天）
 
-- [ ] **M2-1** `run_vln --grounder compass`：常驻子进程，每步输入当前帧和指令，输出（方位桶，到达）。趁这次把 `run_scene` 拆成五段。
+- [x] **M2-1** `run_vln --grounder compass --compass-ckpt`：每步输入当前帧和指令，输出（方位桶，到达）。
+  没有用子进程：整个 `run_vln` 用 vlm-venv 的解释器跑，罗盘在进程内加载。`run_scene` 没有拆。
 - [ ] **M2-2** 闭环对照（§3.5 前七行加两个下界），见过的场景留出起点每臂 40 集，未见场景每臂 20 集。4–6 个进程并行，都在 GPU0。
 - [ ] **M2-3** STOP 来源改成罗盘的到达概率加学生 STOP 头，两者的消融各跑一臂。
 - [ ] **M2-4** 判据见 §3.4。过了之后删 fork 系列工具（§5.2）。
@@ -373,6 +380,8 @@ ui/studio.py              加「语言飞行」页
 
 ## 8. 需要用户拍板
 
+用户 11 月 29 日的回复：D1 按推荐；D2 按推荐；D3、D4、D5 开始执行；D6 没有回复，不做。
+
 | 编号 | 问题 | 推荐 |
 | --- | --- | --- |
 | D1 | 语言怎么进小模型 | 地面站把指令编码成一个定长向量，起飞前发一次，机上用 FiLM 读。能用自由指令和中文，机上不跑语言模型。备选：机上 200 词以内的结构化指令（全机载，但 SAGE 的自由指令用不上） |
@@ -393,11 +402,6 @@ ui/studio.py              加「语言飞行」页
 
 ## 10. 接手第一小时
 
-```bash
-cd /root/claude-code-backup-20261028/code/uav_rgb
-git status --short | awk '{print $1}' | sort | uniq -c        # 应为 375 D / 39 M / 13 ??
-cat /root/rivermind-data/uav_rgb/tmp/audit-20261129/vlm_probe_summary.json
-cut -f1,2 /root/rivermind-data/uav_rgb/tmp/audit-20261129/rest_tests.tsv | awk '$1 != 0'
-```
-
-本计划先交用户确认，确认之前不改代码。确认后从 P0-1 开始；§8 里用户没有回复的条目，对应的事不要动。
+读 [progress.md](../progress.md) 顶部一节，看有没有在跑的实验和它的 `DONE`；命令在 [HANDOFF §6](HANDOFF.md#6-常用命令)。
+审计当时的原始材料还在 `/root/rivermind-data/uav_rgb/tmp/audit-20261129/`（VLM 离线对比、逐个测试的日志）。
+§8 里用户没有回复的条目（D6 升降动作），对应的事不要动。
