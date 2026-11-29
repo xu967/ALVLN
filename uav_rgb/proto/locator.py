@@ -13,6 +13,7 @@ proto/compass.py 让一个网络把「图像 + 指令 -> 方位」整个背下�
   python -m proto.locator eval --data <compass 数据集> --scenes a,b --out eval.json    留出位姿上的定位误差和方位正确率、留出句子上的选目标正确率
 闭环：python -m sim.3dgs.run_vln --grounder locator --locator-data <compass 数据集> …
       消融加 --locator-goal true（给真目标坐标，只量定位）或 --locator-no-odometry（不做航位推算）
+      加 --locator-pose-net <权重路径> 时第 1 步换成 proto/pose_net.py 的小网络直接回归位姿，不查图像库
 """
 import argparse
 import importlib
@@ -174,11 +175,16 @@ class Site:
 class Locator:
     """闭环用：每一集先 start，之后每帧调用一次，每执行一个动作调一次 note_action。只用图像、指令和自己的动作。"""
 
-    def __init__(self, data_root, device="cuda", odometry=True):
-        """odometry=False 是消融：不做航位推算，每帧只信检索到的最像的那一张。"""
+    def __init__(self, data_root, device="cuda", odometry=True, pose_net_path=None):
+        """odometry=False 是消融：不做航位推算，每帧只信检索到的最像的那一张。
+
+        pose_net_path：proto/pose_net.py 训出的权重，路径里的 {scene} 换成场景名。给了它，定位就不查图像库，
+        改由这个小网络从画面直接回归位姿（机上跑得动的路线）；选目标和查场不变。
+        """
         self.data_root, self.device, self.odometry = data_root, torch.device(device), odometry
         self.vision, self.text_model, self.tokenizer = compass.load_clip(self.device)
         self.sites = {}
+        self.pose_net_path, self.estimators = pose_net_path, {}
 
     def encode_text(self, sentences):
         return sentence_feature(*compass.encode_texts(self.text_model, self.tokenizer, sentences, self.device))
@@ -190,7 +196,10 @@ class Locator:
         """
         if scene_name not in self.sites:
             self.sites[scene_name] = Site(f"{self.data_root}/{scene_name}", self.device, self.encode_text)
-        self.site, self.planner = self.sites[scene_name], planner
+        if self.pose_net_path and scene_name not in self.estimators:
+            from proto import pose_net      # 用到才导入：pose_net 反过来要用本文件的离线评测函数
+            self.estimators[scene_name] = pose_net.Estimator(self.pose_net_path.format(scene=scene_name), self.device)
+        self.site, self.planner, self.estimator = self.sites[scene_name], planner, self.estimators.get(scene_name)
         self.pose, self.misses, self.goal = None, 0, None
         if goal_xy is not None:
             self.goal = {"x": goal_xy[0], "y": goal_xy[1], "objects": ["given"]}
@@ -204,11 +213,17 @@ class Locator:
             self.pose = dead_reckon(self.pose, action)
 
     @torch.no_grad()
+    def candidates(self, rgb):
+        """这一帧的候选位姿 [K, 3]：位姿网络只给一个，图像库检索给最像的 TOP_K 张。"""
+        if self.estimator is not None:
+            return self.estimator(rgb)[None]
+        tokens = self.vision(pixel_values=compass.clip_pixels(rgb[None], self.device)).last_hidden_state
+        return self.site.candidates(describe(tokens)[0])
+
     def __call__(self, rgb):
         """rgb uint8 [H, W, 3] -> {"bin", "near", "path_m", "goal_vec", "pose", "goal"}。"""
-        tokens = self.vision(pixel_values=compass.clip_pixels(rgb[None], self.device)).last_hidden_state
         believed = self.pose if self.odometry else None
-        self.pose, self.misses = fuse(believed, self.misses, self.site.candidates(describe(tokens)[0]))
+        self.pose, self.misses = fuse(believed, self.misses, self.candidates(rgb))
         x, y, yaw_deg = (float(v) for v in self.pose)
         out = {"bin": BEARING_UNKNOWN, "near": 0, "path_m": None, "goal_vec": None,
                "pose": [x, y, yaw_deg], "goal": None}

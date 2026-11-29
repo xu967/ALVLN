@@ -5,8 +5,10 @@
 """
 import os
 import sys
+import tempfile
 import unittest
 
+import numpy as np
 import torch
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -44,6 +46,20 @@ class NetworkTests(unittest.TestCase):
             counts.append(sum(p.numel() for p in model.parameters()))
         for count, documented in zip(counts, (45_000, 320_000, 1_270_000)):       # 配置区写的三档
             self.assertLess(abs(count - documented) / documented, 0.05, counts)
+
+    def test_saved_weights_give_the_same_pose_when_loaded_for_flight(self):
+        torch.manual_seed(0)
+        model = pose_net.PoseNet(6).eval()
+        center, scale = torch.tensor([1.0, -2.0]), torch.tensor(4.0)
+        rgb = np.random.default_rng(0).integers(0, 255, size=(pose_net.IMAGE_H, pose_net.IMAGE_W, 3), dtype=np.uint8)
+        with tempfile.TemporaryDirectory() as folder:
+            torch.save({"width": 6, "weights": model.state_dict(), "center": center, "scale": scale}, f"{folder}/net.pt")
+            estimate = pose_net.Estimator(f"{folder}/net.pt", torch.device("cpu"))(rgb)
+        images = torch.from_numpy(rgb).permute(2, 0, 1)[None]          # 画面已经是网络输入的大小，缩放不改它
+        with torch.no_grad():
+            expected = pose_net.pose_of(model(pose_net.to_input(images)), center, scale)[0]
+        self.assertEqual(estimate.shape, (3,))
+        np.testing.assert_allclose(estimate, expected.numpy(), atol=1e-5)
 
     def test_light_jitter_only_applies_when_training(self):
         images = torch.full((4, 3, 8, 8), 128, dtype=torch.uint8)

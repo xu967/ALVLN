@@ -695,6 +695,9 @@ def main(argv=None):
                    help="定位器飞向哪个目标：instruction = 按指令选；true = 消融，直接给真目标坐标，只量定位这一半")
     p.add_argument("--locator-no-odometry", action="store_true",
                    help="消融：定位器不做航位推算，每帧只信检索到的最像的那一张")
+    p.add_argument("--locator-pose-net", default=None,
+                   help="定位改用 proto/pose_net.py 训出的小网络（机上跑得动的路线），不查图像库。"
+                        "填权重路径，{scene} 处换成场景名，如 <目录>/{scene}/pose_net_w16.pt")
     p.add_argument("--compass-ckpt", default=None,
                    help="--grounder compass 的权重（proto.compass train 的产物）；要用带 transformers 的 vlm-venv 解释器跑")
     p.add_argument("--compass-near-prob", type=float, default=0.9,
@@ -749,6 +752,8 @@ def main(argv=None):
         p.error("--grounder compass 必须提供存在的 --compass-ckpt")
     if args.grounder == "locator" and not (args.locator_data and os.path.isdir(args.locator_data)):
         p.error("--grounder locator 必须提供存在的 --locator-data")
+    if args.locator_pose_net and args.grounder != "locator":
+        p.error("--locator-pose-net 只用于 --grounder locator")
     if args.teacher_clearance != "ray" and args.policy != "teacher" and not (args.policy == "student" and args.collect):
         p.error(f"--teacher-clearance {args.teacher_clearance} 仅适用于 --policy teacher 或 student --collect")
     if not (math.isfinite(args.hold) and args.hold > 0):
@@ -840,7 +845,7 @@ def main(argv=None):
             compass = importlib.import_module("proto.compass").Compass(args.compass_ckpt)
         if needs_policy and args.grounder == "locator":
             locator = importlib.import_module("proto.locator").Locator(
-                args.locator_data, odometry=not args.locator_no_odometry)
+                args.locator_data, odometry=not args.locator_no_odometry, pose_net_path=args.locator_pose_net)
         for path in args.scene:
             scene_catalog, catalog_path = None, None
             if lexical_grounder is not None:
@@ -891,6 +896,7 @@ def main(argv=None):
               "locator_data": args.locator_data,
               "locator_goal": args.locator_goal if args.grounder == "locator" else None,
               "locator_odometry": not args.locator_no_odometry if args.grounder == "locator" else None,
+              "locator_pose_net": args.locator_pose_net,
               "compass_ckpt": args.compass_ckpt,
               "compass_near_prob": args.compass_near_prob if args.grounder == "compass" else None,
               "compass_ckpt_sha256": collect_3dgs._sha256(args.compass_ckpt) if args.compass_ckpt else None,

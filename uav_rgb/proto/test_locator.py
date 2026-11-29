@@ -58,7 +58,7 @@ class LocatorPoseTests(unittest.TestCase):
     def locator(self, odometry):
         made = object.__new__(locator.Locator)
         made.device, made.odometry = torch.device("cpu"), odometry
-        made.pose, made.misses, made.goal = None, 0, None
+        made.pose, made.misses, made.goal, made.estimator = None, 0, None, None
         made.vision = lambda pixel_values: SimpleNamespace(last_hidden_state=torch.ones(1, 50, locator.compass.IMAGE_DIM))
         made.site = SimpleNamespace(candidates=lambda descriptor: self.found)
         return made
@@ -78,6 +78,18 @@ class LocatorPoseTests(unittest.TestCase):
 
     def test_without_odometry_every_frame_trusts_the_best_match(self):
         self.assertEqual(self.fly(odometry=False), [5.0, 5.0, 90.0])
+
+    def test_pose_network_replaces_the_library_lookup(self):
+        made = self.locator(odometry=True)
+        made.vision = made.site = None                           # 用位姿网络时不碰 CLIP 和图像库
+        made.estimator = lambda rgb: np.array([1.0, 2.0, 30.0])
+        rgb = np.zeros((48, 64, 3), dtype=np.uint8)
+        self.assertEqual(made(rgb)["pose"], [1.0, 2.0, 30.0])
+        made.note_action(1)
+        made.estimator = lambda rgb: np.array([9.0, 9.0, 0.0])   # 这一帧回归错了：离推算的位置太远，不采纳
+        forward_m, _ = locator.STEP_MOTION[1]
+        heading = np.radians(30.0)
+        np.testing.assert_allclose(made(rgb)["pose"], [1.0 + forward_m * np.cos(heading), 2.0 + forward_m * np.sin(heading), 30.0])
 
     def test_library_descriptors_are_the_same_read_in_chunks(self):
         tokens = np.random.default_rng(0).normal(size=(7, 50, locator.compass.IMAGE_DIM)).astype(np.float16)

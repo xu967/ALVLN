@@ -8,6 +8,7 @@
 
 用 vlm-venv 或 3dgs-venv 跑，从仓库根：
   python -m proto.pose_net --data <compass 数据集> --scene sage3d_841012 --out <新目录>
+产物：<新目录>/pose_net.json（成绩）和每档一个 pose_net_w<宽度>.pt（权重，闭环里 run_vln --locator-pose-net 用）。
 """
 import argparse
 from concurrent.futures import ThreadPoolExecutor
@@ -145,10 +146,26 @@ def bearing_within_one(scene_dir, planner, radius, said, rows):
     return within_1 / labelled
 
 
-def train(width, images, pose, split, device):
-    """训练一个宽度为 width 的网络。split = {"train" / "dev" / "test": 下标}。
+class Estimator:
+    """训练好的位姿网络。闭环里每帧调用一次：机载画面 uint8 [H, W, 3] -> 估计位姿 [x, y, 朝向°]。"""
 
-    返回 (开发集上最好那一轮的成绩, 那一轮在测试位姿上估计的位姿 [n, 3])。
+    def __init__(self, path, device):
+        saved = torch.load(path, map_location=device)
+        self.model = PoseNet(saved["width"]).to(device).eval()
+        self.model.load_state_dict(saved["weights"])
+        self.center, self.scale, self.device = saved["center"], saved["scale"], device
+
+    @torch.no_grad()
+    def __call__(self, rgb):
+        small = Image.fromarray(rgb).resize((IMAGE_W, IMAGE_H), Image.Resampling.BILINEAR)
+        images = torch.from_numpy(np.asarray(small)).permute(2, 0, 1)[None].to(self.device)
+        return pose_of(self.model(to_input(images)).float(), self.center, self.scale)[0].cpu().numpy().astype(float)
+
+
+def train(width, images, pose, split, device, save_path):
+    """训练一个宽度为 width 的网络，开发集上最好那一轮的权重存到 save_path。split = {"train" / "dev" / "test": 下标}。
+
+    返回 (最好那一轮的成绩, 那一轮在测试位姿上估计的位姿 [n, 3])。
     """
     torch.manual_seed(SEED)
     generator = torch.Generator(device=device).manual_seed(SEED)
@@ -178,6 +195,7 @@ def train(width, images, pose, split, device):
         if dev["position_median_m"] < best["dev"]["position_median_m"]:
             best_said = locate(model, images[split["test"]], center, scale)
             best = {"epoch": epoch, "dev": dev, "test": error_stats(best_said, pose[split["test"]])}
+            torch.save({"width": width, "weights": model.state_dict(), "center": center, "scale": scale}, save_path)
         if epoch % 10 == 0:
             print(f"  宽 {width} 第 {epoch} 轮  开发：位置 {dev['position_median_m']:.2f} m，朝向 {dev['yaw_median_deg']:.1f}°"
                   f"  （{time.time() - started:.0f} s）", flush=True)
@@ -205,7 +223,7 @@ def main():
               "poses": {name: len(rows) for name, rows in split.items()}, "models": []}
     planner, radius = locator.site_planner(scene_dir)
     for width in (int(w) for w in args.widths.split(",")):
-        result, said = train(width, images, pose, split, device)
+        result, said = train(width, images, pose, split, device, f"{args.out}/pose_net_w{width}.pt")
         result["test"]["bearing_within_1"] = bearing_within_one(scene_dir, planner, radius, said.cpu().numpy(), split["test"].cpu().numpy())
         report["models"].append(result)
         print(f"宽 {width}（{result['parameters']} 个参数，{result['minutes']:.1f} 分钟，取第 {result['epoch']} 轮）"
