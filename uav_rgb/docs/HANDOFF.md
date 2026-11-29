@@ -17,7 +17,8 @@
 | 地图教师（知道目标坐标和地图） | 9/10 | 上界 |
 | 机载学生 R2-subgoal + 真值局部方位 | 7/10 | [R2 配方与对照](experiments/2026-11-23-s1-dagger-r2-fixed-updates.md) |
 | 学生 + 零样本 VLM 方位 | 0/N | VLM 在 11-23 之后 95.9% 的回答是「右」，去偏后平均召回 0.39（随机 0.33） |
-| 学生 + 训练出来的罗盘 | 见 progress.md | 计划 M1、M2，本轮新做 |
+| 离机罗盘（离线，见过的场景、新位姿） | 三类召回 0.70，同图换指令整对正确 0.48 | [M1 第一轮](experiments/2026-11-29-compass-m1.md)；没见过的场景等于随机 |
+| 学生 + 罗盘（闭环） | 在跑，见 progress.md | 计划 M2，`$D/exp-compass-m2-20261129/` |
 | 语言直接进机载小模型 | 没做 | 计划 M4 |
 
 学生 `text_dim=0`，没有读过一个词。语言现在由离机模块变成「方位桶 + 是否到达」两个量，经 3 字节条件送给学生。
@@ -64,7 +65,9 @@ docs/                 本页、计划、口径、规范、结果；历史文档�
 | 渲染与闭环 | `$D/3dgs-venv/bin/python`（torch 2.7.1、gsplat 1.5.3） |
 | CLIP、VLM、罗盘 | `$D/envs/vlm-venv/bin/python`（多了 transformers）；CLIP 权重在 `$D/baselines/clip-vit-base-patch32/` |
 | C++ 构建 | `build/check/`（`tools/check.sh` 建的）；固件在环进程 `$D/tmp/build-cf-sitl/cf_sitl_proc` |
-| 场景 | `$D/3dgs-scenes/sage3d_{839992,840139,840865,841012,841150,841980}`；839934 在 `$D/exp-vln-new-scenes-20261124/uav_rgb/3dgs-scenes/` |
+| 场景 | `$D/3dgs-scenes/sage3d_{839934,839992,840139,840865,841012,841150,841980}`（839934 是软链接，实体在 `$D/exp-vln-new-scenes-20261124/`） |
+| 罗盘数据 | `$D/datasets/compass-v1/`（每个训练场景 8,000 个位姿）；`compass-v2/`（24,000 个，第二轮在做） |
+| 旧实验 | 11 月 17 日之前的 74 项在 `$D/trash-2026-11-29/`，只移动没有删，`MANIFEST.txt` 里有清单和恢复方法 |
 | 现存最好的学生 | `$D/exp-s1-dagger-r2-cleanaug-20261123/train_r2_subgoal/model/ckpt_best.bin`（sha256 `513e95a7…`，checkpoint v9） |
 
 场景划分：罗盘在 839992、840139、841012、841150 上训练；840865、841980、839934 留作未见场景；840818 封存，最后只测一次。
@@ -79,11 +82,13 @@ D=/root/rivermind-data/uav_rgb
 # 提交前的门禁（约 6 分钟）：C++ 构建 + CTest + 固件在环 + 全部 Python 测试
 CF_DRONE_DIR=../CF-Drone bash tools/check.sh
 
-# 机载学生：看配置和预计耗时，再起
+# 一键跑罗盘（默认模式）：补数据 → 缓存特征 → 训练 → 离线评测；先看配置和预计耗时
 .venv-tools/bin/python train.py --check
+UAVRGB_NAME=<目录名> .venv-tools/bin/python train.py
+# 机载学生
 UAVRGB_NAME=<目录名> .venv-tools/bin/python train.py s1_subgoal
 
-# 罗盘：数据 → 特征 → 训练 → 离线评测（场景表和超参数见 progress.md 里登记的那次运行）
+# 罗盘的四步也可以单独跑（train.py 里就是这四条命令）
 $D/3dgs-venv/bin/python tools/make_compass_data.py --scene <scene.json> --out $D/datasets/compass-v1/<场景>
 $D/envs/vlm-venv/bin/python -m proto.compass features --data $D/datasets/compass-v1
 $D/envs/vlm-venv/bin/python -m proto.compass train --data $D/datasets/compass-v1 --out <run> --scenes <a,b,c,d> \
@@ -96,8 +101,10 @@ CUDA_VISIBLE_DEVICES=<GPU0 的 UUID> TORCH_EXTENSIONS_DIR=$D/torch-cache/extensi
 CF_SITL_PROC=$D/tmp/build-cf-sitl/cf_sitl_proc UAV_RGB_BUILD_DIR=$PWD/build/check \
 $D/envs/vlm-venv/bin/python -m sim.3dgs.run_vln --scene <scene.json> --policy student \
     --ckpt <学生权重> --grounder compass --compass-ckpt <run>/compass.pt \
-    --counterfactual correct --limit 10 --videos 3 --out <新目录>
+    --compass-near-prob 0.9 --counterfactual correct --limit 10 --videos 3 --out <新目录>
 ```
+
+六条臂一起跑的脚本在 `$D/exp-compass-m2-20261129/run.sh`（一次性脚本，还没有并进 `train.py`）。
 
 对照臂只换几个参数：`--policy teacher --teacher-clearance braking`（上界）、`--policy student --g0-mode subgoal`（真值方位）、
 `--grounder vlm`（零样本 VLM）、`--counterfactual swap|zero`（换指令、空指令）、`--grounder blind_unknown`（没有方位）。

@@ -2,14 +2,13 @@
 
 - 建立：2026-10-29
 - 适用：在本仓库做任何代码、配置、脚本、数据管线改动的人或 agent
-- 和已有文档的关系：`CLAUDE.md` 管**环境与不可违反的边界**，`docs/HANDOFF.md` 第八节
-  是**代码规则（doc 11）**，`docs/EVAL_STANDARD.md` 管**报数字的口径**。
-  本文是它们之间的**执行顺序**：先做什么、改的时候守什么、改完怎么验、怎么留痕。
+- 和已有文档的关系：`CLAUDE.md` 管**环境与不可违反的边界**，`docs/EVAL_STANDARD.md` 管**报数字的口径**，
+  `docs/HANDOFF.md` 管现状和命令。本文是**执行顺序**：先做什么、改的时候守什么、改完怎么验、怎么留痕。
   有冲突时，`CLAUDE.md` 与 `EVAL_STANDARD.md` 优先。
 
 ## 一、动手前
 
-1. **先声明范围**：这次改哪些文件、**不碰**哪些文件。仓库有并发会话，`ui/` 不是你的。
+1. **先声明范围**：这次改哪些文件、**不碰**哪些文件。仓库可能有并发会话。
 2. **先复现再改**。写成「输入 X → 错误输出 Y」才算 bug。没有复现的想法不进代码。
 3. **改之前 grep 所有调用方**。签名、返回值、错误语义变了，调用方会静默坏掉。
 4. **不确定的默认值先不改，先测**。测出来的数才有资格改默认值。
@@ -28,7 +27,6 @@
      采集、打包（`.uavr`）、权重、run 产物、审计/评测 JSON 一律放这里，
      绝不写进 `code/` 仓库；仓库内 `data/`、`models/`、`logs/` 只是历史占位，
      不再放新数据。
-   - `ui/` 归另一会话，不改。
 7. **注释只写代码看不出来的"为什么"**。不写"这里做了什么"，不写显而易见的。
    已知局限用 `shortcut: <限制>，<什么时候必须修>` 标出来，让它成为显式决策而不是隐患。
 
@@ -76,7 +74,7 @@
 
 ## 八、当前已知的、还没修的（不要重复发现，直接接着做）
 
-> 状态与排期以 `docs/TASKS.md` 为唯一来源；本表只保留「为什么还没修」。
+> 现行待办见 `progress.md` 和 `docs/HANDOFF.md` §8；本表只保留代码层面「为什么还没修」的旧账。
 
 | 项 | 位置 | 为什么还没修 |
 | --- | --- | --- |
@@ -84,13 +82,11 @@
 | ~~车道缝 0.902 m vs 机体外接直径 0.711 m~~ | `sim/tools/scene_gen.py` | **T1 已修**：v3 车道缝 1.2 m，见 `docs/experiments/2026-10-30-t1-lane-geometry.md` |
 | resume 不校验数据签名 | `src/class_weights.cpp` | 需要给 checkpoint 加字段并升版本 |
 | 采集器同 `--out` 并发有 TOCTOU | `sim/tools/collect_parallel.py` | 要加锁文件，属独立改造 |
-| 设备层 / `BatchReader` / `RunOwner` 未接入训练路径 | `src/device/`、`src/batch_reader.cpp` | 并行训练的后续阶段 |
-| device 层不保存 `best_macro_f1`、resume 不存 RNG 状态 | `src/device/state.cpp`、`src/trainer.cpp` | device 未接入主路径；RNG 要升 checkpoint 版本 |
+| resume 不存 RNG 状态 | `src/trainer.cpp` | RNG 要升 checkpoint 版本 |
 | checkpoint 无 fsync；`UavrDataset` 缺 64 位乘法溢出检查 | `src/checkpoint.cpp`、`src/dataset.cpp` | 掉电/恶意文件属低概率防御项 |
 | `RunOwner` 的 `.run.lock` 被删除重建后互斥失效 | `src/run_owner.cpp` | 需要改成对目录 fd 加锁，独立改造 |
 | CUDA 单测只有单 block；softmax N>256 / maxpool 重叠窗口未覆盖 | `src/tests/test_*_cuda.cpp` | 补多 block parity 用例 |
 | `collect_parallel` 对 SIGTERM 无清理；actions.jsonl 含位姿派生量 | `sim/tools/collect_parallel.py`、`collect.py` | 进程级测试/契约变更，独立处理 |
 
-详细证据见 `docs/experiments/2026-10-29-teacher-traverse-ablations.md`、
-`docs/worklog/2026-10-29-2103-audit-fixes.md`、`2026-10-29-2200-data-integrity-fixes.md`
-与 `2026-10-29-2215-src-silent-failure-fixes.md`。
+详细证据在 `docs/archive/experiments/2026-10-29-teacher-traverse-ablations.md` 和
+`docs/archive/worklog/` 下 2026-10-29 的三份记录（audit-fixes、data-integrity-fixes、src-silent-failure-fixes）。
