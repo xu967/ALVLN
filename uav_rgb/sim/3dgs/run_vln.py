@@ -209,8 +209,9 @@ class CompassGoal:
 class LocatorGoal:
     """把场地定位罗盘（proto.locator）接成 goal_fn。它拿到的只有机载图像和已经执行的动作，真值位姿不看。"""
 
-    def __init__(self, locator, scene_name, planner, instruction):
-        locator.start(scene_name, planner, instruction)
+    def __init__(self, locator, scene_name, planner, instruction, goal_xy=None):
+        """goal_xy：消融用，跳过选目标，直接把真目标坐标交给定位器。"""
+        locator.start(scene_name, planner, instruction, goal_xy)
         self.locator = locator
         self.trace = []
 
@@ -502,7 +503,8 @@ def run_scene(path, args, params, lexical_grounder=None, catalog=None, catalog_p
         elif grounder_kind == "compass":
             goal_fn = CompassGoal(compass, supplied_text, args.compass_near_prob)
         elif grounder_kind == "locator":
-            goal_fn = LocatorGoal(locator, scene["name"], occ_planner, supplied_text)
+            true_goal = (evaluation_goal["x"], evaluation_goal["y"]) if args.locator_goal == "true" else None
+            goal_fn = LocatorGoal(locator, scene["name"], occ_planner, supplied_text, true_goal)
         elif grounder_kind == "blind_unknown":
             goal_fn = lambda _rgb, _st: (grounder_mod.BEARING_SEARCH, 0)
         elif is_multi_stage:
@@ -689,6 +691,10 @@ def main(argv=None):
                         "locator：在场地图像库里定位再查测地场（每步）；blind_unknown：方位恒置 UNKNOWN(8) 消融")
     p.add_argument("--locator-data", default=None,
                    help="--grounder locator 的图像库：tools/make_compass_data.py 的数据集目录（已跑过 proto.compass features）")
+    p.add_argument("--locator-goal", choices=("instruction", "true"), default="instruction",
+                   help="定位器飞向哪个目标：instruction = 按指令选；true = 消融，直接给真目标坐标，只量定位这一半")
+    p.add_argument("--locator-no-odometry", action="store_true",
+                   help="消融：定位器不做航位推算，每帧只信检索到的最像的那一张")
     p.add_argument("--compass-ckpt", default=None,
                    help="--grounder compass 的权重（proto.compass train 的产物）；要用带 transformers 的 vlm-venv 解释器跑")
     p.add_argument("--compass-near-prob", type=float, default=0.9,
@@ -829,7 +835,8 @@ def main(argv=None):
         if needs_policy and args.grounder == "compass":
             compass = importlib.import_module("proto.compass").Compass(args.compass_ckpt)
         if needs_policy and args.grounder == "locator":
-            locator = importlib.import_module("proto.locator").Locator(args.locator_data)
+            locator = importlib.import_module("proto.locator").Locator(
+                args.locator_data, odometry=not args.locator_no_odometry)
         for path in args.scene:
             scene_catalog, catalog_path = None, None
             if lexical_grounder is not None:
@@ -877,6 +884,8 @@ def main(argv=None):
               "scenes": args.scene, "split_filter": args.split, "all_instructions": args.all_instructions,
               "grounder": args.grounder, "g0_mode": args.g0_mode,
               "locator_data": args.locator_data,
+              "locator_goal": args.locator_goal if args.grounder == "locator" else None,
+              "locator_odometry": not args.locator_no_odometry if args.grounder == "locator" else None,
               "compass_ckpt": args.compass_ckpt,
               "compass_near_prob": args.compass_near_prob if args.grounder == "compass" else None,
               "compass_ckpt_sha256": collect_3dgs._sha256(args.compass_ckpt) if args.compass_ckpt else None,

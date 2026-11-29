@@ -5,6 +5,7 @@
 """
 import os
 import sys
+from types import SimpleNamespace
 import unittest
 
 import numpy as np
@@ -47,6 +48,34 @@ class PoseFusionTests(unittest.TestCase):
         turned = locator.dead_reckon(np.array([0.0, 0.0, 170.0]), 2)
         self.assertAlmostEqual(turned[2], -175.5)                     # 170° 再左转 14.5°，折回 (−180, 180]
         self.assertGreater(locator.dead_reckon(np.array([0.0, 0.0, 0.0]), 3)[2], -15.0)
+
+
+class LocatorPoseTests(unittest.TestCase):
+    """Locator 的位姿这一半。CLIP 和图像库用替身：每帧检索到什么由测试给。"""
+
+    def locator(self, odometry):
+        made = object.__new__(locator.Locator)
+        made.device, made.odometry = torch.device("cpu"), odometry
+        made.pose, made.misses, made.goal = None, 0, None
+        made.vision = lambda pixel_values: SimpleNamespace(last_hidden_state=torch.ones(1, 50, locator.compass.IMAGE_DIM))
+        made.site = SimpleNamespace(candidates=lambda descriptor: self.found)
+        return made
+
+    def fly(self, odometry):
+        rgb = np.zeros((48, 64, 3), dtype=np.uint8)
+        made = self.locator(odometry)
+        self.found = np.array([[0.0, 0.0, 0.0]])
+        made(rgb)
+        made.note_action(1)                                      # 前进一步
+        self.found = np.array([[5.0, 5.0, 90.0]])                # 下一帧检索看错了地方
+        return made(rgb)["pose"]
+
+    def test_odometry_carries_the_pose_through_a_bad_match(self):
+        forward_m, _ = locator.STEP_MOTION[1]
+        np.testing.assert_allclose(self.fly(odometry=True), [forward_m, 0.0, 0.0], atol=1e-9)
+
+    def test_without_odometry_every_frame_trusts_the_best_match(self):
+        self.assertEqual(self.fly(odometry=False), [5.0, 5.0, 90.0])
 
 
 class InstructionTests(unittest.TestCase):

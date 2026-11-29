@@ -1528,7 +1528,7 @@ class TestRunner(unittest.TestCase):
         locator = mock.Mock(return_value=answer)
         planner = object()
         goal_fn = runner.LocatorGoal(locator, "sage3d_1", planner, "Go to the lamp.")
-        locator.start.assert_called_once_with("sage3d_1", planner, "Go to the lamp.")
+        locator.start.assert_called_once_with("sage3d_1", planner, "Go to the lamp.", None)
         rgb = np.zeros((2, 2, 3), dtype=np.uint8)
 
         self.assertEqual(goal_fn(rgb, SimpleNamespace(x=9.0, y=9.0, yaw=1.0)), (7, 0))
@@ -1541,6 +1541,9 @@ class TestRunner(unittest.TestCase):
         locator.return_value = dict(answer, bin=8, path_m=None, goal_vec=None, goal=None)      # 空指令：没有目标
         self.assertEqual(goal_fn(rgb, None), (8, 0))
         self.assertIsNone(goal_fn.trace[1]["path_m"])
+
+        runner.LocatorGoal(locator, "sage3d_1", planner, "Go to the lamp.", (3.0, 4.0))        # 消融：直接给真目标
+        self.assertEqual(locator.start.call_args.args, ("sage3d_1", planner, "Go to the lamp.", (3.0, 4.0)))
 
     def test_locator_grounder_needs_an_image_library(self):
         stderr = io.StringIO()
