@@ -27,6 +27,7 @@ _TOOLS = os.path.join(_ROOT, "sim", "tools")
 if _TOOLS not in sys.path:
     sys.path.insert(0, _TOOLS)
 scene_mod = importlib.import_module("sim.3dgs.scene")
+planner_mod = importlib.import_module("sim.3dgs.planner")
 import e1_body  # noqa: E402 - E1 机体部件表 + 着色投影 / 顶视图标，与 Gazebo 顶视同一份
 import view_layout as vl  # noqa: E402 - 与 record_views 共用的 1280×720 版式
 
@@ -36,6 +37,7 @@ FOLLOW_BACK_M = 1.1    # 跟随机位：机体后方 1.1 m、上方 0.3 m，俯�
 FOLLOW_UP_M = 0.3      #   §6.1 要求原生 640 宽跟随格里机体 ≥ 80 px：60° HFOV 下 f = 320/tan30° ≈ 554 px，
 #                          0.172 m 宽的机体在 1.5 m 处只有 63 px（brief 建议值不够），1.1 m 处 ≈ 90 px（后保护罩斜距 1.06 m）。
 #                          Callinstrasse 是行人高度拍的重建，机位高于约 2.6 m 就被天空壳/漂浮高斯糊住，所以只抬 0.3 m
+FOLLOW_BACK_STEPS_M = (FOLLOW_BACK_M, 0.8, 0.55, 0.3)   # 机位与机体之间隔着墙时依次拉近；室内贴墙飞时 1.1 m 外常在墙里，整格灰白
 FOLLOW_YAW_TAU_S = 0.6  # 跟随机位偏航的一阶低通：原地转向（34°/s 起停）时镜头慢半拍跟上，背景不再一顿一顿地甩；
 #                          机位始终在机体正后方（按平滑后的偏航），机体仍在画面中心；只改 FOLLOW 格。
 TOP_MARGIN_M = 3.0     # 顶视用占据代理 2D 地图（3DGS 从上往下渲染全是漂浮物，4–20 m 高都试过）：
@@ -47,7 +49,10 @@ KEYFRAMES = 4          # 关键帧 PNG：首、1/3、2/3、末（末 = 定格帧
 # 顶视地图配色：中灰底 + 深灰占据，白字黑边标签在上面读得出；轨迹黄与 Gazebo 顶视 trail 同色。
 MAP_BG, MAP_GRID, MAP_OCC = (150, 150, 150), (168, 168, 168), (55, 55, 55)
 MAP_TRAIL, MAP_GOAL, MAP_PRED_GOAL, MAP_SPAWN = (0, 255, 255), (0, 0, 220), (0, 140, 255), (0, 160, 0)
+MAP_SHORTEST, MAP_TOLD = (120, 210, 120), (255, 0, 255)    # 起点到目标的最短路；这一步被告知的方向和它认为的目标位置
 TOP_LABEL = "TOP MAP [DIAGNOSTIC/ORACLE] XY occupancy projection"
+# 方位桶 0..7 从正前开始逆时针，8 是「不知道」。写进状态面板和顶视图，让人看得出它被告知往哪去。
+BEARING_WORDS = ("AHEAD", "FRONT-LEFT", "LEFT", "BACK-LEFT", "BEHIND", "BACK-RIGHT", "RIGHT", "FRONT-RIGHT", "UNKNOWN")
 
 
 def compose_rgb_video(frames_dir, out_path, fps=10.0):
@@ -165,9 +170,10 @@ class _TopMap:
     拼在一起时轨迹读法相同；路线大多沿 +x，也正好用满 16:9 的宽。
     """
 
-    def __init__(self, scene, occ, extra_xy=(), s=1, pred_goal=None, goal_visible=True):
+    def __init__(self, scene, occ, extra_xy=(), s=1, pred_goal=None, goal_visible=True, shortest=None):
         """extra_xy：也要落在图里的点（整条轨迹）；多路线的 A* 绕行会跑出 spawn–waypoint 包围盒。
         pred_goal：grounder 预测的目标点（与真值 waypoint 不同时以橙色圈标出，防止错目标伪装成到达真目标）。
+        shortest：起点到目标的最短路 [(x, y), ...]，画成浅绿细线，轨迹偏没偏一眼能看出来。
         s：画布倍数（high 档 2）：地图按 CW·s × CH·s 原生画，字号/线宽随之放大，不靠 paste 放大。"""
         import cv2
         font = cv2.FONT_HERSHEY_SIMPLEX
@@ -204,6 +210,8 @@ class _TopMap:
                 if -half <= px < self.w + half and -half <= py < self.h + half:
                     cv2.rectangle(self.base, (px - half, py - half), (px + half, py + half), MAP_OCC, -1)
         reach = float(scene.get("reach_radius_m", 1.5))
+        if shortest and goal_visible:
+            cv2.polylines(self.base, [np.array([self.px(x, y) for x, y in shortest], np.int32)], False, MAP_SHORTEST, s)
         if show_pred:
             cv2.circle(self.base, self.px(pred_goal["x"], pred_goal["y"]),
                        int(round(reach / self.scale)), MAP_PRED_GOAL, 2 * s)
@@ -213,9 +221,11 @@ class _TopMap:
             cv2.circle(self.base, self.px(wp["x"], wp["y"]), 5 * s, MAP_GOAL, -1)
         cv2.circle(self.base, self.px(sp["x"], sp["y"]), 5 * s, MAP_SPAWN, -1)                              # spawn
         # 图例放左上、TOP 标签（paste 写在 y=22）之下，与 Gazebo 顶视图例同位置（record_views.LEGEND_TOP）。
-        legend = [("trail", MAP_TRAIL)]
+        legend = [("trail", MAP_TRAIL), ("told direction / believed goal", MAP_TOLD)]
         if goal_visible:
             legend.append(("GT goal r=%gm" % reach, MAP_GOAL))
+        if shortest and goal_visible:
+            legend.append(("shortest path", MAP_SHORTEST))
         if show_pred:
             legend.append(("predicted goal", MAP_PRED_GOAL))
         legend += [("spawn", MAP_SPAWN), ("DIAGNOSTIC/ORACLE occupancy", MAP_OCC)]
@@ -234,14 +244,27 @@ class _TopMap:
         return (int(round(self.w / 2 + (x - self.cx) / self.scale)),
                 int(round(self.h / 2 - (y - self.cy) / self.scale)))
 
-    def draw(self, path_xy, yaw):
-        """轨迹 + 当前位置的四旋翼图标（e1_body.draw_top_icon，按比例、最小 18·s px；图右 = +x、图上 = +y）。"""
+    def draw(self, path_xy, yaw, bearing_bin=None, goal_vec=None):
+        """轨迹 + 当前位置的四旋翼图标（e1_body.draw_top_icon，按比例、最小 18·s px；图右 = +x、图上 = +y）。
+
+        bearing_bin：这一步被告知的方位桶（0..7），画成从机体出发的 1 m 箭头。
+        goal_vec：罗盘认为的目标相对机体的位置（前、左，米），画成一个空心圈。
+        """
         import cv2
         img = self.base.copy()
         pts = np.array([self.px(x, y) for x, y in path_xy], np.int32)
         if len(pts) >= 2:
             cv2.polylines(img, [pts], False, MAP_TRAIL, 2 * self.s)
-        e1_body.draw_top_icon(cv2, img, self.px(*path_xy[-1]), yaw, 1.0 / self.scale, min_px=18 * self.s)
+        x, y = path_xy[-1]
+        if bearing_bin is not None and 0 <= bearing_bin < 8:
+            told = yaw + bearing_bin * math.pi / 4
+            cv2.arrowedLine(img, self.px(x, y), self.px(x + math.cos(told), y + math.sin(told)),
+                            MAP_TOLD, 2 * self.s, tipLength=0.3)
+        if goal_vec is not None:
+            ahead, left = goal_vec
+            believed = (x + ahead * math.cos(yaw) - left * math.sin(yaw), y + ahead * math.sin(yaw) + left * math.cos(yaw))
+            cv2.circle(img, self.px(*believed), 7 * self.s, MAP_TOLD, 2 * self.s)
+        e1_body.draw_top_icon(cv2, img, self.px(x, y), yaw, 1.0 / self.scale, min_px=18 * self.s)
         return img
 
 
@@ -316,6 +339,38 @@ def _grounding_line(action, evidence):
             f" / used {bearing if bearing is not None else '?'}{conf_text}")
 
 
+def _told_line(action, evidence, vlm_episode):
+    """状态面板的一行：这一步被告知目标在哪个方向。罗盘和真值方位写成人话，VLM 沿用原来的诊断格式。"""
+    if "path_m" in evidence:
+        return (f"Compass: goal {BEARING_WORDS[evidence['bearing_bin']]} | {evidence['path_m']:.1f} m to go"
+                f" | arrived p={evidence['near_prob']:.2f}")
+    if vlm_episode:
+        return _grounding_line(action, evidence)
+    bearing = action.get("bearing_bin")
+    if not isinstance(bearing, int) or not 0 <= bearing <= 8:
+        return None
+    return f"Given bearing: goal {BEARING_WORDS[bearing]}"
+
+
+def _follow_back_m(occ, x, y, z, cam_yaw):
+    """跟拍机位放在机体后方多远：从标准距离起依次拉近，直到机位和机体之间没有占据。"""
+    if not occ.raw.size:
+        return FOLLOW_BACK_M
+    for back in FOLLOW_BACK_STEPS_M:
+        if not occ.sweep((x, y, z), (x - back * math.cos(cam_yaw), y - back * math.sin(cam_yaw), z))[0]:
+            return back
+    return FOLLOW_BACK_STEPS_M[-1]
+
+
+def _shortest_path(occ, scene):
+    """起点到目标的最短路，给顶视图当参照；没有占据或没有目标时为 None。"""
+    goal = scene.get("waypoint") or {}
+    if not occ.raw.size or "x" not in goal:
+        return None
+    spawn = scene["spawn"]
+    return planner_mod.OccPlanner(occ).plan((spawn["x"], spawn["y"]), (goal["x"], goal["y"]))
+
+
 def compose_views_video(ep_dir, scene, renderer, mount, occ, out_path=None, png_dir=None,
                         title="", result="", quality=None, log=print, instruction="", pred_goal=None,
                         goal_visible=True):
@@ -373,7 +428,8 @@ def compose_views_video(ep_dir, scene, renderer, mount, occ, out_path=None, png_
     if pred_goal is None:
         pred_goal = ((vln or {}).get("grounding") or {}).get("policy_goal")
     topmap, path_xy = _TopMap(scene, occ, extra_xy=[row["pos"][:2] for row in trace], s=s,
-                              pred_goal=pred_goal, goal_visible=goal_visible), []
+                              pred_goal=pred_goal, goal_visible=goal_visible,
+                              shortest=_shortest_path(occ, scene)), []
     route = scene.get("route") or {}
     route_tag = f"route {route['index']} {route['name']}  " if route else ""
     t0, t_end = float(trace[0]["t"]), float(trace[-1]["t"])
@@ -393,6 +449,7 @@ def compose_views_video(ep_dir, scene, renderer, mount, occ, out_path=None, png_
     last_rgb_step, decision_rgb, landmark_label = None, None, None
     label_width = CW - 344 * s
     cam_yaw, alpha = None, 1.0 - math.exp(-1.0 / (VIEW_FPS * FOLLOW_YAW_TAU_S))
+    follow_back = FOLLOW_BACK_M
     try:
         for i, row in enumerate(seq):
             x, y, z = (float(v) for v in row["pos"])
@@ -424,15 +481,19 @@ def compose_views_video(ep_dir, scene, renderer, mount, occ, out_path=None, png_
                     cam_yaw = yaw
                 d = yaw - cam_yaw
                 cam_yaw += alpha * math.atan2(math.sin(d), math.cos(d))      # 走最短角度差，跨 ±180° 不绕圈
-                follow_pose = (x - FOLLOW_BACK_M * math.cos(cam_yaw), y - FOLLOW_BACK_M * math.sin(cam_yaw),
-                               z + FOLLOW_UP_M, math.degrees(cam_yaw), pitch_follow)
+                # 拉近立即生效（不然这一帧在墙里），拉远用和偏航同一个低通，镜头不来回抽动。
+                clear_back = _follow_back_m(occ, x, y, z, cam_yaw)
+                follow_back = clear_back if clear_back < follow_back else follow_back + alpha * (clear_back - follow_back)
+                follow_pose = (x - follow_back * math.cos(cam_yaw), y - follow_back * math.sin(cam_yaw),
+                               z + FOLLOW_UP_M * follow_back / FOLLOW_BACK_M, math.degrees(cam_yaw), pitch_follow)
                 follow = _render(renderer, CW, CH, pose=follow_pose, ssaa=ssaa)
                 # 机体用跟随相机同一 view 矩阵投影（以前是黄线框，更早是固定画在格子中心的 6 px 圆）
                 box = _draw_body(follow, (x, y, z), row["quat"], scene_mod.viewmat_from_pose(*follow_pose, n2w),
                                  renderer.fov_deg, n2w)
                 if box is not None:
                     body_px.append((box[2] - box[0]) / s)      # 折算到原生 640 宽
-                cells = (onboard, follow, topmap.draw(path_xy, yaw))
+                cells = (onboard, follow, topmap.draw(path_xy, yaw, step_row.get("bearing_bin", evidence.get("bearing_bin")),
+                                                      evidence.get("goal_vec_m")))
             onboard, follow, top = cells
             label = "ONBOARD | RE-RENDERED"
             onboard_note = note
@@ -466,7 +527,7 @@ def compose_views_video(ep_dir, scene, renderer, mount, occ, out_path=None, png_
                      f"{route_tag}step {step + 1}/{len(actions)}{stage_tag}",
                      f"pos ({x:5.2f},{y:5.2f},{z:4.2f})m{goal_tag}",
                      f"speed {speed:4.2f} m/s  yaw {math.degrees(yaw):6.1f} roll {roll:5.1f} pitch {pitch:5.1f} deg",
-                     _grounding_line(step_row, evidence) if grounded else f"sim t = {t:.2f}s"]
+                     _told_line(step_row, evidence, grounded) or f"sim t = {t:.2f}s"]
             flags = [(f"COLLISION @ step {hit['step'] + 1}", (0, 0, 255))] if hit and step >= hit["step"] else []
             proposed = step_row.get("action_proposed")
             executed = vl.ACTIONS[act] if isinstance(act, int) and 0 <= act < 4 else "?"

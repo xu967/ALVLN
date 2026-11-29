@@ -176,6 +176,37 @@ class TestVideoTime(unittest.TestCase):
                 video._video_trace([{"t": t} for t in times])
 
 
+class TestPurposeOverlays(unittest.TestCase):
+    """让人看得出「它想去哪」的几处：状态行的人话、顶视图的方向箭头、不进墙的跟拍机位。"""
+
+    def test_told_line_reads_in_plain_words(self):
+        compass = {"bearing_bin": 7, "path_m": 3.72, "near_prob": 0.118, "goal_vec_m": [2.0, -1.5]}
+        self.assertEqual(video._told_line({}, compass, True), "Compass: goal FRONT-RIGHT | 3.7 m to go | arrived p=0.12")
+        self.assertEqual(video._told_line({"bearing_bin": 2}, {}, False), "Given bearing: goal LEFT")
+        self.assertEqual(video._told_line({"bearing_bin": 8}, {}, False), "Given bearing: goal UNKNOWN")
+        self.assertIsNone(video._told_line({}, {}, False))
+
+    def test_follow_camera_moves_closer_instead_of_sitting_inside_a_wall(self):
+        Occupancy = importlib.import_module("sim.3dgs.collision").Occupancy
+        wall = np.array([(-0.7, y, 2.0) for y in np.linspace(-1.0, 1.0, 21)])      # 机体正后方 0.7 m 处一堵墙
+        occ = Occupancy(wall, np.tile([0.01, 0.2, 0.3], (len(wall), 1)), None, np.full(len(wall), 0.95),
+                        z_range=(1.65, 2.35), voxel_m=0.1)
+        self.assertEqual(video._follow_back_m(occ, 0.0, 0.0, 2.0, 0.0), 0.55)       # 1.1 和 0.8 都在墙后，0.55 在墙前
+        self.assertEqual(video._follow_back_m(occ, 0.0, 0.0, 2.0, np.pi), video.FOLLOW_BACK_M)    # 朝着墙飞，身后是空的
+        self.assertEqual(video._follow_back_m(SimpleNamespace(raw=np.empty(0)), 0.0, 0.0, 2.0, 0.0), video.FOLLOW_BACK_M)
+
+    def test_top_map_draws_the_told_direction_and_the_believed_goal(self):
+        scene = {"spawn": {"x": 0., "y": 0.}, "waypoint": WP}
+        top = video._TopMap(scene, SimpleNamespace(raw=np.empty(0)))
+        told = lambda image: int((image == video.MAP_TOLD).all(axis=2).sum())      # noqa: E731
+        plain = told(top.draw([(0.0, 0.0)], 0.0))
+        arrow = told(top.draw([(0.0, 0.0)], 0.0, bearing_bin=2))
+        both = told(top.draw([(0.0, 0.0)], 0.0, bearing_bin=2, goal_vec=(2.0, 1.0)))
+        self.assertGreater(arrow, plain)
+        self.assertGreater(both, arrow)
+        self.assertEqual(told(top.draw([(0.0, 0.0)], 0.0, bearing_bin=8)), plain, "方位未知时不画箭头")
+
+
 class TestVlnReplay(unittest.TestCase):
     def test_sparse_grounding_trace_does_not_repeat_an_old_observation(self):
         import cv2
