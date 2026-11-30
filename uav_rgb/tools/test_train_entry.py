@@ -180,7 +180,8 @@ class TrainEntryTests(unittest.TestCase):
             train.main([])
         self.assertIn("rc=1 ", (self.root / "runs/unit/DONE").read_text())
 
-    def test_locator_mode_builds_the_library_then_flies_every_arm_on_every_group(self):
+    def run_locator(self):
+        """默认模式（locator）跑一遍，命令都不真执行，只记下来：[(命令, 显卡, 日志)]。前 4 个场景的库当作已经建好。"""
         for scene in train.COMPASS_TRAIN_SCENES:
             self.write_library_scene(scene, 24000)
         commands = []
@@ -196,7 +197,33 @@ class TrainEntryTests(unittest.TestCase):
                 (out / "vln_eval.json").write_text(json.dumps({"overall": {"sr": 0.5, "arm": out.parent.name}}))
 
         with mock.patch.object(train, "_run_cmd", side_effect=fake_run):
-            self.assertEqual(self.main()[0], 0)        # 默认模式就是 locator
+            self.assertEqual(self.main()[0], 0)
+        return commands
+
+    def test_naming_groups_flies_only_those_and_skips_the_pair_summary(self):
+        os.environ["UAVRGB_EVAL_GROUPS"] = "holdout"
+        commands = self.run_locator()
+        run_dir = self.root / "runs/unit"
+        flown = [Path(cmd[cmd.index("--out") + 1]).relative_to(run_dir).as_posix() for cmd, _, _ in commands if "sim.3dgs.run_vln" in cmd]
+        self.assertEqual(sorted(flown), sorted(f"{arm}/holdout" for arm in train._closed_loop_plan()[1]))
+        self.assertFalse(any(cmd[1:3] == ["tools/make_same_start_pairs.py", "score"] for cmd, _, _ in commands),
+                         "没飞任务对那一组，就没有可以按对汇总的东西")
+        self.assertNotIn("pairs_score", json.loads((run_dir / "summary.json").read_text())["locator"])
+
+    def test_group_names_are_checked_and_the_estimate_follows_the_groups(self):
+        whole = self.main("--check")[1]
+        self.assertEqual(list(train._closed_loop_plan()[0]), list(train.GROUP_EPISODES), "集数表和任务组一一对应")
+        self.assertIn(f"closed_loop {train.STAGE_MINUTES['closed_loop']:g}", whole)
+        os.environ["UAVRGB_EVAL_GROUPS"] = " holdout , unseen"
+        self.assertEqual(list(train._closed_loop_plan()[0]), ["holdout", "unseen"])
+        share = (train.GROUP_EPISODES["holdout"] + train.GROUP_EPISODES["unseen"]) / sum(train.GROUP_EPISODES.values())
+        self.assertIn(f"closed_loop {round(train.STAGE_MINUTES['closed_loop'] * share, 1):g}", self.main("--check")[1])
+        os.environ["UAVRGB_EVAL_GROUPS"] = "holdout,houldout"
+        with self.assertRaisesRegex(SystemExit, "houldout"):
+            train.main(["--check"])
+
+    def test_locator_mode_builds_the_library_then_flies_every_arm_on_every_group(self):
+        commands = self.run_locator()        # 默认模式就是 locator
         run_dir = self.root / "runs/unit"
         made = [cmd for cmd, _, _ in commands if "tools/make_compass_data.py" in cmd]
         self.assertEqual(len(made), len(train.COMPASS_UNSEEN_SCENES), "前 4 个场景已有库，只补后 3 个")

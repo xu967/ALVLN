@@ -5,6 +5,7 @@
 #   python3 train.py                        locator：场地定位罗盘（图像库定位 + 指令选目标 + 查测地场），建库 → 离线评测 → 闭环对照
 #   python3 train.py compass                对照：隐式罗盘（一个网络把 指令 + 图像 -> 方位 背下来），训练 → 离线评测
 #   UAVRGB_COMPASS_CKPT=<compass.pt> python3 train.py     闭环对照里加跑隐式罗盘的两条臂
+#   UAVRGB_EVAL_GROUPS=holdout python3 train.py           闭环对照只飞「没飞过的航线」那一组（卡和别人共用时的小任务）
 #   python3 train.py s1_subgoal             机载学生拿 A* 局部方位训练，再做闭环评测
 #   python3 train.py s1_direct              对照：学生只拿到终点的直线方位，没有绕障信息
 #   UAVRGB_STUDENT_CKPT=<权重> python3 train.py g3_vlm    零样本 VLM 给方位，正确 / 交换 / 空指令三臂
@@ -45,6 +46,8 @@ ENV_REGISTRY = {
     "UAVRGB_PAIRS_DATA": "/root/rivermind-data/uav_rgb/datasets/same-start-pairs-v2",  # 同起点换目标的任务；缺哪个场景现做。v1 的起点是学生练过的航线，不再用
     "UAVRGB_EVAL_SEED": "0",            # 闭环对照的种子：每条航线抽哪一句指令、仿真噪声
     "UAVRGB_EVAL_WORKERS": "6",         # 闭环对照同时跑几个 run_vln；6 个时整机负载约 12 核（本机 24 核，显卡和别的项目共用）
+    "UAVRGB_EVAL_GROUPS": "",           # 闭环对照只飞这几组任务，逗号分隔，名字见下面的 GROUP_EPISODES；空 = 五组全飞。
+                                        # 只要「没飞过的航线」那一列就填 holdout：六条臂各 60 集，6 个进程约 15 分钟
     # ---- 隐式罗盘（PyTorch 原型 proto/compass.py：冻结 CLIP + 小 Transformer 头）----
     "UAVRGB_COMPASS_STEPS": "12000",    # 批 512 时约 610 万个样本；宽 384 的头在 2080 Ti 上约 27 分钟
     "UAVRGB_COMPASS_BATCH": "512",
@@ -87,6 +90,8 @@ COMPASS_TRAIN_SCENES = ("sage3d_839992", "sage3d_840139", "sage3d_841012", "sage
 COMPASS_UNSEEN_SCENES = ("sage3d_840865", "sage3d_841980", "sage3d_839934")
 # 每个场景 train split 的前这么多条航线学生练过（UAVRGB_S1_DEMO_LIMIT 的 25 条示范，DAgger 和选模取其中前 15 条），闭环对照避开它们。
 STUDENT_ROUTES = "25"
+# 闭环对照的五组任务，每条臂各飞多少集。各组飞什么写在 _closed_loop_plan 里；这里的集数只用来按要飞的组折算预计耗时。
+GROUP_EPISODES = {"fresh": 60, "holdout": 60, "seen_test": 13, "unseen": 21, "pairs": 80}
 # 每个阶段在 RTX 2080 Ti 上的实测分钟数，--check 用它们报预计耗时。
 STAGE_MINUTES = {"collect": 7.5, "train": 6.5, "eval": 7.5, "vlm": 8.5, "gallery": 0.5,
                  "compass_data": 105.0, "compass_train": 30.0, "compass_eval": 2.0,  # compass_data 是 7 个场景（24.1 万个位姿）全部重做的时间
@@ -264,6 +269,15 @@ def _compass_scenes_to_make():
     return [scene for scene in scenes if scene not in made]
 
 
+def _eval_groups():
+    """闭环对照这次飞哪几组任务：UAVRGB_EVAL_GROUPS 点了名的那几组，没点名就是全部五组。"""
+    named = [name.strip() for name in os.environ["UAVRGB_EVAL_GROUPS"].split(",") if name.strip()]
+    unknown = [name for name in named if name not in GROUP_EPISODES]
+    if unknown:
+        raise SystemExit(f"[train.py] UAVRGB_EVAL_GROUPS 里没有这样的任务组: {', '.join(unknown)}（可选 {', '.join(GROUP_EPISODES)}）")
+    return [name for name in GROUP_EPISODES if not named or name in named]
+
+
 def _eta_stages(mode):
     data = ["compass_data"] if mode in ("locator", "compass") and _compass_scenes_to_make() else []
     if mode == "locator":
@@ -283,8 +297,10 @@ def _print_config(mode, run_dir):
         changed = f"   <- 默认 {default!r}" if current != default and name != "UAVRGB_NAME" else ""
         print(f"    {name}={current}{changed}", flush=True)
     stages = _eta_stages(mode)
-    detail = "，".join(f"{stage} {STAGE_MINUTES[stage]:g}" for stage in stages)
-    total = sum(STAGE_MINUTES[stage] for stage in stages) * 1.12
+    flown = sum(GROUP_EPISODES[group] for group in _eval_groups()) / sum(GROUP_EPISODES.values())
+    minutes = dict(STAGE_MINUTES, closed_loop=round(STAGE_MINUTES["closed_loop"] * flown, 1))
+    detail = "，".join(f"{stage} {minutes[stage]:g}" for stage in stages)
+    total = sum(minutes[stage] for stage in stages) * 1.12
     print(f"[train.py] 预计 {total:.0f} 分钟（{detail}；含 12% 余量，共享显卡时更久）", flush=True)
 
 
@@ -367,6 +383,7 @@ def _closed_loop_plan():
         # 同起点换目标，每场景 10 对，起点也避开前 25 条航线：一对任务起点相同、目标不同，两个都成功才说明是指令在决定飞去哪。
         "pairs": [item for name in COMPASS_TRAIN_SCENES for item in ("--scene", pairs / name / "scene.json")],
     }
+    groups = {name: groups[name] for name in _eval_groups()}
     student = ["--policy", "student", "--ckpt", os.environ["UAVRGB_STUDENT_CKPT"], "--infer-bin", _paths()["infer_bin"]]
     locator = [*student, "--grounder", "locator", "--locator-data", os.environ["UAVRGB_COMPASS_DATA"]]
     arms = {
@@ -429,10 +446,12 @@ def run_stage_locator(run_dir, env):
                       "--scene", _scene_json(scene), "--out", pairs / scene, "--skip", STUDENT_ROUTES], env)
 
     closed_loop = run_closed_loop(run_dir, env)
+    summary = {"offline_eval": json.loads((run_dir / "locator_eval.json").read_text())["mean"], "closed_loop": closed_loop}
+    if "pairs" not in _eval_groups():
+        return summary
     _run_cmd([p["py_3dgs"], "tools/make_same_start_pairs.py", "score", *(run_dir / arm / "pairs" for arm in closed_loop)],
              env, log=run_dir / "pairs_score.txt")
-    return {"offline_eval": json.loads((run_dir / "locator_eval.json").read_text())["mean"],
-            "closed_loop": closed_loop, "pairs_score": str(run_dir / "pairs_score.txt")}
+    return {**summary, "pairs_score": str(run_dir / "pairs_score.txt")}
 
 
 def run_stage_compass(run_dir, env):
