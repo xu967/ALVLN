@@ -93,7 +93,8 @@ docs/                 本页、计划、口径、规范、结果
 
 | 东西 | 位置 |
 | --- | --- |
-| 显卡 | 两张 RTX 2080 Ti，GPU0 管仿真和渲染，GPU1 管训练和大模型；按 UUID 钉卡，以 `nvidia-smi -L` 为准。**11 月 30 日 07:28 实例重启后 UUID 换了**：GPU0 `GPU-dbc6435f-4db3-f704-bd1d-3b40bff73a70`，GPU1 `GPU-4910bb04-2d00-ca81-f64a-2031568758ad`。`train.py` 里钉的还是旧值（`GPU-b544b42e-…`、`GPU-e9d01956-…`），`--check` 会报「不在本机」；按 `CLAUDE.md` 的规矩已经问了用户，确认后改 `UAVRGB_GPU`、`UAVRGB_GPU_TRAIN` 两个默认值 |
+| 显卡 | 两张 RTX 2080 Ti，GPU0 `GPU-dbc6435f-4db3-f704-bd1d-3b40bff73a70` 管仿真和渲染，GPU1 `GPU-4910bb04-2d00-ca81-f64a-2031568758ad` 管训练和大模型；按 UUID 钉卡，以 `nvidia-smi -L` 为准。这是 11 月 30 日 07:28 实例重启之后的值，用户当天确认过分工，`train.py` 的 `UAVRGB_GPU`、`UAVRGB_GPU_TRAIN` 已经换成它们。实例再重启，UUID 还可能换，`--check` 会报「不在本机」 |
+| 共用 | 两张卡和 24 个核和用户的另一个项目（`/root/rivermind-data/YOLOVOmodal_3871538535`）共用。它的进程一个都不许停。它的任务起跑前要卡上有足够的空闲显存，不够就干等（11 月 30 日看到的门槛：GPU0 上的训练 12.5 GB，GPU1 上的训练 11.5 GiB、评测 5.5 GB），所以我们在 GPU0 上别超过 10 GB、GPU1 上别超过 6 GB；闭环一个进程 0.8–2.2 GB。卡挤的时候用 `UAVRGB_EVAL_GROUPS` 只飞一组任务 |
 | 数据工具解释器 | `.venv-tools/bin/python`（numpy、Pillow、cv2），`train.py` 和 `tools/preprocess.py` 用它 |
 | 渲染与闭环 | `$D/3dgs-venv/bin/python`（torch 2.7.1、gsplat 1.5.3） |
 | CLIP、VLM、定位罗盘、闭环对照 | `$D/envs/vlm-venv/bin/python`（多了 transformers）；CLIP 权重在 `$D/baselines/clip-vit-base-patch32/` |
