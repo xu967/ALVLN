@@ -122,6 +122,7 @@ CF_DRONE_DIR=../CF-Drone bash tools/check.sh
 .venv-tools/bin/python train.py --check                                   # 先看配置和预计耗时
 UAVRGB_NAME=<目录名> .venv-tools/bin/python train.py                        # 结果在 <目录>/summary.json、pairs_score.txt、index.html
 UAVRGB_EVAL_SEED=1 UAVRGB_NAME=<目录名> .venv-tools/bin/python train.py     # 换种子
+UAVRGB_EVAL_GROUPS=holdout UAVRGB_NAME=<目录名> .venv-tools/bin/python train.py   # 只飞要报数的那一组（六条臂各 60 集，约 15 分钟）；卡和别人共用时用
 UAVRGB_COMPASS_CKPT=<compass.pt> UAVRGB_NAME=<目录名> .venv-tools/bin/python train.py   # 加跑隐式罗盘两条臂
 # 几个种子的运行目录 -> 文档里的 Markdown 表；某一组的逐集归因（选对目标没有、定位差多少、怎么结束的）
 .venv-tools/bin/python tools/closed_loop_report.py table $D/<目录 1> $D/<目录 2> $D/<目录 3>
@@ -175,7 +176,10 @@ git -C ../ALVLN status --short --branch       # 应为 main...origin/main，没�
   每个场地的航线用到哪了：前 25 条学生练过；第 26–40 条是 `fresh` 组，结果看过多次；第 41–55 条给图像库加密的实验用了；
   第 56–70 条是 `holdout` 组，报成功率以它为准；没看过的从第 71 条取。换一批航线，同一个场地、同一条臂能差 9 个点。
 - **选目标要这个场地、这个目标的例句。** 有例句时新说法选对 0.70；一句例句都没有的目标从来不被选中（SAGE 的 Trajectory_Unseen 25 句全错）；
-  只按名字匹配是 0.17–0.41。换文本特征、加距离先验、把名字或邻居物体当训练样本都试过，没用。前 5 名里有真目标 0.95，重排还没试。
+  只按名字匹配是 0.17–0.41。换文本特征、加距离先验、把名字或邻居物体当训练样本都试过，没用。
+  前 5 名里有真目标 0.95，11 月 30 日让本地 4B 语言模型在里面重排，不如分类器自己（0.57–0.64 对 0.68）；句向量拼上语言模型的隐状态高 4 个点，没有接。
+  **错的 58% 是选到同类的另一个物体**：目标那一类在场地里只有一处时选对 0.868，4 处以上 0.517（[M2-7 记录](experiments/2026-11-30-goal-selection-m2-7.md)）。
+  句子没说清是哪一个，换模型解决不了，往下怎么走等用户定（计划 §8 的 D8）。
 - **定位罗盘在地面站跑**，每步一帧图像下行。换成位姿网络可以上机（§3），但图像库和训练图都是渲染的，真机图像上准不准没有量过。
 - **三个种子飞的是同一批航线**，换的只是每条航线抽到的句子和仿真噪声。主表一组三个种子只差 1.7 个点；13 集和 21 集那两组能差 15 个点，几个点的差距不是结论。
   位姿网络的闭环数还只有种子 0。

@@ -3,7 +3,62 @@
 现行计划：[PLAN_2026-11-29](docs/PLAN_2026-11-29_language_student.md)。现状和命令：[HANDOFF](docs/HANDOFF.md)。
 11 月 29 日之前的全部进度记录在 Git 历史里：`git show e868f94:docs/archive/progress-until-2026-11-29.md`。
 
+## 2026-11-30 上午 · 显卡分工定了；卡和别的项目共用，先跑三个小任务
+
+用户 08:28 同意显卡分工（GPU0 管仿真和渲染，GPU1 管训练），要求不要停他的其他进程；「现在跑还是等」的回答是先找小任务跑。
+过程在 [worklog](docs/worklog/2026-11-30-0830-shared-gpus-small-tasks.md)。
+
+### 正在跑的实验（数据根 `D=/root/rivermind-data/uav_rgb`，都是守护进程，起跑后各确认过一次存活）
+
+| 实验 | 进程 | 预计完成（北京时间） | 结果在哪 |
+| --- | --- | --- | --- |
+| 主表里只飞 `holdout` 组（没飞过的航线），种子 0、1、2，六条臂各 60 集；种子 0 先补建 839992、841150 两个图像库（代码 `bf4b090`） | `$D/exp-locator-holdout-20261130/run.sh`，PID = PGID 72111，08:35 起 | 种子 0 约 09:30，种子 1 约 09:55，种子 2 约 10:20，之后写 `$D/exp-locator-holdout-20261130/DONE` | `.venv-tools/bin/python tools/closed_loop_report.py table $D/exp-locator-holdout-seed{0,1,2}-20261130` |
+| M4-0c 离线：方位网络 7 个场地（图像库 compass-v3） | `$D/exp-m4-0c-bearing-net-20261130/run.sh`，PID = PGID 83125，08:43 起 | 约 09:15，写同目录 `DONE` | `python3 $D/exp-m4-0c-bearing-net-20261130/offline_table.py` |
+| M4-0c 闭环要用的 4 个方位网络（图像库 compass-v4，存权重） | 同目录 `train_nets.sh`，PID = PGID 93399，08:53 起 | 约 09:30，写 `nets/DONE` | `nets/run.log`、`nets/<场景>/bearing_net.json` |
+| M4-0c 闭环：`holdout` 组，三个种子，方位网络两条臂（目标给真值 / 按指令选） | 同目录 `closed_loop.sh`，PID = PGID 93735，08:54 起，先等上一行训完 | 约 10:20，写 `closed_loop.DONE` | `python3 $D/exp-m4-0c-bearing-net-20261130/closed_loop_table.py`（和主表六条臂并排，带逐集配对） |
+
+- 停哪一个就 `kill -- -<它的 PGID>`。**别的项目的进程（`/opt/conda/bin/python …`、`logs/experiments/*/run.sh`）一个都不许停。**
+- 头一个队列每个种子都从主工作区现导入代码：它跑完之前，不改主工作区里已有的 `sim/`、`proto/`、`tools/`、`train.py`。
+  后三个从 git worktree `$D/tmp/m4-0c-wt`（分支 `m4-0c`）跑，这个目录和分支也先别动。
+- 显存上限（给另一个项目留它起跑要的空闲显存）：GPU0 不超过 10 GB，GPU1 不超过 6 GB。上面四个加起来 GPU0 约 8 GB、GPU1 约 5 GB。
+- 全部跑完之后要做的：读两张表 → 写进实验记录、`results.md`、`HANDOFF.md` §2、`README.md` → 删主工作区里没提交的
+  `proto/bearing_net.py`、`proto/test_bearing_net.py`（分支上有新一版）→ 在 worktree 里 `git rebase main`，主工作区 `git merge --ff-only m4-0c`
+  → 干净导出上跑门禁 → `bash tools/git_mirror_alvln.sh` → `git worktree remove $D/tmp/m4-0c-wt`、`git branch -d m4-0c`。
+
+### 已完成的事项
+
+- **显卡默认值换成重启之后的 UUID**（`42395ac`），`train.py --check` 不再报「不在本机」。`CLAUDE.md`、`HANDOFF.md` §5、计划 §7 同步，
+  并写明两张卡和 24 个核与用户的另一个项目共用、我们的显存上限是多少。
+- **`UAVRGB_EVAL_GROUPS`**（`bf4b090`）：闭环对照只飞点名的任务组。卡挤的时候先飞要报数的那一组。
+- **选目标的重排（M2-7）离线做了，结论是否定的**（[记录](docs/experiments/2026-11-30-goal-selection-m2-7.md)）：
+  本地 4B 语言模型在前 5 名里做选择题 0.57–0.64，分类器自己 0.68；句向量换成或拼上语言模型的隐状态 0.695 / 0.721。
+  错的 58% 是选到同类的另一个物体：目标那一类在场地里只有一处时选对 0.868，4 处以上 0.517。
+- **路线一的小试验（M4-0c）离线出了数**：`proto/bearing_net.py`，小 CNN 加目标向量的 FiLM 直接出方位，33 万参数。
+  测试位姿上方位差一桶内，7 个场地平均 0.932；同样大小的位姿网络加查表（路线二）是 0.898，地面站的 CLIP 检索加查表是 0.931。
+  7 个场地都比位姿网络高（[记录](docs/experiments/2026-11-30-bearing-net-m4-0c.md)）。闭环在飞，见上表。
+- 另一个项目在 GPU0 上的参照训练 08:23:49 自己停了（撞了它自己设的 10 GiB 分配器上限，`rc=1`），那一刻我们没有进程在跑。已告诉用户。
+
+### 关键决策
+
+- **卡和别的项目共用时，先飞要报数的那一组，不飞整张表。** `holdout` 一组 60 集 × 六条臂，一个种子约 15 分钟；整张表约 47 分钟。
+- **小的训练和语言模型的探针这次放在了 GPU0。** 用户定的分工是训练放 GPU1，但 GPU1 上是他另一个项目的训练，GPU0 空着。已在 worklog 的「风险」里写明。
+- **语言模型重排不采用**，选目标剩下的损失交给用户定方向（计划 §8 的 D8）。
+- **D7 之前「推荐改走路线二」先收回。** 路线一同样大小的网络离线不比路线二差，等闭环结果。
+- **分支 `m4-0c` 先不合进 main。** 主工作区有闭环队列在跑，合进去等于中途换了被测的代码。
+
+### 未完成的待办
+
+1. **读 `holdout` 的三个种子**（见上表），这是现在要报的成功率。
+2. **读 M4-0c 的闭环**，合分支、跑门禁、推送（步骤见上）。
+3. **等用户定**：D8（同类物体分不清怎么办）；D7（M4 走哪条路线，等闭环结果）；主表其余四组要不要重飞；
+   本地 16 个旧分支和两个旧 worktree；`$D/trash-2026-11-29/`（63 GB）；`code/geoecpt_vln` 里别人的未提交改动。
+4. 主表其余四组（`fresh`、`seen_test`、`pairs`；`unseen` 的库没变，不用重飞）：`$D/exp-locator-dense-20261130/run.sh`，
+   起跑前加 `UAVRGB_EVAL_GROUPS=fresh,seen_test,pairs`，约 2 小时，等卡空了再说。
+5. 定位剩下的损失（M2-9b）、学生自己撞墙（M3）、位姿网络进默认对照（M4-0b）、查新和公开对比（M5-2）：没动。
+
 ## 2026-11-30 早 · 重启没有影响实验；图像库加密有效，位姿数改成按场地大小定
+
+这一节写的时候在等用户确认显卡分工。确认之后的进展、现在在跑什么，以上一节为准。
 
 用户 07:34 说刚关过机，问实验是不是停了、要不要加实验。过程在 [worklog](docs/worklog/2026-11-30-0740-restart-and-dense-library.md)，
 数字在 [定位罗盘实验记录](docs/experiments/2026-11-29-locator.md#840139-的图像库加密)。

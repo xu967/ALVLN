@@ -125,3 +125,9 @@
 
 留给下一次的：用户确认显卡分工后，按「待确认」第 1 条的三步起主表重跑；跑完用 `tools/closed_loop_report.py table` 出表，
 主要看 `holdout` 那一列，补进实验记录、`results.md`、`HANDOFF.md` §2 和 `README.md`，再把 `train.py` 的 `STAGE_MINUTES` 换成实测值。
+
+## 更新 2026-11-30 08:30
+
+用户 08:28 确认了显卡分工（GPU0 管仿真和渲染，GPU1 管训练），要求不要停他的其他进程；「现在跑还是等」的回答是先找小任务跑。
+`train.py` 的两个 UUID 已换（`42395ac`），`--check` 在本机通过。主表没有整张重飞，先只飞 `holdout` 一组；839992、841150 两个库补建了。
+之后的事记在 [下一份记录](2026-11-30-0830-shared-gpus-small-tasks.md)。
