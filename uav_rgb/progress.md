@@ -21,9 +21,10 @@
 - 头一个队列每个种子都从主工作区现导入代码：它跑完之前，不改主工作区里已有的 `sim/`、`proto/`、`tools/`、`train.py`。
   后三个从 git worktree `$D/tmp/m4-0c-wt`（分支 `m4-0c`）跑，这个目录和分支也先别动。
 - 显存上限（给另一个项目留它起跑要的空闲显存）：GPU0 不超过 10 GB，GPU1 不超过 6 GB。上面四个加起来 GPU0 约 8 GB、GPU1 约 5 GB。
-- 全部跑完之后要做的：读两张表 → 写进实验记录、`results.md`、`HANDOFF.md` §2、`README.md` → 删主工作区里没提交的
-  `proto/bearing_net.py`、`proto/test_bearing_net.py`（分支上有新一版）→ 在 worktree 里 `git rebase main`，主工作区 `git merge --ff-only m4-0c`
+- 全部跑完之后要做的：读两张表 → 写进实验记录、`results.md`、`HANDOFF.md` §2、`README.md`
+  → 在 worktree 里 `git rebase main`，主工作区 `git merge --ff-only m4-0c`
   → 干净导出上跑门禁 → `bash tools/git_mirror_alvln.sh` → `git worktree remove $D/tmp/m4-0c-wt`、`git branch -d m4-0c`。
+  `proto/bearing_net.py` 现在只在分支上，主工作区里没有。
 
 ### 已完成的事项
 
