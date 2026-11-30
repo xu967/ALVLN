@@ -117,7 +117,7 @@
 | 项目 | 结果 |
 | --- | --- |
 | 提交 | `177aeac`（代码，过了门禁）、`1f81e15`（文档） |
-| 推送 | 08:00 `1f81e15` 镜像到 ALVLN（`d4261ff`），`main...origin/main` 同步，日志 `$D/exp-review-20261129/mirror_push_docs_1130a.log` |
+| 推送 | 07:59 `1f81e15` 镜像到 ALVLN（`d4261ff`），`main...origin/main` 同步，日志 `$D/exp-review-20261129/mirror_push_docs_1130a.log` |
 | 这一节所在的提交 | 只加了这一节 |
 
 留给下一次的：用户确认显卡分工后，按「待确认」第 1 条的三步起主表重跑；跑完用 `tools/closed_loop_report.py table` 出表，
