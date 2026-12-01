@@ -88,5 +88,20 @@ class WhyTests(unittest.TestCase):
         self.assertAlmostEqual(told["position_off_m"], 0.3)        # 两步的误差是 0.3 和 0.1 m，取靠后的中位数
 
 
+    def test_explain_tolerates_a_trace_without_pose_estimate(self):
+        """个别臂（如 M4-0c 的方位网络）的 trace 没有 pose_est，归因不能因此崩掉。"""
+        with tempfile.TemporaryDirectory() as run_dir:
+            episode = f"{run_dir}/s/tr_2_0"
+            write_json(f"{episode}/episode_manifest.json", {"waypoint": {"x": 0.0, "y": 5.0}})
+            write_jsonl(f"{episode}/grounding_trace.jsonl",
+                        [{"pose_est": None, "goal_vec_m": [3.0, 4.0], "chosen_goal": "lamp_2"}])
+            write_jsonl(f"{episode}/actions.jsonl", [{"pose_before": {"x": 1.0, "y": 2.3}}])
+            row = {"scene": "s", "dir": "/elsewhere/s/tr_2_0", "route_name": "tr_2", "type": "Area-based",
+                   "goal_object": "lamp_1", "success": False, "collision": False, "stopped": True}
+            told = report.explain(run_dir, row)
+        self.assertIsNone(told["position_off_m"])
+        self.assertTrue(told["same_class"])
+
+
 if __name__ == "__main__":
     unittest.main()

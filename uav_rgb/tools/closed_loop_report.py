@@ -129,16 +129,16 @@ def explain(run_dir, row):
     trace = read_jsonl(os.path.join(episode_dir, "grounding_trace.jsonl"))
     truth = read_jsonl(os.path.join(episode_dir, "actions.jsonl"))
     off_m = sorted(math.hypot(said["pose_est"][0] - true["pose_before"]["x"], said["pose_est"][1] - true["pose_before"]["y"])
-                   for said, true in zip(trace, truth))
-    with_goal = [said for said in trace if said.get("goal_vec_m") is not None]
+                   for said, true in zip(trace, truth) if said.get("pose_est") is not None)
+    with_goal = [said for said in trace if said.get("goal_vec_m") is not None and said.get("pose_est") is not None]
     goal_off_m = math.dist(chosen_goal_xy(with_goal[0]), (task["waypoint"]["x"], task["waypoint"]["y"])) if with_goal else None
     ending = "success" if row["success"] else "collision" if row["collision"] else "wrong_stop" if row["stopped"] else "no_stop"
-    chosen = with_goal[0]["chosen_goal"] if with_goal else None
+    chosen = next((said["chosen_goal"] for said in trace if said.get("chosen_goal")), None)
     return {"scene": row["scene"], "route": row["route_name"], "type": row["type"], "ending": ending,
             "goal_off_m": goal_off_m, "goal_right": goal_off_m is not None and goal_off_m < REACH_M,
             "wanted": row["goal_object"], "chosen": chosen,
             "same_class": bool(chosen) and same_class(row["goal_object"], chosen),
-            "position_off_m": off_m[len(off_m) // 2]}
+            "position_off_m": off_m[len(off_m) // 2] if off_m else None}
 
 
 def won(rows):
@@ -146,28 +146,33 @@ def won(rows):
 
 
 def print_summary(run_dir, rows):
-    right = [row for row in rows if row["goal_right"]]
-    wrong = [row for row in rows if not row["goal_right"]]
+    judged = [row for row in rows if row["goal_off_m"] is not None]
+    right = [row for row in judged if row["goal_right"]]
+    wrong = [row for row in judged if not row["goal_right"]]
     same = [row for row in wrong if row["same_class"]]
-    position = sorted(row["position_off_m"] for row in rows)
+    unknown = len(rows) - len(judged)
+    position = sorted(row["position_off_m"] for row in rows if row["position_off_m"] is not None)
+    where = f"{position[len(position) // 2]:.2f} m" if position else "–（trace 没有位姿估计，这条臂不比定位）"
+    unknown_note = f"；{unknown} 集没有选目标信息（这条臂只报方位）" if unknown else ""
     print(f"\n{run_dir}")
     print(f"  {len(rows)} 集，成功 {won(rows)}；选对目标 {len(right)} 集，其中成功 {won(right)}；"
           f"选错 {len(wrong)} 集，其中成功 {won(wrong)}、同类物体 {len(same)} 集"
-          f"{f'（占错的 {len(same) / len(wrong):.0%}）' if wrong else ''}；"
-          f"定位误差（每集取中位数，再取各集的中位数）{position[len(position) // 2]:.2f} m")
+          f"{f'（占错的 {len(same) / len(wrong):.0%}）' if wrong else ''}{unknown_note}；"
+          f"定位误差（每集取中位数，再取各集的中位数）{where}")
     for scene in sorted({row["scene"] for row in rows}):
         here = [row for row in rows if row["scene"] == scene]
         endings = {kind: sum(row["ending"] == kind for row in here) for kind in ("success", "collision", "wrong_stop", "no_stop")}
         print(f"    {scene}: {len(here)} 集 {endings}，选对目标 {sum(row['goal_right'] for row in here)}，"
-              f"同类物体 {sum(row['same_class'] and not row['goal_right'] for row in here)}")
+              f"同类物体 {sum(row['same_class'] and row['goal_off_m'] is not None and not row['goal_right'] for row in here)}")
 
 
 def print_episodes(rows):
     for row in rows:
         apart = "  –  " if row["goal_off_m"] is None else f"{row['goal_off_m']:5.2f}"
-        mark = "  同类" if row["same_class"] and not row["goal_right"] else ""
+        mark = "  同类" if row["same_class"] and row["goal_off_m"] is not None and not row["goal_right"] else ""
+        position = "  –  " if row["position_off_m"] is None else f"{row['position_off_m']:4.2f}"
         print(f"    {row['scene'][-6:]} {row['route']:>10s} {row['ending']:10s} 选中的目标离真目标 {apart} m{mark}  "
-              f"定位 {row['position_off_m']:.2f} m  {row['type']:22s} 要 {row['wanted']}，选 {row['chosen']}")
+              f"定位 {position} m  {row['type']:22s} 要 {row['wanted']}，选 {row['chosen']}")
 
 
 def why(args):
