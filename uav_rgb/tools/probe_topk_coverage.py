@@ -14,7 +14,7 @@
 打分规矩照 `Site.pick_goal`：要认的句子如果在例句里，先把它拿掉、重训（800 步，约 1 s）再分，
 否则九成训练句上量到的只是背下来了没有。所以本探针的分数逐句与闭环一致，差别只在取前 k 名而不是第一名。
 
-用法（仓库根、vlm-venv、单卡，约 2 分钟）：
+用法（仓库根、vlm-venv、单卡，实跑 4 分半：4 个场地建站共 15 s，其余是 365 次留一重训、约 0.7 s 一次）：
   CUDA_VISIBLE_DEVICES=GPU-4910bb04-2d00-ca81-f64a-2031568758ad \\
     python tools/probe_topk_coverage.py --out $D/uav_rgb/tmp/e1c/topk_coverage.json
   runs 位置参数缺省是 $D/uav_rgb/exp-locator-dense-seed{0,1,2}-20261130。
