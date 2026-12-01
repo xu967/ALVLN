@@ -20,7 +20,9 @@
   加了单测 `test_dead_reckoning_scales_with_the_action_hold`。
 - **按 D7 决定走路线二**（地面站选目标 + 机上定位/查表），路线一的机上版本等 MHGD 在开发集上有收益再说；D8 采用「报数单列到了同类物体」，
   起飞前人工点选前 3 候选留作后续 UI 功能。
-- 收口 11 月 30 日的两个实验目录、补写审计/计划/交接三份文档（未提交 Git）。
+- **仓库收口**：`m4-0c` 打 tag `archive/m4-0c-20261130` 后归档（worktree 与分支已删），`2ec4832`（建库进程数 16→8）单独 cherry-pick 回 main；
+  本地 4 个提交 + cherry-pick 已通过 `tools/git_mirror_alvln.sh` 推到 GitHub（`origin/main = 7dc92d5`）。
+- 补写审计/计划/交接三份文档，更新 `progress.md`、`results.md`、`HANDOFF.md`、`EVAL_STANDARD.md`、M4-0c 记录。
 
 ### 未完成的待办
 

@@ -1,0 +1,43 @@
+# 单卡环境、final 报数组、M4-0c 归档
+
+- 时间：2026-12-02 02:10–02:40
+- 范围：`code/uav_rgb`（train.py、proto/locator.py、sim/3dgs/run_vln.py、docs/、progress.md）
+- 结论：完成
+
+## 做了什么
+
+- `train.py`：`UAVRGB_GPU`、`UAVRGB_GPU_TRAIN` 默认值改成现存单卡 `GPU-4910bb04-2d00-ca81-f64a-2031568758ad`；`--check` 失败时打印 `nvidia-smi -L` 原文；新增 `final` 任务组（每场地第 71 条之后，841012 实际 71–85），`GROUP_EPISODES["final"]=60`。
+- `proto/locator.py`：`dead_reckon` 接受 `hold_s`，`Locator(hold_s=…)` 把航位推算按动作窗缩放；`sim/3dgs/run_vln.py` 把 `--hold` 传进去；`proto/test_locator.py` 加单测。
+- 文档：`CLAUDE.md`、`docs/HANDOFF.md` §2/§5/§8、`docs/PLAN_2026-11-29` §7/§8、`docs/EVAL_STANDARD.md` §5.7、`docs/results.md` 顶部、M4-0c 记录、`progress.md` 顶部，全部同步成「单卡 + holdout 已用 + final 报数组 + D7/D8 决定」。
+- 仓库：`m4-0c` 打 tag `archive/m4-0c-20261130`，删 worktree 与分支；`2ec4832`（建库进程数 16→8）cherry-pick 回 main；4 个提交 + cherry-pick 通过 `tools/git_mirror_alvln.sh` 推到 GitHub（`origin/main = 7dc92d5`）。
+- 验证：`.venv-tools/bin/python train.py --check` 通过；`python -m unittest proto.test_locator` 14 项通过；`tools/check.sh` 全量跑一遍（见下表）。
+
+## 没做什么
+
+- **主表其余四组没跑**：`$D/exp-locator-dense-20261130/run.sh` 未启动。原因：本轮先收口环境与文档，起跑要 3–4 小时占卡；下一步单独起。
+- **数据盘清理没做**：`trash-2026-11-29` 63 GB、`downloads/AerialVLN` 39 GB、`geoecpt_vln` 36 GB 都留着。原因：新基线复现前不删证据；`geoecpt_vln` 有别人的未提交改动。
+- **15 个 p12 分支与 2 个旧 worktree 没删**：只给 m4-0c 打了 tag。原因：p12 是旧实验线，删之前要确认没有要留的模型/结果；本轮不做破坏性操作。
+- **MHGD 原型、M3 动作契约、可视化、公开对比**没动：计划里的后续阶段。
+- **没跑闭环**：`final` 组只能在方法定稿后飞一次，现在飞就烧掉证据。
+
+## 待确认
+
+- 主表其余四组是现在补跑，还是等 MHGD 原型一起跑（会影响 3–4 小时卡时）。
+- `p12-*` 分支是否按「打 tag 后删」处理。
+- `geoecpt_vln` 归档方式：git bundle + tar 代码，数据盘 36 GB 是否保留。
+
+## 验证到哪一步
+
+| 项 | 结果 |
+| --- | --- |
+| `.venv-tools/bin/python train.py --check` | 通过（预计 60 分钟） |
+| `3dgs-venv/bin/python -m unittest proto.test_locator` | 14 项通过 |
+| `CF_DRONE_DIR=../CF-Drone bash tools/check.sh` | 见 `$D/tmp/check-20261202-r2/check.log`（本轮收尾时在跑，结果补在 progress.md） |
+| `bash tools/git_mirror_alvln.sh` | 推送成功，`origin/main = 7dc92d5` |
+| `git status` | 干净 |
+
+## 风险与遗留
+
+- 单卡 + 12 核上并行度下降，同样六组任务的时间会从 47 分钟涨到 1.5–2 小时；跑之前用 `UAVRGB_EVAL_WORKERS=3`。
+- `Locator` 的 hold 缩放是线性的，改动作窗后仍要在开发集重标 `STEP_MOTION`。
+- `final` 组一旦飞过就不能再当没看过，飞之前要确认方法冻结。

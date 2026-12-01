@@ -30,7 +30,7 @@
 | 主线工作区 | `main` = `38a8057`，工作区干净 | `git status --short` 空 |
 | GitHub 镜像 | `xu967/ALVLN` 的 `origin/main` 与本地 main 一致（`git fetch` 后 `main...origin/main` 无领先） | `git -C ../ALVLN status --short --branch` |
 | 镜像同步 | `ALVLN/uav_rgb/.mirror_src_commit` = `38a8057`，逐文件相同（只差 build/、.venv-tools/、__pycache__、logs） | `diff -rq` |
-| 未合并代码 | `m4-0c` 比 merge-base（`bf4b090`）多 3 个提交：`e2c60cb` bearing_net.py、`6db9fd6` run_vln 开关、`2ec4832` 建库进程数 16→8；`git diff --stat main...m4-0c` 显示 7 个文件 +344/−11 | `git log --oneline main..m4-0c` |
+| M4-0c 代码 | 3 个提交：`e2c60cb` bearing_net.py、`6db9fd6` run_vln 开关、`2ec4832` 建库进程数 16→8；2026-12-02 已归档到 tag `archive/m4-0c-20261130`，worktree 与分支已删 | `git show archive/m4-0c-20261130` |
 | 旧分支 | 15 个 `p12-*`（分支间有重叠，合计约 223 个提交不在 main 上）、`experiment/20261127-region-bearing`（+1）、`cursor/vln-language-goal-5fa5`（0，指针已并入 main） | `git rev-list --count main..<branch>` |
 | worktree | 3 个额外：`$D/exp-vln-fork-region-20261127/source`（4503dcb）、`$D/exp-vln-shared-prefix-20261127/source`（detached 88b3e1c）、`$D/tmp/m4-0c-wt`（2ec4832） | `git worktree list` |
 | 仓库规模 | 363 个跟踪文件，`docs/` 22 个、Python 140 个、C++/CUDA 148 个；`.git` 37 MB | `git ls-files` |
@@ -165,7 +165,7 @@ SAGE 句 ep["text"]                                     sim/3dgs/vln.py:185
 | 1 | P0 | `train.py:34`；`CLAUDE.md:23-24`；`docs/HANDOFF.md:96-97` | `UAVRGB_GPU` 默认钉在已不存在的 `GPU-dbc6435f-…`；机器只剩 `GPU-4910bb04-…`，`train.py --check` 直接退出 | 所有实验起不来；两张卡的分工/显存配额全部失效 | 先改默认值为现卡 UUID（或改成「按编号取第一张」+ 启动打印 UUID），同步 4 份文档；显存上限按单卡重定 |
 | 2 | P0 | `docs/EVAL_STANDARD.md:501-509`；`$D/exp-locator-holdout-*` | `holdout`（第 56–70 条）已在 11-30 飞过；841012 只剩第 71–87 条 | 之后再改方法，用 holdout 报数就是「看过的证据」；分母不可用 | 下一轮开跑前先定「最终报数组」：第 71 条之后 + SAGE 测试航线 + 未见场景；冻结它并写进 EVAL_STANDARD |
 | 3 | P0 | `$D/exp-locator-dense-20261130/`（只有 run.sh） | 按新库规则的完整主表没跑；现在没有任何一组「新的、完整的」五组任务表 | 文档里 0.439 只是 holdout 一组，fresh/seen_test/unseen/pairs 的最新数缺失 | 等卡与环境修好后先补跑四组（约 2 小时，6 进程）；或明确决定不跑并写进文档 |
-| 4 | P0 | `git log main..m4-0c`；`$D/tmp/m4-0c-wt` | M4-0c 代码（`proto/bearing_net.py`、`run_vln --locator-bearing-net`、测试）只在分支/worktree，main 没有 | 主工作区跑不了这条臂；worktree 存在期间主工作区改动容易丢 | 读完成绩后决定：合并（跑门禁 + mirror）或打标签后删除；别让它悬着 |
+| 4 | P0 | `git log main..m4-0c`；`$D/tmp/m4-0c-wt` | M4-0c 代码（`proto/bearing_net.py`、`run_vln --locator-bearing-net`、测试）只在分支/worktree，main 没有 | 主工作区跑不了这条臂；worktree 存在期间主工作区改动容易丢 | 已按 D7 路线二决定归档：tag `archive/m4-0c-20261130`，worktree 与分支已删（2026-12-02）；`2ec4832` 单独 cherry-pick 回 main |
 | 5 | P0 | `progress.md` 顶部、`docs/results.md`、`docs/HANDOFF.md:15-46` | 文档停在「闭环在飞」，实际已完成；holdout 0.439 与 M4-0c 0.228/0.306 没进任何文档 | 接手人会按文档做错判断（例如以为 holdout 还没用） | 先把 §1.3 的数字写进 results.md / 实验记录 / HANDOFF，再谈下一步 |
 | 6 | P0 | 根盘 `df -h /` = 96%（剩 1.4 GB）；`tools/check.sh` 构建目录在仓库内 `build/check` | 重编/新构建可能写满根盘，导致构建失败或仿真中途崩 | 实验随机失败，且难归因 | 构建目录按 CLAUDE.md 本意放数据盘（`UAV_RGB_BUILD_DIR`），或先清 `build/`（68 MB）与根盘缓存；别在根盘上建库/存视频 |
 | 7 | P0 | M4-0c 记录 `/root/rivermind-data/uav_rgb/exp-m4-0c-bearing-net-20261130/` | 离线 0.932 但闭环 0.228/0.306，且「到达」召回 0.22；方向与文档预期相反 | D7 的推荐要改；「方位差一桶内」这个离线指标不能再当模型选择依据 | 把这条写进 results/HANDOFF；D7 改推荐路线二（地面站选目标 + 机上定位/查表），并把「停机召回」列为下一轮的必报指标 |
