@@ -46,7 +46,7 @@ ENV_REGISTRY = {
     "UAVRGB_PAIRS_DATA": "/root/rivermind-data/uav_rgb/datasets/same-start-pairs-v2",  # 同起点换目标的任务；缺哪个场景现做。v1 的起点是学生练过的航线，不再用
     "UAVRGB_EVAL_SEED": "0",            # 闭环对照的种子：每条航线抽哪一句指令、仿真噪声
     "UAVRGB_EVAL_WORKERS": "6",         # 闭环对照同时跑几个 run_vln；6 个时整机负载约 12 核（本机 24 核，显卡和别的项目共用）
-    "UAVRGB_EVAL_GROUPS": "",           # 闭环对照只飞这几组任务，逗号分隔，名字见下面的 GROUP_EPISODES；空 = 全部组。正式报数用 final
+    "UAVRGB_EVAL_GROUPS": "",           # 闭环对照只飞这几组任务，逗号分隔，名字见 GROUP_EPISODES；空 = 除 final 之外全部组（final 只在点名时飞）
                                         # 只要「没飞过的航线」那一列就填 holdout：六条臂各 60 集，6 个进程约 15 分钟
     # ---- 隐式罗盘（PyTorch 原型 proto/compass.py：冻结 CLIP + 小 Transformer 头）----
     "UAVRGB_COMPASS_STEPS": "12000",    # 批 512 时约 610 万个样本；宽 384 的头在 2080 Ti 上约 27 分钟
@@ -272,12 +272,17 @@ def _compass_scenes_to_make():
 
 
 def _eval_groups():
-    """闭环对照这次飞哪几组任务：UAVRGB_EVAL_GROUPS 点了名的那几组，没点名就是全部五组。"""
+    """闭环对照这次飞哪几组任务：UAVRGB_EVAL_GROUPS 点了名的那几组，没点名就是除 final 之外的全部组。
+
+    final 是正式报数组，只在点名时飞：手滑跑一遍就把「没看过」的证据烧了，不能再当没跑过。
+    """
     named = [name.strip() for name in os.environ["UAVRGB_EVAL_GROUPS"].split(",") if name.strip()]
     unknown = [name for name in named if name not in GROUP_EPISODES]
     if unknown:
         raise SystemExit(f"[train.py] UAVRGB_EVAL_GROUPS 里没有这样的任务组: {', '.join(unknown)}（可选 {', '.join(GROUP_EPISODES)}）")
-    return [name for name in GROUP_EPISODES if not named or name in named]
+    if not named:
+        return [name for name in GROUP_EPISODES if name != "final"]
+    return [name for name in GROUP_EPISODES if name in named]
 
 
 def _eta_stages(mode):

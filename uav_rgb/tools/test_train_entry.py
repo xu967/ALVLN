@@ -212,8 +212,13 @@ class TrainEntryTests(unittest.TestCase):
 
     def test_group_names_are_checked_and_the_estimate_follows_the_groups(self):
         whole = self.main("--check")[1]
-        self.assertEqual(list(train._closed_loop_plan()[0]), list(train.GROUP_EPISODES), "集数表和任务组一一对应")
-        self.assertIn(f"closed_loop {train.STAGE_MINUTES['closed_loop']:g}", whole)
+        default_groups = [name for name in train.GROUP_EPISODES if name != "final"]
+        self.assertEqual(list(train._closed_loop_plan()[0]), default_groups,
+                         "默认不飞 final：正式报数组只能点名飞，不然手滑就把证据烧了")
+        default_share = sum(train.GROUP_EPISODES[name] for name in default_groups) / sum(train.GROUP_EPISODES.values())
+        self.assertIn(f"closed_loop {round(train.STAGE_MINUTES['closed_loop'] * default_share, 1):g}", whole)
+        os.environ["UAVRGB_EVAL_GROUPS"] = "final"
+        self.assertEqual(list(train._closed_loop_plan()[0]), ["final"], "点名才飞 final")
         os.environ["UAVRGB_EVAL_GROUPS"] = " holdout , unseen"
         self.assertEqual(list(train._closed_loop_plan()[0]), ["holdout", "unseen"])
         share = (train.GROUP_EPISODES["holdout"] + train.GROUP_EPISODES["unseen"]) / sum(train.GROUP_EPISODES.values())
@@ -237,18 +242,18 @@ class TrainEntryTests(unittest.TestCase):
         arms = ("teacher", "gt_bearing", "no_bearing", "locator", "locator_true_goal", "locator_no_odometry")
         self.assertEqual(sorted(Path(cmd[cmd.index("--out") + 1]).relative_to(run_dir).as_posix() for cmd, _, _ in flights),
                          sorted(f"{arm}/{group}" for arm in arms
-                                for group in ("fresh", "holdout", "final", "seen_test", "unseen", "pairs")))
+                                for group in ("fresh", "holdout", "seen_test", "unseen", "pairs")))
         self.assertEqual({gpu for _, gpu, _ in flights}, {GPU, "0"}, "两张卡都用上")
         for cmd, _, log in flights:
             self.assertEqual(cmd[cmd.index("--seed") + 1], "0")
             self.assertEqual(log, cmd[cmd.index("--out") + 1] + ".log")
             self.assertEqual(cmd[0], str(self.paths["py_vlm"]), "定位器要 transformers，各臂统一用 vlm-venv")
         located = [cmd for cmd, _, _ in flights if "locator" in cmd]
-        self.assertEqual(len(located), 18)
-        for group, skipped in (("fresh", "25"), ("holdout", "55"), ("final", "70")):
+        self.assertEqual(len(located), 15)
+        for group, skipped in (("fresh", "25"), ("holdout", "55")):
             flown = [cmd for cmd, _, _ in flights if cmd[cmd.index("--out") + 1].endswith(f"/{group}")]
             self.assertTrue(all(cmd[cmd.index("--skip") + 1] == skipped and cmd[cmd.index("--limit") + 1] == "15" for cmd in flown),
-                            "三组都避开学生练过的前 25 条航线，互相也不重叠")
+                            "两组都避开学生练过的前 25 条航线，互相也不重叠")
         self.assertTrue(all(cmd[cmd.index("--locator-data") + 1] == os.environ["UAVRGB_COMPASS_DATA"] for cmd in located))
 
         score, _, score_log = commands[-1]

@@ -30,6 +30,12 @@
 - **自动探针**（2026-12-02）：`tools/experiment_probe.py`（`status`/`wait`/`new --since`，只读）+ 单测；
   `docs/AUTO_PROBE.md` 写了「起跑打基线 → 按时排一次性唤醒 → 醒了先查 `new` → 完成就出表写文档并继续下一项」的流程与提示词模板。
   `$D/.auto_probe_since` 基线已打，`new` 当前输出为空。
+- **实验完整性独立核验**（2026-12-02 07:05）：54/54 标准报告与 episodes 齐全、`failures` 全空、n = 60/13/80；
+  没有 `final`/`unseen`，也没有重飞 `holdout`；45 条学生评测记录的 checkpoint sha256 一致；图像库位姿数与 meta 一致，没有重建库。
+  各种子 21 条 CMD = features 1 + 离线 1 + 闭环 18 + 任务对评分 1。核验记录在 `$D/exp-locator-dense-20261130/NOTES_20261202_0700.md`。
+- **修了一个会烧证据的默认值**：`train.py:_eval_groups()` 原来「不点名就跑全部组」，加了 `final` 之后等于默认会飞正式报数组。
+  现在默认是「除 `final` 之外的全部组」，`UAVRGB_EVAL_GROUPS=final` 点名才飞；`tools/test_train_entry.py` 锁住新行为，门禁 21 项通过。
+  另外给数据盘的 `exp-locator-dense-20261130/run.sh` 入口行加了默认三组（该改动在实验结束之后，已记进实验目录的 NOTES）。
 
 ### 主表三组跑完了（03:57，单卡 4 进程，总 1 小时 47 分）
 

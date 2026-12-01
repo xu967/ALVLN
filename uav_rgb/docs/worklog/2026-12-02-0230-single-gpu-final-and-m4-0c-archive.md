@@ -66,3 +66,15 @@
   「起跑打基线 → 按 ETA 排一次性唤醒 → 醒来看 `new` → 完成出表写文档继续下一项」的流程、提示词模板、幂等标记 `AI_HANDLED` 与取消方法。
 - 注意：`fresh` 的 0.500 是跟踪组，不能替代 holdout 的 0.439 当门槛结论；正式报数等 `final`。
 - 自动探针第一次试跑时基线文件还没建，把历史 `DONE` 全报了一遍；已补 `touch $D/.auto_probe_since` 并验证 `new` 为空。先打基线再排定时消息。
+
+## 更新 2026-12-02 07:10（实验完整性核验 + 堵住会烧 final 的默认值）
+
+- 独立核验：54/54 标准报告与 episodes 齐全、`failures` 全空、n = 60/13/80；无 `final`/`unseen`、无重飞 `holdout`；
+  45 条学生评测记录 checkpoint sha256 一致；图像库位姿数与 meta 一致、没有重建库；每种子 21 条 CMD（features 1 + 离线 1 + 闭环 18 + 任务对评分 1）。
+  核验记录写在 `$D/exp-locator-dense-20261130/NOTES_20261202_0700.md`（含 `run.sh` 在 DONE 之后被改过、原入口行是什么）。
+- **修复一个会烧证据的默认值**：`train.py:_eval_groups()` 原来「不点名 = 跑全部组」，加 `final` 之后默认会飞正式报数组。
+  改为「不点名 = 除 `final` 之外全部组，`final` 只在显式点名时飞」；`tools/test_train_entry.py` 锁住默认组、耗时折算和 `UAVRGB_EVAL_GROUPS=final` 三种行为，21 项通过；
+  数据盘 `exp-locator-dense-20261130/run.sh` 入口行也加了默认三组（事后改动，已记 NOTES）。
+- 架构师/监督师两个 Agent 之前起不来：根因是 profile 的 `cordis.patch.yml` 里 `agentSwitches` 把 architect 的模型钉在
+  `monkeyapi-stable/gpt-6.2-astra-pro`（上游 502/503），md 里的 model 被它覆盖。已备份并改成 `deepseek-account/deepseek-flash` + thinking high；
+  architect 自检通过（deepseek 路由）。监督师按 md 的 `monkeyapi-stable/gpt-6.2-sol` 起来过一次，实际可用的模型就让它跑。
