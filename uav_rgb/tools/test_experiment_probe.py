@@ -46,14 +46,22 @@ class DoneTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as root:
             since = os.path.join(root, ".since")
             write(since)
-            os.utime(since, (1, 1))
+            os.utime(since, (50, 50))
             experiment = os.path.join(root, "exp-x")
             write(os.path.join(experiment, "seed0", "DONE"), "rc=0 finished_at=2026-12-02T03:00:00+0800\n")
+            os.utime(os.path.join(experiment, "seed0", "DONE"), (100, 100))
             self.assertEqual([os.path.basename(item["dir"]) for item in probe.find_new(root, since)], ["seed0"])
             write(os.path.join(experiment, "DONE"), "rc=0 finished_at=2026-12-02T04:00:00+0800\n")
+            os.utime(os.path.join(experiment, "DONE"), (200, 200))
             self.assertEqual([os.path.basename(item["dir"]) for item in probe.find_new(root, since)], ["exp-x"])
             write(os.path.join(experiment, "AI_HANDLED"), "handled\n")
             self.assertEqual(probe.find_new(root, since), [])
+            # 父目录旧、新种子新：父目录是上一轮的（基线在它之后），种子这一次要报出来。
+            os.remove(os.path.join(experiment, "AI_HANDLED"))
+            os.utime(os.path.join(experiment, "DONE"), (100, 100))
+            os.utime(os.path.join(experiment, "seed0", "DONE"), (200, 200))
+            os.utime(since, (150, 150))
+            self.assertEqual([os.path.basename(item["dir"]) for item in probe.find_new(root, since)], ["seed0"])
 
 
 if __name__ == "__main__":

@@ -35,6 +35,7 @@ ARMS = {
 GROUPS = {
     "fresh": "前 4 个场地，第 26–40 条航线",
     "holdout": "前 4 个场地，第 56–70 条航线",
+    "final": "前 4 个场地，第 71 条之后（正式报数组）",
     "seen_train": "前 4 个场地，学生练过的航线",
     "seen_test": "前 4 个场地，SAGE 测试航线",
     "unseen": "后 3 个场地",
@@ -123,13 +124,22 @@ def same_class(wanted, chosen):
 
 
 def explain(run_dir, row):
-    """一集的归因：选中的目标离真目标多远，定位差多少，怎么结束的。row 是 episodes.jsonl 的一行。"""
+    """一集的归因：选中的目标离真目标多远，定位差多少，怎么结束的。row 是 episodes.jsonl 的一行。
+
+    没有 grounding_trace.jsonl 的臂（teacher/gt_bearing/no_bearing）没法做选目标和定位的归因，返回 None。
+    """
     episode_dir = os.path.join(run_dir, row["scene"], os.path.basename(row["dir"]))
     task = read_json(os.path.join(episode_dir, "episode_manifest.json"))
-    trace = read_jsonl(os.path.join(episode_dir, "grounding_trace.jsonl"))
-    truth = read_jsonl(os.path.join(episode_dir, "actions.jsonl"))
+    trace_path = os.path.join(episode_dir, "grounding_trace.jsonl")
+    if not os.path.isfile(trace_path):
+        return None
+    trace = read_jsonl(trace_path)
+    # 两份逐步记录按 step 对齐，不靠行号：任一侧多一行/少一行都不会把「这步的估计」配到「那步的真值」。
+    truth = {item["step"]: item for item in read_jsonl(os.path.join(episode_dir, "actions.jsonl"))
+             if "step" in item and "pose_before" in item}
+    pairs = [(said, truth[said["step"]]) for said in trace if said.get("step") in truth]
     off_m = sorted(math.hypot(said["pose_est"][0] - true["pose_before"]["x"], said["pose_est"][1] - true["pose_before"]["y"])
-                   for said, true in zip(trace, truth) if said.get("pose_est") is not None)
+                   for said, true in pairs if said.get("pose_est") is not None)
     with_goal = [said for said in trace if said.get("goal_vec_m") is not None and said.get("pose_est") is not None]
     goal_off_m = math.dist(chosen_goal_xy(with_goal[0]), (task["waypoint"]["x"], task["waypoint"]["y"])) if with_goal else None
     ending = "success" if row["success"] else "collision" if row["collision"] else "wrong_stop" if row["stopped"] else "no_stop"
@@ -177,7 +187,10 @@ def print_episodes(rows):
 
 def why(args):
     for run_dir in args.run:
-        rows = [explain(run_dir, row) for row in read_jsonl(os.path.join(run_dir, "episodes.jsonl"))]
+        told = [explain(run_dir, row) for row in read_jsonl(os.path.join(run_dir, "episodes.jsonl"))]
+        rows = [row for row in told if row is not None]
+        if len(rows) != len(told):
+            print(f"\n{run_dir}\n  {len(told) - len(rows)} 集没有 grounding_trace.jsonl，无法做选目标/定位归因（这条臂只报结局）")
         print_summary(run_dir, rows)
         if args.episodes:
             print_episodes(rows)

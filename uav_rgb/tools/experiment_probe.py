@@ -68,39 +68,44 @@ def status(directory):
 
 
 def _has_ai_handled(directory, root):
-    """这个目录或它的任一上级（到 root 为止）有没有 AI_HANDLED 标记。"""
+    """这个目录或它的任一上级（不含 root 本身）有没有 AI_HANDLED 标记。"""
     here = os.path.abspath(directory)
     root = os.path.abspath(root)
-    while here.startswith(root):
+    while here != root and here.startswith(root):
         if os.path.isfile(os.path.join(here, "AI_HANDLED")):
             return True
-        parent = os.path.dirname(here)
-        if parent == here:
-            break
-        here = parent
+        here = os.path.dirname(here)
     return False
 
 
-def _parent_done(directory, root):
-    """上级（到 root 为止）有没有 DONE；有就说明父目录会被单独处理，这个子目录不用再报。"""
+def _parent_done_newer(directory, root):
+    """上级（到 root 为止）有没有比本单位 DONE 更新的 DONE；有就说明父目录会被单独处理，这个子目录不用再报。"""
+    done = os.path.join(directory, "DONE")
+    if not os.path.isfile(done):
+        return False
+    mine = os.path.getmtime(done)
     here = os.path.dirname(os.path.abspath(directory))
     root = os.path.abspath(root)
     while here.startswith(root) and here != root:
-        if os.path.isfile(os.path.join(here, "DONE")):
+        parent_done = os.path.join(here, "DONE")
+        if os.path.isfile(parent_done) and os.path.getmtime(parent_done) > mine:
             return True
         here = os.path.dirname(here)
     return False
 
 
 def _experiment_dirs(root):
-    """实验目录：root 下一层有 DONE 的目录；某一层没有 DONE 时再看它的下一层（种子目录）。"""
-    for name in sorted(os.listdir(root)):
+    """实验目录：root 下一层的实验目录与种子目录；父目录有 DONE 时也扫它的种子层（父目录可能比新种子旧）。"""
+    try:
+        names = sorted(os.listdir(root))
+    except OSError as exc:
+        raise SystemExit(f"experiment_probe: 读不了数据根 {root}: {exc}")
+    for name in names:
         directory = os.path.join(root, name)
         if not os.path.isdir(directory):
             continue
         if os.path.isfile(os.path.join(directory, "DONE")):
             yield directory
-            continue
         try:
             subs = sorted(os.listdir(directory))
         except OSError:
@@ -112,13 +117,13 @@ def _experiment_dirs(root):
 
 
 def find_new(root, since_path):
-    """DONE 比 since_path 新、没有 AI_HANDLED、且不是「父目录也完成了」的实验目录。"""
+    """DONE 比 since_path 新、没有 AI_HANDLED、且不是「父目录有更新的 DONE」的实验目录。"""
     since = os.path.getmtime(since_path) if os.path.isfile(since_path) else 0.0
     found = []
     for directory in _experiment_dirs(root):
         if os.path.getmtime(os.path.join(directory, "DONE")) <= since:
             continue
-        if _has_ai_handled(directory, root) or _parent_done(directory, root):
+        if _has_ai_handled(directory, root) or _parent_done_newer(directory, root):
             continue
         found.append(status(directory))
     return found
@@ -143,17 +148,19 @@ def _self_check():
             f.write("{}")
         with open(os.path.join(seed, "DONE"), "w") as f:
             f.write("rc=0 finished_at=2026-12-02T03:00:00+0800 elapsed_s=1.5\n")
+        os.utime(os.path.join(seed, "DONE"), (100, 100))
         since = os.path.join(root, ".since")
         with open(since, "w") as f:
             f.write("")
-        os.utime(since, (1, 1))
+        os.utime(since, (50, 50))
         # 子目录先有 DONE、父目录还没有：父目录没 DONE，子目录应该被报出来。
         found = find_new(root, since)
         assert [os.path.basename(item["dir"]) for item in found] == ["seed0"], found
         assert found[0]["done"]["rc"] == 0 and found[0]["reports"] == 1, found
-        # 父目录也写了 DONE：只报父目录，且父目录的报告数是 0（它在子目录里）。
+        # 父目录也写了 DONE，且比种子新：只报父目录。
         with open(os.path.join(experiment, "DONE"), "w") as f:
             f.write("rc=1 finished_at=2026-12-02T03:10:00+0800\n")
+        os.utime(os.path.join(experiment, "DONE"), (200, 200))
         found = find_new(root, since)
         assert [os.path.basename(item["dir"]) for item in found] == ["exp-x"], found
         assert found[0]["done"]["rc"] == 1, found
@@ -161,10 +168,16 @@ def _self_check():
         with open(os.path.join(experiment, "AI_HANDLED"), "w") as f:
             f.write("done\n")
         assert find_new(root, since) == [], find_new(root, since)
-        # 比 since 旧的 DONE 不报。
+        # 父目录的 DONE 比种子旧（基线在父目录之后）：父目录是上一轮的，新完成的种子要报出来。
         os.remove(os.path.join(experiment, "AI_HANDLED"))
-        os.utime(os.path.join(experiment, "DONE"), (1, 1))
+        os.utime(os.path.join(experiment, "DONE"), (100, 100))
+        os.utime(os.path.join(seed, "DONE"), (200, 200))
+        os.utime(since, (150, 150))
+        assert [os.path.basename(item["dir"]) for item in find_new(root, since)] == ["seed0"]
+        # 比 since 旧的 DONE 不报。
+        os.utime(os.path.join(seed, "DONE"), (10, 10))
         assert find_new(root, since) == [], find_new(root, since)
+    print("experiment_probe: self-check ok")
     print("experiment_probe: self-check ok")
 
 

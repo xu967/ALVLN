@@ -56,6 +56,15 @@ class TableTests(unittest.TestCase):
         self.assertIn("第 26–40 条航线 (60)", head)
         self.assertNotIn("后 3 个场地", head, "没跑过的组不出列")
 
+    def test_final_group_gets_its_own_column(self):
+        with tempfile.TemporaryDirectory() as root:
+            write_json(f"{root}/seed0/locator/final/vln_eval.json", {"overall": {"n": 60, "sr": 0.5}})
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                report.print_table([f"{root}/seed0"], "sr")
+        head = next(line for line in out.getvalue().splitlines() if line.startswith("| 臂"))
+        self.assertIn("第 71 条之后", head, "正式报数组必须在表里有自己的列")
+
 
 class WhyTests(unittest.TestCase):
     def test_object_class_drops_the_instance_number(self):
@@ -76,10 +85,10 @@ class WhyTests(unittest.TestCase):
             episode = f"{run_dir}/s/tr_1_0"
             write_json(f"{episode}/episode_manifest.json", {"waypoint": {"x": 0.0, "y": 5.0}})
             write_jsonl(f"{episode}/grounding_trace.jsonl",
-                        [{"pose_est": [1.0, 2.0, 90.0], "goal_vec_m": [3.0, 4.0], "chosen_goal": "lamp_2"},     # 选的目标在 (-3, 5)
-                         {"pose_est": [1.0, 2.6, 90.0], "goal_vec_m": [2.4, 4.0], "chosen_goal": "lamp_2"}])
+                        [{"step": 0, "pose_est": [1.0, 2.0, 90.0], "goal_vec_m": [3.0, 4.0], "chosen_goal": "lamp_2"},
+                         {"step": 1, "pose_est": [1.0, 2.6, 90.0], "goal_vec_m": [2.4, 4.0], "chosen_goal": "lamp_2"}])
             write_jsonl(f"{episode}/actions.jsonl",
-                        [{"pose_before": {"x": 1.0, "y": 2.3}}, {"pose_before": {"x": 1.0, "y": 2.5}}])
+                        [{"step": 0, "pose_before": {"x": 1.0, "y": 2.3}}, {"step": 1, "pose_before": {"x": 1.0, "y": 2.5}}])
             row = {"scene": "s", "dir": "/elsewhere/s/tr_1_0", "route_name": "tr_1", "type": "Area-based",
                    "goal_object": "lamp_1", "success": False, "collision": False, "stopped": True}
             told = report.explain(run_dir, row)
@@ -94,8 +103,8 @@ class WhyTests(unittest.TestCase):
             episode = f"{run_dir}/s/tr_2_0"
             write_json(f"{episode}/episode_manifest.json", {"waypoint": {"x": 0.0, "y": 5.0}})
             write_jsonl(f"{episode}/grounding_trace.jsonl",
-                        [{"pose_est": None, "goal_vec_m": [3.0, 4.0], "chosen_goal": "lamp_2"}])
-            write_jsonl(f"{episode}/actions.jsonl", [{"pose_before": {"x": 1.0, "y": 2.3}}])
+                        [{"step": 0, "pose_est": None, "goal_vec_m": [3.0, 4.0], "chosen_goal": "lamp_2"}])
+            write_jsonl(f"{episode}/actions.jsonl", [{"step": 0, "pose_before": {"x": 1.0, "y": 2.3}}])
             row = {"scene": "s", "dir": "/elsewhere/s/tr_2_0", "route_name": "tr_2", "type": "Area-based",
                    "goal_object": "lamp_1", "success": False, "collision": False, "stopped": True}
             told = report.explain(run_dir, row)
