@@ -20,14 +20,12 @@
 
 ## 机器
 
-- 两张 RTX 2080 Ti（22 GB）。按 UUID 钉卡，以 `nvidia-smi -L` 为准：GPU0 `GPU-dbc6435f-4db3-f704-bd1d-3b40bff73a70` 管仿真和渲染，
-  GPU1 `GPU-4910bb04-2d00-ca81-f64a-2031568758ad` 管训练和大模型（11 月 30 日实例重启后的值，用户当天确认过分工）。
-  实例一重启 UUID 就可能换，对不上时先问用户。
-- 两张卡和 24 个核是和用户的另一个项目（`/root/rivermind-data/YOLOVOmodal_3871538535`）共用的。它的进程一个都不许停：
+- 当前机器只有一张 RTX 2080 Ti（22 GB，UUID `GPU-4910bb04-2d00-ca81-f64a-2031568758ad`）。按 UUID 钉卡，以 `nvidia-smi -L` 为准：
+  `train.py` 的 `UAVRGB_GPU` 和 `UAVRGB_GPU_TRAIN` 默认都指向它。实例一重启 UUID 就可能换，对不上时先问用户，或只改这两个默认值。
+- 这张卡和 12 个核是和用户的另一个项目（`/root/rivermind-data/YOLOVOmodal_3871538535`）共用的。它的进程一个都不许停：
   停自己的任务只用自己记下的 PGID。起任务前看一眼 `nvidia-smi`，给它留出显存：它的任务起跑前要卡上有足够的空闲显存，
-  不够就干等（11 月 30 日看到的门槛：GPU0 上的训练 12.5 GB，GPU1 上的训练 11.5 GiB、评测 5.5 GB）。
-  我们在 GPU0 上别超过 10 GB，在 GPU1 上别超过 6 GB。
-- cgroup 24 核、内存 116 GB（`nproc` 显示的 88 不可信）。构建用 `--parallel 8`。
+  不够就干等（11 月 30 日看到的门槛：训练 11.5–12.5 GB、评测 5.5 GB）。单卡时我们同时跑 4 个闭环进程，别超过 14 GB。
+- cgroup 12 核（`cpu.max = 1200000 100000`；`nproc` 显示 88 不可信）。构建用 `--parallel 8`。
 - 根分区只剩约 1.5 GB。数据集、权重、日志、构建目录、临时文件一律放 `/root/rivermind-data/uav_rgb/`（`$DATA_ROOT/uav_rgb`），不写 `/tmp`，不写进仓库。
 - `/root/rivermind-fs` 的 inode 已满，只读。
 - 本容器的 Gazebo 只能软件渲染（约 3 s/步），主线已经不用它。

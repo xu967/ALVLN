@@ -3,10 +3,38 @@
 现行计划：[PLAN_2026-11-29](docs/PLAN_2026-11-29_language_student.md)。现状和命令：[HANDOFF](docs/HANDOFF.md)。
 11 月 29 日之前的全部进度记录在 Git 历史里：`git show e868f94:docs/archive/progress-until-2026-11-29.md`。
 
+## 2026-12-02 凌晨 · 只读审计之后按用户授权改环境、冻结报数组
+
+用户说「待你拍板（阻塞）这个请你按你的想法走」，于是把 §8 里悬着的决定全部按下面执行。审计与计划：
+[REVIEW](docs/REVIEW_2026-12-02_readonly_audit.md)、[PLAN](docs/PLAN_2026-12-02_next.md)、[HANDOFF](docs/HANDOFF_2026-12-02.md)。
+
+### 已完成的事项
+
+- **读完了 11 月 30 日的两个实验**（之前文档一直写「闭环在飞」）：holdout 三种子定位罗盘 **0.439**、真值方位 0.622、教师 0.928；
+  M4-0c 方位网络闭环 0.306（目标给真值）/0.228（按指令选），离线 0.932 与闭环脱节。数字已写进 `docs/results.md`、`docs/HANDOFF.md` §2、M4-0c 记录。
+- **修了 GPU 配置**：机器现在只有一张 RTX 2080 Ti（`GPU-4910bb04-…`），`train.py` 的 `UAVRGB_GPU`、`UAVRGB_GPU_TRAIN` 默认值已改成它；
+  `--check` 失败时会打印 `nvidia-smi -L` 的原文。`CLAUDE.md`、`HANDOFF.md` §5、计划 §7 同步成单卡 12 核。
+- **冻结了新的报数组**：`train.py` 新增 `final` 组（每场地第 71 条之后的 train 航线，841012 实际 71–85），`EVAL_STANDARD.md` §5.7 写明
+  `holdout` 已被 11-30 用掉、`final` 只飞一次、开发只许用偶数半区。
+- **修了定位器的 hold 错配**：`proto/locator.py` 的航位推算原来写死 0.5 s，现在 `Locator(hold_s=…)`；`run_vln` 把 `--hold` 传进去并按比例缩放，
+  加了单测 `test_dead_reckoning_scales_with_the_action_hold`。
+- **按 D7 决定走路线二**（地面站选目标 + 机上定位/查表），路线一的机上版本等 MHGD 在开发集上有收益再说；D8 采用「报数单列到了同类物体」，
+  起飞前人工点选前 3 候选留作后续 UI 功能。
+- 收口 11 月 30 日的两个实验目录、补写审计/计划/交接三份文档（未提交 Git）。
+
+### 未完成的待办
+
+1. **主表其余四组**（fresh、seen_test、pairs；unseen 不用重飞）：单卡、3–4 个进程，约 3–4 小时，脚本 `$D/exp-locator-dense-20261130/run.sh`，起跑前改 `UAVRGB_EVAL_WORKERS`。
+2. **最终报数组 `final` 只在方法定稿后飞一次**，现在不要动。
+3. MHGD（多假设测地场蒸馏 + 校准停机）原型：计划 §5。
+4. M3 动作契约（加速度限幅 + 弧线动作）与 1 ms 抖动测量：计划 §6。
+5. 可视化与 Studio 语言飞行页：计划 §7。
+6. 公开对比（NaVILA/NaVid、CSR/ICP、d_min）：计划 §8。
+7. 数据盘与旧分支清理（`trash-2026-11-29` 63 GB、`downloads/AerialVLN` 39 GB、`geoecpt_vln` 36 GB、15 个 p12 分支）；`geoecpt_vln` 归档。
+
 ## 2026-11-30 上午 · 显卡分工定了；卡和别的项目共用，先跑三个小任务
 
-用户 08:28 同意显卡分工（GPU0 管仿真和渲染，GPU1 管训练），要求不要停他的其他进程；「现在跑还是等」的回答是先找小任务跑。
-过程在 [worklog](docs/worklog/2026-11-30-0830-shared-gpus-small-tasks.md)。
+> 这一节写于 11-30；里面的实验 09:09–09:59 已全部结束（rc=0），读数见 2026-12-02 一节。下面的「正在跑」是当时的记录。
 
 ### 正在跑的实验（数据根 `D=/root/rivermind-data/uav_rgb`，都是守护进程，起跑后各确认过一次存活）
 
