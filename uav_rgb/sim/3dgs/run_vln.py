@@ -754,6 +754,10 @@ def main(argv=None):
         p.error("--grounder locator 必须提供存在的 --locator-data")
     if args.locator_pose_net and args.grounder != "locator":
         p.error("--locator-pose-net 只用于 --grounder locator")
+    if args.locator_goal == "true" and args.counterfactual != "correct":
+        p.error("--locator-goal true 是「真目标坐标只量定位」的消融，只能配 --counterfactual correct；"
+                "和 swap/zero 组合会把原航线的真目标喂给换了指令的臂，指标会反过来")
+
     if args.teacher_clearance != "ray" and args.policy != "teacher" and not (args.policy == "student" and args.collect):
         p.error(f"--teacher-clearance {args.teacher_clearance} 仅适用于 --policy teacher 或 student --collect")
     if not (math.isfinite(args.hold) and args.hold > 0):
