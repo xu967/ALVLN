@@ -41,3 +41,9 @@
 - 单卡 + 12 核上并行度下降，同样六组任务的时间会从 47 分钟涨到 1.5–2 小时；跑之前用 `UAVRGB_EVAL_WORKERS=3`。
 - `Locator` 的 hold 缩放是线性的，改动作窗后仍要在开发集重标 `STEP_MOTION`。
 - `final` 组一旦飞过就不能再当没看过，飞之前要确认方法冻结。
+
+## 更新 2026-12-02 02:15
+
+- 门禁在修完 `tools/test_train_entry.py`（`final` 组进入口测试）之后重跑通过：`$D/tmp/check-20261202-r4/check.log`，rc=0，02:06:53。
+- 已起主表其余四组：`UAVRGB_EVAL_GROUPS=fresh,seen_test,pairs`、`UAVRGB_EVAL_WORKERS=4`，PID = PGID `71128`，预计 05:30 前后完成，`DONE` 在 `$D/exp-locator-dense-20261130/DONE`。
+- 又把 M4-0c 记录、定位罗盘记录、计划 M2-9c 里「闭环在飞 / 报数用 holdout」的旧说法改成实际结果与 `final` 口径。

@@ -24,9 +24,19 @@
   本地 4 个提交 + cherry-pick 已通过 `tools/git_mirror_alvln.sh` 推到 GitHub（`origin/main = 7dc92d5`）。
 - 补写审计/计划/交接三份文档，更新 `progress.md`、`results.md`、`HANDOFF.md`、`EVAL_STANDARD.md`、M4-0c 记录。
 
+### 正在跑的实验（2026-12-02 02:10 起，单卡 4 进程）
+
+| 实验 | 进程 | 预计完成 | 结果在哪 |
+| --- | --- | --- | --- |
+| 主表其余四组（fresh、seen_test、pairs；不飞 final），种子 0/1/2 | `$D/exp-locator-dense-20261130/run.sh`，PID = PGID `71128`，`run.pid` 已写 | 约 05:30（每个种子 60–70 分钟，前后留 40 分钟余量） | `$D/exp-locator-dense-seed{0,1,2}-20261130/`（`summary.json`、各臂 `vln_eval.json`、`DONE`）；总 `DONE` 在 `$D/exp-locator-dense-20261130/DONE` |
+
+- 子进程环境已核对：`UAVRGB_EVAL_GROUPS=fresh,seen_test,pairs`、`UAVRGB_EVAL_WORKERS=4`、`UAVRGB_EVAL_SEED=0`；**不会飞 final**。
+- 停：`kill -- -71128`（不要用 `pkill -f`）。起跑前门禁 PASS：`$D/tmp/check-20261202-r4/check.log`（rc=0，02:06:53）。
+- 出表：`.venv-tools/bin/python tools/closed_loop_report.py table $D/exp-locator-dense-seed{0,1,2}-20261130`
+
 ### 未完成的待办
 
-1. **主表其余四组**（fresh、seen_test、pairs；unseen 不用重飞）：单卡、3–4 个进程，约 3–4 小时，脚本 `$D/exp-locator-dense-20261130/run.sh`，起跑前改 `UAVRGB_EVAL_WORKERS`。
+1. **等上表跑完读数**，写进 `results.md` 和 `HANDOFF.md`；`final` 组等 MHGD/动作契约定稿后再飞。
 2. **最终报数组 `final` 只在方法定稿后飞一次**，现在不要动。
 3. MHGD（多假设测地场蒸馏 + 校准停机）原型：计划 §5。
 4. M3 动作契约（加速度限幅 + 弧线动作）与 1 ms 抖动测量：计划 §6。
