@@ -2,7 +2,7 @@
 
 代码 `proto/bearing_net.py` 和闭环开关 `run_vln --locator-bearing-net`。这份记录提交时它们还在分支 `m4-0c` 上
 （worktree `$D/tmp/m4-0c-wt`），主工作区的闭环队列跑完再合进 main。
-产物 `$D/exp-m4-0c-bearing-net-20261130/`。离线部分做完了，闭环在飞，读法见 `progress.md`。
+产物 `$D/exp-m4-0c-bearing-net-20261130/`。离线与闭环都跑完了（09:09 / 09:38，rc=0）；结论是路线一原样不可行，见「闭环（结果）」一节。
 
 ## 问题
 
