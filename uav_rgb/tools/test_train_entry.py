@@ -215,17 +215,24 @@ class TrainEntryTests(unittest.TestCase):
         default_groups = [name for name in train.GROUP_EPISODES if name != "final"]
         self.assertEqual(list(train._closed_loop_plan()[0]), default_groups,
                          "默认不飞 final：正式报数组只能点名飞，不然手滑就把证据烧了")
-        default_share = sum(train.GROUP_EPISODES[name] for name in default_groups) / sum(train.GROUP_EPISODES.values())
-        self.assertIn(f"closed_loop {round(train.STAGE_MINUTES['closed_loop'] * default_share, 1):g}", whole)
+        self.assertIn(f"closed_loop {train._closed_loop_minutes():g}", whole)
+        # 独立锚点：默认 5 组 × 6 臂 × 234 集 × 0.0293 分钟/集（4 进程）= 41.1；公式或标定写错时这条会红。
+        self.assertEqual(train._closed_loop_minutes(), 41.1)
         os.environ["UAVRGB_EVAL_GROUPS"] = "final"
         self.assertEqual(list(train._closed_loop_plan()[0]), ["final"], "点名才飞 final")
+        self.assertIn(f"closed_loop {train._closed_loop_minutes():g}", self.main("--check")[1])
         os.environ["UAVRGB_EVAL_GROUPS"] = " holdout , unseen"
         self.assertEqual(list(train._closed_loop_plan()[0]), ["holdout", "unseen"])
-        share = (train.GROUP_EPISODES["holdout"] + train.GROUP_EPISODES["unseen"]) / sum(train.GROUP_EPISODES.values())
-        self.assertIn(f"closed_loop {round(train.STAGE_MINUTES['closed_loop'] * share, 1):g}", self.main("--check")[1])
+        self.assertIn(f"closed_loop {train._closed_loop_minutes():g}", self.main("--check")[1])
         os.environ["UAVRGB_EVAL_GROUPS"] = "holdout,houldout"
         with self.assertRaisesRegex(SystemExit, "houldout"):
             train.main(["--check"])
+
+    def test_workers_must_be_a_small_positive_integer(self):
+        for bad in ("0", "-1", "9", "x", ""):
+            with self.subTest(bad=bad), mock.patch.dict(os.environ, {"UAVRGB_EVAL_WORKERS": bad}), \
+                    self.assertRaisesRegex(SystemExit, "UAVRGB_EVAL_WORKERS"):
+                train.main(["--check"])
 
     def test_locator_mode_builds_the_library_then_flies_every_arm_on_every_group(self):
         commands = self.run_locator()        # 默认模式就是 locator

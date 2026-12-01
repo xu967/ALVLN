@@ -45,7 +45,8 @@ ENV_REGISTRY = {
     "UAVRGB_COMPASS_CKPT": "",          # 填一个 compass.pt，闭环对照就加跑隐式罗盘的两条臂
     "UAVRGB_PAIRS_DATA": "/root/rivermind-data/uav_rgb/datasets/same-start-pairs-v2",  # 同起点换目标的任务；缺哪个场景现做。v1 的起点是学生练过的航线，不再用
     "UAVRGB_EVAL_SEED": "0",            # 闭环对照的种子：每条航线抽哪一句指令、仿真噪声
-    "UAVRGB_EVAL_WORKERS": "6",         # 闭环对照同时跑几个 run_vln；6 个时整机负载约 12 核（本机 24 核，显卡和别的项目共用）
+    "UAVRGB_EVAL_WORKERS": "4",         # 闭环对照同时跑几个 run_vln；单卡 12 核、闭环一个进程 0.8–2.2 GB，
+                                        # 4 个约 8 核 / 9 GB，给用户的另一个项目和渲染留余量；两张卡时可用 6
     "UAVRGB_EVAL_GROUPS": "",           # 闭环对照只飞这几组任务，逗号分隔，名字见 GROUP_EPISODES；空 = 除 final 之外全部组（final 只在点名时飞）
                                         # 只要「没飞过的航线」那一列就填 holdout：六条臂各 60 集，6 个进程约 15 分钟
     # ---- 隐式罗盘（PyTorch 原型 proto/compass.py：冻结 CLIP + 小 Transformer 头）----
@@ -95,7 +96,10 @@ GROUP_EPISODES = {"fresh": 60, "holdout": 60, "final": 60, "seen_test": 13, "uns
 # 每个阶段在 RTX 2080 Ti 上的实测分钟数，--check 用它们报预计耗时。
 STAGE_MINUTES = {"collect": 7.5, "train": 6.5, "eval": 7.5, "vlm": 8.5, "gallery": 0.5,
                  "compass_data": 105.0, "compass_train": 30.0, "compass_eval": 2.0,  # compass_data 是 7 个场景（24.1 万个位姿）全部重做的时间
-                 "locator_eval": 6.0, "closed_loop": 47.0}                           # closed_loop：六条臂 × 五组任务，6 个进程；四组时实测 35，按集数折算
+                 "locator_eval": 6.0}
+# 闭环对照的标定：2026-12-02 单卡、4 个 run_vln、每个种子 6 条臂 × 153 集 = 918 集，
+# 种子 0 的闭环段 02:16:58→02:43:50 约 27 分钟（三个种子合计 2754 集、墙钟 101 分钟）。
+CLOSED_LOOP_MIN_PER_EPISODE = 0.0293
 # =======================================================================
 
 
@@ -164,6 +168,12 @@ def _load_config(argv):
     if Path(name).name != name or name in (".", ".."):
         raise SystemExit("[train.py] UAVRGB_NAME 必须是单个目录名")
     os.environ["UAVRGB_NAME"] = name
+    try:
+        workers = int(os.environ["UAVRGB_EVAL_WORKERS"])
+    except ValueError:
+        raise SystemExit(f"[train.py] UAVRGB_EVAL_WORKERS={os.environ['UAVRGB_EVAL_WORKERS']!r} 不是整数")
+    if not 1 <= workers <= 8:
+        raise SystemExit(f"[train.py] UAVRGB_EVAL_WORKERS={workers} 超出 1..8（单卡 12 核建议 4）")
     out_root = Path(os.environ["UAVRGB_OUT_ROOT"]).resolve()
     if str(out_root).startswith("/root/rivermind-fs"):
         raise SystemExit("[train.py] 输出目录不能放在 /root/rivermind-fs（inode 已满）")
@@ -297,6 +307,13 @@ def _eta_stages(mode):
     return [*collect, "train", "eval", "gallery"]
 
 
+def _closed_loop_minutes():
+    """闭环对照的预计分钟数：按「每条臂每组多少集」折算总集数，再按并行度折算。基准见 CLOSED_LOOP_MIN_PER_EPISODE。"""
+    episodes = len(_closed_loop_plan()[1]) * sum(GROUP_EPISODES[group] for group in _eval_groups())
+    workers = int(os.environ["UAVRGB_EVAL_WORKERS"])
+    return round(CLOSED_LOOP_MIN_PER_EPISODE * episodes * 4 / workers, 1)
+
+
 def _print_config(mode, run_dir):
     print(f"[train.py] 模式={mode} | 输出目录={run_dir}", flush=True)
     for name, default in ENV_REGISTRY.items():
@@ -304,8 +321,7 @@ def _print_config(mode, run_dir):
         changed = f"   <- 默认 {default!r}" if current != default and name != "UAVRGB_NAME" else ""
         print(f"    {name}={current}{changed}", flush=True)
     stages = _eta_stages(mode)
-    flown = sum(GROUP_EPISODES[group] for group in _eval_groups()) / sum(GROUP_EPISODES.values())
-    minutes = dict(STAGE_MINUTES, closed_loop=round(STAGE_MINUTES["closed_loop"] * flown, 1))
+    minutes = dict(STAGE_MINUTES, closed_loop=_closed_loop_minutes())
     detail = "，".join(f"{stage} {minutes[stage]:g}" for stage in stages)
     total = sum(minutes[stage] for stage in stages) * 1.12
     print(f"[train.py] 预计 {total:.0f} 分钟（{detail}；含 12% 余量，共享显卡时更久）", flush=True)
