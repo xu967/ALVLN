@@ -36,6 +36,10 @@
 - **修了一个会烧证据的默认值**：`train.py:_eval_groups()` 原来「不点名就跑全部组」，加了 `final` 之后等于默认会飞正式报数组。
   现在默认是「除 `final` 之外的全部组」，`UAVRGB_EVAL_GROUPS=final` 点名才飞；`tools/test_train_entry.py` 锁住新行为，门禁 21 项通过。
   另外给数据盘的 `exp-locator-dense-20261130/run.sh` 入口行加了默认三组（该改动在实验结束之后，已记进实验目录的 NOTES）。
+- **三路并行 bug 审计**（主线评估链路 / C++/CUDA 栈 / 可视化录像）跑完，共 40 余条；本轮修掉 10 条（含会烧 `final` 的默认值、成表工具缺 `final` 列、
+  归因脚本对缺位姿臂崩溃、探针漏报、`--check` ETA 与并行度/臂数脱节、单卡默认 6 进程）；待修 P1 与 P2 全部记在 [BUGS_2026-12-02](docs/BUGS_2026-12-02.md)。
+- **架构师 / 监督师路由修好**：根因是 profile `cordis.patch.yml` 的 `agentSwitches` 把 architect 钉在不稳定的 `gpt-6.2-astra-pro`；
+  已备份并改成 `deepseek-account/deepseek-flash`，自检通过；监督师用 `gpt-6.2-sol` 正常跑。
 
 ### 主表三组跑完了（03:57，单卡 4 进程，总 1 小时 47 分）
 

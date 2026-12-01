@@ -78,3 +78,13 @@
 - 架构师/监督师两个 Agent 之前起不来：根因是 profile 的 `cordis.patch.yml` 里 `agentSwitches` 把 architect 的模型钉在
   `monkeyapi-stable/gpt-6.2-astra-pro`（上游 502/503），md 里的 model 被它覆盖。已备份并改成 `deepseek-account/deepseek-flash` + thinking high；
   architect 自检通过（deepseek 路由）。监督师按 md 的 `monkeyapi-stable/gpt-6.2-sol` 起来过一次，实际可用的模型就让它跑。
+
+## 更新 2026-12-02 07:40（三路 bug 审计与本轮修复）
+
+- 四个干活 Agent 并行审：主线评估链路、C++/CUDA 栈、可视化/录像链路、实验产物独立核验；另派架构师做 MHGD 评审、监督师核验 final 修复。
+- 本轮修掉 10 条（全部带测试或 CLI 实测）：`final` 默认保护、数据盘 run.sh 默认组、成表工具 `final` 列、归因脚本缺失字段/按 step 对齐/缺 trace、
+  探针父目录旧 DONE 漏报与 root 标记静音、单卡默认 4 进程 + 校验、`--check` ETA 按实测重新标定（0.0293 分钟/集 × 集数 × 臂数 × 4/workers；单种子 918 集约 27 分钟）、
+  `--locator-goal true` 与 counterfactual 互斥、pairs「同种子」表述纠正。
+- 待修 P1/P2 全部记在 `docs/BUGS_2026-12-02.md`：C++ 的深度分带米制硬编码（部署风险最高）、`--vision-only`/`--text-dim` 顺序依赖、
+  λ 静默失效、STOP 评估静默、`run()` 的 model/state 快照不一致；可视化的跟拍净空、决策坐标投影、Studio 入口、writer 生命周期。
+- 验证：32 项单测通过、探针自检通过、`run_vln` 守卫 CLI 实测、`train.py --check` 输出 180 分钟；门禁 `tools/check.sh` 正在跑。
