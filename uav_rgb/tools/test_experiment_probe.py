@@ -1,0 +1,60 @@
+#!/usr/bin/env python3
+"""tools/experiment_probe.py 的单测。只读写临时目录。
+
+  .venv-tools/bin/python tools/test_experiment_probe.py
+"""
+import importlib
+import os
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+probe = importlib.import_module("tools.experiment_probe")
+
+
+def write(path, text=""):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(text)
+
+
+class DoneTests(unittest.TestCase):
+    def test_done_is_parsed_or_absent(self):
+        with tempfile.TemporaryDirectory() as root:
+            self.assertIsNone(probe.read_done(root))
+            write(os.path.join(root, "DONE"), "rc=0 finished_at=2026-12-02T03:57:11+0800 elapsed_s=2187.07\n")
+            self.assertEqual(probe.read_done(root)["rc"], 0)
+            self.assertEqual(probe.read_done(root)["finished_at"], "2026-12-02T03:57:11+0800")
+            write(os.path.join(root, "DONE"), "rc=1 completed=2026-11-21T18:21:30+08:00 error=stage failed\n")
+            self.assertEqual(probe.read_done(root)["rc"], 1)
+            self.assertIsNone(probe.read_done(root)["finished_at"])
+            write(os.path.join(root, "DONE"), "乱写的\n")
+            self.assertIsNone(probe.read_done(root)["rc"])
+
+    def test_reports_lists_arms_and_groups(self):
+        with tempfile.TemporaryDirectory() as root:
+            write(os.path.join(root, "locator", "fresh", "vln_eval.json"), "{}")
+            write(os.path.join(root, "locator", "pairs", "vln_eval.json"), "{}")
+            write(os.path.join(root, "teacher", "fresh", "vln_eval.json"), "{}")
+            write(os.path.join(root, "locator", "seen_test", "episodes.jsonl"), "")
+            self.assertEqual(probe.reports(root), [("locator", "fresh"), ("locator", "pairs"), ("teacher", "fresh")])
+            summary = probe.status(root)
+            self.assertEqual((summary["reports"], summary["arms"], summary["groups"]), (3, ["locator", "teacher"], ["fresh", "pairs"]))
+
+    def test_new_reports_the_outer_experiment_once_and_respects_markers(self):
+        with tempfile.TemporaryDirectory() as root:
+            since = os.path.join(root, ".since")
+            write(since)
+            os.utime(since, (1, 1))
+            experiment = os.path.join(root, "exp-x")
+            write(os.path.join(experiment, "seed0", "DONE"), "rc=0 finished_at=2026-12-02T03:00:00+0800\n")
+            self.assertEqual([os.path.basename(item["dir"]) for item in probe.find_new(root, since)], ["seed0"])
+            write(os.path.join(experiment, "DONE"), "rc=0 finished_at=2026-12-02T04:00:00+0800\n")
+            self.assertEqual([os.path.basename(item["dir"]) for item in probe.find_new(root, since)], ["exp-x"])
+            write(os.path.join(experiment, "AI_HANDLED"), "handled\n")
+            self.assertEqual(probe.find_new(root, since), [])
+
+
+if __name__ == "__main__":
+    unittest.main()
