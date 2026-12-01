@@ -51,6 +51,14 @@ class PoseFusionTests(unittest.TestCase):
         self.assertAlmostEqual(turned[2], -175.5)                     # 170° 再左转 14.5°，折回 (−180, 180]
         self.assertGreater(locator.dead_reckon(np.array([0.0, 0.0, 0.0]), 3)[2], -15.0)
 
+    def test_dead_reckoning_scales_with_the_action_hold(self):
+        forward_m = locator.STEP_MOTION[1][0]
+        turn_deg = locator.STEP_MOTION[2][1]
+        twice = locator.dead_reckon(np.array([0.0, 0.0, 0.0]), 1, hold_s=2 * locator.HOLD_S)
+        np.testing.assert_allclose(twice, [2 * forward_m, 0.0, 0.0], atol=1e-9)
+        self.assertAlmostEqual(locator.dead_reckon(np.array([0.0, 0.0, 0.0]), 2, hold_s=2 * locator.HOLD_S)[2],
+                               2 * turn_deg)
+
 
 class LocatorPoseTests(unittest.TestCase):
     """Locator 的位姿这一半。CLIP 和图像库用替身：每帧检索到什么由测试给。"""

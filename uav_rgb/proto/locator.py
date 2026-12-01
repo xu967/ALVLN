@@ -35,6 +35,8 @@ GATE_M, GATE_DEG = 1.0, 30.0   # 候选位姿离航位推算的结果在这个�
 FIX_GAIN = 0.5             # 采纳时向候选位姿靠拢的比例
 REINIT_AFTER = 3           # 连续这么多帧没有候选落进门内，就当作跟丢了，用最像的那张重新开始
 # 每个动作执行一步（0.5 s）后机体的平均前移（米）和偏航（度），取自真值方位臂 3,635 步的飞行日志。
+# 动作窗不是 0.5 s 时按 hold_s / HOLD_S 线性缩放；缩放只在 `run_vln --hold` 改过之后才不是 1。
+HOLD_S = 0.5               # 这份表测出来时的动作窗长度（秒）
 STEP_MOTION = {0: (0.11, 0.0), 1: (0.14, 0.0), 2: (0.04, 14.5), 3: (0.04, -14.5)}    # 悬停、前进、左转、右转
 NEAR_RADIUS_M = 0.7        # 估计位置离目标这么近才报「到了」。成功半径 1 m，定位误差中位 0.24 m，留 0.3 m 余量
 SPEED_MPS = 0.2            # 查场时瞄准点前瞻用的地速，与造数据时相同
@@ -121,9 +123,10 @@ def fuse(pose, misses, candidates):
     return pose, misses + 1
 
 
-def dead_reckon(pose, action):
-    """按刚执行的动作把位姿估计往前推一步。"""
-    forward_m, turn_deg = STEP_MOTION[action]
+def dead_reckon(pose, action, hold_s=HOLD_S):
+    """按刚执行的动作把位姿估计往前推一步。动作窗不是 0.5 s 时按比例缩放（执行器的速度/角速度近似线性）。"""
+    scale = float(hold_s) / HOLD_S
+    forward_m, turn_deg = (value * scale for value in STEP_MOTION[action])
     heading = math.radians(pose[2])
     return np.array([pose[0] + forward_m * math.cos(heading), pose[1] + forward_m * math.sin(heading),
                      wrap_deg(pose[2] + turn_deg)])
@@ -175,13 +178,17 @@ class Site:
 class Locator:
     """闭环用：每一集先 start，之后每帧调用一次，每执行一个动作调一次 note_action。只用图像、指令和自己的动作。"""
 
-    def __init__(self, data_root, device="cuda", odometry=True, pose_net_path=None):
+    hold_s = HOLD_S      # 类级默认：proto/test_locator.py 用 __new__ 绕过 __init__ 构造替身，note_action 要有这个值
+
+    def __init__(self, data_root, device="cuda", odometry=True, pose_net_path=None, hold_s=HOLD_S):
         """odometry=False 是消融：不做航位推算，每帧只信检索到的最像的那一张。
 
         pose_net_path：proto/pose_net.py 训出的权重，路径里的 {scene} 换成场景名。给了它，定位就不查图像库，
         改由这个小网络从画面直接回归位姿（机上跑得动的路线）；选目标和查场不变。
+        hold_s：这一步动作的时长，run_vln 从 --hold 传进来；和 STEP_MOTION 的 0.5 s 不一致时按比例缩放。
         """
         self.data_root, self.device, self.odometry = data_root, torch.device(device), odometry
+        self.hold_s = float(hold_s)
         self.vision, self.text_model, self.tokenizer = compass.load_clip(self.device)
         self.sites = {}
         self.pose_net_path, self.estimators = pose_net_path, {}
@@ -210,7 +217,7 @@ class Locator:
 
     def note_action(self, action):
         if self.odometry and self.pose is not None:
-            self.pose = dead_reckon(self.pose, action)
+            self.pose = dead_reckon(self.pose, action, self.hold_s)
 
     @torch.no_grad()
     def candidates(self, rgb):

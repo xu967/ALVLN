@@ -845,7 +845,8 @@ def main(argv=None):
             compass = importlib.import_module("proto.compass").Compass(args.compass_ckpt)
         if needs_policy and args.grounder == "locator":
             locator = importlib.import_module("proto.locator").Locator(
-                args.locator_data, odometry=not args.locator_no_odometry, pose_net_path=args.locator_pose_net)
+                args.locator_data, odometry=not args.locator_no_odometry, pose_net_path=args.locator_pose_net,
+                hold_s=args.hold)
         for path in args.scene:
             scene_catalog, catalog_path = None, None
             if lexical_grounder is not None:
