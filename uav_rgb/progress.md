@@ -27,26 +27,32 @@
 - **`geoecpt_vln` 已归档**：`$D/archive/geoecpt-vln-20261202/`（含 .git 的 2.5 MB 包、41 项未提交清单、benchmark 状态、恢复方法）；
   原目录和 36 GB 数据都没删。
 - 补写审计/计划/交接三份文档，更新 `progress.md`、`results.md`、`HANDOFF.md`、`EVAL_STANDARD.md`、M4-0c 记录。
+- **自动探针**（2026-12-02）：`tools/experiment_probe.py`（`status`/`wait`/`new --since`，只读）+ 单测；
+  `docs/AUTO_PROBE.md` 写了「起跑打基线 → 按时排一次性唤醒 → 醒了先查 `new` → 完成就出表写文档并继续下一项」的流程与提示词模板。
+  `$D/.auto_probe_since` 基线已打，`new` 当前输出为空。
 
-### 正在跑的实验（2026-12-02 02:10 起，单卡 4 进程）
+### 主表三组跑完了（03:57，单卡 4 进程，总 1 小时 47 分）
 
-| 实验 | 进程 | 预计完成 | 结果在哪 |
-| --- | --- | --- | --- |
-| 主表其余四组（fresh、seen_test、pairs；不飞 final），种子 0/1/2 | `$D/exp-locator-dense-20261130/run.sh`，PID = PGID `71128`，`run.pid` 已写 | 约 05:30（每个种子 60–70 分钟，前后留 40 分钟余量） | `$D/exp-locator-dense-seed{0,1,2}-20261130/`（`summary.json`、各臂 `vln_eval.json`、`DONE`）；总 `DONE` 在 `$D/exp-locator-dense-20261130/DONE` |
-
-- 子进程环境已核对：`UAVRGB_EVAL_GROUPS=fresh,seen_test,pairs`、`UAVRGB_EVAL_WORKERS=4`、`UAVRGB_EVAL_SEED=0`；**不会飞 final**。
-- 停：`kill -- -71128`（不要用 `pkill -f`）。起跑前门禁 PASS：`$D/tmp/check-20261202-r4/check.log`（rc=0，02:06:53）。
-- 出表：`.venv-tools/bin/python tools/closed_loop_report.py table $D/exp-locator-dense-seed{0,1,2}-20261130`
+- 三个种子 `DONE` 都是 `rc=0`（各自 36–37 分钟，18 个 `vln_eval.json`），总 `DONE` 在 `$D/exp-locator-dense-20261130/DONE`；没有失败集、没有异常日志。
+- 图像库 `compass-v4`（840139 78,000、839992 34,000、841150 33,000、841012 24,000）；代码 `700200b`；**`final` 没飞**。
+- 数字（三种子均值，[结果](docs/results.md#2026-12-02-主表三组compass-v4-密集图像库)）：
+  - `fresh`：定位罗盘 **0.500**（旧库 0.444）、目标给真值 0.689（旧 0.594）、撞墙率 0.233（旧 0.322）、每米切换 2.73（旧 3.37）；
+    教师 0.883、真值方位 0.778、没有方位 0.000，与旧库那遍逐位相同（同一套任务，只有库变了）。
+  - `seen_test`：定位罗盘 0.436、目标给真值 0.872。
+  - `pairs`：定位罗盘 0.492，两个都成功 0.283（旧 0.200）；McNemar p = 9.1e-13 / 2.3e-10 / 3.6e-12。
+  - 离线定位：位置误差中位 0.277 m（旧 0.31），1 m 内 0.932。
+- 读法：图像库加密让定位这一段在 fresh 上找回 5.6 个点；**fresh 是跟踪组，0.500 不是门槛结论**，正式报数等 `final`。
 
 ### 未完成的待办
 
-1. **等上表跑完读数**，写进 `results.md` 和 `HANDOFF.md`；`final` 组等 MHGD/动作契约定稿后再飞。
-2. **最终报数组 `final` 只在方法定稿后飞一次**，现在不要动。
-3. MHGD（多假设测地场蒸馏 + 校准停机）原型：计划 §5。
-4. M3 动作契约（加速度限幅 + 弧线动作）与 1 ms 抖动测量：计划 §6。
-5. 可视化与 Studio 语言飞行页：计划 §7。
-6. 公开对比（NaVILA/NaVid、CSR/ICP、d_min）：计划 §8。
-7. 数据盘与旧分支清理（`trash-2026-11-29` 63 GB、`downloads/AerialVLN` 39 GB、`geoecpt_vln` 36 GB、15 个 p12 分支）；`geoecpt_vln` 归档。
+1. **最终报数组 `final` 只在方法定稿后飞一次**，现在不要动。
+2. **P2-1**：方位网络加时序滤波（EMA/双帧）重跑闭环，验证 M4-0c 的 0.228 是不是「每帧独立」造成；代码在 tag `archive/m4-0c-20261130`。
+3. **P2-2**：量「到达」召回与停机距离分布（落盘 trace 已有，不用重跑）。
+4. MHGD（多假设测地场蒸馏 + 校准停机）原型：计划 §5。
+5. M3 动作契约（加速度限幅 + 弧线动作）与 1 ms 抖动测量：计划 §6。
+6. 可视化与 Studio 语言飞行页：计划 §7。
+7. 公开对比（NaVILA/NaVid、CSR/ICP、d_min）：计划 §8。
+8. 数据盘与旧分支清理（`trash-2026-11-29` 63 GB、`downloads/AerialVLN` 39 GB、`geoecpt_vln` 36 GB、15 个 p12 分支）；`geoecpt_vln` 已打包到 `$D/archive/`，原目录待移走。
 
 ## 2026-11-30 上午 · 显卡分工定了；卡和别的项目共用，先跑三个小任务
 

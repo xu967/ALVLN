@@ -55,3 +55,14 @@
 - **`geoecpt_vln` 归档**：`$D/archive/geoecpt-vln-20261202/`（`code-with-git.tar.gz` 2.5 MB、`head.txt`、`uncommitted.txt` 41 项、`MANIFEST.txt`）；
   原目录与 `/root/rivermind-data/geoecpt_vln` 36 GB 数据未删。
 - 这两件都不在实验的导入路径上（`closed_loop_report` 只在出表时用，`geoecpt_vln` 是另一个工程），不影响正在跑的四个 `run_vln`。
+
+## 更新 2026-12-02 07:00（主表三组读完、自动探针落地）
+
+- 主表三组 03:57 跑完（总 `DONE` rc=0，种子 0/1/2 各 36–37 分钟，18 个 `vln_eval.json`/种子，无失败集）。
+  数字：fresh 定位罗盘 0.500（旧库 0.444）、目标给真值 0.689（旧 0.594）、撞墙率 0.233（旧 0.322）；
+  seen_test 0.436；pairs 0.492、两个都成功 0.283（旧 0.200）；McNemar p = 9.1e-13 / 2.3e-10 / 3.6e-12。
+  教师/真值方位/无方位三条臂与旧库那遍逐位相同。已写进 `results.md`、`HANDOFF.md` §2、`progress.md`。
+- 新增 `tools/experiment_probe.py`（`status`/`wait`/`new --since`，只读）+ 单测 3 项；`docs/AUTO_PROBE.md` 写清
+  「起跑打基线 → 按 ETA 排一次性唤醒 → 醒来看 `new` → 完成出表写文档继续下一项」的流程、提示词模板、幂等标记 `AI_HANDLED` 与取消方法。
+- 注意：`fresh` 的 0.500 是跟踪组，不能替代 holdout 的 0.439 当门槛结论；正式报数等 `final`。
+- 自动探针第一次试跑时基线文件还没建，把历史 `DONE` 全报了一遍；已补 `touch $D/.auto_probe_since` 并验证 `new` 为空。先打基线再排定时消息。
