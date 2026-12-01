@@ -116,14 +116,27 @@ def _experiment_dirs(root):
                 yield candidate
 
 
+def _report_count(directory):
+    """这个目录（含子目录，任意深度）里有多少个 vln_eval.json；用来把门禁之类的普通 DONE 排除掉。"""
+    total = 0
+    for _, _, files in os.walk(directory):
+        total += sum(name == "vln_eval.json" for name in files)
+    return total
+
+
 def find_new(root, since_path):
-    """DONE 比 since_path 新、没有 AI_HANDLED、且不是「父目录有更新的 DONE」的实验目录。"""
+    """DONE 比 since_path 新、没有 AI_HANDLED、不是「父目录有更新的 DONE」、且真有评估报告的实验目录。
+
+    数据根下的 tmp/check-* 这类目录也会写 DONE（门禁日志），它们没有 vln_eval.json，不当实验报。
+    """
     since = os.path.getmtime(since_path) if os.path.isfile(since_path) else 0.0
     found = []
     for directory in _experiment_dirs(root):
         if os.path.getmtime(os.path.join(directory, "DONE")) <= since:
             continue
         if _has_ai_handled(directory, root) or _parent_done_newer(directory, root):
+            continue
+        if _report_count(directory) == 0:
             continue
         found.append(status(directory))
     return found

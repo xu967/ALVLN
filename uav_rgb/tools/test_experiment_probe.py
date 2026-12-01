@@ -48,6 +48,7 @@ class DoneTests(unittest.TestCase):
             write(since)
             os.utime(since, (50, 50))
             experiment = os.path.join(root, "exp-x")
+            write(os.path.join(experiment, "seed0", "locator", "fresh", "vln_eval.json"), "{}")
             write(os.path.join(experiment, "seed0", "DONE"), "rc=0 finished_at=2026-12-02T03:00:00+0800\n")
             os.utime(os.path.join(experiment, "seed0", "DONE"), (100, 100))
             self.assertEqual([os.path.basename(item["dir"]) for item in probe.find_new(root, since)], ["seed0"])
@@ -62,6 +63,16 @@ class DoneTests(unittest.TestCase):
             os.utime(os.path.join(experiment, "seed0", "DONE"), (200, 200))
             os.utime(since, (150, 150))
             self.assertEqual([os.path.basename(item["dir"]) for item in probe.find_new(root, since)], ["seed0"])
+
+    def test_plain_done_without_reports_is_not_an_experiment(self):
+        """门禁日志（tmp/check-*）也写 DONE，但没有 vln_eval.json，不能当实验报给探针。"""
+        with tempfile.TemporaryDirectory() as root:
+            since = os.path.join(root, ".since")
+            write(since)
+            os.utime(since, (50, 50))
+            write(os.path.join(root, "tmp", "check-x", "DONE"), "rc=0 finished_at=2026-12-02T07:00:00+0800\n")
+            os.utime(os.path.join(root, "tmp", "check-x", "DONE"), (100, 100))
+            self.assertEqual(probe.find_new(root, since), [])
 
 
 if __name__ == "__main__":
