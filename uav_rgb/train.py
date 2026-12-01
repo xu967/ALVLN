@@ -420,6 +420,9 @@ def _closed_loop_plan():
         # 定位罗盘没有「空指令」臂：没有指令它就报方位未知，和 no_bearing 逐集相同。指令起没起作用看 pairs 这一组。
         "locator_true_goal": [*locator, "--locator-goal", "true", "--videos", "0"],   # 消融：给真目标坐标，只量定位这一半
         "locator_no_odometry": [*locator, "--locator-no-odometry", "--videos", "0"],  # 消融：不做航位推算
+        "locator_near09": [*locator, "--locator-near-radius", "0.9", "--videos", "0"],
+        "locator_hold2": [*locator, "--locator-near-hold", "2", "--videos", "0"],
+        "locator_abstain": [*locator, "--locator-abstain-margin", "0.25", "--videos", "0"],
     }
     if ckpt := os.environ["UAVRGB_COMPASS_CKPT"].strip():
         compass = [*student, "--grounder", "compass", "--compass-ckpt", ckpt]

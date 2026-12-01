@@ -3,6 +3,7 @@
 
   $DATA_ROOT/uav_rgb/3dgs-venv/bin/python proto/test_locator.py
 """
+import importlib
 import os
 import sys
 import tempfile
@@ -109,6 +110,69 @@ class LocatorPoseTests(unittest.TestCase):
         self.assertTrue(torch.allclose(chunked, locator.describe(torch.as_tensor(tokens[rows]))))
 
 
+class LocatorExperimentTests(unittest.TestCase):
+    def make_locator(self, **kwargs):
+        with mock.patch.object(locator.compass, "load_clip", return_value=(None, None, None)):
+            made = locator.Locator("unused", device="cpu", **kwargs)
+        made.encode_text = mock.Mock(return_value=torch.ones(1, 2))
+        made.candidates = mock.Mock(return_value=np.array([[0.0, 0.0, 0.0]]))
+        made.sites["scene"] = SimpleNamespace(
+            goals=[{"x": 0.8, "y": 0.0, "objects": ["lamp_1"]}, {"x": 1.0, "y": 1.0, "objects": ["door_1"]}],
+            pick_goal=mock.Mock(return_value=0), goal_posterior=mock.Mock())
+        return made
+
+    @mock.patch.object(locator.geodesic, "goal_field")
+    @mock.patch.object(locator.geodesic, "bearing_label", return_value=(0, 1, 0.8))
+    def test_radius_is_passed_to_bearing_label(self, label, _field):
+        made = self.make_locator(near_radius_m=0.9)
+        planner = object()
+        made.start("scene", planner, "Go to the lamp.", (0.8, 0.0))
+        self.assertEqual(made(None)["near"], 1)
+        label.assert_called_once_with(planner, made.field, (0.0, 0.0), 0.0, (0.8, 0.0), locator.SPEED_MPS, 0.9)
+
+    @mock.patch.object(locator.geodesic, "goal_field")
+    @mock.patch.object(locator.geodesic, "bearing_label", return_value=(0, 0, 0.8))
+    def test_default_radius_and_goal_selection(self, label, _field):
+        made = self.make_locator()
+        made.start("scene", object(), "Go to the lamp.")
+        made.site.pick_goal.assert_called_once_with("Go to the lamp.", made.encode_text.return_value)
+        made.site.goal_posterior.assert_not_called()
+        self.assertEqual(made(None)["goal"], "lamp_1")
+        self.assertEqual(label.call_args.args[-1], 0.7)
+
+    @mock.patch.object(locator.geodesic, "goal_field")
+    @mock.patch.object(locator.geodesic, "bearing_label", return_value=(2, 1, 0.2))
+    def test_abstain_only_below_margin_and_resets_at_start(self, label, field):
+        made = self.make_locator(abstain_margin=0.25)
+        site = made.sites["scene"]
+        site.goal_posterior.side_effect = [torch.tensor([0.6, 0.4]), torch.tensor([0.375, 0.625])]
+        with mock.patch("builtins.print") as log:
+            made.start("scene", object(), "Go to the lamp.")
+            self.assertAlmostEqual(made.goal_margin, 0.2)
+            for _ in range(2):
+                out = made(None)
+                self.assertEqual((out["bin"], out["near"], out["goal"]), (8, 0, None))
+            field.assert_not_called()
+            label.assert_not_called()
+            log.assert_called_once()
+            self.assertIn("0.2000 < 0.25", log.call_args.args[0])
+            log.reset_mock()
+            made.start("scene", object(), "Go to the door.")
+            self.assertEqual(made.goal_margin, 0.25)
+            out = made(None)
+            self.assertEqual((out["bin"], out["near"], out["goal"]), (2, 1, "door_1"))
+            log.assert_not_called()
+        site.pick_goal.assert_not_called()
+
+    @mock.patch.object(locator.geodesic, "goal_field")
+    @mock.patch.object(locator.geodesic, "bearing_label", return_value=(2, 1, 0.2))
+    def test_near_hold_confirms_on_second_locator_frame(self, _label, _field):
+        runner = importlib.import_module("sim.3dgs.run_vln")
+        goal_fn = runner.LocatorGoal(self.make_locator(), "scene", object(), "", (0.2, 0.0), near_hold=2)
+        self.assertEqual(goal_fn(None, None), (2, 0))
+        self.assertEqual(goal_fn(None, None), (2, 1))
+
+
 class InstructionTests(unittest.TestCase):
     def test_sentence_feature_ignores_padding(self):
         tokens = torch.zeros(2, 4, locator.compass.TEXT_DIM)
@@ -146,6 +210,24 @@ class InstructionTests(unittest.TestCase):
         self.assertEqual(site.pick_goal("odd", odd), 0)                   # 拿掉它重训，就按它像谁来分
         self.assertEqual(site.pick_goal(" a0 ", site.features[0:1]), 0)   # 同一个目标还有别的例句，照样选对
         self.assertEqual(site.pick_goal("没见过的句子", axis[1:2]), 1)    # 不在例句里的句子直接用常备分类器
+
+    def test_goal_posterior_uses_scaled_scores_and_held_out_classifier(self):
+        site = object.__new__(locator.Site)
+        site.sentences = ["lamp", "door", "clock"]
+        site.seen = torch.tensor([True, True, False])
+        site.features = torch.eye(3)
+        site.text_goal = torch.arange(3)
+        site.names = torch.eye(3)
+        site.classifier = (torch.eye(3) / 10, torch.tensor([0.1, 0.2, 0.3]))
+        feature = site.features[:1]
+        self.assertTrue(torch.allclose(site.goal_posterior("clock", feature), torch.tensor([2.1, 0.2, 0.3]).softmax(0)))
+        alternate = (torch.zeros(3, 3), torch.tensor([0.0, 1.0, 0.0]))
+        with mock.patch.object(locator, "fit_goal_classifier", return_value=alternate) as fit:
+            posterior = site.goal_posterior(" lamp ", feature)
+        kept_features, kept_goal, _ = fit.call_args.args
+        self.assertTrue(torch.equal(kept_features, site.features[1:2]))
+        self.assertEqual(kept_goal.tolist(), [1])
+        self.assertTrue(torch.equal(posterior, alternate[1].softmax(0)))
 
     def test_name_prompt_drops_instance_numbers(self):
         self.assertEqual(locator.name_prompt({"objects": ["downlights_16"]}), "Go to the downlights.")

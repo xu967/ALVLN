@@ -170,6 +170,15 @@ class Site:
         rest = self.seen & ~same
         return int(self.goal_of(feature, fit_goal_classifier(self.features[rest], self.text_goal[rest], self.names)))
 
+    def goal_posterior(self, sentence, feature):
+        """返回形状为 [G] 的目标概率，沿用选目标时的留句协议和分类器的 20 倍尺度。"""
+        same = torch.tensor([text == sentence.strip() for text in self.sentences], device=self.seen.device)
+        weight, bias = self.classifier
+        if (same & self.seen).any():
+            rest = self.seen & ~same
+            weight, bias = fit_goal_classifier(self.features[rest], self.text_goal[rest], self.names)
+        return (feature @ weight * 20 + bias).softmax(dim=1)[0]
+
     def candidates(self, descriptor):
         """一帧的描述子 [768] -> 最像的 TOP_K 张库图的位姿 [K, 3]。"""
         return self.pose[(descriptor @ self.descriptor.T).topk(TOP_K).indices.cpu().numpy()]
@@ -180,7 +189,8 @@ class Locator:
 
     hold_s = HOLD_S      # 类级默认：proto/test_locator.py 用 __new__ 绕过 __init__ 构造替身，note_action 要有这个值
 
-    def __init__(self, data_root, device="cuda", odometry=True, pose_net_path=None, hold_s=HOLD_S):
+    def __init__(self, data_root, device="cuda", odometry=True, pose_net_path=None, hold_s=HOLD_S,
+                 near_radius_m=NEAR_RADIUS_M, abstain_margin=0.0):
         """odometry=False 是消融：不做航位推算，每帧只信检索到的最像的那一张。
 
         pose_net_path：proto/pose_net.py 训出的权重，路径里的 {scene} 换成场景名。给了它，定位就不查图像库，
@@ -189,6 +199,7 @@ class Locator:
         """
         self.data_root, self.device, self.odometry = data_root, torch.device(device), odometry
         self.hold_s = float(hold_s)
+        self.near_radius_m, self.abstain_margin = near_radius_m, abstain_margin
         self.vision, self.text_model, self.tokenizer = compass.load_clip(self.device)
         self.sites = {}
         self.pose_net_path, self.estimators = pose_net_path, {}
@@ -208,12 +219,25 @@ class Locator:
             self.estimators[scene_name] = pose_net.Estimator(self.pose_net_path.format(scene=scene_name), self.device)
         self.site, self.planner, self.estimator = self.sites[scene_name], planner, self.estimators.get(scene_name)
         self.pose, self.misses, self.goal = None, 0, None
+        self.goal_margin = None
         if goal_xy is not None:
             self.goal = {"x": goal_xy[0], "y": goal_xy[1], "objects": ["given"]}
         elif instruction.strip():
-            self.goal = self.site.goals[self.site.pick_goal(instruction, self.encode_text([instruction]))]
+            self.goal = self._instruction_goal(scene_name, instruction)
         if self.goal is not None:
             self.field = geodesic.goal_field(planner, (self.goal["x"], self.goal["y"]))
+
+    def _instruction_goal(self, scene_name, instruction):
+        feature = self.encode_text([instruction])
+        if self.abstain_margin == 0:
+            return self.site.goals[self.site.pick_goal(instruction, feature)]
+        posterior = self.site.goal_posterior(instruction, feature)
+        probs, indices = posterior.topk(min(2, len(posterior)))
+        self.goal_margin = float(probs[0] - (probs[1] if len(probs) > 1 else 0.0))
+        if self.goal_margin < self.abstain_margin:
+            print(f"[locator] {scene_name} 弃权：top1-top2 概率差 {self.goal_margin:.4f} < {self.abstain_margin:g}", flush=True)
+            return None
+        return self.site.goals[int(indices[0])]
 
     def note_action(self, action):
         if self.odometry and self.pose is not None:
@@ -238,7 +262,7 @@ class Locator:
             return out
         goal_xy = (self.goal["x"], self.goal["y"])
         label = geodesic.bearing_label(self.planner, self.field, (x, y), math.radians(yaw_deg), goal_xy,
-                                       SPEED_MPS, NEAR_RADIUS_M)
+                                       SPEED_MPS, self.near_radius_m)
         if label is None:
             return out
         heading = math.radians(yaw_deg)

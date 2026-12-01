@@ -610,5 +610,29 @@ class TestVisualLanguageGrounder(unittest.TestCase):
         self.assertFalse(wrong_target.confirmed_target)
 
 
+class TestLocatorGoal(unittest.TestCase):
+    def test_near_hold_resets_after_false_and_across_episodes(self):
+        from unittest import mock
+
+        run_vln = importlib.import_module("sim.3dgs.run_vln")
+        answer = {"bin": 4, "path_m": 0.4, "goal_vec": None, "pose": None, "goal": "door"}
+        locator = mock.Mock(side_effect=[dict(answer, near=near) for near in (1, 0, 1, 1, 1)])
+        goal_fn = run_vln.LocatorGoal(locator, "scene", None, "Go to the door.", near_hold=2)
+        self.assertEqual([goal_fn(None, None) for _ in range(4)], [(4, 0), (4, 0), (4, 0), (4, 1)])
+        self.assertEqual([row["near_goal"] for row in goal_fn.trace], [0, 0, 0, 1])
+        next_goal_fn = run_vln.LocatorGoal(locator, "scene", None, "Go to the door.", near_hold=2)
+        self.assertEqual(next_goal_fn(None, None), (4, 0))
+
+    def test_default_near_hold_passes_each_label_through(self):
+        from unittest import mock
+
+        run_vln = importlib.import_module("sim.3dgs.run_vln")
+        answer = {"bin": 4, "path_m": 0.4, "goal_vec": None, "pose": None, "goal": "door"}
+        locator = mock.Mock(side_effect=[dict(answer, near=near) for near in (1, 0, 1)])
+        goal_fn = run_vln.LocatorGoal(locator, "scene", None, "Go to the door.")
+        self.assertEqual([goal_fn(None, None) for _ in range(3)], [(4, 1), (4, 0), (4, 1)])
+        self.assertEqual([row["near_goal"] for row in goal_fn.trace], [1, 0, 1])
+
+
 if __name__ == "__main__":
     unittest.main()

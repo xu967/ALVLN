@@ -209,10 +209,11 @@ class CompassGoal:
 class LocatorGoal:
     """把场地定位罗盘（proto.locator）接成 goal_fn。它拿到的只有机载图像和已经执行的动作，真值位姿不看。"""
 
-    def __init__(self, locator, scene_name, planner, instruction, goal_xy=None):
+    def __init__(self, locator, scene_name, planner, instruction, goal_xy=None, *, near_hold=1):
         """goal_xy：消融用，跳过选目标，直接把真目标坐标交给定位器。"""
         locator.start(scene_name, planner, instruction, goal_xy)
         self.locator = locator
+        self.near_hold, self.near_streak = near_hold, 0
         self.trace = []
 
     def note_step(self, action):
@@ -220,12 +221,16 @@ class LocatorGoal:
 
     def __call__(self, rgb, _state):
         out = self.locator(rgb)
+        near_goal = out["near"]
+        if self.near_hold > 1:
+            self.near_streak = self.near_streak + 1 if near_goal else 0
+            near_goal = int(self.near_streak >= self.near_hold)
         round_all = lambda values, digits: None if values is None else [round(v, digits) for v in values]   # noqa: E731
         self.trace.append({"step": len(self.trace), "source": "Locator", "bearing_bin": out["bin"],
-                           "near_goal": out["near"], "path_m": out["path_m"] and round(out["path_m"], 2),
+                           "near_goal": near_goal, "path_m": out["path_m"] and round(out["path_m"], 2),
                            "goal_vec_m": round_all(out["goal_vec"], 2), "pose_est": round_all(out["pose"], 3),
                            "chosen_goal": out["goal"]})
-        return out["bin"], out["near"]
+        return out["bin"], near_goal
 
 
 def _read_jsonl(path):
@@ -504,7 +509,8 @@ def run_scene(path, args, params, lexical_grounder=None, catalog=None, catalog_p
             goal_fn = CompassGoal(compass, supplied_text, args.compass_near_prob)
         elif grounder_kind == "locator":
             true_goal = (evaluation_goal["x"], evaluation_goal["y"]) if args.locator_goal == "true" else None
-            goal_fn = LocatorGoal(locator, scene["name"], occ_planner, supplied_text, true_goal)
+            goal_fn = LocatorGoal(locator, scene["name"], occ_planner, supplied_text, true_goal,
+                                  near_hold=args.locator_near_hold)
         elif grounder_kind == "blind_unknown":
             goal_fn = lambda _rgb, _st: (grounder_mod.BEARING_SEARCH, 0)
         elif is_multi_stage:
@@ -695,6 +701,12 @@ def main(argv=None):
                    help="定位器飞向哪个目标：instruction = 按指令选；true = 消融，直接给真目标坐标，只量定位这一半")
     p.add_argument("--locator-no-odometry", action="store_true",
                    help="消融：定位器不做航位推算，每帧只信检索到的最像的那一张")
+    p.add_argument("--locator-near-radius", type=float, default=0.7,
+                   help="定位器判断到达的半径（米，默认 0.7）")
+    p.add_argument("--locator-near-hold", type=int, default=1,
+                   help="定位器连续多少步判为到达后才告诉学生（默认 1）")
+    p.add_argument("--locator-abstain-margin", type=float, default=0.0,
+                   help="选目标时前两名的概率差小于此值，则本集不给方位和到达信号（默认 0，关闭）")
     p.add_argument("--locator-pose-net", default=None,
                    help="定位改用 proto/pose_net.py 训出的小网络（机上跑得动的路线），不查图像库。"
                         "填权重路径，{scene} 处换成场景名，如 <目录>/{scene}/pose_net_w16.pt")
@@ -752,6 +764,12 @@ def main(argv=None):
         p.error("--grounder compass 必须提供存在的 --compass-ckpt")
     if args.grounder == "locator" and not (args.locator_data and os.path.isdir(args.locator_data)):
         p.error("--grounder locator 必须提供存在的 --locator-data")
+    if not (math.isfinite(args.locator_near_radius) and args.locator_near_radius >= 0):
+        p.error("--locator-near-radius 必须是有限非负数")
+    if args.locator_near_hold < 1:
+        p.error("--locator-near-hold 必须至少为 1")
+    if not (0 <= args.locator_abstain_margin <= 1):
+        p.error("--locator-abstain-margin 必须在 [0, 1] 内")
     if args.locator_pose_net and args.grounder != "locator":
         p.error("--locator-pose-net 只用于 --grounder locator")
     if args.locator_goal == "true" and args.counterfactual != "correct":
@@ -850,7 +868,7 @@ def main(argv=None):
         if needs_policy and args.grounder == "locator":
             locator = importlib.import_module("proto.locator").Locator(
                 args.locator_data, odometry=not args.locator_no_odometry, pose_net_path=args.locator_pose_net,
-                hold_s=args.hold)
+                hold_s=args.hold, near_radius_m=args.locator_near_radius, abstain_margin=args.locator_abstain_margin)
         for path in args.scene:
             scene_catalog, catalog_path = None, None
             if lexical_grounder is not None:
