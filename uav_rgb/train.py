@@ -31,8 +31,8 @@ ENV_REGISTRY = {
     "UAVRGB_MODE": "locator",                           # locator | compass | s1_subgoal | s1_direct | g3_vlm
     "UAVRGB_NAME": "",                                  # 输出目录名；空 = exp-<模式>-<月日-时分>
     "UAVRGB_OUT_ROOT": "/root/rivermind-data/uav_rgb",  # 产物都放数据盘：根分区只剩 1.5G，rivermind-fs 的 inode 已满
-    "UAVRGB_GPU": "GPU-dbc6435f-4db3-f704-bd1d-3b40bff73a70",  # 仿真和渲染用 0 号卡。填 UUID 或编号 0 / 1；实例一重启 UUID 就可能换（11 月 30 日换过），以 nvidia-smi -L 为准
-    "UAVRGB_GPU_TRAIN": "GPU-4910bb04-2d00-ca81-f64a-2031568758ad",  # 特征缓存、罗盘训练和离线评测用 1 号卡；闭环对照两张卡轮流用
+    "UAVRGB_GPU": "GPU-4910bb04-2d00-ca81-f64a-2031568758ad",  # 仿真和渲染。当前机器只有这一张卡（2026-12-02 核对）；实例一重启 UUID 就可能换，以 nvidia-smi -L 为准
+    "UAVRGB_GPU_TRAIN": "GPU-4910bb04-2d00-ca81-f64a-2031568758ad",  # 特征缓存、罗盘训练和离线评测。单卡机器上和 UAVRGB_GPU 同一张；两张卡时改成另一张的 UUID
     "UAVRGB_SEED": "20261117",                          # 训练随机种子
     "UAVRGB_VIDEOS_PER_SCENE": "999",                   # s1 和 g3 模式每个场景录几集四格视频；999 = 全录
     # ---- 场地的图像库和测地方位标签（tools/make_compass_data.py）：定位器拿它当库，隐式罗盘拿它当训练集 ----
@@ -46,7 +46,7 @@ ENV_REGISTRY = {
     "UAVRGB_PAIRS_DATA": "/root/rivermind-data/uav_rgb/datasets/same-start-pairs-v2",  # 同起点换目标的任务；缺哪个场景现做。v1 的起点是学生练过的航线，不再用
     "UAVRGB_EVAL_SEED": "0",            # 闭环对照的种子：每条航线抽哪一句指令、仿真噪声
     "UAVRGB_EVAL_WORKERS": "6",         # 闭环对照同时跑几个 run_vln；6 个时整机负载约 12 核（本机 24 核，显卡和别的项目共用）
-    "UAVRGB_EVAL_GROUPS": "",           # 闭环对照只飞这几组任务，逗号分隔，名字见下面的 GROUP_EPISODES；空 = 五组全飞。
+    "UAVRGB_EVAL_GROUPS": "",           # 闭环对照只飞这几组任务，逗号分隔，名字见下面的 GROUP_EPISODES；空 = 全部组。正式报数用 final
                                         # 只要「没飞过的航线」那一列就填 holdout：六条臂各 60 集，6 个进程约 15 分钟
     # ---- 隐式罗盘（PyTorch 原型 proto/compass.py：冻结 CLIP + 小 Transformer 头）----
     "UAVRGB_COMPASS_STEPS": "12000",    # 批 512 时约 610 万个样本；宽 384 的头在 2080 Ti 上约 27 分钟
@@ -90,8 +90,8 @@ COMPASS_TRAIN_SCENES = ("sage3d_839992", "sage3d_840139", "sage3d_841012", "sage
 COMPASS_UNSEEN_SCENES = ("sage3d_840865", "sage3d_841980", "sage3d_839934")
 # 每个场景 train split 的前这么多条航线学生练过（UAVRGB_S1_DEMO_LIMIT 的 25 条示范，DAgger 和选模取其中前 15 条），闭环对照避开它们。
 STUDENT_ROUTES = "25"
-# 闭环对照的五组任务，每条臂各飞多少集。各组飞什么写在 _closed_loop_plan 里；这里的集数只用来按要飞的组折算预计耗时。
-GROUP_EPISODES = {"fresh": 60, "holdout": 60, "seen_test": 13, "unseen": 21, "pairs": 80}
+# 闭环对照的任务组，每条臂各飞多少集。各组飞什么写在 _closed_loop_plan 里；这里的集数只用来按要飞的组折算预计耗时。
+GROUP_EPISODES = {"fresh": 60, "holdout": 60, "final": 60, "seen_test": 13, "unseen": 21, "pairs": 80}
 # 每个阶段在 RTX 2080 Ti 上的实测分钟数，--check 用它们报预计耗时。
 STAGE_MINUTES = {"collect": 7.5, "train": 6.5, "eval": 7.5, "vlm": 8.5, "gallery": 0.5,
                  "compass_data": 105.0, "compass_train": 30.0, "compass_eval": 2.0,  # compass_data 是 7 个场景（24.1 万个位姿）全部重做的时间
@@ -156,7 +156,9 @@ def _load_config(argv):
     present = _visible_gpus()
     for name in ("UAVRGB_GPU", "UAVRGB_GPU_TRAIN"):
         if os.environ[name].strip() not in present:
-            raise SystemExit(f"[train.py] {name}={os.environ[name]!r} 不在本机（nvidia-smi -L 核对编号或 UUID）")
+            raise SystemExit(f"[train.py] {name}={os.environ[name]!r} 不在本机。nvidia-smi -L 现在是：\n"
+                             + "\n".join(f"  {uuid}" for uuid in sorted(present))
+                             + f"\n把 {name} 改成上面某个 UUID（或设同名环境变量），别改错卡。")
 
     name = os.environ["UAVRGB_NAME"].strip() or f"exp-{mode.replace('_', '-')}-{time.strftime('%m%d-%H%M')}"
     if Path(name).name != name or name in (".", ".."):
@@ -373,8 +375,11 @@ def _closed_loop_plan():
         # 定位罗盘的滤波参数也是在前 10 条的回放上挑的。
         "fresh": [*_scene_flags(COMPASS_TRAIN_SCENES), "--split", "train", "--skip", STUDENT_ROUTES, "--limit", "15"],
         # 同样 4 个场景，每场景第 56–70 条 train 航线。fresh 那一组的结果看过很多遍，图像库的疏密就是看着它定的；
-        # 这一组到 2026-11-30 为止没有任何一条臂飞过，报成功率以它为准。第 41–55 条不用：840139 的那 15 条定疏密时飞过。
+        # 这一组 2026-11-30 已经飞过（三种子），之后不能再当「没看过」的证据。留着给旧结果对照，报数不要再用它。
         "holdout": [*_scene_flags(COMPASS_TRAIN_SCENES), "--split", "train", "--skip", "55", "--limit", "15"],
+        # 第 71 条之后的 train 航线：2026-12-02 定下的正式报数组，改方法之前先冻结它，只在方法定稿后飞。
+        # 841012 的 train 航线到第 87 条为止，所以 --limit 15 实际取 71–85；其它三个场景够 15 条。
+        "final": [*_scene_flags(COMPASS_TRAIN_SCENES), "--split", "train", "--skip", "70", "--limit", "15"],
         # 同样 4 个场景里 SAGE 的测试航线。其中 Trajectory_Unseen 的目标一句例句都没有，只能靠名字认。
         "seen_test": [*_scene_flags(COMPASS_TRAIN_SCENES),
                       "--split", "test_Instruction_Unseen", "--split", "test_Trajectory_Unseen"],
