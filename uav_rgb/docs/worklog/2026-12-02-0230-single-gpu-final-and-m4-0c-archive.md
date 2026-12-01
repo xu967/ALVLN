@@ -47,3 +47,11 @@
 - 门禁在修完 `tools/test_train_entry.py`（`final` 组进入口测试）之后重跑通过：`$D/tmp/check-20261202-r4/check.log`，rc=0，02:06:53。
 - 已起主表其余四组：`UAVRGB_EVAL_GROUPS=fresh,seen_test,pairs`、`UAVRGB_EVAL_WORKERS=4`，PID = PGID `71128`，预计 05:30 前后完成，`DONE` 在 `$D/exp-locator-dense-20261130/DONE`。
 - 又把 M4-0c 记录、定位罗盘记录、计划 M2-9c 里「闭环在飞 / 报数用 holdout」的旧说法改成实际结果与 `final` 口径。
+
+## 更新 2026-12-02 02:40（等实验期间做的不冲突工作）
+
+- **D8 落地**：`tools/closed_loop_report.py why` 新增同类物体归因（`object_class` / `same_class`），summary 与逐集行都标出来；
+  `tools/test_closed_loop_report.py` 加 2 条单测（5 项通过）。holdout seed0 实测：选错 15 集里 7 集同类（47%），839992 占 4 集。
+- **`geoecpt_vln` 归档**：`$D/archive/geoecpt-vln-20261202/`（`code-with-git.tar.gz` 2.5 MB、`head.txt`、`uncommitted.txt` 41 项、`MANIFEST.txt`）；
+  原目录与 `/root/rivermind-data/geoecpt_vln` 36 GB 数据未删。
+- 这两件都不在实验的导入路径上（`closed_loop_report` 只在出表时用，`geoecpt_vln` 是另一个工程），不影响正在跑的四个 `run_vln`。

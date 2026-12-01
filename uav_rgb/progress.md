@@ -22,6 +22,10 @@
   起飞前人工点选前 3 候选留作后续 UI 功能。
 - **仓库收口**：`m4-0c` 打 tag `archive/m4-0c-20261130` 后归档（worktree 与分支已删），`2ec4832`（建库进程数 16→8）单独 cherry-pick 回 main；
   本地 4 个提交 + cherry-pick 已通过 `tools/git_mirror_alvln.sh` 推到 GitHub（`origin/main = 7dc92d5`）。
+- **D8 报数口径落地**：`tools/closed_loop_report.py why` 把选错目标分成「同类物体」和别的类（只比名字去掉编号后的类名），
+  单测覆盖多目标簇；holdout 种子 0 的 15 个错选里 7 个是同类（47%）。
+- **`geoecpt_vln` 已归档**：`$D/archive/geoecpt-vln-20261202/`（含 .git 的 2.5 MB 包、41 项未提交清单、benchmark 状态、恢复方法）；
+  原目录和 36 GB 数据都没删。
 - 补写审计/计划/交接三份文档，更新 `progress.md`、`results.md`、`HANDOFF.md`、`EVAL_STANDARD.md`、M4-0c 记录。
 
 ### 正在跑的实验（2026-12-02 02:10 起，单卡 4 进程）

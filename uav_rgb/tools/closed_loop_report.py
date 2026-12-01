@@ -12,6 +12,7 @@ import importlib
 import json
 import math
 import os
+import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -111,6 +112,16 @@ def chosen_goal_xy(said):
     return x + ahead * math.cos(yaw) - left * math.sin(yaw), y + ahead * math.sin(yaw) + left * math.cos(yaw)
 
 
+def object_class(name):
+    """目标名 -> 类名：去掉结尾的 _<编号>。多个物体挤在同一坐标时（a/b）取第一个。"""
+    return re.sub(r"_\d+$", "", str(name).split("/")[0])
+
+
+def same_class(wanted, chosen):
+    """选中的目标里有没有和真目标同一类的物体。同类歧义是选错目标的主要来源（M2-7 记录）。"""
+    return object_class(wanted) in {object_class(name) for name in (chosen or "").split("/") if name}
+
+
 def explain(run_dir, row):
     """一集的归因：选中的目标离真目标多远，定位差多少，怎么结束的。row 是 episodes.jsonl 的一行。"""
     episode_dir = os.path.join(run_dir, row["scene"], os.path.basename(row["dir"]))
@@ -122,9 +133,11 @@ def explain(run_dir, row):
     with_goal = [said for said in trace if said.get("goal_vec_m") is not None]
     goal_off_m = math.dist(chosen_goal_xy(with_goal[0]), (task["waypoint"]["x"], task["waypoint"]["y"])) if with_goal else None
     ending = "success" if row["success"] else "collision" if row["collision"] else "wrong_stop" if row["stopped"] else "no_stop"
+    chosen = with_goal[0]["chosen_goal"] if with_goal else None
     return {"scene": row["scene"], "route": row["route_name"], "type": row["type"], "ending": ending,
             "goal_off_m": goal_off_m, "goal_right": goal_off_m is not None and goal_off_m < REACH_M,
-            "wanted": row["goal_object"], "chosen": with_goal[0]["chosen_goal"] if with_goal else None,
+            "wanted": row["goal_object"], "chosen": chosen,
+            "same_class": bool(chosen) and same_class(row["goal_object"], chosen),
             "position_off_m": off_m[len(off_m) // 2]}
 
 
@@ -135,21 +148,25 @@ def won(rows):
 def print_summary(run_dir, rows):
     right = [row for row in rows if row["goal_right"]]
     wrong = [row for row in rows if not row["goal_right"]]
+    same = [row for row in wrong if row["same_class"]]
     position = sorted(row["position_off_m"] for row in rows)
     print(f"\n{run_dir}")
     print(f"  {len(rows)} 集，成功 {won(rows)}；选对目标 {len(right)} 集，其中成功 {won(right)}；"
-          f"选错 {len(wrong)} 集，其中成功 {won(wrong)}；"
+          f"选错 {len(wrong)} 集，其中成功 {won(wrong)}、同类物体 {len(same)} 集"
+          f"{f'（占错的 {len(same) / len(wrong):.0%}）' if wrong else ''}；"
           f"定位误差（每集取中位数，再取各集的中位数）{position[len(position) // 2]:.2f} m")
     for scene in sorted({row["scene"] for row in rows}):
         here = [row for row in rows if row["scene"] == scene]
         endings = {kind: sum(row["ending"] == kind for row in here) for kind in ("success", "collision", "wrong_stop", "no_stop")}
-        print(f"    {scene}: {len(here)} 集 {endings}，选对目标 {sum(row['goal_right'] for row in here)}")
+        print(f"    {scene}: {len(here)} 集 {endings}，选对目标 {sum(row['goal_right'] for row in here)}，"
+              f"同类物体 {sum(row['same_class'] and not row['goal_right'] for row in here)}")
 
 
 def print_episodes(rows):
     for row in rows:
         apart = "  –  " if row["goal_off_m"] is None else f"{row['goal_off_m']:5.2f}"
-        print(f"    {row['scene'][-6:]} {row['route']:>10s} {row['ending']:10s} 选中的目标离真目标 {apart} m  "
+        mark = "  同类" if row["same_class"] and not row["goal_right"] else ""
+        print(f"    {row['scene'][-6:]} {row['route']:>10s} {row['ending']:10s} 选中的目标离真目标 {apart} m{mark}  "
               f"定位 {row['position_off_m']:.2f} m  {row['type']:22s} 要 {row['wanted']}，选 {row['chosen']}")
 
 

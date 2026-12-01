@@ -58,6 +58,13 @@ class TableTests(unittest.TestCase):
 
 
 class WhyTests(unittest.TestCase):
+    def test_object_class_drops_the_instance_number(self):
+        self.assertEqual(report.object_class("downlights_16"), "downlights")
+        self.assertEqual(report.object_class("storage_rack_2/wine_1"), "storage_rack")
+        self.assertTrue(report.same_class("lamp_1", "lamp_2"))
+        self.assertTrue(report.same_class("door_4", "storage_rack_2/door_1"), "多目标簇里任一个是同类就算同类")
+        self.assertFalse(report.same_class("lamp_1", "cabinet_3"))
+
     def test_chosen_goal_is_the_pose_estimate_plus_the_reported_offset(self):
         # 估计自己在 (1, 2)、朝北；目标在前方 3 m、左方 1 m，就是 (0, 5)。
         x, y = report.chosen_goal_xy({"pose_est": [1.0, 2.0, 90.0], "goal_vec_m": [3.0, 1.0]})
