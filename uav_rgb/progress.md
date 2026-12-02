@@ -72,6 +72,14 @@
 - 数字已写进 `docs/results.md` 与 `docs/HANDOFF.md` §2；详细记录 `docs/experiments/2026-12-02-e2-stop-abstain.md`。
 - 下一步：应用 E3 补丁（隔离副本已验证 33/33 + CTest 9/9）→ 门禁 → M3 教师重采 + 学生重训；`final` 继续不飞。
 
+### E3 补丁已应用（10:15，门禁 rc=0）
+
+- `git apply $D/tmp/e3/m3_min.patch` → 8 个文件；门禁 `tools/check.sh` **rc=0**；提交 `d2704d8`，GitHub `main = 8c7a636`。
+- 内容：`executor.c` 前进加速度限幅 **0.7 m/s²**（0.6 在长航时判据上超上界 0.0001 m/s，日志舍入掩盖）、偏航 **4.8 rad/s²**；
+  `e1_mini.json` 升 `e1_mini.v2`（旧 profile 兼容，selftest 33/33）；`collect_3dgs.py` 普通左右转反向迟滞（学生概率差 <0.03 保持上一步，阈值 0 可回退）。
+- 隔离副本里的验证：新版自检 33/33、旧 profile 兼容 33/33、SITL CTest 9/9。**还没重训学生、没改 cond 布局**（下一步合并成一次）。
+- 风险：0.7 的余量只有 0.000192 m/s；换 seed/场景前要在自己的判据上复核。航位推算的每窗位移/转角会变，`Locator` 的 `STEP_MOTION` 需按新契约重标。
+
 ### 未完成的待办
 
 1. **最终报数组 `final` 只在方法定稿后飞一次**，现在不要动。
