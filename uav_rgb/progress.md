@@ -340,3 +340,27 @@ GPU 上 `/opt/conda/bin/python` 起的那些进程是别的项目的，不要动
 6. 真机图像去检索渲染的图像库，准不准没有量过。
 7. 没动的：fork 系列工具的删除（M2-6）、STOP 来源消融（M2-3）、Gazebo 柱阵线移出（P0-8）、Studio「语言飞行」页（M0-4）、录像的机载格帧率。
 8. 数据盘上一次性的东西：`$D/exp-locator-20261129/` 的 `run.sh`、`analyze.py`、`NOTES.md` 和 `$D/tmp/loc-dev/` 的探针脚本。第一轮的数出自它们，不在仓库里。
+
+## 2026-12-02 下午 · M3 重训完成、探针失效修复、开发集验收启动
+
+### 已完成的事项
+
+- **M3 重训完成**（10:17→11:19，rc=0，62 分钟）：先把 `$D/tmp/build-cf-sitl/cf_sitl_proc` 按 E3 源码重编（selftest 33/33，参数 hash `1bc8fedf…→0f948460…`），再重采教师 90 集、DAgger 45 集，r0 118,740 样本 / dagger 321,000 样本。
+  ckpt：`$D/exp-m3-retrain-20261202/s1_subgoal/run_dagger/ckpt_best.bin`。记录 `docs/experiments/2026-12-02-m3-retrain.md`。
+- **探针失效根因**：旧任务 `schedule-f7619052` 的 `UNTIL=10:20` 早于实验完成 11:19，任务已 ended；手动 `experiment_probe.py new` 能报出目录，脚本没坏。重建 `schedule-494d99d2`，14:05 起每 30 分钟到 23:00，prompt 改为 M3 验收。教训写进 `docs/AUTO_PROBE.md`。
+- **`UAVRGB_EVAL_ARMS`**：闭环对照可只飞点名的臂，未知臂名报错。提交 `2789cfe`，GitHub 镜像 `b00595e`，门禁 PASS，单测 23/23。
+- **数据盘清理**：删 `trash-2026-11-29`（63 GB，PLAN D4 已批准），可用空间 5.6 GB → 69 GB。
+- **开发集验收启动**：`$D/exp-m3-dev-20261202/`，`teacher`/`gt_bearing`/`locator` 三臂 × `fresh`/`seen_test`/`unseen` 三组 × 三种子，5 个闭环进程，PID 691097。
+
+### 关键决策
+
+- M3 重训不与 cond 布局扩维合并：E3 最小版不改动作表和 15 维条件，扩维和主动消歧一起留给 MHGD，避免现在动 C++ 条件通道。
+- 验收只飞 3 臂而不是 9 臂：省约六成墙钟，对比指标（SR、撞墙、切换）仍能逐集配对。
+
+### 未完成的待办
+
+- M3 验收表（进行中，预计 14:20 前后）；出来后补 `docs/results.md`、`HANDOFF.md` §2、M3 记录。
+- E4 MHGD-lite（W3 候选似然 AUC 先决）与 W6 条件扩维。
+- `docs/BUGS_2026-12-02.md` 的 P1（深度带中心、`--vision-only` 与 `--text-dim`、静默 λ、静默 STOP 评测、`run()` 模型/状态错配）未修。
+- 可视化 P1（跟随机位、决策位姿投影、Studio 语言飞行页、writer 生命周期）未修。
+- `final` 仍未飞；公开对比（NaVILA/NaVid、CSR/ICP、d_min）未做。
