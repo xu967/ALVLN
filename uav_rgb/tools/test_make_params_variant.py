@@ -4,7 +4,7 @@
 覆盖：
   点路径：`sim.battery_soc_init` 自动穿过 {"value": ...} 这一层，写 `sim.value.battery_soc_init` 也行；找不到路径、类型不符、
           非 JSON 的新值都报错（打错键名不能静默造出一个没人读的新键）。
-  指纹：  与 cf_sitl_exec.params_values_sha256 是同一个函数的结果；满电副本 = 卡里写的 06e5f017，原文件 = 1bc8fedf；
+  指纹：  与 cf_sitl_exec.params_values_sha256 是同一个函数的结果；e1_mini.v2 满电副本 = 6c5b1fa0，原文件 = 0f948460；
           没有 --set 的副本指纹与原文件相同（重新序列化不改 value）；只改 unit / basis 这类注释，指纹不变。
   副本：  与原文件逐项比较只差指定的路径；原文件字节不动；cf_sitl_exec.CfSitlParams.from_json 能读；
           拒绝覆盖原文件、拒绝覆盖已有输出（除非 --force）。
@@ -98,7 +98,7 @@ class SetPath(unittest.TestCase):
         b, _ = mpv.apply_sets(obj, ["sim.battery_soc_init=1.0"])
         self.assertIsInstance(a["sim"]["value"]["battery_soc_init"], float)
         self.assertEqual(mpv.values_sha256(a), mpv.values_sha256(b))
-        self.assertEqual(mpv.values_sha256(a)[:8], "06e5f017")
+        self.assertEqual(mpv.values_sha256(a)[:8], "6c5b1fa0")
         c, _ = mpv.apply_sets(obj, ["battery_c_rating=30"])
         self.assertIsInstance(c["battery_c_rating"]["value"], int, "原值是整数就保持整数")
 
@@ -138,17 +138,17 @@ class SetPath(unittest.TestCase):
 class Fingerprint(unittest.TestCase):
     def test_source_and_full_charge_fingerprints_match_the_card(self):
         obj = load(SRC)
-        self.assertEqual(mpv.values_sha256(obj)[:8], "1bc8fedf")
+        self.assertEqual(mpv.values_sha256(obj)[:8], "0f948460")
         new, _ = mpv.apply_sets(obj, ["sim.battery_soc_init=1.0"])
-        self.assertEqual(mpv.values_sha256(new)[:8], "06e5f017")
+        self.assertEqual(mpv.values_sha256(new)[:8], "6c5b1fa0")
 
     def test_same_function_as_the_collector_uses(self):
         obj = load(SRC)
         self.assertEqual(mpv.values_sha256(obj), cf_sitl_exec.params_values_sha256(obj))
 
     def test_profile_string_has_lib_version(self):
-        self.assertEqual(mpv.profile_of(load(SRC), 31), "cf_sitl_v1:1bc8fedf:lib31")
-        self.assertEqual(mpv.profile_of(load(SRC), None), "cf_sitl_v1:1bc8fedf:lib?")
+        self.assertEqual(mpv.profile_of(load(SRC), 31), "cf_sitl_v1:0f948460:lib31")
+        self.assertEqual(mpv.profile_of(load(SRC), None), "cf_sitl_v1:0f948460:lib?")
 
     def test_lib_version_read_from_header(self):
         self.assertEqual(mpv.read_lib_version(), 31)
@@ -173,8 +173,8 @@ class WriteVariant(unittest.TestCase):
             out = os.path.join(d, "soc100.json")
             info = mpv.make_variant(SRC, out, ["sim.battery_soc_init=1.0"])
             self.assertEqual(leaf_diffs(load(SRC), load(out)), [("sim.value.battery_soc_init", 0.5, 1.0)])
-            self.assertEqual(info["profile"], "cf_sitl_v1:06e5f017:lib31")
-            self.assertEqual(info["src_profile"], "cf_sitl_v1:1bc8fedf:lib31")
+            self.assertEqual(info["profile"], "cf_sitl_v1:6c5b1fa0:lib31")
+            self.assertEqual(info["src_profile"], "cf_sitl_v1:0f948460:lib31")
             self.assertEqual(info["changes"], [("sim.value.battery_soc_init", 0.5, 1.0)])
 
     def test_no_set_copy_has_the_source_fingerprint_and_bytes(self):
@@ -211,7 +211,7 @@ class WriteVariant(unittest.TestCase):
             p = cf_sitl_exec.CfSitlParams.from_json(out)
             self.assertEqual(p.values_sha256, info["values_sha256"])
             self.assertEqual(p.sha256, info["sha256"], "输出里报的文件字节 sha 与读回来的一致")
-            self.assertEqual(p.profile(), "cf_sitl_v1:06e5f017:lib?")
+            self.assertEqual(p.profile(), "cf_sitl_v1:6c5b1fa0:lib?")
 
     def test_source_bytes_untouched(self):
         before = hashlib.sha256(read_bytes(SRC)).hexdigest()
@@ -324,8 +324,8 @@ class Cli(unittest.TestCase):
             out = os.path.join(d, "soc100.json")
             r = self.run_cli("--out", out, "--set", "sim.battery_soc_init=1.0")
             self.assertEqual(r.returncode, 0, r.stderr)
-            self.assertIn("cf_sitl_v1:06e5f017:lib31", r.stdout)
-            self.assertIn("cf_sitl_v1:1bc8fedf:lib31", r.stdout)
+            self.assertIn("cf_sitl_v1:6c5b1fa0:lib31", r.stdout)
+            self.assertIn("cf_sitl_v1:0f948460:lib31", r.stdout)
             self.assertIn("sim.value.battery_soc_init: 0.5 -> 1.0", r.stdout)
             self.assertEqual(load(out)["sim"]["value"]["battery_soc_init"], 1.0)
 

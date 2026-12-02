@@ -43,6 +43,8 @@ import split_manifest as sm  # noqa: E402
 import nav_cond  # noqa: E402   学生条件输入的名字（prev-action）与 Gazebo 线同一套
 
 GEOMETRY_VERSION = "3dgs.v1"
+# 仅抑制概率相差不到 3 个百分点的普通左右反转；0 回退为原行为。
+STUDENT_YAW_HYSTERESIS_MARGIN = 0.03
 # 倒飞保护（见 run_episode 注释）：FORWARD 下窗口末**机体系**前向速度 vx_b < -ANOMALY_BACK_VX 连续 ANOMALY_BACK_WINDOWS
 # 个动作窗口判执行器失控。量机体系速度而不是世界位移沿起始航向的投影（REVIEW-3DGS #3）：拐角处连续 YAW 后机体还带着
 # 横向动量，世界位移沿新航向的分量可以到 -0.06 m 而机体并没有后退（r1 ep0 第 94 步 vx_b -0.066 / vy_b +0.275 被旧判据
@@ -202,20 +204,21 @@ class StudentAdapter:
                 and all(math.isfinite(v) and v > 0 for v in sectors))
 
     def _apply_onboard_depth_gate(self, action, rgb_in):
+        """返回深度避障接管的动作；None 表示由学生正常出动作。"""
         sectors = getattr(self.student, "last_depth_sectors", None)
         if self.stop_requested or action == SAFE_NEUTRAL or not self._has_visual_signal(rgb_in, sectors):
             self._avoid_steps = 0
-            return action
+            return None
         d_left, d_center, d_right = sectors
         near_prob = float(getattr(self.student, "last_near_obs_prob", 0.0))
         if self._avoid_steps > 0:
             if d_center >= 1.30 and near_prob < 0.45:
                 self._avoid_steps = 0
-                return action
+                return None
             self._avoid_steps -= 1
             return self._avoid_action
         if action != FORWARD_SLOW or (d_center >= 1.05 and near_prob < 0.58):
-            return action
+            return None
         if abs(d_left - d_right) < 0.08:
             turn = self._last_avoid_dir
         else:
@@ -224,6 +227,13 @@ class StudentAdapter:
         self._last_avoid_dir = turn
         self._avoid_steps = 1
         return turn
+
+    def _hold_nominal_yaw(self, proposed, probs):
+        if STUDENT_YAW_HYSTERESIS_MARGIN <= 0.0 or {proposed, self.last_executed} != {YAW_LEFT, YAW_RIGHT}:
+            return False
+        if probs is None or len(probs) <= max(YAW_LEFT, YAW_RIGHT):
+            return False
+        return abs(probs[YAW_LEFT] - probs[YAW_RIGHT]) < STUDENT_YAW_HYSTERESIS_MARGIN
 
     def __call__(self, rgb, depth, state):
         import base64
@@ -243,15 +253,23 @@ class StudentAdapter:
             kw = {"prev_action": self.last_executed}
         else:
             kw = {}
-        proposed, infer_ms, _probs = self.student.act(msg, **kw)
+        proposed, infer_ms, probs = self.student.act(msg, **kw)
         model_stop = bool(getattr(self.student, "last_stop_requested", False))
         grounding = getattr(self.goal_fn, "last_vg", None)
         self.stop_requested = model_stop if grounding is None else self.goal_fn.confirmed_target
-        action = SAFE_NEUTRAL if self.stop_requested else self._apply_onboard_depth_gate(proposed, rgb_in)
+        action, intervention = proposed, None
+        if self.stop_requested:
+            action, intervention = SAFE_NEUTRAL, "task_stop"
+        else:
+            avoidance = self._apply_onboard_depth_gate(proposed, rgb_in)
+            if avoidance is not None:
+                action = avoidance
+                intervention = "depth_avoidance" if action != proposed else None
+            elif self._hold_nominal_yaw(proposed, probs):
+                action, intervention = self.last_executed, "yaw_hysteresis"
         self.last_decision = {
             "action_proposed": proposed,
-            "action_intervention": ("task_stop" if self.stop_requested else
-                                    "depth_avoidance" if action != proposed else None),
+            "action_intervention": intervention,
             "stop_source": ("student_head" if grounding is None else "visual_target") if self.stop_requested else None,
             "model_stop_requested": model_stop,
             "depth_sectors_pred": getattr(self.student, "last_depth_sectors", None),

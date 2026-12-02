@@ -35,7 +35,7 @@ import test_action_latency as tal   # 以模块名引用，借 EvalHarness / eva
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 DEFAULT_PARAMS_LINE = "<params>sim/dynamics/e1_mini.json</params>"
-PROFILE_FULL = "cf_sitl_v1:06e5f017:lib31"
+PROFILE_FULL = "cf_sitl_v1:6c5b1fa0:lib31"
 
 
 def write_copy(directory, name="soc100.json", soc=1.0):
@@ -174,12 +174,12 @@ class EvalCfSitlParams(unittest.TestCase):
         return tal.EvalHarness.run(self.CF + extra, tal.eval_rows([0.2], flagged=False), manifest, **kw)
 
     def test_default_has_no_flag_and_no_new_top_keys(self):
-        report, cmds = self.run_eval([], {"dynamics_profile": "cf_sitl_v1:1bc8fedf:lib31"})
+        report, cmds = self.run_eval([], {"dynamics_profile": "cf_sitl_v1:0f948460:lib31"})
         self.assertNotIn("--cf-sitl-params", cmds["scene_gen"])
         self.assertNotIn("--cf-sitl-params", cmds["collect"])
         for key in ("cf_sitl_params", "dynamics_profile"):
             self.assertNotIn(key, report)
-        self.assertEqual(report["per_episode"][0]["dynamics_profile"], "cf_sitl_v1:1bc8fedf:lib31", "逐集的记录本来就有")
+        self.assertEqual(report["per_episode"][0]["dynamics_profile"], "cf_sitl_v1:0f948460:lib31", "逐集的记录本来就有")
 
     def test_flag_goes_to_scene_gen_and_collect_and_is_recorded(self):
         report, cmds = self.run_eval(["--cf-sitl-params", self.copy], {"dynamics_profile": PROFILE_FULL})

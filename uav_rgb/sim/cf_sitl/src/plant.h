@@ -31,6 +31,13 @@ inline double numf(const Json &obj, const char *field) {
 	if (!v.is_num()) throw std::runtime_error(std::string("参数 ") + field + " 不是数字");
 	return v.num;
 }
+inline float optional_accel(const Json &obj, const char *field) {
+	if (!obj.get(field)) return 0.0f; // 旧 profile 保持阶跃参考
+	const float limit = (float)numf(obj, field);
+	if (!std::isfinite(limit) || limit < 0.0f)
+		throw std::runtime_error(std::string("参数 ") + field + " 应为有限非负数");
+	return limit;
+}
 inline double num(const Json &j, const char *key) {
 	const Json &v = value(j, key);
 	if (!v.is_num()) throw std::runtime_error(std::string("参数 ") + key + ".value 不是数字");
@@ -93,6 +100,8 @@ struct Params {
 		cf_exec_params &e = P.exec;
 		e.dt_s = (float)P.dt; e.hover_duty = (float)num(j, "hover_duty_estimate");
 		e.forward_speed_mps = (float)numf(ex, "forward_speed_mps"); e.yaw_rate_rps = (float)numf(ex, "yaw_rate_rps");
+		e.forward_accel_mps2 = optional_accel(ex, "forward_accel_mps2");
+		e.yaw_accel_rps2 = optional_accel(ex, "yaw_accel_rps2");
 		e.tilt_max_deg = (float)numf(ex, "tilt_max_deg"); e.tilt_per_stick_deg = (float)numf(ex, "tilt_per_stick_deg");
 		e.yaw_rate_per_stick_dps = (float)numf(ex, "yaw_rate_per_stick_dps"); e.yaw_deadzone = (float)numf(ex, "yaw_deadzone");
 		e.stick_deadband = (float)numf(ex, "stick_deadband"); e.duty_min = (float)numf(ex, "duty_min"); e.duty_max = (float)numf(ex, "duty_max");

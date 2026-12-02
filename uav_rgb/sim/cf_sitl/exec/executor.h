@@ -32,6 +32,7 @@ typedef struct {
 	float tof_timeout_s;                          // 飞行中 ToF 连续无效超过此时长 → FAILSAFE
 	float tof_airborne_m;                         // 高度估计曾 ≥ 此值才算离地，之后 ToF 超时才判 FAILSAFE（地面附近读数在最小量程边缘抖动）
 	float arm_yaw_stick;                          // 解锁手势的偏航杆（固件要求 > 0.95，control.ino:121）
+	float forward_accel_mps2, yaw_accel_rps2;     // 参考斜率上限；0 沿用阶跃
 } cf_exec_params;
 
 typedef struct {
@@ -52,6 +53,7 @@ typedef struct {
 	int state;                        // cf_exec_state
 	int action; float action_until_s; // 当前动作（−1 无）与截止时间
 	float target_height_m, height_ref_m;
+	float forward_ref_mps, yaw_ref_rps; // 上一 tick 的 FORWARD 速度和偏航角速度参考
 	float height_est_m, vz_est_mps;   // g-h 观测器状态
 	int height_valid;                 // 起飞后收到过有效 ToF（之前 ToF 在最小量程内，按高度 0 处理）
 	int airborne;                     // 高度估计曾 ≥ tof_airborne_m；ToF 超时失效保护只在这之后生效

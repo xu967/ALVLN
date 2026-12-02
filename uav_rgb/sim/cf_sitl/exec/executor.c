@@ -9,6 +9,11 @@
 
 static float clampf(float v, float lo, float hi) { return v < lo ? lo : (v > hi ? hi : v); }
 
+static float slew_ref(float previous, float target, float max_delta) {
+	if (max_delta <= 0.0f || fabsf(target - previous) <= max_delta) return target;
+	return previous + copysignf(max_delta, target - previous);
+}
+
 float cf_exec_stick_from_duty(const cf_exec_params *p, float duty) {
 	// control.ino:157：thrust = mapf(杆, deadband, 1, duty_min, duty_max) 的反函数
 	return p->stick_deadband + (1.0f - p->stick_deadband) * (duty - p->duty_min) / (p->duty_max - p->duty_min);
@@ -32,6 +37,7 @@ void cf_exec_arm_takeoff(cf_exec *e, float target_height_m) {
 	e->height_ref_m = e->height_valid ? e->height_est_m : 0.0f;
 	e->ready_since_s = -1.0f;
 	e->holding = 0;
+	e->forward_ref_mps = e->yaw_ref_rps = 0.0f;
 	e->state = CF_EXEC_TAKEOFF;
 }
 
@@ -188,10 +194,19 @@ void cf_exec_tick(cf_exec *e, const cf_exec_input *in) {
 		// SAFE / 无动作 / YAW 都是「原地」动作（cf_sitl.h 的约定：YAW 原地偏航），位置保持一起开：
 		// YAW 时 vx_ref=0 只能把速度压到 0，起步残速和光流噪声让 6 s 偏航末端离进入点 0.14 m，位置环后 0.05 m
 		// （REVIEW-SITL 2026-11-07 实验库实测）；教师 kino 模型也按 YAW 原地建模。FORWARD 清 holding，下次从停下的位置起算。
-		if (act != CF_EXEC_FORWARD) position_hold(e, in, &vx, &vy);
-		else e->holding = 0;
+		if (act == CF_EXEC_FORWARD) {
+			e->holding = 0;
+			e->forward_ref_mps = slew_ref(e->forward_ref_mps, vx, p->forward_accel_mps2 * p->dt_s);
+			vx = e->forward_ref_mps;
+		} else {
+			// SAFE/YAW 立即恢复位置保持，避免带着正向速度参考继续滑行。
+			e->forward_ref_mps = 0.0f;
+			position_hold(e, in, &vx, &vy);
+		}
+		// 偏航换向和到期时接续上一 tick 的参考。
+		e->yaw_ref_rps = slew_ref(e->yaw_ref_rps, yaw, p->yaw_accel_rps2 * p->dt_s);
 		horizontal_loop(e, in, vx, vy, &s);
-		s.yaw = yaw_stick(p, yaw);
+		s.yaw = yaw_stick(p, e->yaw_ref_rps);
 		break;
 	}
 	case CF_EXEC_FAILSAFE:

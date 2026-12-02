@@ -1,5 +1,5 @@
 {
-  "schema": "e1_mini.v1",
+  "schema": "e1_mini.v2",
   "calibrated": false,
   "date": "2026-11-06",
   "firmware": "CF-Drone e7f507f",
@@ -67,6 +67,8 @@
     "value": {
       "forward_speed_mps": 0.3,
       "yaw_rate_rps": 0.6,
+      "forward_accel_mps2": 0.7,
+      "yaw_accel_rps2": 4.8,
       "tilt_max_deg": 10,
       "tilt_per_stick_deg": 30,
       "yaw_rate_per_stick_dps": 300,
@@ -98,6 +100,8 @@
     "status": "assumed",
     "basis": {
       "forward_speed_mps|yaw_rate_rps|tilt_max_deg": "BRIEF §4 原文",
+      "forward_accel_mps2": "M3 最小版，0→0.3 m/s 用约 0.429 s，在默认 0.5 s 动作窗内达到目标。0.6 m/s² 在 60 s 交替自检的 1–3 s 均值略超 0.36 m/s 上限，0.7 保留原判据并通过。退出 FORWARD 即时接回位置保持，设 0 或省略回退为阶跃",
+      "yaw_accel_rps2": "0→0.6 rad/s 用 0.125 s，约在 0.109 s 过固件约 0.524 rad/s 死区；在 0.5 s 窗内保留约 0.39 s 转向指令。设 0 或省略回退为阶跃",
       "tilt_per_stick_deg|yaw_rate_per_stick_dps|yaw_deadzone|stick_deadband|duty_min|duty_max": "固件 STAB 映射：倾角 = 杆×30°，偏航 = 杆×300°/s，|偏航杆|<0.1 置零，油门杆<0.05 怠速否则 thrust = 0.10+0.80·(杆−0.05)/0.95；0.6 rad/s 对应杆 0.1146，刚过死区",
       "height_kp|height_kd": "油门杆→加速度增益 b = 1.5·g/d_hover·(0.80/0.95) = 15.0 m/s²/杆（d_hover=0.824）。按 ωn=2.5 rad/s、ζ=0.8 推出的 kp=0.42、kd=0.27 在 SITL 里起飞即振荡坠地（电机 60/120 ms 滞后 + 悬停杆 0.91 离满杆只剩 0.09 的向上权限，饱和后相位裕度不够）；改为 kp=0.15、kd=0.20（名义 ωn≈1.5 rad/s、ζ≈1.0），smoke 实测 6.6 s READY、超调 0.21 m、悬停误差 0.014 m。D 项带爬升速率前馈",
       "height_ki": "积分时间常数 kp/ki = 3 s，只补电池压降和 hover_duty_estimate 的误差；输出饱和且误差同向时冻结。smoke 里前馈 0.910 → 稳态 0.894（模型悬停占空比比 hover_duty_estimate 低约 0.013）",
