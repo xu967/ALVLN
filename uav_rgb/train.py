@@ -48,6 +48,7 @@ ENV_REGISTRY = {
     "UAVRGB_EVAL_WORKERS": "4",         # 闭环对照同时跑几个 run_vln；单卡 12 核、闭环一个进程 0.8–2.2 GB，
                                         # 4 个约 8 核 / 9 GB，给用户的另一个项目和渲染留余量；两张卡时可用 6
     "UAVRGB_EVAL_GROUPS": "",           # 闭环对照只飞这几组任务，逗号分隔，名字见 GROUP_EPISODES；空 = 除 final 之外全部组（final 只在点名时飞）
+    "UAVRGB_EVAL_ARMS": "",             # 闭环对照只飞这几条臂，逗号分隔，名字见 _closed_loop_plan；空 = 全部。窄臂表只用于验收，报数要写明臂
                                         # 只要「没飞过的航线」那一列就填 holdout：六条臂各 60 集，6 个进程约 15 分钟
     # ---- 隐式罗盘（PyTorch 原型 proto/compass.py：冻结 CLIP + 小 Transformer 头）----
     "UAVRGB_COMPASS_STEPS": "12000",    # 批 512 时约 610 万个样本；宽 384 的头在 2080 Ti 上约 27 分钟
@@ -428,6 +429,12 @@ def _closed_loop_plan():
         compass = [*student, "--grounder", "compass", "--compass-ckpt", ckpt]
         arms["compass"] = [*compass, "--videos", "3"]
         arms["compass_zero"] = [*compass, "--counterfactual", "zero", "--videos", "0"]
+    named = [name.strip() for name in os.environ["UAVRGB_EVAL_ARMS"].split(",") if name.strip()]
+    unknown = [name for name in named if name not in arms]
+    if unknown:
+        raise SystemExit(f"[train.py] UAVRGB_EVAL_ARMS 里没有这样的臂: {', '.join(unknown)}（可选 {', '.join(arms)}）")
+    if named:
+        arms = {name: arms[name] for name in arms if name in named}
     return groups, arms
 
 

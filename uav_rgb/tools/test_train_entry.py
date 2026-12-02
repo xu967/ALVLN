@@ -236,6 +236,17 @@ class TrainEntryTests(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, "houldout"):
             train.main(["--check"])
 
+    def test_arm_names_are_checked_and_the_estimate_follows_the_arms(self):
+        os.environ["UAVRGB_EVAL_ARMS"] = "locator,teacher"
+        output = self.main("--check")[1]
+        groups, arms = train._closed_loop_plan()
+        self.assertEqual(list(arms), ["teacher", "locator"])
+        self.assertEqual(train._closed_loop_minutes(), 13.7)
+        self.assertIn("closed_loop 13.7", output)
+        os.environ["UAVRGB_EVAL_ARMS"] = "locator,lcoator"
+        with self.assertRaisesRegex(SystemExit, "lcoator"):
+            train.main(["--check"])
+
     def test_workers_must_be_a_small_positive_integer(self):
         for bad in ("0", "-1", "9", "x", ""):
             with self.subTest(bad=bad), mock.patch.dict(os.environ, {"UAVRGB_EVAL_WORKERS": bad}), \
