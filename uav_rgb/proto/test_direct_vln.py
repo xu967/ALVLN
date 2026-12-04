@@ -13,6 +13,7 @@
 - 词表编码：小写分词、<unk>、补齐/截断；
 - 语言输入有效：同一帧换指令，动作/停止 logits 会变（防止语言通路被绕开）。
 """
+import importlib.util
 import inspect
 import os
 import sys
@@ -35,6 +36,10 @@ CFG = DirectVLNConfig(
 )
 
 
+_HAS_TRANSFORMERS = importlib.util.find_spec("transformers") is not None
+
+
+@unittest.skipUnless(_HAS_TRANSFORMERS, "训练 helper 测试需要 transformers；用 vlm-venv 跑")
 class ActionWeightTests(unittest.TestCase):
     def test_action_weights_and_default(self):
         from proto.train_direct_vln import class_weights_from_counts, parse_args
