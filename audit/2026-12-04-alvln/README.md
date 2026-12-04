@@ -11,6 +11,7 @@
 | [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) | 项目实际状态、版本、实验映射、文档冲突、未确认项 |
 | [PROJECT_FILE_INDEX.md](PROJECT_FILE_INDEX.md) | 可定位的文件索引与 5 分钟路径 |
 | [DATASET_INVENTORY.md](DATASET_INVENTORY.md) / [DATASET_INVENTORY.json](DATASET_INVENTORY.json) | 14 家族 / 27 条数据记录、封存/未访问、版本关系 |
+| [DATASET_COMPLETENESS_OFFICIAL_VS_LOCAL.md](DATASET_COMPLETENESS_OFFICIAL_VS_LOCAL.md) | **官方清单 vs 本地实际**：逐数据集下载完整度、缺失、可用量、语言/图像/轨迹/动作/子任务/进度/STOP 覆盖 |
 | [DATASET_VERSION_GRAPH.md](DATASET_VERSION_GRAPH.md) | Mermaid 版本关系图 |
 | [DATASET_REPORTS/](DATASET_REPORTS/) | 27 份逐数据集报告 |
 | [STATISTICS/](STATISTICS/) | 可复现 JSON/CSV；索引见 `STATISTICS/README.md` |
