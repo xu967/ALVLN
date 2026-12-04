@@ -19,6 +19,7 @@
 | [DATA_ALIGNMENT_CALLCHAIN.md](DATA_ALIGNMENT_CALLCHAIN.md) | 采集/重渲染/训练读取器/闭环的源码级调用链 |
 | [STOP_ANALYSIS.md](STOP_ANALYSIS.md) | STOP 专项（优先）：标签链、13 正例、可观测性、75 步、v1/v2 |
 | [STOP_CALLCHAIN.md](STOP_CALLCHAIN.md) / [STOP_ANOMALY_INDEX.md](STOP_ANOMALY_INDEX.md) | 源码级调用链、异常样本索引 |
+| [STOP_PROBE_RESULTS.md](STOP_PROBE_RESULTS.md) | 冻结 DINO 线性探针、72 正例可见性、D2 逐帧/ task73 复核 |
 | [ACTION_ANALYSIS.md](ACTION_ANALYSIS.md) | 动作链路、动作统计、75 步振荡、专家对照 |
 | [ACTION_CALLCHAIN.mmd](ACTION_CALLCHAIN.mmd) / [ACTION_CALLCHAIN.svg](ACTION_CALLCHAIN.svg) | 动作链路图 |
 | [MODEL_INPUT_ANALYSIS.md](MODEL_INPUT_ANALYSIS.md) | DirectVLN 输入/张量/训练-推理一致性 |

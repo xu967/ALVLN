@@ -72,6 +72,7 @@ CUDA_VISIBLE_DEVICES="" /root/rivermind-data/uav_rgb/envs/vlm-venv/bin/python \
 - best val（15 集 / 1,019 帧）：action 正确 **529/1,019 = 0.5191364**，macro-F1 **0.3034313**；STOP TP=0/13、FP=5/1,006、FN=13、TN=1,001，AUC **0.7438446**、recall=0。
 - epoch 4（动作 macro-F1 更高，但未被 stop_auc 选为 best）：macro-F1 **0.3673982**、STOP AUC **0.7228169**；说明 D2 确实把 best 从 epoch4 移到 epoch2，STOP AUC +0.021，但阈值 0.5 下仍然 TP=0。
 - 与 v1 对照：v1 action-only 选 epoch4（macro-F1 0.3697665、STOP AUC 0.7230463、TP=0/13、FP=2/1,006）。D2 的 epoch4 指标接近但不逐位相同（训练代码/数值路径不同），不能当严格单变量。
+- D2 逐帧复核（`scripts/d2_stop_scores.py`）：AUC 0.7436；0.5 下 TP0/13、FP5/1,006；0.4 下 TP1/13、FP14/1,006；task73 75 帧重放 LEFT60/RIGHT15/FWD0/STOP0，stop_max 0.0327（v1 38/37/0/0，0.0301）。D2 选模改变动作平衡，但没有产生前进或 STOP。详见 `STOP_PROBE_RESULTS.md`。
 - 限制：单 seed；val 参与过 v1 模型选择；没有独立 test；D2 只证明“选模可以保留更好的 STOP AUC”，没有证明 STOP recall/泛化/阈值校准改善。
 
 ## 4. 未做
