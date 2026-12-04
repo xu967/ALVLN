@@ -84,5 +84,5 @@ CUDA_VISIBLE_DEVICES="" /root/rivermind-data/uav_rgb/envs/vlm-venv/bin/python \
 ## 5. 发布
 
 - 审计包：`audit/2026-12-04-alvln` 分支（commit `c6f331a`，基于 `main@49393fb`）。
-- 源仓库提交：`9270c0c`（D1/D2 代码 + 发布说明/工作日志/progress）。
-- GitHub 代码分支：`feat/stop-aware-d1-d2`，基于 `main@49393fb`；代码 commit `e2c1ed8`、文档 commit `b309786`。https://github.com/xu967/ALVLN/tree/feat/stop-aware-d1-d2
+- 源仓库提交：`9270c0c`（D1/D2 代码 + 发布说明/工作日志/progress）+ `0d617bc`（测试在缺 transformers 时跳过）。
+- GitHub 代码分支：`feat/stop-aware-d1-d2`，基于 `main@49393fb`；代码 commit `e2c1ed8`、文档 commit `b309786`、测试 commit `1165839`。https://github.com/xu967/ALVLN/tree/feat/stop-aware-d1-d2
