@@ -1,0 +1,357 @@
+{
+  "schema": "alvln.paper_audit.v1",
+  "audit_date": "2026-12-05",
+  "scope": "AeroAct and 2026 papers using AerialVLN/AerialVLN-S",
+  "papers": [
+    {
+      "id": "P2",
+      "short_name": "AeroAct",
+      "title": "Aerial Vision-Language Navigation with a Unified Framework for Spatial, Temporal and Embodied Reasoning",
+      "authors": [
+        "Huilin Xu",
+        "Zhuoyang Liu",
+        "Yixiang Luomei",
+        "Feng Xu"
+      ],
+      "venue": "IEEE TCSVT",
+      "volume": 36,
+      "issue": 10,
+      "pages": "14942-14957",
+      "year": 2026,
+      "doi": "10.1109/TCSVT.2026.3701286",
+      "arxiv": "2512.08639v3",
+      "arxiv_date": "2026-04-15",
+      "code": "https://github.com/return-sleep/AeroAct",
+      "code_commit": "0417d39d4a739ed985ef33b9cb9be4327543640e",
+      "data_version": "AerialVLN-S",
+      "data_version_evidence": "train_episode2instruction.json matches official AerialVLN-S train 10113/10113 instructions after whitespace normalization",
+      "splits": {
+        "train": {
+          "episodes": 10113,
+          "action_steps": 1171047,
+          "merge_index_episodes": 10016,
+          "keyframes": 587717
+        },
+        "val_seen": {
+          "episodes": 333,
+          "action_steps": 32699
+        },
+        "val_unseen": {
+          "episodes": 531,
+          "action_steps": 57220
+        },
+        "test": {
+          "episodes": 770,
+          "paper_table": 771,
+          "labels": false,
+          "used": false
+        }
+      },
+      "input": {
+        "rgb": "single front-view RGB",
+        "frames": 8,
+        "resolution": "not in paper; code image_aspect_ratio=dynamic, SigLIP processor; code comments show 384 and 484 examples without explicit model mapping",
+        "depth": false,
+        "pose_gps_odom_map": false,
+        "history_actions": false,
+        "language": "raw instruction, Qwen2 tokenizer"
+      },
+      "architecture": {
+        "backbone": "NVILA-lite-2B / NVILA-lite-8B",
+        "vision_encoder": "SigLIP",
+        "projector": "2-layer MLP with STC 3x3 for 2B and 2x2 for 8B",
+        "language_model": "Qwen2",
+        "fusion": "concatenated visual and text tokens in one LLM sequence",
+        "memory": "uniformly sampled 8 keyframes from full history",
+        "action_output": "autoregressive text action, regex parsed to 8 primitive actions",
+        "stop": "text stop, no separate head",
+        "finetune": "full fine-tuning"
+      },
+      "preprocessing": {
+        "action_merging": "consecutive identical actions, max 3 steps",
+        "keyframe": "start index of each merged action chunk",
+        "action_labels": 22,
+        "filtering": "no released navigation filter; 97 episodes absent from merge index; reason unknown",
+        "rerender": false,
+        "extra_supervision": [
+          "Open3D-VQA",
+          "GQA/ShareGPT4V spatial subset",
+          "human sub-trajectory summaries from AerialVLN-S train"
+        ],
+        "dagger": false
+      },
+      "multitask": {
+        "tasks": [
+          "embodied navigation",
+          "spatial perception",
+          "trajectory reasoning"
+        ],
+        "spatial_vqa_source": "Open3D-VQA (EmbodiedCity/Wuhan, UrbanScene/Campus, UrbanScene/Residence) + GQA/ShareGPT4V",
+        "spatial_vqa_same_domain_as_nav": false,
+        "trajectory_summary_source": "AerialVLN-S train human annotation",
+        "trajectory_summary_same_domain_as_nav": true,
+        "shared_network": true,
+        "task_heads": false,
+        "paper_weights": {
+          "lambda_sp": 1.0,
+          "lambda_tr": 0.5
+        },
+        "code_weights": {
+          "aux_sample_weight": 0.3,
+          "effective": false,
+          "reason": "DataCollatorForSupervisedDataset does not collate sample_weight (commented out at dataset.py:2758-2761)"
+        },
+        "staged_training": false
+      },
+      "metrics": {
+        "val_seen": {
+          "NE": 79.6,
+          "SR": 11.4,
+          "OSR": 37.7,
+          "SDTW": 6.3,
+          "SPL": null
+        },
+        "val_unseen": {
+          "NE": 95.8,
+          "SR": 8.1,
+          "OSR": 28.9,
+          "SDTW": 2.2,
+          "SPL": null
+        },
+        "multi_seed_val_seen": {
+          "NE": "76.8+-2.5",
+          "SR": "12.3+-1.1",
+          "OSR": "38.9+-1.0",
+          "SDTW": "6.5+-1.0"
+        },
+        "no_aux_val_seen": {
+          "SR": 9.6,
+          "SDTW": 4.5
+        },
+        "no_aux_val_unseen": {
+          "SR": 5.8,
+          "SDTW": 1.6
+        },
+        "sp_only_val_seen": {
+          "SR": 10.8,
+          "SDTW": 5.4
+        },
+        "sp_only_val_unseen": {
+          "SR": 7.0,
+          "SDTW": 1.7
+        }
+      },
+      "protocol": {
+        "simulator": "AirSim/AirVLN",
+        "success_distance_m": 20,
+        "distance_metric": "x/y horizontal only in released env.py",
+        "force_stop": "40 consecutive same actions or 30 consecutive turns",
+        "max_actions": 500,
+        "test_evaluated": false
+      },
+      "evidence": {
+        "pdf_pages": {
+          "table_ii": 8,
+          "table_vi": 11,
+          "table_x": 13,
+          "lambda": 7,
+          "success_20m": 4
+        },
+        "code": {
+          "train_script": "script/train_aerialvln.sh:4-11,21-60",
+          "dataset_paths": "llava/data/dataset.py:2316-2327",
+          "aux_weight": "llava/data/dataset.py:2584,2665",
+          "collator_drop": "llava/data/dataset.py:2758-2761",
+          "eval_depth_alias": "eval.py:107",
+          "success_2d": "AirVLN/src/vlnce_src/env.py:450-466",
+          "force_stop": "eval.py:315-316,363-372"
+        }
+      },
+      "reproducibility_gaps": [
+        "full train_merged_triple.json not released, only 7 demo rows",
+        "full trajectory summary not released, only 1 episode",
+        "97 episodes missing from merge index",
+        "sample_weight dropped by collator, so paper loss weights are not active",
+        "scripts/zero3.json missing",
+        "eval.py args.dataset and args.inference_sample_temperature not defined in bundled AirVLN param.py",
+        "package names AirVLN.src vs AirVLN_src/AirVLN_utils inconsistent",
+        "eval annotation version not pinned"
+      ]
+    },
+    {
+      "id": "P6",
+      "short_name": "AirForesight",
+      "title": "AirForesight: Current-to-Future Spatial Map Imagination with Cross-Space Planning Consistency for UAV-VLN",
+      "authors": [
+        "Yutong Liu",
+        "Xiaojie Li",
+        "Mingzhu Xu",
+        "Jianlong Wu"
+      ],
+      "venue": "ACM MM 2026",
+      "arxiv": "2608.12835v1",
+      "arxiv_date": "2026-08-13",
+      "code": "https://github.com/iLearn-Lab/MM26-AirForesight",
+      "code_commit": "883dd1439ccbb22bfa623278c9cc246010d92200",
+      "data_version": "OpenUAV primary; AerialVLN-S secondary",
+      "input": "five-view RGB on OpenUAV; AerialVLN-S observation not stated",
+      "architecture": "Vicuna-7B + EVA-CLIP/Q-Former; current-map/future-map/waypoint tokens; MAE decoder; LoRA",
+      "training": "two-stage; 4xH100, 2 epochs",
+      "metrics_aerialvln_s": {
+        "val_seen": {
+          "NE": 77.8,
+          "SR": 14.4,
+          "OSR": null,
+          "SDTW": null
+        },
+        "val_unseen": {
+          "NE": 86.5,
+          "SR": 12.4,
+          "OSR": null,
+          "SDTW": null
+        }
+      },
+      "evidence_pages": {
+        "datasets": 5,
+        "table_2": 6
+      },
+      "comparability": "not directly comparable; AerialVLN-S training/observation protocol missing, only NE/SR, code has no AerialVLN-S config"
+    },
+    {
+      "id": "P7",
+      "short_name": "LightVLN",
+      "title": "LightVLN: Efficient Aerial Vision-and-Language Navigation with Compact Memory and History-Guided Local Aggregation",
+      "authors": [
+        "Yiming Zhao",
+        "Tianshun Li",
+        "Jingle He",
+        "Ruonan Chai",
+        "Xinhu Zheng"
+      ],
+      "venue": "arXiv",
+      "arxiv": "2610.05024v1",
+      "arxiv_date": "2026-10-04",
+      "code": null,
+      "data_version": "AerialVLN-S claimed original release",
+      "input": "single RGB 224x224, 16 history frames, each 1 token; current 256->32 tokens",
+      "architecture": "Qwen2.5-0.5B + DINOv2 ViT-L/14 + SigLIP ViT-SO400M/14-224; 8-class action head; LoRA r=64",
+      "training": "two-stage memory training, action CE only; 1,157,437 supervised step samples",
+      "metrics_aerialvln_s": {
+        "val_seen": {
+          "NE": 65.61,
+          "SR": 25.83,
+          "OSR": 41.74,
+          "SDTW": 22.76
+        },
+        "val_unseen": null
+      },
+      "evidence_pages": {
+        "benchmarks_training": 5,
+        "table_ii": 5
+      },
+      "comparability": "conditionally comparable on same S val-seen and 20m protocol, but no code and data version needs clarification; 1,157,437 step count matches AerialVLN-S-Verified train action steps"
+    },
+    {
+      "id": "P8",
+      "short_name": "LookasideVLN",
+      "title": "LookasideVLN: Direction-Aware Aerial Vision-and-Language Navigation",
+      "authors": [
+        "Yuwei Ning",
+        "Ganlong Zhao",
+        "Yipeng Qin",
+        "Si Liu",
+        "Yang Liu",
+        "Liang Lin",
+        "Guanbin Li"
+      ],
+      "venue": "CVPR 2026",
+      "arxiv": "2604.17190v1",
+      "arxiv_date": "2026-04-19",
+      "code": null,
+      "data_version": "AerialVLN and AerialVLN-S",
+      "input": "panoramic RGB + depth; Qwen2.5-VL-72B API; Egocentric Lookaside Graph + Spatial Landmark Knowledge Base",
+      "architecture": "zero-shot MLLM planner; Qwen-VL-Max landmark recognizer; 6 discrete actions",
+      "training": "none; 50 train trajectories per seen scene for memory; pre-rendered unseen scenes",
+      "metrics_aerialvln_s": {
+        "val_seen": {
+          "NE": 77.1,
+          "SR": 14.7,
+          "OSR": 31.2,
+          "SDTW": 5.4
+        },
+        "val_unseen": {
+          "NE": 100.9,
+          "SR": 12.6,
+          "OSR": 36.0,
+          "SDTW": 3.6
+        }
+      },
+      "evidence_pages": {
+        "dataset_metrics": 6,
+        "table_2": 7
+      },
+      "comparability": "not directly comparable; panoramic RGB + depth + prior landmark memory, zero-shot"
+    },
+    {
+      "id": "P9",
+      "short_name": "FaB-Fly",
+      "title": "FaB-Fly: Foresight and Backtracking for Aerial Vision-and-Language Navigation",
+      "authors": [
+        "Masanari Oi",
+        "Taiki Miyanishi",
+        "Nakamasa Inoue",
+        "Daisuke Oba",
+        "Naoaki Okazaki"
+      ],
+      "venue": "arXiv",
+      "arxiv": "2612.01211v1",
+      "arxiv_date": "2026-12-01",
+      "code": null,
+      "data_version": "AerialVLN-S and AerialVLN-Fine",
+      "input": "current observation + candidate-specific movement instruction; video world model; landmark memory",
+      "architecture": "Gemini 3.1 Pro + Wan-3.0-Prime + Qwen 3.8 27B",
+      "training": "none; landmark memory from train split / per-scene pre-rendered images",
+      "metrics_aerialvln_s": {
+        "val_seen": {
+          "NE": 91.7,
+          "SR": 19.2,
+          "OSR": 32.1,
+          "SDTW": 7.2
+        },
+        "val_unseen": {
+          "NE": 85.4,
+          "SR": 13.2,
+          "OSR": 24.3,
+          "SDTW": 4.2
+        }
+      },
+      "evidence_pages": {
+        "evaluation_settings": 5,
+        "table_1": 6
+      },
+      "comparability": "not directly comparable; zero-shot, prior landmark memory, video world model; sDTW counts successful episodes only"
+    }
+  ],
+  "data_sources": {
+    "AerialVLN-S": {
+      "hf": "LeonMiao/AerialVLN-S",
+      "revision": "0fd2601d677b67c37e7394c134bafd557f55e0ca"
+    },
+    "AerialVLN-S-Verified": {
+      "hf": "LeonMiao/AerialVLN-S-Verified",
+      "revision": "027dce9f06484b5208bf2ebabb34b0fc253ad81f"
+    },
+    "Open3D-VQA": {
+      "hf": "EmbodiedCity/Open3DVQA-v2",
+      "arxiv": "2503.11094"
+    }
+  },
+  "unverified": [
+    "LightVLN code and evaluation implementation",
+    "LookasideVLN code",
+    "FaB-Fly code",
+    "AirForesight AerialVLN-S training/observation protocol",
+    "LookasideVLN CVPR page numbers from CVF",
+    "FaB-Fly exact sensor configuration"
+  ]
+}

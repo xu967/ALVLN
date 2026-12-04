@@ -1,0 +1,28 @@
+# progress
+
+## 已完成
+
+- 在分支 `research/aerialvln-next-generation-20261205` 建立 `research/aerialvln_next_generation/`，交付 12 类研究材料：README、HANDOVER、版本审计、论文对比、GeoECPT 复用审计、统一 schema、多任务监督、STOP 标签、架构候选、评估协议、来源表、EVIDENCE。
+- 核实本地 AerialVLN 是原始 ICCV 2023 版本（sha256/git blob 与 HF `LeonMiao/AerialVLN` 一致），不是 S/Verified；下载并核对了 S、Verified、S-Verified 的 12 个注解文件。
+- 核清 AerialVLN-S 的 10,113/333/531/770 规模、episode 级重排、S val_seen 与 train 的 293 trajectory/305 episode/321 episode path/308 path 重叠、S val_unseen 的 354 条原始 test。
+- 复核 GeoECPT 1,886 traj / 384,722 frames / 4,104 episodes，动作/起点/终点对齐 1.0，poses 为动作前状态；clean S-train 792 traj / 1,853 ep / 90,082 frames。
+- 调研 AeroAct 与 4 篇 2026 AerialVLN-S 论文，核实 AeroAct 使用 S、RGB-only、8 帧、动作合并 3 步、NVILA-2B/8B 全参微调，以及权重不生效等复现缺口。
+- 给出方案 A/B/C 架构、STOP 正负样本、公开/部署两套评估协议。
+
+## 关键决策
+
+- 主版本建议 AerialVLN-S（公开 benchmark 与主训练）；原始 AerialVLN 做长轨迹/跨数据集；Verified 只作部署训练的清洗候选，需 simulator 抽查，不能混表。
+- 内部开发集必须按 trajectory/path 切分；S val_seen 只作同路径指令泛化，不作未见路径泛化；val_unseen 不作调参。
+- GeoECPT 不原样混入 S；只取 792 条/90,082 帧做小规模预训练，或用于原始 AerialVLN 独立预训练。
+- STOP 用“专家末帧 + 20 m”作主标签，同时单独报早停率、过早成功率、OSR=1/SR=0；不把 STOP 当任务完成。
+- 架构先做方案 A，B 作第二臂，AeroAct 式 VLM 只作参照。
+
+## 未完成的待办
+
+- 渲染 AerialVLN-S 的 RGB，核对 224×224/FOV 90°/帧时序与 AeroAct 是否一致。
+- 决定 S val_seen 路径重叠的处理方式，建立 path-disjoint 内部 dev。
+- 评估 Verified/S-Verified 的 368/66/54 条 goal 位移 >1 m 是否可执行。
+- 用官方 simulator 跑通随机/动作采样闭环，确认 SR/OSR/NE/SDTW 分母。
+- 训练方案 A 的最小版本，并做记忆/STOP/辅助任务/CLIP 适配消融。
+- 验证 8→4 动作映射后的部署成功率。
+- 核实 AerialVLN 原始许可与镜像许可的合规边界。

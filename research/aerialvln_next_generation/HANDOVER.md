@@ -1,0 +1,255 @@
+# 综合交接：AerialVLN 下一阶段的数据、监督、架构与评估
+
+- 日期：2026-12-05
+- 面向：网页端 AI 与下一轮研究决策
+- 分支：`research/aerialvln-next-generation-20261205`
+- 基线：`origin/main` `49393fb78de32d1b64affd49be2df74724d09a57`
+- 首次提交：`<commit-id>`（推送后回填）
+- 远端目录：`https://github.com/xu967/ALVLN/tree/research/aerialvln-next-generation-20261205/research/aerialvln_next_generation`
+
+本文只回答结论与决策，不重复各专项文档的全部推导。每条结论后面给专项文档与证据文件。
+
+## 0. 直接回答
+
+### Q1. 服务器实际拥有哪个 AerialVLN 版本？
+
+**原始 AerialVLN（ICCV 2023），不是 AerialVLN-S，也不是 AerialVLN-Verified 或 AerialVLN-S-Verified。**
+
+判据：
+
+| 判据 | 本地实测 | 结论 |
+|---|---|---|
+| 文件大小 | `train.json` 303,722,815 B；`val_seen.json` 37,588,493 B；`val_unseen.json` 48,982,587 B；`test.json` 3,548,819 B | 与 HF `LeonMiao/AerialVLN` 文件树逐项一致 |
+| sha256 | train `1135f75e...bb6482`；val_seen `183f8cea...f107d6`；val_unseen `717bc0c6...87217f` | 与镜像 manifest 的 LFS 哈希一致 |
+| git blob | test `454eb32e0669d291f131a7687918f2b4f2ecb33c` | 与 manifest `git_blob_oid` 一致 |
+| split 计数 | train 16,386 / val_seen 1,818 / val_unseen 2,310 / test 4,830 | 原始 AerialVLN；S 是 10,113/333/531/770，Verified 是 16,273/1,802/2,306/4,807 |
+| 动作词表 | 0–7，另有 8（84 次）和 9（120 次）非法值 | 原始数据未清洗；S 与 Verified 均无 8/9 |
+| 异常样本 | train 6 个 episode 含非法动作，9 个仅 STOP 轨迹 | 原始数据；Verified 修复为 0 |
+| test 字段 | 只有 `episode_id/trajectory_id/scene_id/start_*/instruction`，无 goals/actions/reference_path | 原始 AerialVLN test；S test 也只有 instruction，但计数不同 |
+
+专项：`AERIALVLN_VERSION_AUDIT.md`；证据：`EVIDENCE/json/version_audit.json`。
+
+### Q2. 近期代表性论文使用哪个版本？
+
+**AerialVLN-S。** 不是原始全量，也不是 Verified。
+
+- AeroAct（TCSVT 2026，arXiv 2512.08639）代码读取 `aerialvln-s`，其 `train_episode2instruction.json` 的 10,113 个 key 与官方 S train 的 10,113 个 episode 按 `episode_id` 完全对齐，空白归一后的 instruction 10,113/10,113 逐条一致。这是版本判定的硬证据，不是 README 文字。
+- AeroAct 报告 S 的 val_seen NE 79.6/SR 11.4/OSR 37.7/SDTW 6.3，val_unseen NE 95.8/SR 8.1/OSR 28.9/SDTW 2.2；论文 Table II 与 README Table 1 数值一致，但 README 把数据集写成 “AerialVLN benchmark”，论文写的是 “AERIALVLN-S DATASET”。
+- AirForesight（ACM MM 2026）、LightVLN、LookasideVLN（CVPR 2026）、FaB-Fly 的公开结果也报告 S 的 val_seen 或 val_unseen：LightVLN 只有 val_seen，AirForesight 只报 NE/SR，LookasideVLN 与 FaB-Fly 报双 split。只有 AirForesight 有官方代码，但其配置面向 TravelUAV，没有可核的 S 配置；其余 3 篇未找到官方代码。
+- 没有发现 2026 年主结果使用 AerialVLN-Verified 或 S-Verified 的论文。
+
+专项：`PAPER_BENCHMARK_COMPARISON.md`；证据：`EVIDENCE/json/papers.json`。
+
+### Q3. 最值得采用哪个版本，为什么？
+
+**公开 benchmark 与主训练采用 AerialVLN-S；原始 AerialVLN 做长轨迹压力测试/跨数据集对照；若部署训练更看重标签清洁，可评估 Verified/S-Verified，但它不能与公开数字混表。**
+
+理由：
+
+1. **可比性**：近期论文的主表在 S 上；用原始全量训练再报 S 会引入长轨迹分布差，用 S 训练再报原始全量是 AeroAct 的跨数据集实验，不是同一张表。
+2. **规模与成本**：S 有 10,113 训练指令、1,171,047 动作步、中位 106 步；原始有 16,386 指令、3,162,458 步、中位 158 步。S 的 17 个小场景更适合先跑通闭环和消融。
+3. **标签质量**：S 没有原始 train 的 8/9 非法动作；但 S 仍有 6 条仅 STOP 轨迹和 12 条离题指令，需要过滤。Verified 修了更多噪声（清除非法动作、STOP-only、离题指令），却在 6,913 条 train 上改写了 `reference_path`，368 条 goal 位移超过 1 m，且没有已发表基线；它适合做部署训练的清洗候选，但必须先 simulator 抽查，且不能与官方 S 数值混报。
+4. **风险已知**：S 不是原始数据的简单子集，而是按小场景路径重新划分的独立 benchmark。S val_seen 与 S train 有 293 个相同 `trajectory_id`；333 条 val_seen episode 中有 305 条落在共享 trajectory 上，321 条落在 train 也有的 `reference_path` 上；319 条 val_seen path 中有 308 条与 train 重叠，真正 path-unseen 的 val_seen 轨迹只有 27 条（11 条 path）。它是“同路径不同指令”的划分，不是 path-disjoint 验证。S val_unseen 含 354 条原始 test episode；S test 实测 770 条，论文 Table 3 写 771。使用 S 必须固定这些口径，不能把原始 test 做过的事情带进来。
+
+取舍：
+
+- 若目标是“和 AeroAct 等论文同表比较”，用 S，并接受其 val_seen 的轨迹重叠；报告时必须写明重叠。
+- 若目标是“严格无泄漏的内部开发”，从 S train 里按 `trajectory_id` 切一个内部 dev，S val_seen/val_unseen 只做最终报告；不要用 val_unseen 调参。
+- 若目标是“长时程动作学习”，原始 AerialVLN 更合适，但不要把它和 S 的 SR 放在同一列排名。
+
+专项：`AERIALVLN_VERSION_AUDIT.md` §选型；`PAPER_BENCHMARK_COMPARISON.md` §6。
+
+### Q4. 现有 38 万多帧 GeoECPT 数据是否能够复用？
+
+**不能原样复用；可以筛选后用于 S 的小规模预训练/辅助，主要用于原始 AerialVLN 的独立预训练；要完整训练 S，必须重新渲染大部分帧。**
+
+实测：
+
+| 项 | 数值 | 证据 |
+|---|---:|---|
+| NPZ 轨迹 | 1,886 | `geoecpt_metadata_audit.json` |
+| 帧/动作步 | 384,722 | 同上 |
+| 关联到的原始 episode | 4,104，全部命中，0 缺失 | `geoecpt_alignment_audit.json` |
+| 动作一致性 | 1,886/1,886 轨迹与原始 episode 逐元素一致 | 同上 |
+| 起点一致性 | 4,104/4,104，最大差 0.0 m | 同上 |
+| 位姿-动作对齐 | `poses[t]` 是动作前状态；前进 5 m、升降 2 m、转向 15°，匹配率 1.0 | `geoecpt_pose_action_audit.json` |
+| 图像 | 抽样 250 帧全部 224×224 RGB，解码 0 错误；FOV/内参未记录 | `geoecpt_image_depth_audit.json` |
+| 最后动作 | 1,886/1,886 为 STOP | `geoecpt_metadata_audit.json` |
+| 最后 STOP 到 goal | 1,886/1,886 距离 0.0 m | `geoecpt_stop_audit.json` |
+| 重复物理轨迹 | 49 组（其中 2 组跨 train/val_seen） | `geoecpt_alignment_audit.json` |
+| 暗帧 | 12 条轨迹 / 60 帧（0.016%），meta 有 `dark_frame_steps` | `geoecpt_metadata_audit.json` |
+
+对 S 的覆盖：
+
+| S split | S episode 总数 | GeoECPT 覆盖 | 覆盖率 | S trajectory 总数 | 覆盖 | 覆盖率 |
+|---|---:|---:|---:|---:|---:|---:|
+| train | 10,113 | 2,010 | 19.9% | 4,406 | 878 | 19.9% |
+| val_seen | 333 | 63 | 18.9% | 320 | 60 | 18.8% |
+| val_unseen | 531 | 37 | 7.0% | 197 | 13 | 6.6% |
+| test | 770 | 50 | 6.5% | 336 | 20 | 6.0% |
+
+更严格的“所有 episode 都在同一个 S split”的干净子集：
+
+| 归属 | 轨迹数 | 帧数 | 说明 |
+|---|---:|---:|---|
+| S train | 792 | 90,082 | 可直接用于 S train，占 GeoECPT 帧 23.4% |
+| S val_seen | 4 | 396 | 太少 |
+| S val_unseen | 13 | 1,367 | 太少 |
+| S test | 18 | 1,811 | 太少 |
+| 不在 S | 971 | 280,877 | 原 S 之外的原始 AerialVLN 轨迹 |
+| 跨 S split/部分在 S | 88 | 10,189 | 直接使用会泄漏 |
+
+结论：
+
+1. **原样复用：不可以。** 它是原始 AerialVLN 的 20% 分层样本，不是 S；S 只覆盖约 20% 的 train episode 和 6–7% 的 val_unseen。
+2. **筛选后复用：可以，但规模小。** 792 条轨迹/90,082 帧可无泄漏地进 S train，约占 S train 动作步的 7.7%。适合做预训练/表征学习，不足以单独训练 S。
+3. **重新关联/转换后复用：可以。** 若目标是原始 AerialVLN，1,886 条/384,722 帧全部可用；动作、起点、位姿、帧序都对得上。
+4. **仅作独立预训练：推荐。** 用原始 AerialVLN 的 split 做自监督/动作预训练，再迁移到 S；必须排除 S val_unseen 对应的原始 test episode，不能把预训练后的模型在相同轨迹上报告为“未见”。
+5. **不可复用需重采：对 S 的全量训练成立。** S 的 1.17M 动作步中，GeoECPT 只提供约 90k 干净帧；其余需要官方 simulator 重新渲染。
+6. **STOP 不能直接当任务完成标签。** 专家轨迹终点与 goal 精确重合（距离 0），所以“末帧 STOP”与“到达”在几何上恒真；它不能提供“停在 20 m 外”的难负样本，也没有目标可见性/遮挡证据。详见 Q5 与 `STOP_LABEL_ANALYSIS.md`。
+7. **泄漏风险**：S 自身有 293 个 `trajectory_id` 同时出现在 train 和 val_seen；GeoECPT 里 56 条轨迹跨多个 S split，88 条部分在 S。若按 episode 随机取帧而不按 `trajectory_id` 分组，会把同一路径的帧分到训练和验证。另有 49 组重复几何（2 组跨 split）和 12 条暗帧轨迹，预训练前应去重/过滤。
+8. **失败 STOP 负例的替代来源**：`dagger_m15_strat20` 有 2 轮 ×249 条 rollout，round1 goal reach 135/249、round2 92/249，可提供失败/未到达样本；但它不是专家 compact 数据，策略相关，必须先做帧-动作对齐与泄漏审计，不能直接混入 S 训练。
+
+专项：`GEOECPT_REUSE_AUDIT.md`；证据：`geoecpt_*.json`。
+
+### Q5. 哪些监督能够在统一数据体系中可靠获得？
+
+**可靠（exact）：**
+
+| 监督 | 标签来源 | 规模/说明 |
+|---|---|---|
+| 8 类动作 `a_t` | 官方 `actions[t]` | S train 1,171,047 步；FORWARD 44.6%、左转 14.5%、右转 15.1%、上升 11.0%、下降 10.6%、左移 1.7%、右移 1.6% |
+| 终止 STOP | `actions[-1]==0` | 每集恰好 1 个，且是最后一步；S train 10,113 个 |
+| 历史动作 | 同一 `actions` 前缀 | 可直接构造 `a_{t-1}, a_{t-2}, ...` |
+| 路径几何 | `reference_path` | 可算弧长、剩余距离、转向点、高度变化 |
+| 20 m 成功标签 | `goals` + `reference_path[-1]` | 专家终点到 goal 恒为 0 m，因此专家 episode 的 SR 恒为 1；它只用于评估/筛选，不是推理输入 |
+| episode 级指令-轨迹配对 | `instruction` + `reference_path` | 一条指令对应一条专家路径；不能细化到帧级地标 |
+
+**派生/弱监督（derived/weak）：**
+
+| 监督 | 定义 | 风险 |
+|---|---|---|
+| 进度 `progress_t` | `1 - d(pose_t, goal)/d(start, goal)` 或沿路径弧长归一化 | 两种定义不等价；目标可能中途经过，进度会非单调 |
+| 子目标/下一转向 | 参考路径的转角/高度变化点，或动作段边界 | 阈值需要实验；不是人类标注 |
+| 近目标难负样本 | 路径进入 20 m 环但尚未终止的帧 | S train 有 97,283 个这样的前缀步；其中 26% 的 episode 在路径 80% 之前就进入 20 m，6.4% 进环后离开再回来 |
+| 终止前负样本 | 最后 1–2 步、距离仍 >20 m | 专家终点距离恒 0，真正的“停在 20 m 外”负样本不存在 |
+| 目标方位/仰角 | 由 goal 与当前 pose 几何计算 | 只能用于训练/诊断，不能作为推理输入；没有遮挡/目标尺寸 |
+| 地标共现 | 指令名词与场景类别词典 | 没有框/掩码，不能当 grounded label |
+
+**不可用（unavailable）：**
+
+- 指令片段与图像区域的对应（landmark grounding/指代）。
+- 目标可见性、遮挡、目标在画面中的位置；需要渲染帧 + 相机内外参 + 场景几何。
+- 碰撞/失败原因；官方注解只有动作序列。
+- 真实任务完成判断；20 m 是几何阈值，不是语言任务完成。
+- 真实风扰、延迟、飞控状态。
+
+**多任务设计结论：**
+
+- 先做同数据、可验证的辅助任务：动作 CE、STOP BCE、进度回归/排序、下一转向/子目标分类、历史动作预测。
+- 语言对比学习只在“episode 级指令-轨迹”上做弱监督，不能把整句指令与轨迹所有帧当正样本；没有区域标注前，不做细粒度 grounding 头。
+- 跨域 VQA（AeroAct 的 Open3D-VQA/GQA）可以作为第二阶段辅助，但它与 AerialVLN-S 不同场景，不能声称“同一数据体系内的多任务”；AeroAct 自己的消融也只显示有限提升。
+
+专项：`MULTITASK_SUPERVISION_DESIGN.md`、`STOP_LABEL_ANALYSIS.md`；证据：`supervision_feasibility.json`。
+
+### Q6. 哪些架构设计有明确训练依据？
+
+补充事实：AerialVLN-S train 的专家左右转向切换率约 11.1%（37,327/337,321 个相邻转向对），同向连续转向段中位 6 步；既有 task73 的 75 步模型 run 有 40 次左右反转、0 次前进。振荡是策略/状态问题，不是专家数据常态。
+
+**方案 A：CLIP + 视觉语言融合 + 因果时序 Transformer。第一实现。**
+
+- 输入当前 RGB、历史关键帧、历史动作；文本 token 与视觉 token 融合；因果 mask 防未来帧。
+- 依据：S 中位 106 步、90 分位 193 步，现有 DirectVLN 训练 clip 16/stride 8、每 clip 零初态，训练与推理状态长度不一致；AeroAct 用 8 帧历史 + 动作合并/关键帧在 S 上取得公开结果；OpenFlyV2 也采用事件/动作段记忆。
+- 训练监督：动作 CE + 独立 STOP BCE + 进度/子目标辅助；不做无标签的细粒度 CLIP 对比。
+- 资源：冻结 CLIP、224 分辨率、batch 4–8×64，32 GB 卡约 10–18 GB；1 epoch 30–90 min 量级。
+
+**方案 B：CLIP + 长短期记忆 + 分层导航。第二实现。**
+
+- 短期记忆建模最近画面/动作变化；长期记忆保存事件/子目标；上层每 U 步输出任务状态/子目标/终止，下层每步输出动作。
+- 依据：S 轨迹长、转向多（平均 34 次/集）、32.7% 有 5 m 内回访代理；长时程需要压缩记忆。
+- 关键约束：上层任务状态必须有监督，不能只画模块。用未来动作预测/子目标到达/进度作为约束；若 `g_t` 不能预测未来动作，B 退化为 A 的复杂版本。
+- 资源比 A 多 20%–50%；训练难度和失败模式更高。
+
+**方案 C：AeroAct 式 VLM next-token。参照臂，不作为第一交付。**
+
+- NVILA-lite-2B/8B + SigLIP + Qwen2，全参数微调，8 帧关键帧，文本动作解析；AeroAct 用 4×A100、global batch 128、1 epoch。
+- 本机 RTX 4080 SUPER 只能做 2B LoRA 或更小模型；发布数据只有 demo 规模，完整训练不可复现。
+- 用途：判断“大模型 next-token”路线的上限，不抢 A/B 的优先级。
+
+**共同约束：** 推理只输入 RGB + 语言 + 内部状态/历史动作；深度、位姿、目标坐标、参考路径、专家规划只在训练/评估侧。8 动作公开接口与 4 动作部署接口分开。
+
+专项：`ARCHITECTURE_CANDIDATES.md`。
+
+### Q7. 哪些技术问题仍然没有解决？
+
+1. **AerialVLN-S 的官方 RGB 渲染协议未固定。** 官方注解没有帧；AeroAct 期望 `Raw_data/aerialvln-s/<episode>/rgb/frame_%03d.jpg`，但没有发布完整帧。分辨率、FOV、帧时序（动作前/后）、相机安装角需要和官方 simulator 对齐。GeoECPT 是 224×224，但 FOV/内参未记录。
+2. **S val_seen 的轨迹重叠。** S train 与 val_seen 共享 293 个 `trajectory_id`；333 条 val_seen episode 中 305 条在共享 trajectory 上，321 条在 train 也有的 `reference_path` 上；319 条 val_seen path 中 308 条与 train 重叠，path-unseen 轨迹只有 27 条（11 条 path）。按 episode 它是 disjoint，按路径/视觉不是。需要决定是否另建 trajectory-disjoint dev。
+3. **S val_unseen 含原始 test。** 354 条 S val_unseen episode 来自原始 test，552 条 S test episode 也来自原始 test。原始 test 不发布 actions/goals/reference_path，但 S 为这 354 条提供了标签；这批标签只能按 S 官方发布信任，无法用原始 test 独立复核。任何在原始 test 上的预训练/选择都会污染 S 的“unseen”结论。
+4. **S test 计数 770 vs 论文 771。** 官方 HF 文件实测 770；论文 Table 3 写 771。差异未解释。
+5. **官方 test server 不可用。** 论文说上传轨迹评分；仓库没有客户端，test.json 没有 goals/actions/reference_path，本地无法评 test。
+6. **官方成功条件与“任务完成”不是一回事。** 代码是 `is_end` 且 XY 距离 ≤20 m；`is_end` 可由 STOP、碰撞或超步触发，success 不因碰撞否决。因此 STOP 不是代码层面的必要条件；论文措辞说 “agent stops”，代码却把碰撞/超步终态也纳入成功路径。20 m 内到达不等于语言任务完成。
+7. **STOP 标签没有独立证据。** 专家终点与 goal 精确重合，末帧 STOP 恒为“成功”；没有“停在 20 m 外”的专家负样本，也没有目标可见性/遮挡标注。现有 13 个 SAGE STOP 正例中 5 个目标 bbox 完全在 FOV 外（既有审计），说明“看见目标再停”的假设不成立。
+8. **语言 grounding 无标注。** 97% 指令有地标词、99.8% 有方向词，但没有框/掩码/指代；不能可靠生成 frame-level 正样本。
+9. **GeoECPT 的像素-位姿对齐只验证了位姿-动作，没有逐帧验证像素。** 抽样 250 帧解码正常、相邻帧非字节重复，但 FOV/相机参数缺失；49 组重复物理轨迹需要去重。
+10. **AeroAct 复现有缺口。** 论文权重 1.0/0.5 与代码 sample_weight=0.3 不一致；collator 把 sample_weight 拼接注释掉，权重实际不进入 loss；发布数据只有 7 条 merged triple、1 个 segment；`idx_merge` 只有 10,016 个 episode，比 10,113 少 97 个（其中 6 个 all-STOP，91 个原因未公开）；`eval.py` 需要的 `args.dataset`/`args.inference_sample_temperature` 在捆绑 AirVLN 的 `param.py` 中不存在，脚本不能开箱复现。
+11. **部署四动作映射损失。** 8 动作中升降 21.6%、平移 3.3% 在当前四动作固件没有对应；严格映射会丢掉约 24.9% 专家动作，部署成功率与公开 SR 的转换关系未知。
+12. **官方/项目评估口径不统一。** 项目 `eval_3dgs` 是“到达即成功、不要求 STOP”，`run_vln` 是“停且到达”；两套 SR 不能同表。官方代码还有 NE 只算 XY、OSR 离散端点、EVAL_NUM 静默截断、碰撞 batch 依赖等风险。
+13. **Verified/S-Verified 的改写未在 simulator 验证。** Verified 的 train/val_seen/val_unseen 分别有 368/66/54 条 goal 位移超过 1 m，6,913 条 train 动作序列与 reference_path 被改写；它们在官方环境里是否可执行、是否更接近任务完成，尚未验证。不能把 Verified 当成“官方 S 的清洗等价版”。
+
+### Q8. 网页端 AI 下一步需要作出哪些研究决策？
+
+按优先级：
+
+1. **冻结主版本与主协议。** 建议公开 benchmark 与主训练用 AerialVLN-S；部署训练若选 Verified/S-Verified，必须先抽查 368 条 goal 位移超过 1 m 的 episode 和改写后的路径，且不能与公开数字混表。公开评估用官方 8 动作、20 m、`is_end` 终止；内部开发用从 S train 按 `trajectory_id` 切出的 dev，S val_seen/val_unseen 只做最终报告。是否接受 S val_seen 的路径重叠，需要明确写进实验协议。
+2. **决定 GeoECPT 的用途。** 建议只做原始 AerialVLN 的独立预训练/表征学习，或取 792 条干净轨迹/90,082 帧做 S 的小规模预训练；不全量混入 S。是否为 S 重新渲染 1.17M 步，需要预算与时间评估。
+3. **决定 STOP 标签定义。** 是继续用“专家末帧 STOP + 20 m 成功”，还是增加“目标可见/进入目标区域/语言任务完成”的更强定义。若不加，必须承认 STOP 头学到的是末帧/到达先验，不能声称任务完成判断。
+4. **批准最小可行架构。** 建议先做方案 A（冻结 CLIP + 因果时序 Transformer + 独立 STOP + 进度/子目标辅助），B 作为第二臂；AeroAct 式 VLM 只在 A/B 稳定后做参照。
+5. **先建评估再训练。** 用官方 simulator 渲染 S val_seen/val_unseen，核对 224×224、FOV、动作步长、20 m、STOP；用随机/动作采样策略跑通 SR/OSR/NE/SDTW，再谈模型提升。没有闭环 harness 之前，离线动作准确率不能当进展。
+6. **决定多任务范围。** 第一阶段只做同数据可验证任务（动作、STOP、进度、下一转向、历史动作）；跨域 VQA 和语言对比放到第二阶段，并单独做消融。
+7. **决定部署接口。** 8 动作到 4 动作的映射层、升降/平移缺失时的安全策略、STOP 的执行语义（一个 SAFE 窗口不等于停稳），需要和飞控/固件一起定。
+8. **决定数据与许可边界。** AerialVLN 原始条款与 HF 镜像 Apache-2.0 的冲突、S/Verified 的再分发、GeoECPT 的派生许可，需要在正式训练前确认。
+
+## 1. 本轮完成与未完成
+
+### 完成
+
+- 四个 AerialVLN 版本的下载、哈希、split、动作、异常、继承关系核查。
+- AeroAct 与 4 篇 2026 论文的官方论文/代码/配置调研。
+- GeoECPT 1,886 NPZ/384,722 帧的全量元数据、对齐、位姿-动作、STOP、图像/深度抽样、与 S 的覆盖/泄漏审计。
+- 统一数据 schema、监督可行性、STOP 标签、两套候选架构、评估协议。
+- 机器可读证据与复现脚本。
+
+### 未完成
+
+- 没有训练/微调/闭环仿真；没有验证新架构的实际 SR。
+- 没有渲染 AerialVLN-S 的 RGB 帧；没有复现 AeroAct 指标。
+- 没有解决 S val_seen 轨迹重叠、test server、S test 770/771 差异。
+- 没有验证 8→4 动作映射后的部署成功率。
+- 没有对 GeoECPT 的像素-位姿逐帧对齐做全量验证；只做了位姿-动作与抽样图像。
+- 没有确认 AerialVLN 原始许可与镜像许可的最终合规结论。
+
+## 2. 关键数字速查
+
+| 项 | AerialVLN | AerialVLN-S |
+|---|---:|---:|
+| train episodes | 16,386 | 10,113 |
+| train unique trajectory_id | 7,326 | 4,406 |
+| train unique reference_path | 6,199 | 3,840 |
+| train action steps | 3,162,458 | 1,171,047 |
+| val_seen episodes | 1,818 | 333 |
+| val_unseen episodes | 2,310 | 531 |
+| test episodes | 4,830 | 770 |
+| 场景数 | 25（17 seen + 8 unseen） | 17（12 seen + 5 unseen） |
+| 中位动作长度 | 158 | 106 |
+| 90 分位动作长度 | 382 | 193 |
+| 非法动作 8/9 | 204 次 / 6 集 | 0 |
+| 仅 STOP 轨迹 | 9 | 6 |
+| 每条指令 STOP 数 | 1（末帧） | 1（末帧） |
+| 专家终点到 goal | 0.0 m | 0.0 m |
+
+## 3. 交接边界
+
+- 本目录不包含原始数据、图像、视频、模型权重、凭据。
+- 所有统计是聚合值；episode_id 只用于定位，不附带逐帧位姿明细。
+- 论文引用给 URL、页码/章节、代码文件:行号；不复制大段原文。
+- 任何 [Inferred] 结论都需要下一轮实验验证，不能直接写成“已解决”。

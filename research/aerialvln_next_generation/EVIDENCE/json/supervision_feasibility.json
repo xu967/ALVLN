@@ -1,0 +1,4295 @@
+{
+ "meta": {
+  "date": "2026-12-05",
+  "sources": {
+   "AerialVLN": "/root/rivermind-data/uav_rgb/downloads/AerialVLN",
+   "AerialVLN-S": "/root/rivermind-data/uav_rgb/research-next-20261205/sources/AerialVLN-S",
+   "AerialVLN-Verified": "/root/rivermind-data/uav_rgb/research-next-20261205/sources/AerialVLN-Verified",
+   "AerialVLN-S-Verified": "/root/rivermind-data/uav_rgb/research-next-20261205/sources/AerialVLN-S-Verified"
+  },
+  "action_space_source": "AirVLN/airsim_plugin/airsim_settings.py:17-25 and :60-63",
+  "success_source": "AirVLN/src/vlnce_src/env.py:674-683; utils/env_utils.py:26 (SUCCESS_DISTANCE=20); DistanceToGoal uses goals[0].position[0:2] (2-D)",
+  "fov_source": "AirVLN/airsim_plugin/AirVLNSimulatorServerTool.py:24-48 (front RGB 224x224, FOV_Degrees=90)",
+  "reference_path_layout": "[x,y,z,roll,pitch,yaw]; verified forward step = ref[i+1]-ref[i] with |delta|=5 m and yaw from ref[:,5]"
+ },
+ "action": {
+  "AerialVLN/train": {
+   "n_episodes": 16386,
+   "n_unique_trajectory_id": 7326,
+   "scenes": 17,
+   "n_steps": 3162458,
+   "action_count": {
+    "STOP": 16386,
+    "FORWARD": 1587820,
+    "TURN_LEFT": 307323,
+    "TURN_RIGHT": 311141,
+    "GO_UP": 413073,
+    "GO_DOWN": 393398,
+    "MOVE_LEFT": 68488,
+    "MOVE_RIGHT": 64625
+   },
+   "action_pct": {
+    "STOP": 0.0052,
+    "FORWARD": 0.5021,
+    "TURN_LEFT": 0.0972,
+    "TURN_RIGHT": 0.0984,
+    "GO_UP": 0.1306,
+    "GO_DOWN": 0.1244,
+    "MOVE_LEFT": 0.0217,
+    "MOVE_RIGHT": 0.0204
+   },
+   "traj_len": {
+    "mean": 193.0,
+    "median": 158.0,
+    "min": 1,
+    "max": 935,
+    "p10": 59.0,
+    "p50": 158.0,
+    "p90": 382.5,
+    "p95": 459.0,
+    "pct_gt_100": 0.7049,
+    "pct_gt_200": 0.3722,
+    "pct_gt_500": 0.0324
+   },
+   "stop": {
+    "episodes_last_action_stop": 16386,
+    "pct_last_action_stop": 1.0,
+    "episodes_without_stop": 0,
+    "episodes_stop_only": 9,
+    "stop_tokens_not_at_last": 0,
+    "illegal_action_8_or_9_count": 204,
+    "episodes_with_illegal_8_or_9": 6,
+    "pct_ep_goal_equals_last_ref": 1.0
+   },
+   "runs": {
+    "n_runs": 1309437,
+    "compression_ratio_runs_per_step": 0.4141,
+    "run_len_mean": 2.415,
+    "run_len_median": 1.0,
+    "run_len_p90": 6.0,
+    "run_len_max": 106,
+    "by_action_mean": {
+     "STOP": 1.0,
+     "FORWARD": 2.851,
+     "TURN_LEFT": 2.771,
+     "TURN_RIGHT": 2.952,
+     "GO_UP": 2.307,
+     "GO_DOWN": 1.854,
+     "MOVE_LEFT": 1.042,
+     "MOVE_RIGHT": 1.029
+    },
+    "by_action_p90": {
+     "STOP": 1.0,
+     "FORWARD": 6.0,
+     "TURN_LEFT": 7.0,
+     "TURN_RIGHT": 8.0,
+     "GO_UP": 4.0,
+     "GO_DOWN": 3.0,
+     "MOVE_LEFT": 1.0,
+     "MOVE_RIGHT": 1.0
+    }
+   },
+   "merge": {
+    "pct_ep_all_runs_le_2": 0.0006,
+    "pct_ep_all_runs_le_3": 0.0007,
+    "pct_ep_all_runs_le_5": 0.01,
+    "max_run_len_p90": 30.0,
+    "max_run_len_max": 106
+   },
+   "switch": {
+    "lr_adjacent_switches": 5731,
+    "lr_switches_per_episode_mean": 0.35,
+    "pct_ep_lr_switch_ge1": 0.2458,
+    "pct_ep_lr_switch_ge5": 0.004,
+    "lr_switch_per_turn_action": 0.0093,
+    "ud_adjacent_switches": 3214,
+    "lateral_adjacent_switches": 207,
+    "longest_lr_alternation_mean": 1.002,
+    "longest_lr_alternation_max": 4,
+    "pct_ep_longest_alternation_ge6": 0.0
+   },
+   "first_action_count": {
+    "STOP": 9,
+    "FORWARD": 511,
+    "TURN_LEFT": 1076,
+    "TURN_RIGHT": 1169,
+    "GO_UP": 13579,
+    "GO_DOWN": 24,
+    "MOVE_LEFT": 9,
+    "MOVE_RIGHT": 9
+   },
+   "source_file": "/root/rivermind-data/uav_rgb/downloads/AerialVLN/train.json"
+  },
+  "AerialVLN/val_seen": {
+   "n_episodes": 1818,
+   "n_unique_trajectory_id": 1154,
+   "scenes": 16,
+   "n_steps": 394540,
+   "action_count": {
+    "STOP": 1818,
+    "FORWARD": 188083,
+    "TURN_LEFT": 38833,
+    "TURN_RIGHT": 37402,
+    "GO_UP": 58975,
+    "GO_DOWN": 54332,
+    "MOVE_LEFT": 8209,
+    "MOVE_RIGHT": 6888
+   },
+   "action_pct": {
+    "STOP": 0.0046,
+    "FORWARD": 0.4767,
+    "TURN_LEFT": 0.0984,
+    "TURN_RIGHT": 0.0948,
+    "GO_UP": 0.1495,
+    "GO_DOWN": 0.1377,
+    "MOVE_LEFT": 0.0208,
+    "MOVE_RIGHT": 0.0175
+   },
+   "traj_len": {
+    "mean": 217.02,
+    "median": 187.0,
+    "min": 25,
+    "max": 748,
+    "p10": 67.0,
+    "p50": 187.0,
+    "p90": 416.89999999999986,
+    "p95": 475.0,
+    "pct_gt_100": 0.7574,
+    "pct_gt_200": 0.4549,
+    "pct_gt_500": 0.044
+   },
+   "stop": {
+    "episodes_last_action_stop": 1818,
+    "pct_last_action_stop": 1.0,
+    "episodes_without_stop": 0,
+    "episodes_stop_only": 0,
+    "stop_tokens_not_at_last": 0,
+    "illegal_action_8_or_9_count": 0,
+    "episodes_with_illegal_8_or_9": 0,
+    "pct_ep_goal_equals_last_ref": 1.0
+   },
+   "runs": {
+    "n_runs": 166346,
+    "compression_ratio_runs_per_step": 0.4216,
+    "run_len_mean": 2.372,
+    "run_len_median": 1.0,
+    "run_len_p90": 5.0,
+    "run_len_max": 60,
+    "by_action_mean": {
+     "STOP": 1.0,
+     "FORWARD": 2.662,
+     "TURN_LEFT": 2.783,
+     "TURN_RIGHT": 3.007,
+     "GO_UP": 2.466,
+     "GO_DOWN": 1.864,
+     "MOVE_LEFT": 1.054,
+     "MOVE_RIGHT": 1.039
+    },
+    "by_action_p90": {
+     "STOP": 1.0,
+     "FORWARD": 6.0,
+     "TURN_LEFT": 7.0,
+     "TURN_RIGHT": 8.0,
+     "GO_UP": 5.0,
+     "GO_DOWN": 3.0,
+     "MOVE_LEFT": 1.0,
+     "MOVE_RIGHT": 1.0
+    }
+   },
+   "merge": {
+    "pct_ep_all_runs_le_2": 0.0,
+    "pct_ep_all_runs_le_3": 0.0,
+    "pct_ep_all_runs_le_5": 0.0066,
+    "max_run_len_p90": 30.0,
+    "max_run_len_max": 60
+   },
+   "switch": {
+    "lr_adjacent_switches": 873,
+    "lr_switches_per_episode_mean": 0.48,
+    "pct_ep_lr_switch_ge1": 0.2932,
+    "pct_ep_lr_switch_ge5": 0.0138,
+    "lr_switch_per_turn_action": 0.0115,
+    "ud_adjacent_switches": 624,
+    "lateral_adjacent_switches": 79,
+    "longest_lr_alternation_mean": 1.002,
+    "longest_lr_alternation_max": 3,
+    "pct_ep_longest_alternation_ge6": 0.0
+   },
+   "first_action_count": {
+    "STOP": 0,
+    "FORWARD": 57,
+    "TURN_LEFT": 133,
+    "TURN_RIGHT": 78,
+    "GO_UP": 1540,
+    "GO_DOWN": 6,
+    "MOVE_LEFT": 3,
+    "MOVE_RIGHT": 1
+   },
+   "source_file": "/root/rivermind-data/uav_rgb/downloads/AerialVLN/val_seen.json"
+  },
+  "AerialVLN/val_unseen": {
+   "n_episodes": 2310,
+   "n_unique_trajectory_id": 942,
+   "scenes": 8,
+   "n_steps": 515381,
+   "action_count": {
+    "STOP": 2310,
+    "FORWARD": 258741,
+    "TURN_LEFT": 40028,
+    "TURN_RIGHT": 42625,
+    "GO_UP": 74091,
+    "GO_DOWN": 77420,
+    "MOVE_LEFT": 9184,
+    "MOVE_RIGHT": 10982
+   },
+   "action_pct": {
+    "STOP": 0.0045,
+    "FORWARD": 0.502,
+    "TURN_LEFT": 0.0777,
+    "TURN_RIGHT": 0.0827,
+    "GO_UP": 0.1438,
+    "GO_DOWN": 0.1502,
+    "MOVE_LEFT": 0.0178,
+    "MOVE_RIGHT": 0.0213
+   },
+   "traj_len": {
+    "mean": 223.11,
+    "median": 159.0,
+    "min": 14,
+    "max": 1198,
+    "p10": 63.0,
+    "p50": 159.0,
+    "p90": 478.0,
+    "p95": 591.0,
+    "pct_gt_100": 0.7433,
+    "pct_gt_200": 0.381,
+    "pct_gt_500": 0.087
+   },
+   "stop": {
+    "episodes_last_action_stop": 2310,
+    "pct_last_action_stop": 1.0,
+    "episodes_without_stop": 0,
+    "episodes_stop_only": 0,
+    "stop_tokens_not_at_last": 0,
+    "illegal_action_8_or_9_count": 0,
+    "episodes_with_illegal_8_or_9": 0,
+    "pct_ep_goal_equals_last_ref": 1.0
+   },
+   "runs": {
+    "n_runs": 207181,
+    "compression_ratio_runs_per_step": 0.402,
+    "run_len_mean": 2.488,
+    "run_len_median": 1.0,
+    "run_len_p90": 5.0,
+    "run_len_max": 228,
+    "by_action_mean": {
+     "STOP": 1.0,
+     "FORWARD": 2.829,
+     "TURN_LEFT": 2.719,
+     "TURN_RIGHT": 2.898,
+     "GO_UP": 2.65,
+     "GO_DOWN": 2.151,
+     "MOVE_LEFT": 1.007,
+     "MOVE_RIGHT": 1.006
+    },
+    "by_action_p90": {
+     "STOP": 1.0,
+     "FORWARD": 6.0,
+     "TURN_LEFT": 7.0,
+     "TURN_RIGHT": 8.0,
+     "GO_UP": 3.0,
+     "GO_DOWN": 4.0,
+     "MOVE_LEFT": 1.0,
+     "MOVE_RIGHT": 1.0
+    }
+   },
+   "merge": {
+    "pct_ep_all_runs_le_2": 0.0,
+    "pct_ep_all_runs_le_3": 0.0013,
+    "pct_ep_all_runs_le_5": 0.0061,
+    "max_run_len_p90": 37.0,
+    "max_run_len_max": 228
+   },
+   "switch": {
+    "lr_adjacent_switches": 751,
+    "lr_switches_per_episode_mean": 0.325,
+    "pct_ep_lr_switch_ge1": 0.2537,
+    "pct_ep_lr_switch_ge5": 0.0,
+    "lr_switch_per_turn_action": 0.0091,
+    "ud_adjacent_switches": 241,
+    "lateral_adjacent_switches": 0,
+    "longest_lr_alternation_mean": 1.001,
+    "longest_lr_alternation_max": 3,
+    "pct_ep_longest_alternation_ge6": 0.0
+   },
+   "first_action_count": {
+    "STOP": 0,
+    "FORWARD": 59,
+    "TURN_LEFT": 220,
+    "TURN_RIGHT": 215,
+    "GO_UP": 1809,
+    "GO_DOWN": 0,
+    "MOVE_LEFT": 4,
+    "MOVE_RIGHT": 3
+   },
+   "source_file": "/root/rivermind-data/uav_rgb/downloads/AerialVLN/val_unseen.json"
+  },
+  "AerialVLN-S/train": {
+   "n_episodes": 10113,
+   "n_unique_trajectory_id": 4406,
+   "scenes": 12,
+   "n_steps": 1171047,
+   "action_count": {
+    "STOP": 10113,
+    "FORWARD": 522437,
+    "TURN_LEFT": 170282,
+    "TURN_RIGHT": 177146,
+    "GO_UP": 128848,
+    "GO_DOWN": 123532,
+    "MOVE_LEFT": 19681,
+    "MOVE_RIGHT": 19008
+   },
+   "action_pct": {
+    "STOP": 0.0086,
+    "FORWARD": 0.4461,
+    "TURN_LEFT": 0.1454,
+    "TURN_RIGHT": 0.1513,
+    "GO_UP": 0.11,
+    "GO_DOWN": 0.1055,
+    "MOVE_LEFT": 0.0168,
+    "MOVE_RIGHT": 0.0162
+   },
+   "traj_len": {
+    "mean": 115.8,
+    "median": 106.0,
+    "min": 1,
+    "max": 514,
+    "p10": 51.0,
+    "p50": 106.0,
+    "p90": 193.0,
+    "p95": 224.0,
+    "pct_gt_100": 0.5325,
+    "pct_gt_200": 0.0849,
+    "pct_gt_500": 0.0003
+   },
+   "stop": {
+    "episodes_last_action_stop": 10113,
+    "pct_last_action_stop": 1.0,
+    "episodes_without_stop": 0,
+    "episodes_stop_only": 6,
+    "stop_tokens_not_at_last": 0,
+    "illegal_action_8_or_9_count": 0,
+    "episodes_with_illegal_8_or_9": 0,
+    "pct_ep_goal_equals_last_ref": 1.0
+   },
+   "runs": {
+    "n_runs": 411597,
+    "compression_ratio_runs_per_step": 0.3515,
+    "run_len_mean": 2.845,
+    "run_len_median": 1.0,
+    "run_len_p90": 7.0,
+    "run_len_max": 57,
+    "by_action_mean": {
+     "STOP": 1.0,
+     "FORWARD": 3.129,
+     "TURN_LEFT": 3.291,
+     "TURN_RIGHT": 3.493,
+     "GO_UP": 2.814,
+     "GO_DOWN": 2.469,
+     "MOVE_LEFT": 1.074,
+     "MOVE_RIGHT": 1.062
+    },
+    "by_action_p90": {
+     "STOP": 1.0,
+     "FORWARD": 7.0,
+     "TURN_LEFT": 8.0,
+     "TURN_RIGHT": 9.0,
+     "GO_UP": 7.0,
+     "GO_DOWN": 5.0,
+     "MOVE_LEFT": 1.0,
+     "MOVE_RIGHT": 1.0
+    }
+   },
+   "merge": {
+    "pct_ep_all_runs_le_2": 0.0007,
+    "pct_ep_all_runs_le_3": 0.0008,
+    "pct_ep_all_runs_le_5": 0.0151,
+    "max_run_len_p90": 22.0,
+    "max_run_len_max": 57
+   },
+   "switch": {
+    "lr_adjacent_switches": 3921,
+    "lr_switches_per_episode_mean": 0.388,
+    "pct_ep_lr_switch_ge1": 0.2616,
+    "pct_ep_lr_switch_ge5": 0.005,
+    "lr_switch_per_turn_action": 0.0113,
+    "ud_adjacent_switches": 1705,
+    "lateral_adjacent_switches": 170,
+    "longest_lr_alternation_mean": 1.003,
+    "longest_lr_alternation_max": 4,
+    "pct_ep_longest_alternation_ge6": 0.0
+   },
+   "first_action_count": {
+    "STOP": 6,
+    "FORWARD": 461,
+    "TURN_LEFT": 973,
+    "TURN_RIGHT": 1025,
+    "GO_UP": 7617,
+    "GO_DOWN": 19,
+    "MOVE_LEFT": 3,
+    "MOVE_RIGHT": 9
+   },
+   "source_file": "/root/rivermind-data/uav_rgb/research-next-20261205/sources/AerialVLN-S/train.json"
+  },
+  "AerialVLN-S/val_seen": {
+   "n_episodes": 333,
+   "n_unique_trajectory_id": 320,
+   "scenes": 8,
+   "n_steps": 32699,
+   "action_count": {
+    "STOP": 333,
+    "FORWARD": 13665,
+    "TURN_LEFT": 5706,
+    "TURN_RIGHT": 5710,
+    "GO_UP": 3282,
+    "GO_DOWN": 3248,
+    "MOVE_LEFT": 381,
+    "MOVE_RIGHT": 374
+   },
+   "action_pct": {
+    "STOP": 0.0102,
+    "FORWARD": 0.4179,
+    "TURN_LEFT": 0.1745,
+    "TURN_RIGHT": 0.1746,
+    "GO_UP": 0.1004,
+    "GO_DOWN": 0.0993,
+    "MOVE_LEFT": 0.0117,
+    "MOVE_RIGHT": 0.0114
+   },
+   "traj_len": {
+    "mean": 98.2,
+    "median": 87.0,
+    "min": 24,
+    "max": 275,
+    "p10": 44.0,
+    "p50": 87.0,
+    "p90": 163.0,
+    "p95": 191.5999999999999,
+    "pct_gt_100": 0.4144,
+    "pct_gt_200": 0.039,
+    "pct_gt_500": 0.0
+   },
+   "stop": {
+    "episodes_last_action_stop": 333,
+    "pct_last_action_stop": 1.0,
+    "episodes_without_stop": 0,
+    "episodes_stop_only": 0,
+    "stop_tokens_not_at_last": 0,
+    "illegal_action_8_or_9_count": 0,
+    "episodes_with_illegal_8_or_9": 0,
+    "pct_ep_goal_equals_last_ref": 1.0
+   },
+   "runs": {
+    "n_runs": 10428,
+    "compression_ratio_runs_per_step": 0.3189,
+    "run_len_mean": 3.136,
+    "run_len_median": 2.0,
+    "run_len_p90": 7.300000000001091,
+    "run_len_max": 35,
+    "by_action_mean": {
+     "STOP": 1.0,
+     "FORWARD": 3.294,
+     "TURN_LEFT": 3.52,
+     "TURN_RIGHT": 3.769,
+     "GO_UP": 3.279,
+     "GO_DOWN": 3.056,
+     "MOVE_LEFT": 1.016,
+     "MOVE_RIGHT": 1.008
+    },
+    "by_action_p90": {
+     "STOP": 1.0,
+     "FORWARD": 7.0,
+     "TURN_LEFT": 8.0,
+     "TURN_RIGHT": 9.0,
+     "GO_UP": 8.0,
+     "GO_DOWN": 7.0,
+     "MOVE_LEFT": 1.0,
+     "MOVE_RIGHT": 1.0
+    }
+   },
+   "merge": {
+    "pct_ep_all_runs_le_2": 0.0,
+    "pct_ep_all_runs_le_3": 0.0,
+    "pct_ep_all_runs_le_5": 0.021,
+    "max_run_len_p90": 20.80000000000001,
+    "max_run_len_max": 35
+   },
+   "switch": {
+    "lr_adjacent_switches": 124,
+    "lr_switches_per_episode_mean": 0.372,
+    "pct_ep_lr_switch_ge1": 0.2853,
+    "pct_ep_lr_switch_ge5": 0.006,
+    "lr_switch_per_turn_action": 0.0109,
+    "ud_adjacent_switches": 40,
+    "lateral_adjacent_switches": 2,
+    "longest_lr_alternation_mean": 1.004,
+    "longest_lr_alternation_max": 3,
+    "pct_ep_longest_alternation_ge6": 0.0
+   },
+   "first_action_count": {
+    "STOP": 0,
+    "FORWARD": 11,
+    "TURN_LEFT": 43,
+    "TURN_RIGHT": 46,
+    "GO_UP": 230,
+    "GO_DOWN": 3,
+    "MOVE_LEFT": 0,
+    "MOVE_RIGHT": 0
+   },
+   "source_file": "/root/rivermind-data/uav_rgb/research-next-20261205/sources/AerialVLN-S/val_seen.json"
+  },
+  "AerialVLN-S/val_unseen": {
+   "n_episodes": 531,
+   "n_unique_trajectory_id": 197,
+   "scenes": 5,
+   "n_steps": 57220,
+   "action_count": {
+    "STOP": 531,
+    "FORWARD": 25975,
+    "TURN_LEFT": 9612,
+    "TURN_RIGHT": 10779,
+    "GO_UP": 4467,
+    "GO_DOWN": 4275,
+    "MOVE_LEFT": 770,
+    "MOVE_RIGHT": 811
+   },
+   "action_pct": {
+    "STOP": 0.0093,
+    "FORWARD": 0.4539,
+    "TURN_LEFT": 0.168,
+    "TURN_RIGHT": 0.1884,
+    "GO_UP": 0.0781,
+    "GO_DOWN": 0.0747,
+    "MOVE_LEFT": 0.0135,
+    "MOVE_RIGHT": 0.0142
+   },
+   "traj_len": {
+    "mean": 107.76,
+    "median": 102.0,
+    "min": 70,
+    "max": 245,
+    "p10": 75.0,
+    "p50": 102.0,
+    "p90": 157.0,
+    "p95": 164.0,
+    "pct_gt_100": 0.5066,
+    "pct_gt_200": 0.0132,
+    "pct_gt_500": 0.0
+   },
+   "stop": {
+    "episodes_last_action_stop": 531,
+    "pct_last_action_stop": 1.0,
+    "episodes_without_stop": 0,
+    "episodes_stop_only": 0,
+    "stop_tokens_not_at_last": 0,
+    "illegal_action_8_or_9_count": 0,
+    "episodes_with_illegal_8_or_9": 0,
+    "pct_ep_goal_equals_last_ref": 1.0
+   },
+   "runs": {
+    "n_runs": 20568,
+    "compression_ratio_runs_per_step": 0.3595,
+    "run_len_mean": 2.782,
+    "run_len_median": 1.0,
+    "run_len_p90": 7.0,
+    "run_len_max": 35,
+    "by_action_mean": {
+     "STOP": 1.0,
+     "FORWARD": 3.112,
+     "TURN_LEFT": 3.186,
+     "TURN_RIGHT": 3.458,
+     "GO_UP": 2.261,
+     "GO_DOWN": 2.069,
+     "MOVE_LEFT": 1.061,
+     "MOVE_RIGHT": 1.03
+    },
+    "by_action_p90": {
+     "STOP": 1.0,
+     "FORWARD": 7.0,
+     "TURN_LEFT": 8.0,
+     "TURN_RIGHT": 9.0,
+     "GO_UP": 5.0,
+     "GO_DOWN": 4.0,
+     "MOVE_LEFT": 1.0,
+     "MOVE_RIGHT": 1.0
+    }
+   },
+   "merge": {
+    "pct_ep_all_runs_le_2": 0.0,
+    "pct_ep_all_runs_le_3": 0.0,
+    "pct_ep_all_runs_le_5": 0.0019,
+    "max_run_len_p90": 18.0,
+    "max_run_len_max": 35
+   },
+   "switch": {
+    "lr_adjacent_switches": 258,
+    "lr_switches_per_episode_mean": 0.486,
+    "pct_ep_lr_switch_ge1": 0.3258,
+    "pct_ep_lr_switch_ge5": 0.0056,
+    "lr_switch_per_turn_action": 0.0127,
+    "ud_adjacent_switches": 50,
+    "lateral_adjacent_switches": 0,
+    "longest_lr_alternation_mean": 1.005,
+    "longest_lr_alternation_max": 3,
+    "pct_ep_longest_alternation_ge6": 0.0
+   },
+   "first_action_count": {
+    "STOP": 0,
+    "FORWARD": 12,
+    "TURN_LEFT": 55,
+    "TURN_RIGHT": 35,
+    "GO_UP": 429,
+    "GO_DOWN": 0,
+    "MOVE_LEFT": 0,
+    "MOVE_RIGHT": 0
+   },
+   "source_file": "/root/rivermind-data/uav_rgb/research-next-20261205/sources/AerialVLN-S/val_unseen.json"
+  },
+  "AerialVLN-Verified/train": {
+   "n_episodes": 16273,
+   "n_unique_trajectory_id": 7310,
+   "scenes": 17,
+   "n_steps": 3119347,
+   "action_count": {
+    "STOP": 16273,
+    "FORWARD": 1573316,
+    "TURN_LEFT": 300025,
+    "TURN_RIGHT": 303870,
+    "GO_UP": 406513,
+    "GO_DOWN": 387319,
+    "MOVE_LEFT": 67723,
+    "MOVE_RIGHT": 64308
+   },
+   "action_pct": {
+    "STOP": 0.0052,
+    "FORWARD": 0.5044,
+    "TURN_LEFT": 0.0962,
+    "TURN_RIGHT": 0.0974,
+    "GO_UP": 0.1303,
+    "GO_DOWN": 0.1242,
+    "MOVE_LEFT": 0.0217,
+    "MOVE_RIGHT": 0.0206
+   },
+   "traj_len": {
+    "mean": 191.69,
+    "median": 157.0,
+    "min": 6,
+    "max": 931,
+    "p10": 58.0,
+    "p50": 157.0,
+    "p90": 380.0,
+    "p95": 457.0,
+    "pct_gt_100": 0.7023,
+    "pct_gt_200": 0.368,
+    "pct_gt_500": 0.0317
+   },
+   "stop": {
+    "episodes_last_action_stop": 16273,
+    "pct_last_action_stop": 1.0,
+    "episodes_without_stop": 0,
+    "episodes_stop_only": 0,
+    "stop_tokens_not_at_last": 0,
+    "illegal_action_8_or_9_count": 0,
+    "episodes_with_illegal_8_or_9": 0,
+    "pct_ep_goal_equals_last_ref": 1.0
+   },
+   "runs": {
+    "n_runs": 1291304,
+    "compression_ratio_runs_per_step": 0.414,
+    "run_len_mean": 2.416,
+    "run_len_median": 1.0,
+    "run_len_p90": 6.0,
+    "run_len_max": 138,
+    "by_action_mean": {
+     "STOP": 1.0,
+     "FORWARD": 2.853,
+     "TURN_LEFT": 2.797,
+     "TURN_RIGHT": 2.982,
+     "GO_UP": 2.299,
+     "GO_DOWN": 1.852,
+     "MOVE_LEFT": 1.03,
+     "MOVE_RIGHT": 1.024
+    },
+    "by_action_p90": {
+     "STOP": 1.0,
+     "FORWARD": 6.0,
+     "TURN_LEFT": 7.0,
+     "TURN_RIGHT": 8.0,
+     "GO_UP": 4.0,
+     "GO_DOWN": 3.0,
+     "MOVE_LEFT": 1.0,
+     "MOVE_RIGHT": 1.0
+    }
+   },
+   "merge": {
+    "pct_ep_all_runs_le_2": 0.0001,
+    "pct_ep_all_runs_le_3": 0.0006,
+    "pct_ep_all_runs_le_5": 0.0101,
+    "max_run_len_p90": 30.0,
+    "max_run_len_max": 138
+   },
+   "switch": {
+    "lr_adjacent_switches": 1182,
+    "lr_switches_per_episode_mean": 0.073,
+    "pct_ep_lr_switch_ge1": 0.065,
+    "pct_ep_lr_switch_ge5": 0.0,
+    "lr_switch_per_turn_action": 0.002,
+    "ud_adjacent_switches": 1649,
+    "lateral_adjacent_switches": 28,
+    "longest_lr_alternation_mean": 1.0,
+    "longest_lr_alternation_max": 2,
+    "pct_ep_longest_alternation_ge6": 0.0
+   },
+   "first_action_count": {
+    "STOP": 0,
+    "FORWARD": 508,
+    "TURN_LEFT": 1018,
+    "TURN_RIGHT": 1105,
+    "GO_UP": 13592,
+    "GO_DOWN": 7,
+    "MOVE_LEFT": 3,
+    "MOVE_RIGHT": 40
+   },
+   "source_file": "/root/rivermind-data/uav_rgb/research-next-20261205/sources/AerialVLN-Verified/train.json"
+  },
+  "AerialVLN-Verified/val_seen": {
+   "n_episodes": 1802,
+   "n_unique_trajectory_id": 1144,
+   "scenes": 16,
+   "n_steps": 388086,
+   "action_count": {
+    "STOP": 1802,
+    "FORWARD": 186212,
+    "TURN_LEFT": 37795,
+    "TURN_RIGHT": 36424,
+    "GO_UP": 57692,
+    "GO_DOWN": 53045,
+    "MOVE_LEFT": 8216,
+    "MOVE_RIGHT": 6900
+   },
+   "action_pct": {
+    "STOP": 0.0046,
+    "FORWARD": 0.4798,
+    "TURN_LEFT": 0.0974,
+    "TURN_RIGHT": 0.0939,
+    "GO_UP": 0.1487,
+    "GO_DOWN": 0.1367,
+    "MOVE_LEFT": 0.0212,
+    "MOVE_RIGHT": 0.0178
+   },
+   "traj_len": {
+    "mean": 215.36,
+    "median": 186.0,
+    "min": 23,
+    "max": 744,
+    "p10": 67.0,
+    "p50": 186.0,
+    "p90": 409.0,
+    "p95": 470.0,
+    "pct_gt_100": 0.7553,
+    "pct_gt_200": 0.455,
+    "pct_gt_500": 0.0416
+   },
+   "stop": {
+    "episodes_last_action_stop": 1802,
+    "pct_last_action_stop": 1.0,
+    "episodes_without_stop": 0,
+    "episodes_stop_only": 0,
+    "stop_tokens_not_at_last": 0,
+    "illegal_action_8_or_9_count": 0,
+    "episodes_with_illegal_8_or_9": 0,
+    "pct_ep_goal_equals_last_ref": 1.0
+   },
+   "runs": {
+    "n_runs": 163796,
+    "compression_ratio_runs_per_step": 0.4221,
+    "run_len_mean": 2.369,
+    "run_len_median": 1.0,
+    "run_len_p90": 5.0,
+    "run_len_max": 60,
+    "by_action_mean": {
+     "STOP": 1.0,
+     "FORWARD": 2.663,
+     "TURN_LEFT": 2.805,
+     "TURN_RIGHT": 3.051,
+     "GO_UP": 2.453,
+     "GO_DOWN": 1.851,
+     "MOVE_LEFT": 1.05,
+     "MOVE_RIGHT": 1.035
+    },
+    "by_action_p90": {
+     "STOP": 1.0,
+     "FORWARD": 6.0,
+     "TURN_LEFT": 7.0,
+     "TURN_RIGHT": 8.0,
+     "GO_UP": 5.0,
+     "GO_DOWN": 3.0,
+     "MOVE_LEFT": 1.0,
+     "MOVE_RIGHT": 1.0
+    }
+   },
+   "merge": {
+    "pct_ep_all_runs_le_2": 0.0,
+    "pct_ep_all_runs_le_3": 0.0,
+    "pct_ep_all_runs_le_5": 0.0067,
+    "max_run_len_p90": 30.0,
+    "max_run_len_max": 60
+   },
+   "switch": {
+    "lr_adjacent_switches": 217,
+    "lr_switches_per_episode_mean": 0.12,
+    "pct_ep_lr_switch_ge1": 0.0988,
+    "pct_ep_lr_switch_ge5": 0.0,
+    "lr_switch_per_turn_action": 0.0029,
+    "ud_adjacent_switches": 302,
+    "lateral_adjacent_switches": 12,
+    "longest_lr_alternation_mean": 1.001,
+    "longest_lr_alternation_max": 2,
+    "pct_ep_longest_alternation_ge6": 0.0
+   },
+   "first_action_count": {
+    "STOP": 0,
+    "FORWARD": 57,
+    "TURN_LEFT": 127,
+    "TURN_RIGHT": 84,
+    "GO_UP": 1530,
+    "GO_DOWN": 0,
+    "MOVE_LEFT": 3,
+    "MOVE_RIGHT": 1
+   },
+   "source_file": "/root/rivermind-data/uav_rgb/research-next-20261205/sources/AerialVLN-Verified/val_seen.json"
+  },
+  "AerialVLN-S-Verified/train": {
+   "n_episodes": 10064,
+   "n_unique_trajectory_id": 4395,
+   "scenes": 12,
+   "n_steps": 1157437,
+   "action_count": {
+    "STOP": 10064,
+    "FORWARD": 519676,
+    "TURN_LEFT": 166035,
+    "TURN_RIGHT": 172897,
+    "GO_UP": 127405,
+    "GO_DOWN": 122215,
+    "MOVE_LEFT": 19890,
+    "MOVE_RIGHT": 19255
+   },
+   "action_pct": {
+    "STOP": 0.0087,
+    "FORWARD": 0.449,
+    "TURN_LEFT": 0.1435,
+    "TURN_RIGHT": 0.1494,
+    "GO_UP": 0.1101,
+    "GO_DOWN": 0.1056,
+    "MOVE_LEFT": 0.0172,
+    "MOVE_RIGHT": 0.0166
+   },
+   "traj_len": {
+    "mean": 115.01,
+    "median": 105.0,
+    "min": 6,
+    "max": 482,
+    "p10": 50.0,
+    "p50": 105.0,
+    "p90": 191.70000000000073,
+    "p95": 221.0,
+    "pct_gt_100": 0.5294,
+    "pct_gt_200": 0.0824,
+    "pct_gt_500": 0.0
+   },
+   "stop": {
+    "episodes_last_action_stop": 10064,
+    "pct_last_action_stop": 1.0,
+    "episodes_without_stop": 0,
+    "episodes_stop_only": 0,
+    "stop_tokens_not_at_last": 0,
+    "illegal_action_8_or_9_count": 0,
+    "episodes_with_illegal_8_or_9": 0,
+    "pct_ep_goal_equals_last_ref": 1.0
+   },
+   "runs": {
+    "n_runs": 407802,
+    "compression_ratio_runs_per_step": 0.3523,
+    "run_len_mean": 2.838,
+    "run_len_median": 1.0,
+    "run_len_p90": 7.0,
+    "run_len_max": 57,
+    "by_action_mean": {
+     "STOP": 1.0,
+     "FORWARD": 3.116,
+     "TURN_LEFT": 3.346,
+     "TURN_RIGHT": 3.549,
+     "GO_UP": 2.777,
+     "GO_DOWN": 2.452,
+     "MOVE_LEFT": 1.067,
+     "MOVE_RIGHT": 1.056
+    },
+    "by_action_p90": {
+     "STOP": 1.0,
+     "FORWARD": 7.0,
+     "TURN_LEFT": 8.0,
+     "TURN_RIGHT": 9.0,
+     "GO_UP": 7.0,
+     "GO_DOWN": 5.0,
+     "MOVE_LEFT": 1.0,
+     "MOVE_RIGHT": 1.0
+    }
+   },
+   "merge": {
+    "pct_ep_all_runs_le_2": 0.0001,
+    "pct_ep_all_runs_le_3": 0.0008,
+    "pct_ep_all_runs_le_5": 0.0155,
+    "max_run_len_p90": 22.0,
+    "max_run_len_max": 57
+   },
+   "switch": {
+    "lr_adjacent_switches": 869,
+    "lr_switches_per_episode_mean": 0.086,
+    "pct_ep_lr_switch_ge1": 0.0773,
+    "pct_ep_lr_switch_ge5": 0.0,
+    "lr_switch_per_turn_action": 0.0026,
+    "ud_adjacent_switches": 811,
+    "lateral_adjacent_switches": 25,
+    "longest_lr_alternation_mean": 1.001,
+    "longest_lr_alternation_max": 2,
+    "pct_ep_longest_alternation_ge6": 0.0
+   },
+   "first_action_count": {
+    "STOP": 0,
+    "FORWARD": 458,
+    "TURN_LEFT": 916,
+    "TURN_RIGHT": 964,
+    "GO_UP": 7709,
+    "GO_DOWN": 5,
+    "MOVE_LEFT": 3,
+    "MOVE_RIGHT": 9
+   },
+   "source_file": "/root/rivermind-data/uav_rgb/research-next-20261205/sources/AerialVLN-S-Verified/train.json"
+  },
+  "AerialVLN-S-Verified/val_seen": {
+   "n_episodes": 332,
+   "n_unique_trajectory_id": 319,
+   "scenes": 8,
+   "n_steps": 32460,
+   "action_count": {
+    "STOP": 332,
+    "FORWARD": 13662,
+    "TURN_LEFT": 5561,
+    "TURN_RIGHT": 5611,
+    "GO_UP": 3276,
+    "GO_DOWN": 3242,
+    "MOVE_LEFT": 391,
+    "MOVE_RIGHT": 385
+   },
+   "action_pct": {
+    "STOP": 0.0102,
+    "FORWARD": 0.4209,
+    "TURN_LEFT": 0.1713,
+    "TURN_RIGHT": 0.1729,
+    "GO_UP": 0.1009,
+    "GO_DOWN": 0.0999,
+    "MOVE_LEFT": 0.012,
+    "MOVE_RIGHT": 0.0119
+   },
+   "traj_len": {
+    "mean": 97.77,
+    "median": 85.5,
+    "min": 24,
+    "max": 275,
+    "p10": 46.0,
+    "p50": 85.5,
+    "p90": 163.0,
+    "p95": 195.34999999999997,
+    "pct_gt_100": 0.4066,
+    "pct_gt_200": 0.0392,
+    "pct_gt_500": 0.0
+   },
+   "stop": {
+    "episodes_last_action_stop": 332,
+    "pct_last_action_stop": 1.0,
+    "episodes_without_stop": 0,
+    "episodes_stop_only": 0,
+    "stop_tokens_not_at_last": 0,
+    "illegal_action_8_or_9_count": 0,
+    "episodes_with_illegal_8_or_9": 0,
+    "pct_ep_goal_equals_last_ref": 1.0
+   },
+   "runs": {
+    "n_runs": 10388,
+    "compression_ratio_runs_per_step": 0.32,
+    "run_len_mean": 3.125,
+    "run_len_median": 2.0,
+    "run_len_p90": 7.0,
+    "run_len_max": 34,
+    "by_action_mean": {
+     "STOP": 1.0,
+     "FORWARD": 3.272,
+     "TURN_LEFT": 3.565,
+     "TURN_RIGHT": 3.835,
+     "GO_UP": 3.202,
+     "GO_DOWN": 3.033,
+     "MOVE_LEFT": 1.016,
+     "MOVE_RIGHT": 1.01
+    },
+    "by_action_p90": {
+     "STOP": 1.0,
+     "FORWARD": 7.0,
+     "TURN_LEFT": 8.0,
+     "TURN_RIGHT": 9.0,
+     "GO_UP": 8.0,
+     "GO_DOWN": 7.0,
+     "MOVE_LEFT": 1.0,
+     "MOVE_RIGHT": 1.0
+    }
+   },
+   "merge": {
+    "pct_ep_all_runs_le_2": 0.0,
+    "pct_ep_all_runs_le_3": 0.003,
+    "pct_ep_all_runs_le_5": 0.0211,
+    "max_run_len_p90": 21.0,
+    "max_run_len_max": 34
+   },
+   "switch": {
+    "lr_adjacent_switches": 25,
+    "lr_switches_per_episode_mean": 0.075,
+    "pct_ep_lr_switch_ge1": 0.0663,
+    "pct_ep_lr_switch_ge5": 0.0,
+    "lr_switch_per_turn_action": 0.0022,
+    "ud_adjacent_switches": 15,
+    "lateral_adjacent_switches": 1,
+    "longest_lr_alternation_mean": 1.001,
+    "longest_lr_alternation_max": 2,
+    "pct_ep_longest_alternation_ge6": 0.0
+   },
+   "first_action_count": {
+    "STOP": 0,
+    "FORWARD": 11,
+    "TURN_LEFT": 41,
+    "TURN_RIGHT": 43,
+    "GO_UP": 235,
+    "GO_DOWN": 2,
+    "MOVE_LEFT": 0,
+    "MOVE_RIGHT": 0
+   },
+   "source_file": "/root/rivermind-data/uav_rgb/research-next-20261205/sources/AerialVLN-S-Verified/val_seen.json"
+  }
+ },
+ "instruction": {
+  "AerialVLN/train": {
+   "n_episodes": 16386,
+   "word_count": {
+    "mean": 84.41,
+    "median": 70.0,
+    "p10": 38.0,
+    "p50": 70.0,
+    "p90": 138.0,
+    "p95": 170.0
+   },
+   "char_count_mean": 454.5,
+   "sentence_count": {
+    "mean": 6.48,
+    "median": 5.0,
+    "pct_eq_1": 0.0118,
+    "max": 369
+   },
+   "has_sequential_marker_pct": 0.626,
+   "sequential_markers_per_ep_mean": 2.417,
+   "has_verb_pct": 0.9658,
+   "has_landmark_pct": 0.97,
+   "has_direction_pct": 0.9967,
+   "has_left_pct": 0.9086,
+   "has_right_pct": 0.8941,
+   "has_both_left_right_pct": 0.8286,
+   "has_up_pct": 0.6235,
+   "has_down_pct": 0.5428,
+   "has_both_up_down_pct": 0.4011,
+   "has_stop_or_land_pct": 0.7173,
+   "has_spatial_relation_pct": 0.9191,
+   "turn_mention_per_ep_mean": 3.855,
+   "left_right_mention_per_ep_mean": 4.81,
+   "corr_wordcount_trajlen": 0.0957,
+   "corr_lr_mentions_turn_actions": 0.2949,
+   "corr_turn_mentions_turn_actions": 0.4102,
+   "top_keyword_episode_pct": {
+    "left": 0.9086,
+    "turn": 0.906,
+    "right": 0.8941,
+    "building": 0.7073,
+    "take": 0.528,
+    "over": 0.516,
+    "land": 0.4896,
+    "down": 0.4666,
+    "forward": 0.4612,
+    "towards": 0.445,
+    "go": 0.4424,
+    "fly": 0.4302,
+    "road": 0.3748,
+    "up": 0.3491,
+    "straight": 0.338,
+    "move": 0.3021,
+    "roof": 0.2606,
+    "stop": 0.2473,
+    "street": 0.2441,
+    "front": 0.2411,
+    "above": 0.2356,
+    "around": 0.224,
+    "back": 0.2085,
+    "next": 0.1985,
+    "until": 0.1952,
+    "top": 0.1938,
+    "near": 0.1852,
+    "bridge": 0.1828,
+    "head": 0.1723,
+    "side": 0.1647
+   }
+  },
+  "AerialVLN/val_seen": {
+   "n_episodes": 1818,
+   "word_count": {
+    "mean": 83.03,
+    "median": 71.0,
+    "p10": 39.0,
+    "p50": 71.0,
+    "p90": 144.0,
+    "p95": 174.0
+   },
+   "char_count_mean": 444.1,
+   "sentence_count": {
+    "mean": 6.346,
+    "median": 5.0,
+    "pct_eq_1": 0.0039,
+    "max": 41
+   },
+   "has_sequential_marker_pct": 0.5165,
+   "sequential_markers_per_ep_mean": 2.231,
+   "has_verb_pct": 0.9686,
+   "has_landmark_pct": 0.9692,
+   "has_direction_pct": 0.9961,
+   "has_left_pct": 0.9004,
+   "has_right_pct": 0.874,
+   "has_both_left_right_pct": 0.8064,
+   "has_up_pct": 0.6579,
+   "has_down_pct": 0.5638,
+   "has_both_up_down_pct": 0.4164,
+   "has_stop_or_land_pct": 0.5094,
+   "has_spatial_relation_pct": 0.9433,
+   "turn_mention_per_ep_mean": 3.856,
+   "left_right_mention_per_ep_mean": 4.581,
+   "corr_wordcount_trajlen": 0.1983,
+   "corr_lr_mentions_turn_actions": 0.2993,
+   "corr_turn_mentions_turn_actions": 0.3515,
+   "top_keyword_episode_pct": {
+    "left": 0.9004,
+    "turn": 0.8938,
+    "right": 0.874,
+    "building": 0.7871,
+    "take": 0.6095,
+    "over": 0.5198,
+    "forward": 0.5055,
+    "towards": 0.5033,
+    "down": 0.4978,
+    "go": 0.4901,
+    "fly": 0.467,
+    "move": 0.4384,
+    "road": 0.4087,
+    "up": 0.3597,
+    "straight": 0.3482,
+    "land": 0.3333,
+    "top": 0.3064,
+    "back": 0.2167,
+    "get": 0.2134,
+    "roof": 0.2118,
+    "around": 0.2101,
+    "near": 0.2024,
+    "street": 0.1931,
+    "side": 0.1931,
+    "reach": 0.1854,
+    "front": 0.1804,
+    "tree": 0.1711,
+    "until": 0.1661,
+    "bridge": 0.1557,
+    "above": 0.1474
+   }
+  },
+  "AerialVLN/val_unseen": {
+   "n_episodes": 2310,
+   "word_count": {
+    "mean": 79.85,
+    "median": 70.0,
+    "p10": 35.900000000000006,
+    "p50": 70.0,
+    "p90": 134.0,
+    "p95": 162.0
+   },
+   "char_count_mean": 428.4,
+   "sentence_count": {
+    "mean": 6.188,
+    "median": 5.0,
+    "pct_eq_1": 0.0169,
+    "max": 36
+   },
+   "has_sequential_marker_pct": 0.6407,
+   "sequential_markers_per_ep_mean": 2.374,
+   "has_verb_pct": 0.9468,
+   "has_landmark_pct": 0.9476,
+   "has_direction_pct": 0.9983,
+   "has_left_pct": 0.9009,
+   "has_right_pct": 0.8861,
+   "has_both_left_right_pct": 0.8052,
+   "has_up_pct": 0.5532,
+   "has_down_pct": 0.4649,
+   "has_both_up_down_pct": 0.3364,
+   "has_stop_or_land_pct": 0.7528,
+   "has_spatial_relation_pct": 0.9524,
+   "turn_mention_per_ep_mean": 3.632,
+   "left_right_mention_per_ep_mean": 4.603,
+   "corr_wordcount_trajlen": 0.1603,
+   "corr_lr_mentions_turn_actions": 0.2729,
+   "corr_turn_mentions_turn_actions": 0.3961,
+   "top_keyword_episode_pct": {
+    "left": 0.9009,
+    "turn": 0.8931,
+    "right": 0.8861,
+    "building": 0.5853,
+    "land": 0.5797,
+    "take": 0.5186,
+    "over": 0.5143,
+    "road": 0.4502,
+    "go": 0.4385,
+    "fly": 0.4212,
+    "towards": 0.4203,
+    "forward": 0.4147,
+    "down": 0.4009,
+    "straight": 0.3719,
+    "up": 0.3121,
+    "roof": 0.2961,
+    "front": 0.2632,
+    "move": 0.2615,
+    "street": 0.2541,
+    "next": 0.2325,
+    "around": 0.2255,
+    "stop": 0.2043,
+    "top": 0.2009,
+    "above": 0.1952,
+    "until": 0.1818,
+    "head": 0.1797,
+    "back": 0.1775,
+    "reach": 0.1745,
+    "near": 0.1736,
+    "side": 0.1541
+   }
+  },
+  "AerialVLN-S/train": {
+   "n_episodes": 10113,
+   "word_count": {
+    "mean": 81.82,
+    "median": 68.0,
+    "p10": 37.0,
+    "p50": 68.0,
+    "p90": 130.0,
+    "p95": 157.0
+   },
+   "char_count_mean": 439.9,
+   "sentence_count": {
+    "mean": 6.343,
+    "median": 5.0,
+    "pct_eq_1": 0.009,
+    "max": 369
+   },
+   "has_sequential_marker_pct": 0.664,
+   "sequential_markers_per_ep_mean": 2.503,
+   "has_verb_pct": 0.9738,
+   "has_landmark_pct": 0.9681,
+   "has_direction_pct": 0.9983,
+   "has_left_pct": 0.9113,
+   "has_right_pct": 0.9031,
+   "has_both_left_right_pct": 0.834,
+   "has_up_pct": 0.5868,
+   "has_down_pct": 0.5176,
+   "has_both_up_down_pct": 0.3646,
+   "has_stop_or_land_pct": 0.7676,
+   "has_spatial_relation_pct": 0.9211,
+   "turn_mention_per_ep_mean": 3.793,
+   "left_right_mention_per_ep_mean": 4.741,
+   "corr_wordcount_trajlen": 0.1236,
+   "corr_lr_mentions_turn_actions": 0.3611,
+   "corr_turn_mentions_turn_actions": 0.4993,
+   "top_keyword_episode_pct": {
+    "turn": 0.9196,
+    "left": 0.9113,
+    "right": 0.9031,
+    "building": 0.7491,
+    "land": 0.5434,
+    "take": 0.5142,
+    "over": 0.4608,
+    "forward": 0.4586,
+    "go": 0.4585,
+    "down": 0.4406,
+    "fly": 0.4211,
+    "towards": 0.418,
+    "straight": 0.3441,
+    "road": 0.3313,
+    "up": 0.313,
+    "roof": 0.3036,
+    "move": 0.2813,
+    "front": 0.2734,
+    "street": 0.26,
+    "stop": 0.2461,
+    "around": 0.2348,
+    "above": 0.2304,
+    "next": 0.2207,
+    "until": 0.2014,
+    "back": 0.1994,
+    "near": 0.1812,
+    "head": 0.1803,
+    "top": 0.1779,
+    "side": 0.1678,
+    "reach": 0.1506
+   }
+  },
+  "AerialVLN-S/val_seen": {
+   "n_episodes": 333,
+   "word_count": {
+    "mean": 77.66,
+    "median": 67.0,
+    "p10": 34.0,
+    "p50": 67.0,
+    "p90": 130.8,
+    "p95": 161.5999999999999
+   },
+   "char_count_mean": 413.5,
+   "sentence_count": {
+    "mean": 6.111,
+    "median": 5.0,
+    "pct_eq_1": 0.009,
+    "max": 24
+   },
+   "has_sequential_marker_pct": 0.6937,
+   "sequential_markers_per_ep_mean": 2.676,
+   "has_verb_pct": 0.982,
+   "has_landmark_pct": 0.958,
+   "has_direction_pct": 0.994,
+   "has_left_pct": 0.9129,
+   "has_right_pct": 0.9099,
+   "has_both_left_right_pct": 0.8408,
+   "has_up_pct": 0.5916,
+   "has_down_pct": 0.4985,
+   "has_both_up_down_pct": 0.3664,
+   "has_stop_or_land_pct": 0.7988,
+   "has_spatial_relation_pct": 0.9129,
+   "turn_mention_per_ep_mean": 3.844,
+   "left_right_mention_per_ep_mean": 4.547,
+   "corr_wordcount_trajlen": 0.4322,
+   "corr_lr_mentions_turn_actions": 0.4901,
+   "corr_turn_mentions_turn_actions": 0.6478,
+   "top_keyword_episode_pct": {
+    "turn": 0.9309,
+    "left": 0.9129,
+    "right": 0.9099,
+    "building": 0.7147,
+    "land": 0.5526,
+    "take": 0.4865,
+    "down": 0.4565,
+    "forward": 0.4565,
+    "fly": 0.4324,
+    "go": 0.4234,
+    "over": 0.4084,
+    "road": 0.3814,
+    "straight": 0.3694,
+    "towards": 0.3694,
+    "up": 0.3243,
+    "front": 0.3093,
+    "roof": 0.2883,
+    "stop": 0.2793,
+    "move": 0.2643,
+    "street": 0.2613,
+    "around": 0.2462,
+    "above": 0.2432,
+    "back": 0.2282,
+    "next": 0.2132,
+    "until": 0.2072,
+    "bridge": 0.2042,
+    "head": 0.2042,
+    "near": 0.1982,
+    "across": 0.1802,
+    "side": 0.1802
+   }
+  },
+  "AerialVLN-S/val_unseen": {
+   "n_episodes": 531,
+   "word_count": {
+    "mean": 81.38,
+    "median": 71.0,
+    "p10": 38.0,
+    "p50": 71.0,
+    "p90": 131.0,
+    "p95": 164.5
+   },
+   "char_count_mean": 440.9,
+   "sentence_count": {
+    "mean": 6.482,
+    "median": 6.0,
+    "pct_eq_1": 0.0113,
+    "max": 33
+   },
+   "has_sequential_marker_pct": 0.6365,
+   "sequential_markers_per_ep_mean": 2.476,
+   "has_verb_pct": 0.9868,
+   "has_landmark_pct": 0.9077,
+   "has_direction_pct": 1.0,
+   "has_left_pct": 0.9058,
+   "has_right_pct": 0.9171,
+   "has_both_left_right_pct": 0.8399,
+   "has_up_pct": 0.6045,
+   "has_down_pct": 0.4068,
+   "has_both_up_down_pct": 0.3126,
+   "has_stop_or_land_pct": 0.8663,
+   "has_spatial_relation_pct": 0.968,
+   "turn_mention_per_ep_mean": 3.589,
+   "left_right_mention_per_ep_mean": 5.264,
+   "corr_wordcount_trajlen": 0.27,
+   "corr_lr_mentions_turn_actions": 0.2055,
+   "corr_turn_mentions_turn_actions": 0.2982,
+   "top_keyword_episode_pct": {
+    "right": 0.9171,
+    "left": 0.9058,
+    "turn": 0.9002,
+    "land": 0.678,
+    "building": 0.6422,
+    "take": 0.5687,
+    "forward": 0.4727,
+    "go": 0.4652,
+    "fly": 0.4482,
+    "towards": 0.4407,
+    "over": 0.4181,
+    "front": 0.371,
+    "straight": 0.3578,
+    "down": 0.3333,
+    "above": 0.322,
+    "road": 0.3183,
+    "move": 0.2919,
+    "roof": 0.2637,
+    "up": 0.2524,
+    "head": 0.2335,
+    "around": 0.2316,
+    "until": 0.2203,
+    "near": 0.2203,
+    "stop": 0.2203,
+    "street": 0.2128,
+    "side": 0.1921,
+    "top": 0.1789,
+    "back": 0.1789,
+    "between": 0.1714,
+    "next": 0.1638
+   }
+  },
+  "AerialVLN-Verified/train": {
+   "n_episodes": 16273,
+   "word_count": {
+    "mean": 82.0,
+    "median": 70.0,
+    "p10": 39.0,
+    "p50": 70.0,
+    "p90": 138.0,
+    "p95": 168.0
+   },
+   "char_count_mean": 442.1,
+   "sentence_count": {
+    "mean": 6.859,
+    "median": 6.0,
+    "pct_eq_1": 0.0111,
+    "max": 48
+   },
+   "has_sequential_marker_pct": 0.6594,
+   "sequential_markers_per_ep_mean": 2.509,
+   "has_verb_pct": 0.9636,
+   "has_landmark_pct": 0.9723,
+   "has_direction_pct": 0.9992,
+   "has_left_pct": 0.9142,
+   "has_right_pct": 0.8996,
+   "has_both_left_right_pct": 0.8343,
+   "has_up_pct": 0.617,
+   "has_down_pct": 0.5354,
+   "has_both_up_down_pct": 0.3965,
+   "has_stop_or_land_pct": 0.7597,
+   "has_spatial_relation_pct": 0.926,
+   "turn_mention_per_ep_mean": 3.895,
+   "left_right_mention_per_ep_mean": 4.836,
+   "corr_wordcount_trajlen": 0.2308,
+   "corr_lr_mentions_turn_actions": 0.3044,
+   "corr_turn_mentions_turn_actions": 0.4245,
+   "top_keyword_episode_pct": {
+    "left": 0.9142,
+    "turn": 0.9131,
+    "right": 0.8996,
+    "building": 0.7092,
+    "take": 0.5318,
+    "land": 0.5309,
+    "over": 0.5011,
+    "forward": 0.4667,
+    "go": 0.4502,
+    "towards": 0.4483,
+    "down": 0.4374,
+    "fly": 0.4364,
+    "road": 0.374,
+    "straight": 0.3401,
+    "up": 0.3323,
+    "move": 0.3078,
+    "roof": 0.2549,
+    "stop": 0.2501,
+    "street": 0.2453,
+    "front": 0.243,
+    "above": 0.2355,
+    "around": 0.2253,
+    "until": 0.222,
+    "back": 0.2064,
+    "next": 0.2016,
+    "top": 0.1875,
+    "bridge": 0.1844,
+    "near": 0.1837,
+    "head": 0.1752,
+    "reach": 0.1675
+   }
+  },
+  "AerialVLN-Verified/val_seen": {
+   "n_episodes": 1802,
+   "word_count": {
+    "mean": 83.09,
+    "median": 71.0,
+    "p10": 39.0,
+    "p50": 71.0,
+    "p90": 143.9000000000001,
+    "p95": 173.94999999999982
+   },
+   "char_count_mean": 446.5,
+   "sentence_count": {
+    "mean": 7.123,
+    "median": 6.0,
+    "pct_eq_1": 0.0055,
+    "max": 42
+   },
+   "has_sequential_marker_pct": 0.5794,
+   "sequential_markers_per_ep_mean": 2.363,
+   "has_verb_pct": 0.9673,
+   "has_landmark_pct": 0.9673,
+   "has_direction_pct": 0.9989,
+   "has_left_pct": 0.9068,
+   "has_right_pct": 0.8796,
+   "has_both_left_right_pct": 0.813,
+   "has_up_pct": 0.6471,
+   "has_down_pct": 0.5505,
+   "has_both_up_down_pct": 0.4018,
+   "has_stop_or_land_pct": 0.5949,
+   "has_spatial_relation_pct": 0.9467,
+   "turn_mention_per_ep_mean": 3.902,
+   "left_right_mention_per_ep_mean": 4.61,
+   "corr_wordcount_trajlen": 0.2007,
+   "corr_lr_mentions_turn_actions": 0.3138,
+   "corr_turn_mentions_turn_actions": 0.3686,
+   "top_keyword_episode_pct": {
+    "turn": 0.9073,
+    "left": 0.9068,
+    "right": 0.8796,
+    "building": 0.7897,
+    "take": 0.6282,
+    "over": 0.5144,
+    "towards": 0.5111,
+    "forward": 0.5105,
+    "go": 0.5083,
+    "fly": 0.4811,
+    "down": 0.4523,
+    "move": 0.4467,
+    "land": 0.4179,
+    "road": 0.3984,
+    "straight": 0.3507,
+    "up": 0.3313,
+    "top": 0.2991,
+    "back": 0.2159,
+    "around": 0.2137,
+    "roof": 0.2048,
+    "until": 0.197,
+    "near": 0.197,
+    "street": 0.1931,
+    "reach": 0.1931,
+    "front": 0.1826,
+    "side": 0.1809,
+    "tree": 0.1698,
+    "get": 0.1659,
+    "bridge": 0.1559,
+    "stop": 0.1493
+   }
+  },
+  "AerialVLN-S-Verified/train": {
+   "n_episodes": 10064,
+   "word_count": {
+    "mean": 78.07,
+    "median": 68.0,
+    "p10": 38.0,
+    "p50": 68.0,
+    "p90": 129.0,
+    "p95": 156.0
+   },
+   "char_count_mean": 419.8,
+   "sentence_count": {
+    "mean": 6.567,
+    "median": 6.0,
+    "pct_eq_1": 0.0093,
+    "max": 38
+   },
+   "has_sequential_marker_pct": 0.691,
+   "sequential_markers_per_ep_mean": 2.539,
+   "has_verb_pct": 0.9725,
+   "has_landmark_pct": 0.9697,
+   "has_direction_pct": 0.9994,
+   "has_left_pct": 0.9153,
+   "has_right_pct": 0.907,
+   "has_both_left_right_pct": 0.8381,
+   "has_up_pct": 0.5792,
+   "has_down_pct": 0.5078,
+   "has_both_up_down_pct": 0.3587,
+   "has_stop_or_land_pct": 0.8015,
+   "has_spatial_relation_pct": 0.9287,
+   "turn_mention_per_ep_mean": 3.822,
+   "left_right_mention_per_ep_mean": 4.755,
+   "corr_wordcount_trajlen": 0.2981,
+   "corr_lr_mentions_turn_actions": 0.3728,
+   "corr_turn_mentions_turn_actions": 0.5149,
+   "top_keyword_episode_pct": {
+    "turn": 0.9252,
+    "left": 0.9153,
+    "right": 0.907,
+    "building": 0.75,
+    "land": 0.5768,
+    "take": 0.5165,
+    "go": 0.4652,
+    "forward": 0.4637,
+    "over": 0.4474,
+    "fly": 0.4261,
+    "towards": 0.4211,
+    "down": 0.4106,
+    "straight": 0.3457,
+    "road": 0.3302,
+    "up": 0.2997,
+    "roof": 0.2961,
+    "move": 0.2871,
+    "front": 0.2756,
+    "street": 0.261,
+    "stop": 0.2485,
+    "around": 0.2354,
+    "above": 0.2291,
+    "until": 0.225,
+    "next": 0.224,
+    "back": 0.1968,
+    "head": 0.1825,
+    "near": 0.18,
+    "top": 0.1701,
+    "side": 0.1624,
+    "reach": 0.1544
+   }
+  },
+  "AerialVLN-S-Verified/val_seen": {
+   "n_episodes": 332,
+   "word_count": {
+    "mean": 77.76,
+    "median": 67.0,
+    "p10": 35.0,
+    "p50": 67.0,
+    "p90": 131.0,
+    "p95": 162.24999999999994
+   },
+   "char_count_mean": 416.0,
+   "sentence_count": {
+    "mean": 6.503,
+    "median": 6.0,
+    "pct_eq_1": 0.006,
+    "max": 36
+   },
+   "has_sequential_marker_pct": 0.7169,
+   "sequential_markers_per_ep_mean": 2.753,
+   "has_verb_pct": 0.9789,
+   "has_landmark_pct": 0.9578,
+   "has_direction_pct": 0.997,
+   "has_left_pct": 0.9157,
+   "has_right_pct": 0.9127,
+   "has_both_left_right_pct": 0.8434,
+   "has_up_pct": 0.5873,
+   "has_down_pct": 0.497,
+   "has_both_up_down_pct": 0.3645,
+   "has_stop_or_land_pct": 0.8223,
+   "has_spatial_relation_pct": 0.9066,
+   "turn_mention_per_ep_mean": 3.88,
+   "left_right_mention_per_ep_mean": 4.554,
+   "corr_wordcount_trajlen": 0.4325,
+   "corr_lr_mentions_turn_actions": 0.5138,
+   "corr_turn_mentions_turn_actions": 0.6553,
+   "top_keyword_episode_pct": {
+    "turn": 0.9337,
+    "left": 0.9157,
+    "right": 0.9127,
+    "building": 0.7169,
+    "land": 0.5753,
+    "take": 0.488,
+    "forward": 0.4578,
+    "down": 0.4398,
+    "go": 0.4337,
+    "fly": 0.4337,
+    "over": 0.3976,
+    "road": 0.3795,
+    "towards": 0.3705,
+    "straight": 0.3705,
+    "front": 0.3102,
+    "up": 0.3072,
+    "roof": 0.2831,
+    "stop": 0.2771,
+    "move": 0.2741,
+    "street": 0.262,
+    "around": 0.25,
+    "above": 0.241,
+    "until": 0.238,
+    "back": 0.2259,
+    "next": 0.2139,
+    "bridge": 0.2048,
+    "near": 0.2048,
+    "head": 0.2048,
+    "across": 0.1837,
+    "end": 0.1717
+   }
+  }
+ },
+ "stop": {
+  "AerialVLN/train": {
+   "n_episodes": 16386,
+   "final_stop_distance_2d_m": {
+    "max": 0.0,
+    "mean": 0.0,
+    "pct_le_20m": 1.0,
+    "note": "reference_path[-1] is exactly goals[0].position; expert STOP error is 0 by construction"
+   },
+   "penultimate_distance_2d_m": {
+    "mean": 1.367,
+    "median": 0.0,
+    "p10": 0.0,
+    "p50": 0.0,
+    "p90": 5.000000000000002,
+    "p95": 5.000000000000005,
+    "pct_le_20m": 1.0
+   },
+   "distance_at_50pct_path_m": {
+    "mean": 161.8,
+    "median": 115.59008264848997
+   },
+   "distance_at_90pct_path_m": {
+    "mean": 46.9,
+    "median": 34.99999999999998
+   },
+   "min_distance_to_goal_2d_m": {
+    "mean": 0.0,
+    "median": 0.0
+   },
+   "pct_argmin_at_final": 0.2729,
+   "pct_episode_entering_20m_ring_before_80pct": 0.1711,
+   "pct_episode_ring_then_leave_then_return": 0.0497,
+   "frac_path_inside_20m_ring": {
+    "mean": 0.1136,
+    "median": 0.07142857142857142
+   },
+   "first_ring_entry_relative_time": {
+    "mean": 0.883,
+    "median": 0.9351851851851852,
+    "pct_within_20m_ever": 0.9995
+   },
+   "goal_bearing_penultimate_deg": {
+    "n": 4480,
+    "mean_abs": 3.94,
+    "median_abs": 2.5444437451708134e-14,
+    "pct_abs_le_30": 0.9563,
+    "pct_abs_le_45": 0.9563,
+    "pct_abs_le_60": 0.9563,
+    "note": "geometric bearing only; no occlusion, no object extent, no rendered frame"
+   },
+   "goal_elevation_penultimate_deg": {
+    "mean_abs": 0.06,
+    "pct_abs_le_30": 0.9993,
+    "pct_abs_le_45": 0.9993
+   },
+   "goal_bearing_last_pose_outside_20m_deg": {
+    "n": 16370,
+    "mean_abs": 11.31,
+    "pct_abs_le_45": 0.9623,
+    "pct_abs_le_60": 0.9839
+   },
+   "pct_episode_any_pose_before_last_within_20m": 0.9995,
+   "caveat_penultimate_ring": "penultimate pose is almost always within 20 m because one step is 5 m; this field is not a hard-negative count. Use supplement.stop_ring_lead (pct_lead_ge_20_steps) for premature-STOP opportunities."
+  },
+  "AerialVLN/val_seen": {
+   "n_episodes": 1818,
+   "final_stop_distance_2d_m": {
+    "max": 0.0,
+    "mean": 0.0,
+    "pct_le_20m": 1.0,
+    "note": "reference_path[-1] is exactly goals[0].position; expert STOP error is 0 by construction"
+   },
+   "penultimate_distance_2d_m": {
+    "mean": 0.949,
+    "median": 0.0,
+    "p10": 0.0,
+    "p50": 0.0,
+    "p90": 4.999999999999999,
+    "p95": 5.000000000000002,
+    "pct_le_20m": 1.0
+   },
+   "distance_at_50pct_path_m": {
+    "mean": 170.5,
+    "median": 130.9068018131435
+   },
+   "distance_at_90pct_path_m": {
+    "mean": 45.4,
+    "median": 35.000000000000014
+   },
+   "min_distance_to_goal_2d_m": {
+    "mean": 0.0,
+    "median": 0.0
+   },
+   "pct_argmin_at_final": 0.1898,
+   "pct_episode_entering_20m_ring_before_80pct": 0.1859,
+   "pct_episode_ring_then_leave_then_return": 0.0561,
+   "frac_path_inside_20m_ring": {
+    "mean": 0.1187,
+    "median": 0.07501914241960184
+   },
+   "first_ring_entry_relative_time": {
+    "mean": 0.873,
+    "median": 0.9306635951880168,
+    "pct_within_20m_ever": 1.0
+   },
+   "goal_bearing_penultimate_deg": {
+    "n": 345,
+    "mean_abs": 3.13,
+    "median_abs": 2.5444437451708134e-14,
+    "pct_abs_le_30": 0.9652,
+    "pct_abs_le_45": 0.9652,
+    "pct_abs_le_60": 0.9652,
+    "note": "geometric bearing only; no occlusion, no object extent, no rendered frame"
+   },
+   "goal_elevation_penultimate_deg": {
+    "mean_abs": 0.0,
+    "pct_abs_le_30": 1.0,
+    "pct_abs_le_45": 1.0
+   },
+   "goal_bearing_last_pose_outside_20m_deg": {
+    "n": 1818,
+    "mean_abs": 12.61,
+    "pct_abs_le_45": 0.9593,
+    "pct_abs_le_60": 0.9802
+   },
+   "pct_episode_any_pose_before_last_within_20m": 1.0,
+   "caveat_penultimate_ring": "penultimate pose is almost always within 20 m because one step is 5 m; this field is not a hard-negative count. Use supplement.stop_ring_lead (pct_lead_ge_20_steps) for premature-STOP opportunities."
+  },
+  "AerialVLN/val_unseen": {
+   "n_episodes": 2310,
+   "final_stop_distance_2d_m": {
+    "max": 0.0,
+    "mean": 0.0,
+    "pct_le_20m": 1.0,
+    "note": "reference_path[-1] is exactly goals[0].position; expert STOP error is 0 by construction"
+   },
+   "penultimate_distance_2d_m": {
+    "mean": 1.403,
+    "median": 0.0,
+    "p10": 0.0,
+    "p50": 0.0,
+    "p90": 5.000000000000002,
+    "p95": 5.000000000000005,
+    "pct_le_20m": 1.0
+   },
+   "distance_at_50pct_path_m": {
+    "mean": 196.1,
+    "median": 162.49477378843446
+   },
+   "distance_at_90pct_path_m": {
+    "mean": 57.6,
+    "median": 44.65795834630334
+   },
+   "min_distance_to_goal_2d_m": {
+    "mean": 0.0,
+    "median": 0.0
+   },
+   "pct_argmin_at_final": 0.2805,
+   "pct_episode_entering_20m_ring_before_80pct": 0.1221,
+   "pct_episode_ring_then_leave_then_return": 0.042,
+   "frac_path_inside_20m_ring": {
+    "mean": 0.0976,
+    "median": 0.05847953216374269
+   },
+   "first_ring_entry_relative_time": {
+    "mean": 0.9,
+    "median": 0.947261663286004,
+    "pct_within_20m_ever": 1.0
+   },
+   "goal_bearing_penultimate_deg": {
+    "n": 648,
+    "mean_abs": 3.89,
+    "median_abs": 5.088887490341627e-14,
+    "pct_abs_le_30": 0.9568,
+    "pct_abs_le_45": 0.9568,
+    "pct_abs_le_60": 0.9568,
+    "note": "geometric bearing only; no occlusion, no object extent, no rendered frame"
+   },
+   "goal_elevation_penultimate_deg": {
+    "mean_abs": 0.0,
+    "pct_abs_le_30": 1.0,
+    "pct_abs_le_45": 1.0
+   },
+   "goal_bearing_last_pose_outside_20m_deg": {
+    "n": 2309,
+    "mean_abs": 10.33,
+    "pct_abs_le_45": 0.9671,
+    "pct_abs_le_60": 0.9853
+   },
+   "pct_episode_any_pose_before_last_within_20m": 1.0,
+   "caveat_penultimate_ring": "penultimate pose is almost always within 20 m because one step is 5 m; this field is not a hard-negative count. Use supplement.stop_ring_lead (pct_lead_ge_20_steps) for premature-STOP opportunities."
+  },
+  "AerialVLN-S/train": {
+   "n_episodes": 10113,
+   "final_stop_distance_2d_m": {
+    "max": 0.0,
+    "mean": 0.0,
+    "pct_le_20m": 1.0,
+    "note": "reference_path[-1] is exactly goals[0].position; expert STOP error is 0 by construction"
+   },
+   "penultimate_distance_2d_m": {
+    "mean": 1.302,
+    "median": 0.0,
+    "p10": 0.0,
+    "p50": 0.0,
+    "p90": 5.000000000000001,
+    "p95": 5.000000000000003,
+    "pct_le_20m": 1.0
+   },
+   "distance_at_50pct_path_m": {
+    "mean": 86.7,
+    "median": 74.88417298921006
+   },
+   "distance_at_90pct_path_m": {
+    "mean": 25.9,
+    "median": 21.13131520502095
+   },
+   "min_distance_to_goal_2d_m": {
+    "mean": 0.0,
+    "median": 0.0
+   },
+   "pct_argmin_at_final": 0.2597,
+   "pct_episode_entering_20m_ring_before_80pct": 0.2603,
+   "pct_episode_ring_then_leave_then_return": 0.0638,
+   "frac_path_inside_20m_ring": {
+    "mean": 0.1525,
+    "median": 0.10714285714285714
+   },
+   "first_ring_entry_relative_time": {
+    "mean": 0.842,
+    "median": 0.9005524861878453,
+    "pct_within_20m_ever": 0.9994
+   },
+   "goal_bearing_penultimate_deg": {
+    "n": 2631,
+    "mean_abs": 2.91,
+    "median_abs": 2.5444437451708134e-14,
+    "pct_abs_le_30": 0.9677,
+    "pct_abs_le_45": 0.9677,
+    "pct_abs_le_60": 0.9677,
+    "note": "geometric bearing only; no occlusion, no object extent, no rendered frame"
+   },
+   "goal_elevation_penultimate_deg": {
+    "mean_abs": 0.0,
+    "pct_abs_le_30": 1.0,
+    "pct_abs_le_45": 1.0
+   },
+   "goal_bearing_last_pose_outside_20m_deg": {
+    "n": 10100,
+    "mean_abs": 12.44,
+    "pct_abs_le_45": 0.9481,
+    "pct_abs_le_60": 0.977
+   },
+   "pct_episode_any_pose_before_last_within_20m": 0.9994,
+   "caveat_penultimate_ring": "penultimate pose is almost always within 20 m because one step is 5 m; this field is not a hard-negative count. Use supplement.stop_ring_lead (pct_lead_ge_20_steps) for premature-STOP opportunities."
+  },
+  "AerialVLN-S/val_seen": {
+   "n_episodes": 333,
+   "final_stop_distance_2d_m": {
+    "max": 0.0,
+    "mean": 0.0,
+    "pct_le_20m": 1.0,
+    "note": "reference_path[-1] is exactly goals[0].position; expert STOP error is 0 by construction"
+   },
+   "penultimate_distance_2d_m": {
+    "mean": 1.216,
+    "median": 0.0,
+    "p10": 0.0,
+    "p50": 0.0,
+    "p90": 5.000000000000001,
+    "p95": 5.000000000000002,
+    "pct_le_20m": 1.0
+   },
+   "distance_at_50pct_path_m": {
+    "mean": 62.7,
+    "median": 55.75142633539378
+   },
+   "distance_at_90pct_path_m": {
+    "mean": 21.9,
+    "median": 18.027756377319946
+   },
+   "min_distance_to_goal_2d_m": {
+    "mean": 0.0,
+    "median": 0.0
+   },
+   "pct_argmin_at_final": 0.2432,
+   "pct_episode_entering_20m_ring_before_80pct": 0.3634,
+   "pct_episode_ring_then_leave_then_return": 0.0961,
+   "frac_path_inside_20m_ring": {
+    "mean": 0.1828,
+    "median": 0.14893617021276595
+   },
+   "first_ring_entry_relative_time": {
+    "mean": 0.804,
+    "median": 0.8571428571428571,
+    "pct_within_20m_ever": 1.0
+   },
+   "goal_bearing_penultimate_deg": {
+    "n": 81,
+    "mean_abs": 2.22,
+    "median_abs": 0.0,
+    "pct_abs_le_30": 0.9753,
+    "pct_abs_le_45": 0.9753,
+    "pct_abs_le_60": 0.9753,
+    "note": "geometric bearing only; no occlusion, no object extent, no rendered frame"
+   },
+   "goal_elevation_penultimate_deg": {
+    "mean_abs": 0.0,
+    "pct_abs_le_30": 1.0,
+    "pct_abs_le_45": 1.0
+   },
+   "goal_bearing_last_pose_outside_20m_deg": {
+    "n": 333,
+    "mean_abs": 13.6,
+    "pct_abs_le_45": 0.9309,
+    "pct_abs_le_60": 0.973
+   },
+   "pct_episode_any_pose_before_last_within_20m": 1.0,
+   "caveat_penultimate_ring": "penultimate pose is almost always within 20 m because one step is 5 m; this field is not a hard-negative count. Use supplement.stop_ring_lead (pct_lead_ge_20_steps) for premature-STOP opportunities."
+  },
+  "AerialVLN-S/val_unseen": {
+   "n_episodes": 531,
+   "final_stop_distance_2d_m": {
+    "max": 0.0,
+    "mean": 0.0,
+    "pct_le_20m": 1.0,
+    "note": "reference_path[-1] is exactly goals[0].position; expert STOP error is 0 by construction"
+   },
+   "penultimate_distance_2d_m": {
+    "mean": 0.8,
+    "median": 0.0,
+    "p10": 0.0,
+    "p50": 0.0,
+    "p90": 4.999999999999999,
+    "p95": 5.000000000000002,
+    "pct_le_20m": 1.0
+   },
+   "distance_at_50pct_path_m": {
+    "mean": 83.0,
+    "median": 86.28516732211156
+   },
+   "distance_at_90pct_path_m": {
+    "mean": 23.6,
+    "median": 24.11929945498543
+   },
+   "min_distance_to_goal_2d_m": {
+    "mean": 0.0,
+    "median": 0.0
+   },
+   "pct_argmin_at_final": 0.1601,
+   "pct_episode_entering_20m_ring_before_80pct": 0.2411,
+   "pct_episode_ring_then_leave_then_return": 0.0621,
+   "frac_path_inside_20m_ring": {
+    "mean": 0.155,
+    "median": 0.10256410256410256
+   },
+   "first_ring_entry_relative_time": {
+    "mean": 0.839,
+    "median": 0.9056603773584906,
+    "pct_within_20m_ever": 1.0
+   },
+   "goal_bearing_penultimate_deg": {
+    "n": 85,
+    "mean_abs": 3.18,
+    "median_abs": 2.5444437451708134e-14,
+    "pct_abs_le_30": 0.9647,
+    "pct_abs_le_45": 0.9647,
+    "pct_abs_le_60": 0.9647,
+    "note": "geometric bearing only; no occlusion, no object extent, no rendered frame"
+   },
+   "goal_elevation_penultimate_deg": {
+    "mean_abs": 0.0,
+    "pct_abs_le_30": 1.0,
+    "pct_abs_le_45": 1.0
+   },
+   "goal_bearing_last_pose_outside_20m_deg": {
+    "n": 531,
+    "mean_abs": 12.64,
+    "pct_abs_le_45": 0.9397,
+    "pct_abs_le_60": 0.9736
+   },
+   "pct_episode_any_pose_before_last_within_20m": 1.0,
+   "caveat_penultimate_ring": "penultimate pose is almost always within 20 m because one step is 5 m; this field is not a hard-negative count. Use supplement.stop_ring_lead (pct_lead_ge_20_steps) for premature-STOP opportunities."
+  },
+  "AerialVLN-Verified/train": {
+   "n_episodes": 16273,
+   "final_stop_distance_2d_m": {
+    "max": 0.0,
+    "mean": 0.0,
+    "pct_le_20m": 1.0,
+    "note": "reference_path[-1] is exactly goals[0].position; expert STOP error is 0 by construction"
+   },
+   "penultimate_distance_2d_m": {
+    "mean": 1.361,
+    "median": 0.0,
+    "p10": 0.0,
+    "p50": 0.0,
+    "p90": 5.000000000000002,
+    "p95": 5.000000000000005,
+    "pct_le_20m": 1.0
+   },
+   "distance_at_50pct_path_m": {
+    "mean": 161.5,
+    "median": 115.42250924950322
+   },
+   "distance_at_90pct_path_m": {
+    "mean": 46.8,
+    "median": 34.99999999999998
+   },
+   "min_distance_to_goal_2d_m": {
+    "mean": 0.0,
+    "median": 0.0
+   },
+   "pct_argmin_at_final": 0.2716,
+   "pct_episode_entering_20m_ring_before_80pct": 0.1678,
+   "pct_episode_ring_then_leave_then_return": 0.0528,
+   "frac_path_inside_20m_ring": {
+    "mean": 0.1121,
+    "median": 0.0707070707070707
+   },
+   "first_ring_entry_relative_time": {
+    "mean": 0.885,
+    "median": 0.9354838709677419,
+    "pct_within_20m_ever": 1.0
+   },
+   "goal_bearing_penultimate_deg": {
+    "n": 4429,
+    "mean_abs": 4.0,
+    "median_abs": 2.5444437451708134e-14,
+    "pct_abs_le_30": 0.9555,
+    "pct_abs_le_45": 0.9555,
+    "pct_abs_le_60": 0.9555,
+    "note": "geometric bearing only; no occlusion, no object extent, no rendered frame"
+   },
+   "goal_elevation_penultimate_deg": {
+    "mean_abs": 0.0,
+    "pct_abs_le_30": 1.0,
+    "pct_abs_le_45": 1.0
+   },
+   "goal_bearing_last_pose_outside_20m_deg": {
+    "n": 16268,
+    "mean_abs": 10.95,
+    "pct_abs_le_45": 0.9674,
+    "pct_abs_le_60": 0.9868
+   },
+   "pct_episode_any_pose_before_last_within_20m": 1.0,
+   "caveat_penultimate_ring": "penultimate pose is almost always within 20 m because one step is 5 m; this field is not a hard-negative count. Use supplement.stop_ring_lead (pct_lead_ge_20_steps) for premature-STOP opportunities."
+  },
+  "AerialVLN-Verified/val_seen": {
+   "n_episodes": 1802,
+   "final_stop_distance_2d_m": {
+    "max": 0.0,
+    "mean": 0.0,
+    "pct_le_20m": 1.0,
+    "note": "reference_path[-1] is exactly goals[0].position; expert STOP error is 0 by construction"
+   },
+   "penultimate_distance_2d_m": {
+    "mean": 0.938,
+    "median": 0.0,
+    "p10": 0.0,
+    "p50": 0.0,
+    "p90": 5.0,
+    "p95": 5.0000000000000036,
+    "pct_le_20m": 1.0
+   },
+   "distance_at_50pct_path_m": {
+    "mean": 170.4,
+    "median": 130.90680181314386
+   },
+   "distance_at_90pct_path_m": {
+    "mean": 45.7,
+    "median": 35.00000000000003
+   },
+   "min_distance_to_goal_2d_m": {
+    "mean": 0.0,
+    "median": 0.0
+   },
+   "pct_argmin_at_final": 0.1865,
+   "pct_episode_entering_20m_ring_before_80pct": 0.1798,
+   "pct_episode_ring_then_leave_then_return": 0.0588,
+   "frac_path_inside_20m_ring": {
+    "mean": 0.116,
+    "median": 0.07407407407407407
+   },
+   "first_ring_entry_relative_time": {
+    "mean": 0.875,
+    "median": 0.9316237318247698,
+    "pct_within_20m_ever": 1.0
+   },
+   "goal_bearing_penultimate_deg": {
+    "n": 338,
+    "mean_abs": 3.99,
+    "median_abs": 5.088887490341627e-14,
+    "pct_abs_le_30": 0.9556,
+    "pct_abs_le_45": 0.9556,
+    "pct_abs_le_60": 0.9556,
+    "note": "geometric bearing only; no occlusion, no object extent, no rendered frame"
+   },
+   "goal_elevation_penultimate_deg": {
+    "mean_abs": 0.0,
+    "pct_abs_le_30": 1.0,
+    "pct_abs_le_45": 1.0
+   },
+   "goal_bearing_last_pose_outside_20m_deg": {
+    "n": 1802,
+    "mean_abs": 12.38,
+    "pct_abs_le_45": 0.9612,
+    "pct_abs_le_60": 0.9817
+   },
+   "pct_episode_any_pose_before_last_within_20m": 1.0,
+   "caveat_penultimate_ring": "penultimate pose is almost always within 20 m because one step is 5 m; this field is not a hard-negative count. Use supplement.stop_ring_lead (pct_lead_ge_20_steps) for premature-STOP opportunities."
+  },
+  "AerialVLN-S-Verified/train": {
+   "n_episodes": 10064,
+   "final_stop_distance_2d_m": {
+    "max": 0.0,
+    "mean": 0.0,
+    "pct_le_20m": 1.0,
+    "note": "reference_path[-1] is exactly goals[0].position; expert STOP error is 0 by construction"
+   },
+   "penultimate_distance_2d_m": {
+    "mean": 1.291,
+    "median": 0.0,
+    "p10": 0.0,
+    "p50": 0.0,
+    "p90": 5.000000000000001,
+    "p95": 5.000000000000003,
+    "pct_le_20m": 1.0
+   },
+   "distance_at_50pct_path_m": {
+    "mean": 86.9,
+    "median": 74.88424841432845
+   },
+   "distance_at_90pct_path_m": {
+    "mean": 26.0,
+    "median": 21.753696345756133
+   },
+   "min_distance_to_goal_2d_m": {
+    "mean": 0.0,
+    "median": 0.0
+   },
+   "pct_argmin_at_final": 0.258,
+   "pct_episode_entering_20m_ring_before_80pct": 0.2544,
+   "pct_episode_ring_then_leave_then_return": 0.069,
+   "frac_path_inside_20m_ring": {
+    "mean": 0.1498,
+    "median": 0.10526315789473684
+   },
+   "first_ring_entry_relative_time": {
+    "mean": 0.844,
+    "median": 0.9020979020979021,
+    "pct_within_20m_ever": 1.0
+   },
+   "goal_bearing_penultimate_deg": {
+    "n": 2599,
+    "mean_abs": 2.98,
+    "median_abs": 2.5444437451708134e-14,
+    "pct_abs_le_30": 0.9669,
+    "pct_abs_le_45": 0.9669,
+    "pct_abs_le_60": 0.9669,
+    "note": "geometric bearing only; no occlusion, no object extent, no rendered frame"
+   },
+   "goal_elevation_penultimate_deg": {
+    "mean_abs": 0.0,
+    "pct_abs_le_30": 1.0,
+    "pct_abs_le_45": 1.0
+   },
+   "goal_bearing_last_pose_outside_20m_deg": {
+    "n": 10059,
+    "mean_abs": 11.9,
+    "pct_abs_le_45": 0.9556,
+    "pct_abs_le_60": 0.9814
+   },
+   "pct_episode_any_pose_before_last_within_20m": 1.0,
+   "caveat_penultimate_ring": "penultimate pose is almost always within 20 m because one step is 5 m; this field is not a hard-negative count. Use supplement.stop_ring_lead (pct_lead_ge_20_steps) for premature-STOP opportunities."
+  },
+  "AerialVLN-S-Verified/val_seen": {
+   "n_episodes": 332,
+   "final_stop_distance_2d_m": {
+    "max": 0.0,
+    "mean": 0.0,
+    "pct_le_20m": 1.0,
+    "note": "reference_path[-1] is exactly goals[0].position; expert STOP error is 0 by construction"
+   },
+   "penultimate_distance_2d_m": {
+    "mean": 1.114,
+    "median": 0.0,
+    "p10": 0.0,
+    "p50": 0.0,
+    "p90": 5.000000000000002,
+    "p95": 5.000000000000003,
+    "pct_le_20m": 1.0
+   },
+   "distance_at_50pct_path_m": {
+    "mean": 63.0,
+    "median": 56.11811034794018
+   },
+   "distance_at_90pct_path_m": {
+    "mean": 22.0,
+    "median": 19.240355697109614
+   },
+   "min_distance_to_goal_2d_m": {
+    "mean": 0.0,
+    "median": 0.0
+   },
+   "pct_argmin_at_final": 0.2229,
+   "pct_episode_entering_20m_ring_before_80pct": 0.3675,
+   "pct_episode_ring_then_leave_then_return": 0.0994,
+   "frac_path_inside_20m_ring": {
+    "mean": 0.1769,
+    "median": 0.1443010752688172
+   },
+   "first_ring_entry_relative_time": {
+    "mean": 0.81,
+    "median": 0.854502688172043,
+    "pct_within_20m_ever": 1.0
+   },
+   "goal_bearing_penultimate_deg": {
+    "n": 74,
+    "mean_abs": 1.22,
+    "median_abs": 2.5444437451708134e-14,
+    "pct_abs_le_30": 0.9865,
+    "pct_abs_le_45": 0.9865,
+    "pct_abs_le_60": 0.9865,
+    "note": "geometric bearing only; no occlusion, no object extent, no rendered frame"
+   },
+   "goal_elevation_penultimate_deg": {
+    "mean_abs": 0.0,
+    "pct_abs_le_30": 1.0,
+    "pct_abs_le_45": 1.0
+   },
+   "goal_bearing_last_pose_outside_20m_deg": {
+    "n": 332,
+    "mean_abs": 12.54,
+    "pct_abs_le_45": 0.9428,
+    "pct_abs_le_60": 0.9819
+   },
+   "pct_episode_any_pose_before_last_within_20m": 1.0,
+   "caveat_penultimate_ring": "penultimate pose is almost always within 20 m because one step is 5 m; this field is not a hard-negative count. Use supplement.stop_ring_lead (pct_lead_ge_20_steps) for premature-STOP opportunities."
+  }
+ },
+ "memory": {
+  "AerialVLN/train": {
+   "n_episodes": 16386,
+   "path_length_3d_m": {
+    "mean": 623.4,
+    "median": 476.9999999999999,
+    "p10": 126.0,
+    "p50": 476.9999999999999,
+    "p90": 1362.0000000000023,
+    "p95": 1637.0000000000014
+   },
+   "net_displacement_3d_m": {
+    "mean": 291.5,
+    "median": 229.61825471331716
+   },
+   "straightness_net_over_path": {
+    "mean": 0.5,
+    "median": 0.49541650695076117,
+    "pct_lt_0.5": 0.5141
+   },
+   "turn_actions_per_ep": {
+    "mean": 37.74,
+    "median": 35.0,
+    "pct_zero": 0.0005
+   },
+   "vertical_actions_per_ep": {
+    "mean": 49.22,
+    "pct_zero": 0.0073
+   },
+   "lateral_actions_per_ep": {
+    "mean": 8.12,
+    "pct_zero": 0.1185
+   },
+   "turns_ge_60deg_per_ep": {
+    "mean": 0.0,
+    "pct_zero": 1.0
+   },
+   "turns_ge_120deg_per_ep": {
+    "mean": 0.0,
+    "pct_zero": 1.0
+   },
+   "heading_reversal_proxy_pct": 0.0,
+   "revisit_within_5m_proxy_pct": 0.4279,
+   "revisit_min_dist_m": {
+    "median": 6.196568374637373,
+    "p10": 0.0
+   },
+   "vertical_range_m": {
+    "mean": 37.0,
+    "median": 24.0
+   },
+   "horizontal_range_m": {
+    "mean": 311.3,
+    "median": 243.9877988431835
+   },
+   "note": "revisit/heading-reversal are path-geometry proxies; no frames were rendered, so landmark leaving/re-entering the camera frustum is not directly observable here"
+  },
+  "AerialVLN/val_seen": {
+   "n_episodes": 1818,
+   "path_length_3d_m": {
+    "mean": 683.5,
+    "median": 567.9999999999999,
+    "p10": 135.00000000000006,
+    "p50": 567.9999999999999,
+    "p90": 1428.8999999999999,
+    "p95": 1696.9999999999995
+   },
+   "net_displacement_3d_m": {
+    "mean": 302.2,
+    "median": 253.04582670146888
+   },
+   "straightness_net_over_path": {
+    "mean": 0.471,
+    "median": 0.46863377396550604,
+    "pct_lt_0.5": 0.6183
+   },
+   "turn_actions_per_ep": {
+    "mean": 41.93,
+    "median": 39.0,
+    "pct_zero": 0.0
+   },
+   "vertical_actions_per_ep": {
+    "mean": 62.33,
+    "pct_zero": 0.005
+   },
+   "lateral_actions_per_ep": {
+    "mean": 8.3,
+    "pct_zero": 0.1062
+   },
+   "turns_ge_60deg_per_ep": {
+    "mean": 0.0,
+    "pct_zero": 1.0
+   },
+   "turns_ge_120deg_per_ep": {
+    "mean": 0.0,
+    "pct_zero": 1.0
+   },
+   "heading_reversal_proxy_pct": 0.0,
+   "revisit_within_5m_proxy_pct": 0.5044,
+   "revisit_min_dist_m": {
+    "median": 4.999999999999999,
+    "p10": 0.0
+   },
+   "vertical_range_m": {
+    "mean": 44.6,
+    "median": 30.0
+   },
+   "horizontal_range_m": {
+    "mean": 325.4,
+    "median": 271.0482468695375
+   },
+   "note": "revisit/heading-reversal are path-geometry proxies; no frames were rendered, so landmark leaving/re-entering the camera frustum is not directly observable here"
+  },
+  "AerialVLN/val_unseen": {
+   "n_episodes": 2310,
+   "path_length_3d_m": {
+    "mean": 734.9,
+    "median": 542.9999999999994,
+    "p10": 142.00000000000003,
+    "p50": 542.9999999999994,
+    "p90": 1599.699999999999,
+    "p95": 1987.499999999996
+   },
+   "net_displacement_3d_m": {
+    "mean": 353.5,
+    "median": 303.9112731716188
+   },
+   "straightness_net_over_path": {
+    "mean": 0.534,
+    "median": 0.5292294116574193,
+    "pct_lt_0.5": 0.4117
+   },
+   "turn_actions_per_ep": {
+    "mean": 35.78,
+    "median": 33.0,
+    "pct_zero": 0.0
+   },
+   "vertical_actions_per_ep": {
+    "mean": 65.59,
+    "pct_zero": 0.0524
+   },
+   "lateral_actions_per_ep": {
+    "mean": 8.73,
+    "pct_zero": 0.116
+   },
+   "turns_ge_60deg_per_ep": {
+    "mean": 0.0,
+    "pct_zero": 1.0
+   },
+   "turns_ge_120deg_per_ep": {
+    "mean": 0.0,
+    "pct_zero": 1.0
+   },
+   "heading_reversal_proxy_pct": 0.0,
+   "revisit_within_5m_proxy_pct": 0.374,
+   "revisit_min_dist_m": {
+    "median": 9.210546076917536,
+    "p10": 0.0
+   },
+   "vertical_range_m": {
+    "mean": 54.5,
+    "median": 20.0
+   },
+   "horizontal_range_m": {
+    "mean": 376.3,
+    "median": 322.76822303760525
+   },
+   "note": "revisit/heading-reversal are path-geometry proxies; no frames were rendered, so landmark leaving/re-entering the camera frustum is not directly observable here"
+  },
+  "AerialVLN-S/train": {
+   "n_episodes": 10113,
+   "path_length_3d_m": {
+    "mean": 327.3,
+    "median": 287.0,
+    "p10": 107.0,
+    "p50": 287.0,
+    "p90": 603.0,
+    "p95": 692.0
+   },
+   "net_displacement_3d_m": {
+    "mean": 152.9,
+    "median": 130.2723332657193
+   },
+   "straightness_net_over_path": {
+    "mean": 0.509,
+    "median": 0.5046729892203515,
+    "pct_lt_0.5": 0.4882
+   },
+   "turn_actions_per_ep": {
+    "mean": 34.35,
+    "median": 32.0,
+    "pct_zero": 0.0006
+   },
+   "vertical_actions_per_ep": {
+    "mean": 24.96,
+    "pct_zero": 0.0108
+   },
+   "lateral_actions_per_ep": {
+    "mean": 3.83,
+    "pct_zero": 0.188
+   },
+   "turns_ge_60deg_per_ep": {
+    "mean": 0.0,
+    "pct_zero": 1.0
+   },
+   "turns_ge_120deg_per_ep": {
+    "mean": 0.0,
+    "pct_zero": 1.0
+   },
+   "heading_reversal_proxy_pct": 0.0,
+   "revisit_within_5m_proxy_pct": 0.3267,
+   "revisit_min_dist_m": {
+    "median": 10.0,
+    "p10": 0.0
+   },
+   "vertical_range_m": {
+    "mean": 23.3,
+    "median": 16.0
+   },
+   "horizontal_range_m": {
+    "mean": 163.9,
+    "median": 143.29066350494068
+   },
+   "note": "revisit/heading-reversal are path-geometry proxies; no frames were rendered, so landmark leaving/re-entering the camera frustum is not directly observable here"
+  },
+  "AerialVLN-S/val_seen": {
+   "n_episodes": 333,
+   "path_length_3d_m": {
+    "mean": 255.7,
+    "median": 225.00000000000014,
+    "p10": 97.0,
+    "p50": 225.00000000000014,
+    "p90": 476.3999999999999,
+    "p95": 547.3999999999997
+   },
+   "net_displacement_3d_m": {
+    "mean": 111.6,
+    "median": 110.57957659889279
+   },
+   "straightness_net_over_path": {
+    "mean": 0.502,
+    "median": 0.49708011764870946,
+    "pct_lt_0.5": 0.5165
+   },
+   "turn_actions_per_ep": {
+    "mean": 34.28,
+    "median": 31.0,
+    "pct_zero": 0.0
+   },
+   "vertical_actions_per_ep": {
+    "mean": 19.61,
+    "pct_zero": 0.009
+   },
+   "lateral_actions_per_ep": {
+    "mean": 2.27,
+    "pct_zero": 0.2553
+   },
+   "turns_ge_60deg_per_ep": {
+    "mean": 0.0,
+    "pct_zero": 1.0
+   },
+   "turns_ge_120deg_per_ep": {
+    "mean": 0.0,
+    "pct_zero": 1.0
+   },
+   "heading_reversal_proxy_pct": 0.0,
+   "revisit_within_5m_proxy_pct": 0.3273,
+   "revisit_min_dist_m": {
+    "median": 11.244547802166679,
+    "p10": 0.0
+   },
+   "vertical_range_m": {
+    "mean": 18.8,
+    "median": 10.0
+   },
+   "horizontal_range_m": {
+    "mean": 122.1,
+    "median": 120.96344041403317
+   },
+   "note": "revisit/heading-reversal are path-geometry proxies; no frames were rendered, so landmark leaving/re-entering the camera frustum is not directly observable here"
+  },
+  "AerialVLN-S/val_unseen": {
+   "n_episodes": 531,
+   "path_length_3d_m": {
+    "mean": 292.4,
+    "median": 302.0,
+    "p10": 129.0,
+    "p50": 302.0,
+    "p90": 459.0000000000002,
+    "p95": 480.99999999999955
+   },
+   "net_displacement_3d_m": {
+    "mean": 148.9,
+    "median": 165.83373065155038
+   },
+   "straightness_net_over_path": {
+    "mean": 0.517,
+    "median": 0.5151423298705443,
+    "pct_lt_0.5": 0.4463
+   },
+   "turn_actions_per_ep": {
+    "mean": 38.4,
+    "median": 36.0,
+    "pct_zero": 0.0
+   },
+   "vertical_actions_per_ep": {
+    "mean": 16.46,
+    "pct_zero": 0.0094
+   },
+   "lateral_actions_per_ep": {
+    "mean": 2.98,
+    "pct_zero": 0.1544
+   },
+   "turns_ge_60deg_per_ep": {
+    "mean": 0.0,
+    "pct_zero": 1.0
+   },
+   "turns_ge_120deg_per_ep": {
+    "mean": 0.0,
+    "pct_zero": 1.0
+   },
+   "heading_reversal_proxy_pct": 0.0,
+   "revisit_within_5m_proxy_pct": 0.2298,
+   "revisit_min_dist_m": {
+    "median": 14.155672579455178,
+    "p10": 3.011305009819913
+   },
+   "vertical_range_m": {
+    "mean": 14.2,
+    "median": 14.0
+   },
+   "horizontal_range_m": {
+    "mean": 159.8,
+    "median": 177.70704855990326
+   },
+   "note": "revisit/heading-reversal are path-geometry proxies; no frames were rendered, so landmark leaving/re-entering the camera frustum is not directly observable here"
+  },
+  "AerialVLN-Verified/train": {
+   "n_episodes": 16273,
+   "path_length_3d_m": {
+    "mean": 621.5,
+    "median": 475.0,
+    "p10": 128.0,
+    "p50": 475.0,
+    "p90": 1360.0000000000005,
+    "p95": 1630.9999999999957
+   },
+   "net_displacement_3d_m": {
+    "mean": 290.9,
+    "median": 228.9783018334847
+   },
+   "straightness_net_over_path": {
+    "mean": 0.499,
+    "median": 0.49529795913258057,
+    "pct_lt_0.5": 0.5162
+   },
+   "turn_actions_per_ep": {
+    "mean": 37.11,
+    "median": 34.0,
+    "pct_zero": 0.0
+   },
+   "vertical_actions_per_ep": {
+    "mean": 48.78,
+    "pct_zero": 0.0025
+   },
+   "lateral_actions_per_ep": {
+    "mean": 8.11,
+    "pct_zero": 0.1101
+   },
+   "turns_ge_60deg_per_ep": {
+    "mean": 0.0,
+    "pct_zero": 1.0
+   },
+   "turns_ge_120deg_per_ep": {
+    "mean": 0.0,
+    "pct_zero": 1.0
+   },
+   "heading_reversal_proxy_pct": 0.0,
+   "revisit_within_5m_proxy_pct": 0.4149,
+   "revisit_min_dist_m": {
+    "median": 6.436357192360594,
+    "p10": 0.0
+   },
+   "vertical_range_m": {
+    "mean": 36.8,
+    "median": 24.0
+   },
+   "horizontal_range_m": {
+    "mean": 310.6,
+    "median": 243.38437271710643
+   },
+   "note": "revisit/heading-reversal are path-geometry proxies; no frames were rendered, so landmark leaving/re-entering the camera frustum is not directly observable here"
+  },
+  "AerialVLN-Verified/val_seen": {
+   "n_episodes": 1802,
+   "path_length_3d_m": {
+    "mean": 681.5,
+    "median": 560.0000000000001,
+    "p10": 138.10000000000002,
+    "p50": 560.0000000000001,
+    "p90": 1423.9999999999998,
+    "p95": 1674.9999999999984
+   },
+   "net_displacement_3d_m": {
+    "mean": 301.9,
+    "median": 253.04582670146903
+   },
+   "straightness_net_over_path": {
+    "mean": 0.47,
+    "median": 0.4678753492499774,
+    "pct_lt_0.5": 0.6232
+   },
+   "turn_actions_per_ep": {
+    "mean": 41.19,
+    "median": 39.0,
+    "pct_zero": 0.0
+   },
+   "vertical_actions_per_ep": {
+    "mean": 61.45,
+    "pct_zero": 0.0022
+   },
+   "lateral_actions_per_ep": {
+    "mean": 8.39,
+    "pct_zero": 0.0888
+   },
+   "turns_ge_60deg_per_ep": {
+    "mean": 0.0,
+    "pct_zero": 1.0
+   },
+   "turns_ge_120deg_per_ep": {
+    "mean": 0.0,
+    "pct_zero": 1.0
+   },
+   "heading_reversal_proxy_pct": 0.0,
+   "revisit_within_5m_proxy_pct": 0.4922,
+   "revisit_min_dist_m": {
+    "median": 5.0,
+    "p10": 0.0
+   },
+   "vertical_range_m": {
+    "mean": 44.2,
+    "median": 30.0
+   },
+   "horizontal_range_m": {
+    "mean": 325.1,
+    "median": 271.0482468695375
+   },
+   "note": "revisit/heading-reversal are path-geometry proxies; no frames were rendered, so landmark leaving/re-entering the camera frustum is not directly observable here"
+  },
+  "AerialVLN-S-Verified/train": {
+   "n_episodes": 10064,
+   "path_length_3d_m": {
+    "mean": 327.2,
+    "median": 287.0,
+    "p10": 109.0,
+    "p50": 287.0,
+    "p90": 602.0,
+    "p95": 689.9999999999998
+   },
+   "net_displacement_3d_m": {
+    "mean": 152.9,
+    "median": 130.10732242809692
+   },
+   "straightness_net_over_path": {
+    "mean": 0.507,
+    "median": 0.5019894392265021,
+    "pct_lt_0.5": 0.4935
+   },
+   "turn_actions_per_ep": {
+    "mean": 33.68,
+    "median": 31.0,
+    "pct_zero": 0.0
+   },
+   "vertical_actions_per_ep": {
+    "mean": 24.8,
+    "pct_zero": 0.0037
+   },
+   "lateral_actions_per_ep": {
+    "mean": 3.89,
+    "pct_zero": 0.1725
+   },
+   "turns_ge_60deg_per_ep": {
+    "mean": 0.0,
+    "pct_zero": 1.0
+   },
+   "turns_ge_120deg_per_ep": {
+    "mean": 0.0,
+    "pct_zero": 1.0
+   },
+   "heading_reversal_proxy_pct": 0.0,
+   "revisit_within_5m_proxy_pct": 0.3133,
+   "revisit_min_dist_m": {
+    "median": 10.000000000000009,
+    "p10": 0.0
+   },
+   "vertical_range_m": {
+    "mean": 23.4,
+    "median": 16.0
+   },
+   "horizontal_range_m": {
+    "mean": 163.9,
+    "median": 143.05136416295173
+   },
+   "note": "revisit/heading-reversal are path-geometry proxies; no frames were rendered, so landmark leaving/re-entering the camera frustum is not directly observable here"
+  },
+  "AerialVLN-S-Verified/val_seen": {
+   "n_episodes": 332,
+   "path_length_3d_m": {
+    "mean": 256.7,
+    "median": 226.0,
+    "p10": 100.1,
+    "p50": 226.0,
+    "p90": 476.7000000000001,
+    "p95": 545.9
+   },
+   "net_displacement_3d_m": {
+    "mean": 111.8,
+    "median": 110.68666824347386
+   },
+   "straightness_net_over_path": {
+    "mean": 0.5,
+    "median": 0.4967073829423697,
+    "pct_lt_0.5": 0.512
+   },
+   "turn_actions_per_ep": {
+    "mean": 33.65,
+    "median": 30.0,
+    "pct_zero": 0.0
+   },
+   "vertical_actions_per_ep": {
+    "mean": 19.63,
+    "pct_zero": 0.009
+   },
+   "lateral_actions_per_ep": {
+    "mean": 2.34,
+    "pct_zero": 0.241
+   },
+   "turns_ge_60deg_per_ep": {
+    "mean": 0.0,
+    "pct_zero": 1.0
+   },
+   "turns_ge_120deg_per_ep": {
+    "mean": 0.0,
+    "pct_zero": 1.0
+   },
+   "heading_reversal_proxy_pct": 0.0,
+   "revisit_within_5m_proxy_pct": 0.3434,
+   "revisit_min_dist_m": {
+    "median": 12.627768934888808,
+    "p10": 0.0
+   },
+   "vertical_range_m": {
+    "mean": 18.9,
+    "median": 10.0
+   },
+   "horizontal_range_m": {
+    "mean": 122.4,
+    "median": 121.14287859063467
+   },
+   "note": "revisit/heading-reversal are path-geometry proxies; no frames were rendered, so landmark leaving/re-entering the camera frustum is not directly observable here"
+  }
+ },
+ "supplement": {
+  "AerialVLN": {
+   "split_overlap": {
+    "val_seen": {
+     "n_episodes": 1818,
+     "n_unique_trajectory": 1154,
+     "episodes_with_train_trajectory": 0,
+     "pct_episodes_with_train_trajectory": 0.0,
+     "unique_shared_trajectory": 0,
+     "shared_with_identical_actions": 0,
+     "shared_with_identical_reference_path": 0,
+     "shared_with_identical_goals": 0,
+     "shared_with_exact_instruction_text": 0,
+     "note": "val_seen/val_unseen/test compared against this version's train by trajectory_id."
+    },
+    "val_unseen": {
+     "n_episodes": 2310,
+     "n_unique_trajectory": 942,
+     "episodes_with_train_trajectory": 0,
+     "pct_episodes_with_train_trajectory": 0.0,
+     "unique_shared_trajectory": 0,
+     "shared_with_identical_actions": 0,
+     "shared_with_identical_reference_path": 0,
+     "shared_with_identical_goals": 0,
+     "shared_with_exact_instruction_text": 0,
+     "note": "val_seen/val_unseen/test compared against this version's train by trajectory_id."
+    }
+   },
+   "train": {
+    "action_runs": {
+     "n_episodes": 16386,
+     "step_total": 3162458,
+     "run_count_total": 1309437,
+     "K2": {
+      "token_total": 2080957,
+      "token_per_step": 0.658,
+      "reduction_vs_step_pct": 0.342,
+      "token_per_ep_mean": 127.0,
+      "pct_ep_tokens_le_64": 0.3167,
+      "pct_ep_tokens_le_128": 0.6283
+     },
+     "K3": {
+      "token_total": 1750210,
+      "token_per_step": 0.5534,
+      "reduction_vs_step_pct": 0.4466,
+      "token_per_ep_mean": 106.81,
+      "pct_ep_tokens_le_64": 0.4074,
+      "pct_ep_tokens_le_128": 0.7083
+     },
+     "K5": {
+      "token_total": 1500175,
+      "token_per_step": 0.4744,
+      "reduction_vs_step_pct": 0.5256,
+      "token_per_ep_mean": 91.55,
+      "pct_ep_tokens_le_64": 0.5037,
+      "pct_ep_tokens_le_128": 0.767
+     },
+     "run_len_le_3_pct_runs": 0.8164,
+     "run_len_le_5_pct_runs": 0.8997,
+     "steps_in_runs_le_3_pct": 0.4444,
+     "run_len_hist": {
+      "1": 814877,
+      "2": 172219,
+      "3": 81981,
+      "4": 62563,
+      "5": 46447,
+      "6": 32830,
+      "7": 22516,
+      "8": 17739,
+      "9": 13755,
+      "10": 10375
+     },
+     "run_len_gt_10_pct": 0.0261
+    },
+    "turn_runs": {
+     "n_episodes": 16386,
+     "turn_runs": 190562,
+     "turn_runs_with_nonzero_heading_change": 190562,
+     "turn_run_len_mean": 2.788,
+     "turn_run_len_p90": 7.0,
+     "turn_runs_ge_30deg_pct": 0.374,
+     "turn_runs_ge_60deg_pct": 0.2427,
+     "turn_runs_ge_90deg_pct": 0.1571,
+     "turn_runs_ge_120deg_pct": 0.0798,
+     "pct_ep_has_turn_ge_60": 0.9717,
+     "pct_ep_has_turn_ge_90": 0.8953,
+     "pct_ep_has_turn_ge_120": 0.6141,
+     "turns_ge_90_per_ep_mean": 1.827,
+     "heading_return_after_ge90_turn_pct": 0.2159,
+     "note": "turn run = maximal contiguous run of action 2/3; heading delta from reference_path yaw over the same indices; a single action is 15 deg"
+    },
+    "stop_ring_lead": {
+     "n_episodes": 16386,
+     "n_enter_ring": 16377,
+     "first_entry_lead_steps": {
+      "mean": 14.66,
+      "median": 10.0,
+      "p10": 5.0,
+      "p90": 30.0,
+      "max": 269
+     },
+     "first_entry_relative_time": {
+      "mean": 0.883,
+      "median": 0.9351851851851852
+     },
+     "pct_enter_before_80pct_path": 0.1711,
+     "pct_lead_ge_10_steps": 0.5168,
+     "pct_lead_ge_20_steps": 0.1948,
+     "pct_lead_ge_50_steps": 0.0345,
+     "frac_path_inside_ring_mean": 0.1136,
+     "note": "lead = number of non-STOP expert actions remaining when the 20 m ring is first entered; lead >= 20 means a STOP there would be premature yet would still be scored as success by env.py if the agent stopped (2-D distance <= 20)"
+    },
+    "stop_final_approach": {
+     "n_episodes": 16386,
+     "last_nonstop_action_pct": {
+      "FORWARD": 0.2614,
+      "TURN_LEFT": 0.0623,
+      "TURN_RIGHT": 0.0639,
+      "GO_UP": 0.0259,
+      "GO_DOWN": 0.5744,
+      "MOVE_LEFT": 0.0045,
+      "MOVE_RIGHT": 0.0077
+     },
+     "penultimate_2d_m": {
+      "mean": 1.367,
+      "median": 0.0,
+      "p90": 5.000000000000002
+     },
+     "penultimate_3d_m": {
+      "mean": 2.568,
+      "median": 2.0,
+      "p90": 5.000000000000002
+     },
+     "pct_2d_zero_3d_gt_0p1": 0.6003,
+     "final_dz_mean_m": 1.098,
+     "note": "2-D is the official DistanceToGoal; 3-D is diagnostic. A nonzero pct_2d_zero_3d_gt_0p1 means the expert descended only in z."
+    },
+    "instruction_mode": {
+     "n_episodes": 16386,
+     "multi_sentence_pct": 0.9882,
+     "process_like_pct": 0.9157,
+     "goal_only_proxy_pct": 0.0088,
+     "stop_word_in_final_sentence_pct": 0.6025,
+     "takeoff_word_pct": 0.7409,
+     "sentence_count_median": 5.0,
+     "sentence_count_max": 369,
+     "note": "process_like and goal_only are heuristic proxies, not human labels."
+    }
+   },
+   "val_seen": {
+    "action_runs": {
+     "n_episodes": 1818,
+     "step_total": 394540,
+     "run_count_total": 166346,
+     "K2": {
+      "token_total": 260724,
+      "token_per_step": 0.6608,
+      "reduction_vs_step_pct": 0.3392,
+      "token_per_ep_mean": 143.41,
+      "pct_ep_tokens_le_64": 0.2558,
+      "pct_ep_tokens_le_128": 0.5402
+     },
+     "K3": {
+      "token_total": 219780,
+      "token_per_step": 0.5571,
+      "reduction_vs_step_pct": 0.4429,
+      "token_per_ep_mean": 120.89,
+      "pct_ep_tokens_le_64": 0.3454,
+      "pct_ep_tokens_le_128": 0.6337
+     },
+     "K5": {
+      "token_total": 189613,
+      "token_per_step": 0.4806,
+      "reduction_vs_step_pct": 0.5194,
+      "token_per_ep_mean": 104.3,
+      "pct_ep_tokens_le_64": 0.4345,
+      "pct_ep_tokens_le_128": 0.7068
+     },
+     "run_len_le_3_pct_runs": 0.8273,
+     "run_len_le_5_pct_runs": 0.9048,
+     "steps_in_runs_le_3_pct": 0.4619,
+     "run_len_hist": {
+      "1": 103829,
+      "2": 22943,
+      "3": 10845,
+      "4": 7364,
+      "5": 5528,
+      "6": 3871,
+      "7": 2706,
+      "8": 2096,
+      "9": 1562,
+      "10": 1317
+     },
+     "run_len_gt_10_pct": 0.0258
+    },
+    "turn_runs": {
+     "n_episodes": 1818,
+     "turn_runs": 23582,
+     "turn_runs_with_nonzero_heading_change": 23582,
+     "turn_run_len_mean": 2.814,
+     "turn_run_len_p90": 8.0,
+     "turn_runs_ge_30deg_pct": 0.3689,
+     "turn_runs_ge_60deg_pct": 0.2432,
+     "turn_runs_ge_90deg_pct": 0.16,
+     "turn_runs_ge_120deg_pct": 0.0854,
+     "pct_ep_has_turn_ge_60": 0.978,
+     "pct_ep_has_turn_ge_90": 0.9208,
+     "pct_ep_has_turn_ge_120": 0.6892,
+     "turns_ge_90_per_ep_mean": 2.075,
+     "heading_return_after_ge90_turn_pct": 0.2162,
+     "note": "turn run = maximal contiguous run of action 2/3; heading delta from reference_path yaw over the same indices; a single action is 15 deg"
+    },
+    "stop_ring_lead": {
+     "n_episodes": 1818,
+     "n_enter_ring": 1818,
+     "first_entry_lead_steps": {
+      "mean": 18.48,
+      "median": 12.0,
+      "p10": 5.0,
+      "p90": 39.0,
+      "max": 213
+     },
+     "first_entry_relative_time": {
+      "mean": 0.873,
+      "median": 0.9306635951880168
+     },
+     "pct_enter_before_80pct_path": 0.1859,
+     "pct_lead_ge_10_steps": 0.6287,
+     "pct_lead_ge_20_steps": 0.2932,
+     "pct_lead_ge_50_steps": 0.0484,
+     "frac_path_inside_ring_mean": 0.1187,
+     "note": "lead = number of non-STOP expert actions remaining when the 20 m ring is first entered; lead >= 20 means a STOP there would be premature yet would still be scored as success by env.py if the agent stopped (2-D distance <= 20)"
+    },
+    "stop_final_approach": {
+     "n_episodes": 1818,
+     "last_nonstop_action_pct": {
+      "FORWARD": 0.1832,
+      "TURN_LEFT": 0.0759,
+      "TURN_RIGHT": 0.0897,
+      "GO_UP": 0.044,
+      "GO_DOWN": 0.6007,
+      "MOVE_LEFT": 0.005,
+      "MOVE_RIGHT": 0.0017
+     },
+     "penultimate_2d_m": {
+      "mean": 0.949,
+      "median": 0.0,
+      "p90": 4.999999999999999
+     },
+     "penultimate_3d_m": {
+      "mean": 2.238,
+      "median": 2.0,
+      "p90": 4.999999999999999
+     },
+     "pct_2d_zero_3d_gt_0p1": 0.6447,
+     "final_dz_mean_m": 1.113,
+     "note": "2-D is the official DistanceToGoal; 3-D is diagnostic. A nonzero pct_2d_zero_3d_gt_0p1 means the expert descended only in z."
+    },
+    "instruction_mode": {
+     "n_episodes": 1818,
+     "multi_sentence_pct": 0.9961,
+     "process_like_pct": 0.9125,
+     "goal_only_proxy_pct": 0.0066,
+     "stop_word_in_final_sentence_pct": 0.407,
+     "takeoff_word_pct": 0.7448,
+     "sentence_count_median": 5.0,
+     "sentence_count_max": 41,
+     "note": "process_like and goal_only are heuristic proxies, not human labels."
+    }
+   },
+   "val_unseen": {
+    "action_runs": {
+     "n_episodes": 2310,
+     "step_total": 515381,
+     "run_count_total": 207181,
+     "K2": {
+      "token_total": 337022,
+      "token_per_step": 0.6539,
+      "reduction_vs_step_pct": 0.3461,
+      "token_per_ep_mean": 145.9,
+      "pct_ep_tokens_le_64": 0.2792,
+      "pct_ep_tokens_le_128": 0.6048
+     },
+     "K3": {
+      "token_total": 281967,
+      "token_per_step": 0.5471,
+      "reduction_vs_step_pct": 0.4529,
+      "token_per_ep_mean": 122.06,
+      "pct_ep_tokens_le_64": 0.3688,
+      "pct_ep_tokens_le_128": 0.668
+     },
+     "K5": {
+      "token_total": 240470,
+      "token_per_step": 0.4666,
+      "reduction_vs_step_pct": 0.5334,
+      "token_per_ep_mean": 104.1,
+      "pct_ep_tokens_le_64": 0.4502,
+      "pct_ep_tokens_le_128": 0.7156
+     },
+     "run_len_le_3_pct_runs": 0.8203,
+     "run_len_le_5_pct_runs": 0.9038,
+     "steps_in_runs_le_3_pct": 0.4341,
+     "run_len_hist": {
+      "1": 129344,
+      "2": 27401,
+      "3": 13196,
+      "4": 9733,
+      "5": 7567,
+      "6": 4949,
+      "7": 3378,
+      "8": 2640,
+      "9": 2044,
+      "10": 1387
+     },
+     "run_len_gt_10_pct": 0.0267
+    },
+    "turn_runs": {
+     "n_episodes": 2310,
+     "turn_runs": 26619,
+     "turn_runs_with_nonzero_heading_change": 26619,
+     "turn_run_len_mean": 2.781,
+     "turn_run_len_p90": 7.0,
+     "turn_runs_ge_30deg_pct": 0.3633,
+     "turn_runs_ge_60deg_pct": 0.238,
+     "turn_runs_ge_90deg_pct": 0.1562,
+     "turn_runs_ge_120deg_pct": 0.0829,
+     "pct_ep_has_turn_ge_60": 0.9753,
+     "pct_ep_has_turn_ge_90": 0.887,
+     "pct_ep_has_turn_ge_120": 0.6446,
+     "turns_ge_90_per_ep_mean": 1.8,
+     "heading_return_after_ge90_turn_pct": 0.1619,
+     "note": "turn run = maximal contiguous run of action 2/3; heading delta from reference_path yaw over the same indices; a single action is 15 deg"
+    },
+    "stop_ring_lead": {
+     "n_episodes": 2310,
+     "n_enter_ring": 2310,
+     "first_entry_lead_steps": {
+      "mean": 13.6,
+      "median": 8.0,
+      "p10": 4.0,
+      "p90": 28.0,
+      "max": 288
+     },
+     "first_entry_relative_time": {
+      "mean": 0.9,
+      "median": 0.947261663286004
+     },
+     "pct_enter_before_80pct_path": 0.1221,
+     "pct_lead_ge_10_steps": 0.3723,
+     "pct_lead_ge_20_steps": 0.1645,
+     "pct_lead_ge_50_steps": 0.0329,
+     "frac_path_inside_ring_mean": 0.0976,
+     "note": "lead = number of non-STOP expert actions remaining when the 20 m ring is first entered; lead >= 20 means a STOP there would be premature yet would still be scored as success by env.py if the agent stopped (2-D distance <= 20)"
+    },
+    "stop_final_approach": {
+     "n_episodes": 2310,
+     "last_nonstop_action_pct": {
+      "FORWARD": 0.2684,
+      "TURN_LEFT": 0.0407,
+      "TURN_RIGHT": 0.0532,
+      "GO_UP": 0.0104,
+      "GO_DOWN": 0.6152,
+      "MOVE_LEFT": 0.0074,
+      "MOVE_RIGHT": 0.0048
+     },
+     "penultimate_2d_m": {
+      "mean": 1.403,
+      "median": 0.0,
+      "p90": 5.000000000000002
+     },
+     "penultimate_3d_m": {
+      "mean": 2.654,
+      "median": 2.0,
+      "p90": 5.000000000000002
+     },
+     "pct_2d_zero_3d_gt_0p1": 0.6255,
+     "final_dz_mean_m": 1.21,
+     "note": "2-D is the official DistanceToGoal; 3-D is diagnostic. A nonzero pct_2d_zero_3d_gt_0p1 means the expert descended only in z."
+    },
+    "instruction_mode": {
+     "n_episodes": 2310,
+     "multi_sentence_pct": 0.9831,
+     "process_like_pct": 0.8948,
+     "goal_only_proxy_pct": 0.0121,
+     "stop_word_in_final_sentence_pct": 0.645,
+     "takeoff_word_pct": 0.7277,
+     "sentence_count_median": 5.0,
+     "sentence_count_max": 36,
+     "note": "process_like and goal_only are heuristic proxies, not human labels."
+    }
+   }
+  },
+  "AerialVLN-S": {
+   "split_overlap": {
+    "val_seen": {
+     "n_episodes": 333,
+     "n_unique_trajectory": 320,
+     "episodes_with_train_trajectory": 305,
+     "pct_episodes_with_train_trajectory": 0.9159,
+     "unique_shared_trajectory": 293,
+     "shared_with_identical_actions": 305,
+     "shared_with_identical_reference_path": 305,
+     "shared_with_identical_goals": 305,
+     "shared_with_exact_instruction_text": 0,
+     "note": "val_seen/val_unseen/test compared against this version's train by trajectory_id."
+    },
+    "val_unseen": {
+     "n_episodes": 531,
+     "n_unique_trajectory": 197,
+     "episodes_with_train_trajectory": 0,
+     "pct_episodes_with_train_trajectory": 0.0,
+     "unique_shared_trajectory": 0,
+     "shared_with_identical_actions": 0,
+     "shared_with_identical_reference_path": 0,
+     "shared_with_identical_goals": 0,
+     "shared_with_exact_instruction_text": 0,
+     "note": "val_seen/val_unseen/test compared against this version's train by trajectory_id."
+    }
+   },
+   "train": {
+    "action_runs": {
+     "n_episodes": 10113,
+     "step_total": 1171047,
+     "run_count_total": 411597,
+     "K2": {
+      "token_total": 734323,
+      "token_per_step": 0.6271,
+      "reduction_vs_step_pct": 0.3729,
+      "token_per_ep_mean": 72.61,
+      "pct_ep_tokens_le_64": 0.5014,
+      "pct_ep_tokens_le_128": 0.9172
+     },
+     "K3": {
+      "token_total": 595908,
+      "token_per_step": 0.5089,
+      "reduction_vs_step_pct": 0.4911,
+      "token_per_ep_mean": 58.92,
+      "pct_ep_tokens_le_64": 0.6423,
+      "pct_ep_tokens_le_128": 0.967
+     },
+     "K5": {
+      "token_total": 491794,
+      "token_per_step": 0.42,
+      "reduction_vs_step_pct": 0.58,
+      "token_per_ep_mean": 48.63,
+      "pct_ep_tokens_le_64": 0.7747,
+      "pct_ep_tokens_le_128": 0.9845
+     },
+     "run_len_le_3_pct_runs": 0.7462,
+     "run_len_le_5_pct_runs": 0.8555,
+     "steps_in_runs_le_3_pct": 0.3634,
+     "run_len_hist": {
+      "1": 220371,
+      "2": 55033,
+      "3": 31712,
+      "4": 24841,
+      "5": 20184,
+      "6": 15255,
+      "7": 10229,
+      "8": 8296,
+      "9": 6598,
+      "10": 4854
+     },
+     "run_len_gt_10_pct": 0.0346
+    },
+    "turn_runs": {
+     "n_episodes": 10113,
+     "turn_runs": 84959,
+     "turn_runs_with_nonzero_heading_change": 84959,
+     "turn_run_len_mean": 3.318,
+     "turn_run_len_p90": 8.0,
+     "turn_runs_ge_30deg_pct": 0.4737,
+     "turn_runs_ge_60deg_pct": 0.3199,
+     "turn_runs_ge_90deg_pct": 0.2044,
+     "turn_runs_ge_120deg_pct": 0.1032,
+     "pct_ep_has_turn_ge_60": 0.9689,
+     "pct_ep_has_turn_ge_90": 0.89,
+     "pct_ep_has_turn_ge_120": 0.5952,
+     "turns_ge_90_per_ep_mean": 1.717,
+     "heading_return_after_ge90_turn_pct": 0.2814,
+     "note": "turn run = maximal contiguous run of action 2/3; heading delta from reference_path yaw over the same indices; a single action is 15 deg"
+    },
+    "stop_ring_lead": {
+     "n_episodes": 10113,
+     "n_enter_ring": 10107,
+     "first_entry_lead_steps": {
+      "mean": 15.13,
+      "median": 9.0,
+      "p10": 5.0,
+      "p90": 32.0,
+      "max": 269
+     },
+     "first_entry_relative_time": {
+      "mean": 0.842,
+      "median": 0.9005524861878453
+     },
+     "pct_enter_before_80pct_path": 0.2603,
+     "pct_lead_ge_10_steps": 0.4931,
+     "pct_lead_ge_20_steps": 0.2047,
+     "pct_lead_ge_50_steps": 0.0403,
+     "frac_path_inside_ring_mean": 0.1525,
+     "note": "lead = number of non-STOP expert actions remaining when the 20 m ring is first entered; lead >= 20 means a STOP there would be premature yet would still be scored as success by env.py if the agent stopped (2-D distance <= 20)"
+    },
+    "stop_final_approach": {
+     "n_episodes": 10113,
+     "last_nonstop_action_pct": {
+      "FORWARD": 0.2519,
+      "TURN_LEFT": 0.064,
+      "TURN_RIGHT": 0.0657,
+      "GO_UP": 0.0285,
+      "GO_DOWN": 0.5815,
+      "MOVE_LEFT": 0.0036,
+      "MOVE_RIGHT": 0.0048
+     },
+     "penultimate_2d_m": {
+      "mean": 1.302,
+      "median": 0.0,
+      "p90": 5.000000000000001
+     },
+     "penultimate_3d_m": {
+      "mean": 2.522,
+      "median": 2.0,
+      "p90": 5.000000000000001
+     },
+     "pct_2d_zero_3d_gt_0p1": 0.61,
+     "final_dz_mean_m": 1.106,
+     "note": "2-D is the official DistanceToGoal; 3-D is diagnostic. A nonzero pct_2d_zero_3d_gt_0p1 means the expert descended only in z."
+    },
+    "instruction_mode": {
+     "n_episodes": 10113,
+     "multi_sentence_pct": 0.991,
+     "process_like_pct": 0.9297,
+     "goal_only_proxy_pct": 0.0087,
+     "stop_word_in_final_sentence_pct": 0.6622,
+     "takeoff_word_pct": 0.7426,
+     "sentence_count_median": 5.0,
+     "sentence_count_max": 369,
+     "note": "process_like and goal_only are heuristic proxies, not human labels."
+    }
+   },
+   "val_seen": {
+    "action_runs": {
+     "n_episodes": 333,
+     "step_total": 32699,
+     "run_count_total": 10428,
+     "K2": {
+      "token_total": 19981,
+      "token_per_step": 0.6111,
+      "reduction_vs_step_pct": 0.3889,
+      "token_per_ep_mean": 60.0,
+      "pct_ep_tokens_le_64": 0.6426,
+      "pct_ep_tokens_le_128": 0.97
+     },
+     "K3": {
+      "token_total": 15948,
+      "token_per_step": 0.4877,
+      "reduction_vs_step_pct": 0.5123,
+      "token_per_ep_mean": 47.89,
+      "pct_ep_tokens_le_64": 0.7898,
+      "pct_ep_tokens_le_128": 0.985
+     },
+     "K5": {
+      "token_total": 12870,
+      "token_per_step": 0.3936,
+      "reduction_vs_step_pct": 0.6064,
+      "token_per_ep_mean": 38.65,
+      "pct_ep_tokens_le_64": 0.8979,
+      "pct_ep_tokens_le_128": 0.997
+     },
+     "run_len_le_3_pct_runs": 0.7011,
+     "run_len_le_5_pct_runs": 0.8263,
+     "steps_in_runs_le_3_pct": 0.3151,
+     "run_len_hist": {
+      "1": 5142,
+      "2": 1345,
+      "3": 824,
+      "4": 729,
+      "5": 577,
+      "6": 498,
+      "7": 270,
+      "8": 256,
+      "9": 187,
+      "10": 161
+     },
+     "run_len_gt_10_pct": 0.0421
+    },
+    "turn_runs": {
+     "n_episodes": 333,
+     "turn_runs": 2500,
+     "turn_runs_with_nonzero_heading_change": 2500,
+     "turn_run_len_mean": 3.573,
+     "turn_run_len_p90": 9.0,
+     "turn_runs_ge_30deg_pct": 0.5116,
+     "turn_runs_ge_60deg_pct": 0.3528,
+     "turn_runs_ge_90deg_pct": 0.2248,
+     "turn_runs_ge_120deg_pct": 0.1204,
+     "pct_ep_has_turn_ge_60": 0.976,
+     "pct_ep_has_turn_ge_90": 0.8739,
+     "pct_ep_has_turn_ge_120": 0.5826,
+     "turns_ge_90_per_ep_mean": 1.688,
+     "heading_return_after_ge90_turn_pct": 0.3243,
+     "note": "turn run = maximal contiguous run of action 2/3; heading delta from reference_path yaw over the same indices; a single action is 15 deg"
+    },
+    "stop_ring_lead": {
+     "n_episodes": 333,
+     "n_enter_ring": 333,
+     "first_entry_lead_steps": {
+      "mean": 17.64,
+      "median": 9.0,
+      "p10": 5.0,
+      "p90": 42.80000000000001,
+      "max": 213
+     },
+     "first_entry_relative_time": {
+      "mean": 0.804,
+      "median": 0.8571428571428571
+     },
+     "pct_enter_before_80pct_path": 0.3634,
+     "pct_lead_ge_10_steps": 0.4805,
+     "pct_lead_ge_20_steps": 0.2733,
+     "pct_lead_ge_50_steps": 0.0691,
+     "frac_path_inside_ring_mean": 0.1828,
+     "note": "lead = number of non-STOP expert actions remaining when the 20 m ring is first entered; lead >= 20 means a STOP there would be premature yet would still be scored as success by env.py if the agent stopped (2-D distance <= 20)"
+    },
+    "stop_final_approach": {
+     "n_episodes": 333,
+     "last_nonstop_action_pct": {
+      "FORWARD": 0.2372,
+      "TURN_LEFT": 0.1021,
+      "TURN_RIGHT": 0.048,
+      "GO_UP": 0.015,
+      "GO_DOWN": 0.5916,
+      "MOVE_LEFT": 0.003,
+      "MOVE_RIGHT": 0.003
+     },
+     "penultimate_2d_m": {
+      "mean": 1.216,
+      "median": 0.0,
+      "p90": 5.000000000000001
+     },
+     "penultimate_3d_m": {
+      "mean": 2.429,
+      "median": 2.0,
+      "p90": 5.000000000000001
+     },
+     "pct_2d_zero_3d_gt_0p1": 0.6066,
+     "final_dz_mean_m": 1.153,
+     "note": "2-D is the official DistanceToGoal; 3-D is diagnostic. A nonzero pct_2d_zero_3d_gt_0p1 means the expert descended only in z."
+    },
+    "instruction_mode": {
+     "n_episodes": 333,
+     "multi_sentence_pct": 0.991,
+     "process_like_pct": 0.9219,
+     "goal_only_proxy_pct": 0.012,
+     "stop_word_in_final_sentence_pct": 0.6877,
+     "takeoff_word_pct": 0.7327,
+     "sentence_count_median": 5.0,
+     "sentence_count_max": 24,
+     "note": "process_like and goal_only are heuristic proxies, not human labels."
+    }
+   },
+   "val_unseen": {
+    "action_runs": {
+     "n_episodes": 531,
+     "step_total": 57220,
+     "run_count_total": 20568,
+     "K2": {
+      "token_total": 36061,
+      "token_per_step": 0.6302,
+      "reduction_vs_step_pct": 0.3698,
+      "token_per_ep_mean": 67.91,
+      "pct_ep_tokens_le_64": 0.5499,
+      "pct_ep_tokens_le_128": 0.9849
+     },
+     "K3": {
+      "token_total": 29309,
+      "token_per_step": 0.5122,
+      "reduction_vs_step_pct": 0.4878,
+      "token_per_ep_mean": 55.2,
+      "pct_ep_tokens_le_64": 0.7552,
+      "pct_ep_tokens_le_128": 0.9925
+     },
+     "K5": {
+      "token_total": 24272,
+      "token_per_step": 0.4242,
+      "reduction_vs_step_pct": 0.5758,
+      "token_per_ep_mean": 45.71,
+      "pct_ep_tokens_le_64": 0.8625,
+      "pct_ep_tokens_le_128": 1.0
+     },
+     "run_len_le_3_pct_runs": 0.7448,
+     "run_len_le_5_pct_runs": 0.8578,
+     "steps_in_runs_le_3_pct": 0.3735,
+     "run_len_hist": {
+      "1": 10930,
+      "2": 2726,
+      "3": 1663,
+      "4": 1239,
+      "5": 1086,
+      "6": 771,
+      "7": 529,
+      "8": 424,
+      "9": 319,
+      "10": 265
+     },
+     "run_len_gt_10_pct": 0.0299
+    },
+    "turn_runs": {
+     "n_episodes": 531,
+     "turn_runs": 4693,
+     "turn_runs_with_nonzero_heading_change": 4693,
+     "turn_run_len_mean": 3.244,
+     "turn_run_len_p90": 9.0,
+     "turn_runs_ge_30deg_pct": 0.4338,
+     "turn_runs_ge_60deg_pct": 0.2964,
+     "turn_runs_ge_90deg_pct": 0.1984,
+     "turn_runs_ge_120deg_pct": 0.1144,
+     "pct_ep_has_turn_ge_60": 0.9793,
+     "pct_ep_has_turn_ge_90": 0.8964,
+     "pct_ep_has_turn_ge_120": 0.6648,
+     "turns_ge_90_per_ep_mean": 1.753,
+     "heading_return_after_ge90_turn_pct": 0.3484,
+     "note": "turn run = maximal contiguous run of action 2/3; heading delta from reference_path yaw over the same indices; a single action is 15 deg"
+    },
+    "stop_ring_lead": {
+     "n_episodes": 531,
+     "n_enter_ring": 531,
+     "first_entry_lead_steps": {
+      "mean": 16.38,
+      "median": 9.0,
+      "p10": 6.0,
+      "p90": 38.0,
+      "max": 91
+     },
+     "first_entry_relative_time": {
+      "mean": 0.839,
+      "median": 0.9056603773584906
+     },
+     "pct_enter_before_80pct_path": 0.2411,
+     "pct_lead_ge_10_steps": 0.4727,
+     "pct_lead_ge_20_steps": 0.2448,
+     "pct_lead_ge_50_steps": 0.0565,
+     "frac_path_inside_ring_mean": 0.155,
+     "note": "lead = number of non-STOP expert actions remaining when the 20 m ring is first entered; lead >= 20 means a STOP there would be premature yet would still be scored as success by env.py if the agent stopped (2-D distance <= 20)"
+    },
+    "stop_final_approach": {
+     "n_episodes": 531,
+     "last_nonstop_action_pct": {
+      "FORWARD": 0.1544,
+      "TURN_LEFT": 0.0395,
+      "TURN_RIGHT": 0.0508,
+      "GO_UP": 0.0151,
+      "GO_DOWN": 0.7345,
+      "MOVE_LEFT": 0.0056
+     },
+     "penultimate_2d_m": {
+      "mean": 0.8,
+      "median": 0.0,
+      "p90": 4.999999999999999
+     },
+     "penultimate_3d_m": {
+      "mean": 2.299,
+      "median": 2.0,
+      "p90": 4.999999999999999
+     },
+     "pct_2d_zero_3d_gt_0p1": 0.7495,
+     "final_dz_mean_m": 1.439,
+     "note": "2-D is the official DistanceToGoal; 3-D is diagnostic. A nonzero pct_2d_zero_3d_gt_0p1 means the expert descended only in z."
+    },
+    "instruction_mode": {
+     "n_episodes": 531,
+     "multi_sentence_pct": 0.9887,
+     "process_like_pct": 0.9247,
+     "goal_only_proxy_pct": 0.0056,
+     "stop_word_in_final_sentence_pct": 0.7665,
+     "takeoff_word_pct": 0.7853,
+     "sentence_count_median": 6.0,
+     "sentence_count_max": 33,
+     "note": "process_like and goal_only are heuristic proxies, not human labels."
+    }
+   }
+  },
+  "AerialVLN-Verified": {
+   "split_overlap": {
+    "val_seen": {
+     "n_episodes": 1802,
+     "n_unique_trajectory": 1144,
+     "episodes_with_train_trajectory": 0,
+     "pct_episodes_with_train_trajectory": 0.0,
+     "unique_shared_trajectory": 0,
+     "shared_with_identical_actions": 0,
+     "shared_with_identical_reference_path": 0,
+     "shared_with_identical_goals": 0,
+     "shared_with_exact_instruction_text": 0,
+     "note": "val_seen/val_unseen/test compared against this version's train by trajectory_id."
+    },
+    "val_unseen": {
+     "n_episodes": 2306,
+     "n_unique_trajectory": 942,
+     "episodes_with_train_trajectory": 0,
+     "pct_episodes_with_train_trajectory": 0.0,
+     "unique_shared_trajectory": 0,
+     "shared_with_identical_actions": 0,
+     "shared_with_identical_reference_path": 0,
+     "shared_with_identical_goals": 0,
+     "shared_with_exact_instruction_text": 0,
+     "note": "val_seen/val_unseen/test compared against this version's train by trajectory_id."
+    }
+   },
+   "train": {
+    "action_runs": {
+     "n_episodes": 16273,
+     "step_total": 3119347,
+     "run_count_total": 1291304,
+     "K2": {
+      "token_total": 2052070,
+      "token_per_step": 0.6579,
+      "reduction_vs_step_pct": 0.3421,
+      "token_per_ep_mean": 126.1,
+      "pct_ep_tokens_le_64": 0.3207,
+      "pct_ep_tokens_le_128": 0.6314
+     },
+     "K3": {
+      "token_total": 1725829,
+      "token_per_step": 0.5533,
+      "reduction_vs_step_pct": 0.4467,
+      "token_per_ep_mean": 106.05,
+      "pct_ep_tokens_le_64": 0.4108,
+      "pct_ep_tokens_le_128": 0.7112
+     },
+     "K5": {
+      "token_total": 1479050,
+      "token_per_step": 0.4742,
+      "reduction_vs_step_pct": 0.5258,
+      "token_per_ep_mean": 90.89,
+      "pct_ep_tokens_le_64": 0.5062,
+      "pct_ep_tokens_le_128": 0.7691
+     },
+     "run_len_le_3_pct_runs": 0.8161,
+     "run_len_le_5_pct_runs": 0.8997,
+     "steps_in_runs_le_3_pct": 0.4445,
+     "run_len_hist": {
+      "1": 802589,
+      "2": 169968,
+      "3": 81301,
+      "4": 62065,
+      "5": 45908,
+      "6": 32486,
+      "7": 22215,
+      "8": 17631,
+      "9": 13418,
+      "10": 10301
+     },
+     "run_len_gt_10_pct": 0.0259
+    },
+    "turn_runs": {
+     "n_episodes": 16273,
+     "turn_runs": 189681,
+     "turn_runs_with_nonzero_heading_change": 189681,
+     "turn_run_len_mean": 2.822,
+     "turn_run_len_p90": 7.0,
+     "turn_runs_ge_30deg_pct": 0.3621,
+     "turn_runs_ge_60deg_pct": 0.238,
+     "turn_runs_ge_90deg_pct": 0.1403,
+     "turn_runs_ge_120deg_pct": 0.0693,
+     "pct_ep_has_turn_ge_60": 0.9664,
+     "pct_ep_has_turn_ge_90": 0.8488,
+     "pct_ep_has_turn_ge_120": 0.5524,
+     "turns_ge_90_per_ep_mean": 1.635,
+     "heading_return_after_ge90_turn_pct": 0.1805,
+     "note": "turn run = maximal contiguous run of action 2/3; heading delta from reference_path yaw over the same indices; a single action is 15 deg"
+    },
+    "stop_ring_lead": {
+     "n_episodes": 16273,
+     "n_enter_ring": 16273,
+     "first_entry_lead_steps": {
+      "mean": 14.41,
+      "median": 10.0,
+      "p10": 5.0,
+      "p90": 29.0,
+      "max": 241
+     },
+     "first_entry_relative_time": {
+      "mean": 0.885,
+      "median": 0.9354838709677419
+     },
+     "pct_enter_before_80pct_path": 0.1678,
+     "pct_lead_ge_10_steps": 0.5088,
+     "pct_lead_ge_20_steps": 0.1908,
+     "pct_lead_ge_50_steps": 0.0327,
+     "frac_path_inside_ring_mean": 0.1121,
+     "note": "lead = number of non-STOP expert actions remaining when the 20 m ring is first entered; lead >= 20 means a STOP there would be premature yet would still be scored as success by env.py if the agent stopped (2-D distance <= 20)"
+    },
+    "stop_final_approach": {
+     "n_episodes": 16273,
+     "last_nonstop_action_pct": {
+      "FORWARD": 0.2601,
+      "TURN_LEFT": 0.0602,
+      "TURN_RIGHT": 0.0621,
+      "GO_UP": 0.0256,
+      "GO_DOWN": 0.58,
+      "MOVE_LEFT": 0.0042,
+      "MOVE_RIGHT": 0.0079
+     },
+     "penultimate_2d_m": {
+      "mean": 1.361,
+      "median": 0.0,
+      "p90": 5.000000000000002
+     },
+     "penultimate_3d_m": {
+      "mean": 2.572,
+      "median": 2.0,
+      "p90": 5.000000000000002
+     },
+     "pct_2d_zero_3d_gt_0p1": 0.6056,
+     "final_dz_mean_m": 1.109,
+     "note": "2-D is the official DistanceToGoal; 3-D is diagnostic. A nonzero pct_2d_zero_3d_gt_0p1 means the expert descended only in z."
+    },
+    "instruction_mode": {
+     "n_episodes": 16273,
+     "multi_sentence_pct": 0.9889,
+     "process_like_pct": 0.9234,
+     "goal_only_proxy_pct": 0.0084,
+     "stop_word_in_final_sentence_pct": 0.6443,
+     "takeoff_word_pct": 0.7469,
+     "sentence_count_median": 6.0,
+     "sentence_count_max": 48,
+     "note": "process_like and goal_only are heuristic proxies, not human labels."
+    }
+   },
+   "val_seen": {
+    "action_runs": {
+     "n_episodes": 1802,
+     "step_total": 388086,
+     "run_count_total": 163796,
+     "K2": {
+      "token_total": 256482,
+      "token_per_step": 0.6609,
+      "reduction_vs_step_pct": 0.3391,
+      "token_per_ep_mean": 142.33,
+      "pct_ep_tokens_le_64": 0.2575,
+      "pct_ep_tokens_le_128": 0.5427
+     },
+     "K3": {
+      "token_total": 216200,
+      "token_per_step": 0.5571,
+      "reduction_vs_step_pct": 0.4429,
+      "token_per_ep_mean": 119.98,
+      "pct_ep_tokens_le_64": 0.3496,
+      "pct_ep_tokens_le_128": 0.6371
+     },
+     "K5": {
+      "token_total": 186552,
+      "token_per_step": 0.4807,
+      "reduction_vs_step_pct": 0.5193,
+      "token_per_ep_mean": 103.52,
+      "pct_ep_tokens_le_64": 0.4417,
+      "pct_ep_tokens_le_128": 0.7109
+     },
+     "run_len_le_3_pct_runs": 0.8273,
+     "run_len_le_5_pct_runs": 0.9051,
+     "steps_in_runs_le_3_pct": 0.4631,
+     "run_len_hist": {
+      "1": 102063,
+      "2": 22690,
+      "3": 10754,
+      "4": 7288,
+      "5": 5450,
+      "6": 3815,
+      "7": 2668,
+      "8": 2082,
+      "9": 1531,
+      "10": 1284
+     },
+     "run_len_gt_10_pct": 0.0255
+    },
+    "turn_runs": {
+     "n_episodes": 1802,
+     "turn_runs": 23082,
+     "turn_runs_with_nonzero_heading_change": 23082,
+     "turn_run_len_mean": 2.857,
+     "turn_run_len_p90": 8.0,
+     "turn_runs_ge_30deg_pct": 0.3627,
+     "turn_runs_ge_60deg_pct": 0.2413,
+     "turn_runs_ge_90deg_pct": 0.1489,
+     "turn_runs_ge_120deg_pct": 0.0778,
+     "pct_ep_has_turn_ge_60": 0.9728,
+     "pct_ep_has_turn_ge_90": 0.884,
+     "pct_ep_has_turn_ge_120": 0.6471,
+     "turns_ge_90_per_ep_mean": 1.908,
+     "heading_return_after_ge90_turn_pct": 0.1903,
+     "note": "turn run = maximal contiguous run of action 2/3; heading delta from reference_path yaw over the same indices; a single action is 15 deg"
+    },
+    "stop_ring_lead": {
+     "n_episodes": 1802,
+     "n_enter_ring": 1802,
+     "first_entry_lead_steps": {
+      "mean": 18.03,
+      "median": 12.0,
+      "p10": 5.0,
+      "p90": 37.0,
+      "max": 213
+     },
+     "first_entry_relative_time": {
+      "mean": 0.875,
+      "median": 0.9316237318247698
+     },
+     "pct_enter_before_80pct_path": 0.1798,
+     "pct_lead_ge_10_steps": 0.6238,
+     "pct_lead_ge_20_steps": 0.2858,
+     "pct_lead_ge_50_steps": 0.0433,
+     "frac_path_inside_ring_mean": 0.116,
+     "note": "lead = number of non-STOP expert actions remaining when the 20 m ring is first entered; lead >= 20 means a STOP there would be premature yet would still be scored as success by env.py if the agent stopped (2-D distance <= 20)"
+    },
+    "stop_final_approach": {
+     "n_episodes": 1802,
+     "last_nonstop_action_pct": {
+      "FORWARD": 0.1792,
+      "TURN_LEFT": 0.0744,
+      "TURN_RIGHT": 0.0888,
+      "GO_UP": 0.0422,
+      "GO_DOWN": 0.6071,
+      "MOVE_LEFT": 0.0061,
+      "MOVE_RIGHT": 0.0022
+     },
+     "penultimate_2d_m": {
+      "mean": 0.938,
+      "median": 0.0,
+      "p90": 5.0
+     },
+     "penultimate_3d_m": {
+      "mean": 2.236,
+      "median": 2.0,
+      "p90": 5.0
+     },
+     "pct_2d_zero_3d_gt_0p1": 0.6493,
+     "final_dz_mean_m": 1.13,
+     "note": "2-D is the official DistanceToGoal; 3-D is diagnostic. A nonzero pct_2d_zero_3d_gt_0p1 means the expert descended only in z."
+    },
+    "instruction_mode": {
+     "n_episodes": 1802,
+     "multi_sentence_pct": 0.9945,
+     "process_like_pct": 0.9251,
+     "goal_only_proxy_pct": 0.0039,
+     "stop_word_in_final_sentence_pct": 0.4878,
+     "takeoff_word_pct": 0.7547,
+     "sentence_count_median": 6.0,
+     "sentence_count_max": 42,
+     "note": "process_like and goal_only are heuristic proxies, not human labels."
+    }
+   }
+  },
+  "AerialVLN-S-Verified": {
+   "split_overlap": {
+    "val_seen": {
+     "n_episodes": 332,
+     "n_unique_trajectory": 319,
+     "episodes_with_train_trajectory": 305,
+     "pct_episodes_with_train_trajectory": 0.9187,
+     "unique_shared_trajectory": 293,
+     "shared_with_identical_actions": 305,
+     "shared_with_identical_reference_path": 305,
+     "shared_with_identical_goals": 305,
+     "shared_with_exact_instruction_text": 0,
+     "note": "val_seen/val_unseen/test compared against this version's train by trajectory_id."
+    },
+    "val_unseen": {
+     "n_episodes": 530,
+     "n_unique_trajectory": 197,
+     "episodes_with_train_trajectory": 0,
+     "pct_episodes_with_train_trajectory": 0.0,
+     "unique_shared_trajectory": 0,
+     "shared_with_identical_actions": 0,
+     "shared_with_identical_reference_path": 0,
+     "shared_with_identical_goals": 0,
+     "shared_with_exact_instruction_text": 0,
+     "note": "val_seen/val_unseen/test compared against this version's train by trajectory_id."
+    }
+   },
+   "train": {
+    "action_runs": {
+     "n_episodes": 10064,
+     "step_total": 1157437,
+     "run_count_total": 407802,
+     "K2": {
+      "token_total": 725929,
+      "token_per_step": 0.6272,
+      "reduction_vs_step_pct": 0.3728,
+      "token_per_ep_mean": 72.13,
+      "pct_ep_tokens_le_64": 0.5064,
+      "pct_ep_tokens_le_128": 0.92
+     },
+     "K3": {
+      "token_total": 589355,
+      "token_per_step": 0.5092,
+      "reduction_vs_step_pct": 0.4908,
+      "token_per_ep_mean": 58.56,
+      "pct_ep_tokens_le_64": 0.6458,
+      "pct_ep_tokens_le_128": 0.9683
+     },
+     "K5": {
+      "token_total": 486588,
+      "token_per_step": 0.4204,
+      "reduction_vs_step_pct": 0.5796,
+      "token_per_ep_mean": 48.35,
+      "pct_ep_tokens_le_64": 0.7768,
+      "pct_ep_tokens_le_128": 0.985
+     },
+     "run_len_le_3_pct_runs": 0.7465,
+     "run_len_le_5_pct_runs": 0.8562,
+     "steps_in_runs_le_3_pct": 0.365,
+     "run_len_hist": {
+      "1": 218024,
+      "2": 54764,
+      "3": 31640,
+      "4": 24758,
+      "5": 19991,
+      "6": 15162,
+      "7": 10106,
+      "8": 8267,
+      "9": 6417,
+      "10": 4818
+     },
+     "run_len_gt_10_pct": 0.034
+    },
+    "turn_runs": {
+     "n_episodes": 10064,
+     "turn_runs": 84825,
+     "turn_runs_with_nonzero_heading_change": 84825,
+     "turn_run_len_mean": 3.374,
+     "turn_run_len_p90": 8.0,
+     "turn_runs_ge_30deg_pct": 0.4641,
+     "turn_runs_ge_60deg_pct": 0.3167,
+     "turn_runs_ge_90deg_pct": 0.1814,
+     "turn_runs_ge_120deg_pct": 0.091,
+     "pct_ep_has_turn_ge_60": 0.9638,
+     "pct_ep_has_turn_ge_90": 0.838,
+     "pct_ep_has_turn_ge_120": 0.5411,
+     "turns_ge_90_per_ep_mean": 1.529,
+     "heading_return_after_ge90_turn_pct": 0.2393,
+     "note": "turn run = maximal contiguous run of action 2/3; heading delta from reference_path yaw over the same indices; a single action is 15 deg"
+    },
+    "stop_ring_lead": {
+     "n_episodes": 10064,
+     "n_enter_ring": 10064,
+     "first_entry_lead_steps": {
+      "mean": 14.8,
+      "median": 9.0,
+      "p10": 5.0,
+      "p90": 31.0,
+      "max": 241
+     },
+     "first_entry_relative_time": {
+      "mean": 0.844,
+      "median": 0.9020979020979021
+     },
+     "pct_enter_before_80pct_path": 0.2544,
+     "pct_lead_ge_10_steps": 0.4813,
+     "pct_lead_ge_20_steps": 0.1985,
+     "pct_lead_ge_50_steps": 0.0382,
+     "frac_path_inside_ring_mean": 0.1498,
+     "note": "lead = number of non-STOP expert actions remaining when the 20 m ring is first entered; lead >= 20 means a STOP there would be premature yet would still be scored as success by env.py if the agent stopped (2-D distance <= 20)"
+    },
+    "stop_final_approach": {
+     "n_episodes": 10064,
+     "last_nonstop_action_pct": {
+      "FORWARD": 0.2497,
+      "TURN_LEFT": 0.0602,
+      "TURN_RIGHT": 0.063,
+      "GO_UP": 0.0271,
+      "GO_DOWN": 0.5914,
+      "MOVE_LEFT": 0.0033,
+      "MOVE_RIGHT": 0.0053
+     },
+     "penultimate_2d_m": {
+      "mean": 1.291,
+      "median": 0.0,
+      "p90": 5.000000000000001
+     },
+     "penultimate_3d_m": {
+      "mean": 2.528,
+      "median": 2.0,
+      "p90": 5.000000000000001
+     },
+     "pct_2d_zero_3d_gt_0p1": 0.6185,
+     "final_dz_mean_m": 1.129,
+     "note": "2-D is the official DistanceToGoal; 3-D is diagnostic. A nonzero pct_2d_zero_3d_gt_0p1 means the expert descended only in z."
+    },
+    "instruction_mode": {
+     "n_episodes": 10064,
+     "multi_sentence_pct": 0.9907,
+     "process_like_pct": 0.9355,
+     "goal_only_proxy_pct": 0.0081,
+     "stop_word_in_final_sentence_pct": 0.6959,
+     "takeoff_word_pct": 0.7479,
+     "sentence_count_median": 6.0,
+     "sentence_count_max": 38,
+     "note": "process_like and goal_only are heuristic proxies, not human labels."
+    }
+   },
+   "val_seen": {
+    "action_runs": {
+     "n_episodes": 332,
+     "step_total": 32460,
+     "run_count_total": 10388,
+     "K2": {
+      "token_total": 19839,
+      "token_per_step": 0.6112,
+      "reduction_vs_step_pct": 0.3888,
+      "token_per_ep_mean": 59.76,
+      "pct_ep_tokens_le_64": 0.6506,
+      "pct_ep_tokens_le_128": 0.9759
+     },
+     "K3": {
+      "token_total": 15846,
+      "token_per_step": 0.4882,
+      "reduction_vs_step_pct": 0.5118,
+      "token_per_ep_mean": 47.73,
+      "pct_ep_tokens_le_64": 0.7922,
+      "pct_ep_tokens_le_128": 0.9849
+     },
+     "K5": {
+      "token_total": 12811,
+      "token_per_step": 0.3947,
+      "reduction_vs_step_pct": 0.6053,
+      "token_per_ep_mean": 38.59,
+      "pct_ep_tokens_le_64": 0.8976,
+      "pct_ep_tokens_le_128": 0.997
+     },
+     "run_len_le_3_pct_runs": 0.7025,
+     "run_len_le_5_pct_runs": 0.8265,
+     "steps_in_runs_le_3_pct": 0.3168,
+     "run_len_hist": {
+      "1": 5123,
+      "2": 1365,
+      "3": 810,
+      "4": 713,
+      "5": 575,
+      "6": 502,
+      "7": 274,
+      "8": 260,
+      "9": 182,
+      "10": 153
+     },
+     "run_len_gt_10_pct": 0.0415
+    },
+    "turn_runs": {
+     "n_episodes": 332,
+     "turn_runs": 2481,
+     "turn_runs_with_nonzero_heading_change": 2481,
+     "turn_run_len_mean": 3.654,
+     "turn_run_len_p90": 9.0,
+     "turn_runs_ge_30deg_pct": 0.5075,
+     "turn_runs_ge_60deg_pct": 0.3523,
+     "turn_runs_ge_90deg_pct": 0.1991,
+     "turn_runs_ge_120deg_pct": 0.1076,
+     "pct_ep_has_turn_ge_60": 0.9639,
+     "pct_ep_has_turn_ge_90": 0.8464,
+     "pct_ep_has_turn_ge_120": 0.5301,
+     "turns_ge_90_per_ep_mean": 1.488,
+     "heading_return_after_ge90_turn_pct": 0.3012,
+     "note": "turn run = maximal contiguous run of action 2/3; heading delta from reference_path yaw over the same indices; a single action is 15 deg"
+    },
+    "stop_ring_lead": {
+     "n_episodes": 332,
+     "n_enter_ring": 332,
+     "first_entry_lead_steps": {
+      "mean": 17.09,
+      "median": 9.0,
+      "p10": 4.0,
+      "p90": 41.0,
+      "max": 213
+     },
+     "first_entry_relative_time": {
+      "mean": 0.81,
+      "median": 0.854502688172043
+     },
+     "pct_enter_before_80pct_path": 0.3675,
+     "pct_lead_ge_10_steps": 0.4699,
+     "pct_lead_ge_20_steps": 0.2651,
+     "pct_lead_ge_50_steps": 0.0663,
+     "frac_path_inside_ring_mean": 0.1769,
+     "note": "lead = number of non-STOP expert actions remaining when the 20 m ring is first entered; lead >= 20 means a STOP there would be premature yet would still be scored as success by env.py if the agent stopped (2-D distance <= 20)"
+    },
+    "stop_final_approach": {
+     "n_episodes": 332,
+     "last_nonstop_action_pct": {
+      "FORWARD": 0.2199,
+      "TURN_LEFT": 0.0934,
+      "TURN_RIGHT": 0.0542,
+      "GO_UP": 0.0151,
+      "GO_DOWN": 0.6145,
+      "MOVE_RIGHT": 0.003
+     },
+     "penultimate_2d_m": {
+      "mean": 1.114,
+      "median": 0.0,
+      "p90": 5.000000000000002
+     },
+     "penultimate_3d_m": {
+      "mean": 2.373,
+      "median": 2.0,
+      "p90": 5.000000000000002
+     },
+     "pct_2d_zero_3d_gt_0p1": 0.6295,
+     "final_dz_mean_m": 1.199,
+     "note": "2-D is the official DistanceToGoal; 3-D is diagnostic. A nonzero pct_2d_zero_3d_gt_0p1 means the expert descended only in z."
+    },
+    "instruction_mode": {
+     "n_episodes": 332,
+     "multi_sentence_pct": 0.994,
+     "process_like_pct": 0.9307,
+     "goal_only_proxy_pct": 0.012,
+     "stop_word_in_final_sentence_pct": 0.7108,
+     "takeoff_word_pct": 0.738,
+     "sentence_count_median": 6.0,
+     "sentence_count_max": 36,
+     "note": "process_like and goal_only are heuristic proxies, not human labels."
+    }
+   }
+  }
+ }
+}

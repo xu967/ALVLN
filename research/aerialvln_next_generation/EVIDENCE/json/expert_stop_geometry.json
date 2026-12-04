@@ -1,0 +1,305 @@
+{
+  "schema": "alvln.expert_stop_geometry.v1",
+  "versions": {
+    "AerialVLN": {
+      "train": {
+        "episodes": 16386,
+        "last_action_stop": 16386,
+        "end_within_20m": 16386,
+        "end_within_20m_frac": 1.0,
+        "oracle_success_any_point_within_20m": 16386,
+        "start_within_20m": 16,
+        "end_distance_2d_quantiles": {
+          "p10": 0.0,
+          "p50": 0.0,
+          "p90": 0.0
+        },
+        "end_distance_2d_max": 0.0,
+        "prefix_steps_within_20m_nonterminal": 157079,
+        "prefix_steps_within_5m_nonterminal": 26096,
+        "episodes_with_nonterminal_20m_prefix": 16377,
+        "episodes_with_nonterminal_20m_prefix_frac": 0.999451,
+        "prefix_distance_2d_quantiles": {
+          "p10": 30.414,
+          "p50": 176.181,
+          "p90": 525.569
+        }
+      },
+      "val_seen": {
+        "episodes": 1818,
+        "last_action_stop": 1818,
+        "end_within_20m": 1818,
+        "end_within_20m_frac": 1.0,
+        "oracle_success_any_point_within_20m": 1818,
+        "start_within_20m": 0,
+        "end_distance_2d_quantiles": {
+          "p10": 0.0,
+          "p50": 0.0,
+          "p90": 0.0
+        },
+        "end_distance_2d_max": 0.0,
+        "prefix_steps_within_20m_nonterminal": 20176,
+        "prefix_steps_within_5m_nonterminal": 3487,
+        "episodes_with_nonterminal_20m_prefix": 1818,
+        "episodes_with_nonterminal_20m_prefix_frac": 1.0,
+        "prefix_distance_2d_quantiles": {
+          "p10": 29.858,
+          "p50": 191.986,
+          "p90": 510.677
+        }
+      },
+      "val_unseen": {
+        "episodes": 2310,
+        "last_action_stop": 2310,
+        "end_within_20m": 2310,
+        "end_within_20m_frac": 1.0,
+        "oracle_success_any_point_within_20m": 2310,
+        "start_within_20m": 1,
+        "end_distance_2d_quantiles": {
+          "p10": 0.0,
+          "p50": 0.0,
+          "p90": 0.0
+        },
+        "end_distance_2d_max": 0.0,
+        "prefix_steps_within_20m_nonterminal": 20017,
+        "prefix_steps_within_5m_nonterminal": 3205,
+        "episodes_with_nonterminal_20m_prefix": 2309,
+        "episodes_with_nonterminal_20m_prefix_frac": 0.999567,
+        "prefix_distance_2d_quantiles": {
+          "p10": 40.243,
+          "p50": 237.229,
+          "p90": 563.691
+        }
+      }
+    },
+    "AerialVLN-S": {
+      "train": {
+        "episodes": 10113,
+        "last_action_stop": 10113,
+        "end_within_20m": 10113,
+        "end_within_20m_frac": 1.0,
+        "oracle_success_any_point_within_20m": 10113,
+        "start_within_20m": 13,
+        "end_distance_2d_quantiles": {
+          "p10": 0.0,
+          "p50": 0.0,
+          "p90": 0.0
+        },
+        "end_distance_2d_max": 0.0,
+        "prefix_steps_within_20m_nonterminal": 97283,
+        "prefix_steps_within_5m_nonterminal": 15986,
+        "episodes_with_nonterminal_20m_prefix": 10107,
+        "episodes_with_nonterminal_20m_prefix_frac": 0.999407,
+        "prefix_distance_2d_quantiles": {
+          "p10": 16.837,
+          "p50": 85.874,
+          "p90": 212.224
+        }
+      },
+      "val_seen": {
+        "episodes": 333,
+        "last_action_stop": 333,
+        "end_within_20m": 333,
+        "end_within_20m_frac": 1.0,
+        "oracle_success_any_point_within_20m": 333,
+        "start_within_20m": 0,
+        "end_distance_2d_quantiles": {
+          "p10": 0.0,
+          "p50": 0.0,
+          "p90": 0.0
+        },
+        "end_distance_2d_max": 0.0,
+        "prefix_steps_within_20m_nonterminal": 3614,
+        "prefix_steps_within_5m_nonterminal": 524,
+        "episodes_with_nonterminal_20m_prefix": 333,
+        "episodes_with_nonterminal_20m_prefix_frac": 1.0,
+        "prefix_distance_2d_quantiles": {
+          "p10": 14.547,
+          "p50": 62.175,
+          "p90": 132.956
+        }
+      },
+      "val_unseen": {
+        "episodes": 531,
+        "last_action_stop": 531,
+        "end_within_20m": 531,
+        "end_within_20m_frac": 1.0,
+        "oracle_success_any_point_within_20m": 531,
+        "start_within_20m": 0,
+        "end_distance_2d_quantiles": {
+          "p10": 0.0,
+          "p50": 0.0,
+          "p90": 0.0
+        },
+        "end_distance_2d_max": 0.0,
+        "prefix_steps_within_20m_nonterminal": 5765,
+        "prefix_steps_within_5m_nonterminal": 763,
+        "episodes_with_nonterminal_20m_prefix": 531,
+        "episodes_with_nonterminal_20m_prefix_frac": 1.0,
+        "prefix_distance_2d_quantiles": {
+          "p10": 14.659,
+          "p50": 78.719,
+          "p90": 171.297
+        }
+      }
+    },
+    "AerialVLN-Verified": {
+      "train": {
+        "episodes": 16273,
+        "last_action_stop": 16273,
+        "end_within_20m": 16273,
+        "end_within_20m_frac": 1.0,
+        "oracle_success_any_point_within_20m": 16273,
+        "start_within_20m": 5,
+        "end_distance_2d_quantiles": {
+          "p10": 0.0,
+          "p50": 0.0,
+          "p90": 0.0
+        },
+        "end_distance_2d_max": 0.0,
+        "prefix_steps_within_20m_nonterminal": 153505,
+        "prefix_steps_within_5m_nonterminal": 23080,
+        "episodes_with_nonterminal_20m_prefix": 16273,
+        "episodes_with_nonterminal_20m_prefix_frac": 1.0,
+        "prefix_distance_2d_quantiles": {
+          "p10": 30.414,
+          "p50": 175.899,
+          "p90": 524.206
+        }
+      },
+      "val_seen": {
+        "episodes": 1802,
+        "last_action_stop": 1802,
+        "end_within_20m": 1802,
+        "end_within_20m_frac": 1.0,
+        "oracle_success_any_point_within_20m": 1802,
+        "start_within_20m": 0,
+        "end_distance_2d_quantiles": {
+          "p10": 0.0,
+          "p50": 0.0,
+          "p90": 0.0
+        },
+        "end_distance_2d_max": 0.0,
+        "prefix_steps_within_20m_nonterminal": 19654,
+        "prefix_steps_within_5m_nonterminal": 2967,
+        "episodes_with_nonterminal_20m_prefix": 1802,
+        "episodes_with_nonterminal_20m_prefix_frac": 1.0,
+        "prefix_distance_2d_quantiles": {
+          "p10": 30.0,
+          "p50": 192.108,
+          "p90": 511.174
+        }
+      },
+      "val_unseen": {
+        "episodes": 2306,
+        "last_action_stop": 2306,
+        "end_within_20m": 2306,
+        "end_within_20m_frac": 1.0,
+        "oracle_success_any_point_within_20m": 2306,
+        "start_within_20m": 1,
+        "end_distance_2d_quantiles": {
+          "p10": 0.0,
+          "p50": 0.0,
+          "p90": 0.0
+        },
+        "end_distance_2d_max": 0.0,
+        "prefix_steps_within_20m_nonterminal": 19844,
+        "prefix_steps_within_5m_nonterminal": 2982,
+        "episodes_with_nonterminal_20m_prefix": 2305,
+        "episodes_with_nonterminal_20m_prefix_frac": 0.999566,
+        "prefix_distance_2d_quantiles": {
+          "p10": 40.311,
+          "p50": 236.261,
+          "p90": 563.062
+        }
+      }
+    },
+    "AerialVLN-S-Verified": {
+      "train": {
+        "episodes": 10064,
+        "last_action_stop": 10064,
+        "end_within_20m": 10064,
+        "end_within_20m_frac": 1.0,
+        "oracle_success_any_point_within_20m": 10064,
+        "start_within_20m": 5,
+        "end_distance_2d_quantiles": {
+          "p10": 0.0,
+          "p50": 0.0,
+          "p90": 0.0
+        },
+        "end_distance_2d_max": 0.0,
+        "prefix_steps_within_20m_nonterminal": 94546,
+        "prefix_steps_within_5m_nonterminal": 13555,
+        "episodes_with_nonterminal_20m_prefix": 10064,
+        "episodes_with_nonterminal_20m_prefix_frac": 1.0,
+        "prefix_distance_2d_quantiles": {
+          "p10": 17.594,
+          "p50": 86.083,
+          "p90": 212.53
+        }
+      },
+      "val_seen": {
+        "episodes": 332,
+        "last_action_stop": 332,
+        "end_within_20m": 332,
+        "end_within_20m_frac": 1.0,
+        "oracle_success_any_point_within_20m": 332,
+        "start_within_20m": 0,
+        "end_distance_2d_quantiles": {
+          "p10": 0.0,
+          "p50": 0.0,
+          "p90": 0.0
+        },
+        "end_distance_2d_max": 0.0,
+        "prefix_steps_within_20m_nonterminal": 3471,
+        "prefix_steps_within_5m_nonterminal": 393,
+        "episodes_with_nonterminal_20m_prefix": 332,
+        "episodes_with_nonterminal_20m_prefix_frac": 1.0,
+        "prefix_distance_2d_quantiles": {
+          "p10": 14.886,
+          "p50": 62.722,
+          "p90": 133.203
+        }
+      },
+      "val_unseen": {
+        "episodes": 530,
+        "last_action_stop": 530,
+        "end_within_20m": 530,
+        "end_within_20m_frac": 1.0,
+        "oracle_success_any_point_within_20m": 530,
+        "start_within_20m": 0,
+        "end_distance_2d_quantiles": {
+          "p10": 0.0,
+          "p50": 0.0,
+          "p90": 0.0
+        },
+        "end_distance_2d_max": 0.0,
+        "prefix_steps_within_20m_nonterminal": 5617,
+        "prefix_steps_within_5m_nonterminal": 743,
+        "episodes_with_nonterminal_20m_prefix": 530,
+        "episodes_with_nonterminal_20m_prefix_frac": 1.0,
+        "prefix_distance_2d_quantiles": {
+          "p10": 14.886,
+          "p50": 79.529,
+          "p90": 171.635
+        }
+      }
+    }
+  },
+  "s_split_overlap": {
+    "train_episodes": 10113,
+    "val_seen_episodes": 333,
+    "train_unique_trajectory_id": 4406,
+    "val_seen_unique_trajectory_id": 320,
+    "shared_trajectory_id": 293,
+    "val_seen_episodes_on_shared_trajectory": 305,
+    "val_seen_episodes_on_shared_trajectory_frac": 0.915916,
+    "val_seen_path_unseen_trajectory_id": 27,
+    "train_unique_reference_path": 3840,
+    "val_seen_unique_reference_path": 319,
+    "shared_reference_path": 308,
+    "val_seen_reference_path_in_train_frac": 0.965517,
+    "val_seen_episodes_on_shared_reference_path": 321,
+    "note": "S val_seen is episode-disjoint but not path-disjoint from S train."
+  }
+}

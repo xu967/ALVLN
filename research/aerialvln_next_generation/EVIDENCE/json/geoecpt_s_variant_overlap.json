@@ -1,0 +1,2600 @@
+{
+ "schema": "geoecpt.s_variant_overlap.v1",
+ "generated_at": "2026-12-05T07:20:02+0800",
+ "s_source": "/root/rivermind-data/scratch_audit/nextgen/variants",
+ "s_stats": {
+  "train": {
+   "n_episodes": 10113,
+   "n_traj": 4406,
+   "scenes": [
+    2,
+    3,
+    4,
+    5,
+    8,
+    10,
+    11,
+    12,
+    14,
+    17,
+    20,
+    22
+   ]
+  },
+  "val_seen": {
+   "n_episodes": 333,
+   "n_traj": 320,
+   "scenes": [
+    2,
+    3,
+    5,
+    8,
+    10,
+    12,
+    14,
+    17
+   ]
+  },
+  "val_unseen": {
+   "n_episodes": 531,
+   "n_traj": 197,
+   "scenes": [
+    7,
+    9,
+    13,
+    21,
+    24
+   ]
+  },
+  "test": {
+   "n_episodes": 770,
+   "n_traj": 336,
+   "scenes": [
+    7,
+    9,
+    13,
+    21,
+    24
+   ]
+  }
+ },
+ "s_scene_union": [
+  2,
+  3,
+  4,
+  5,
+  7,
+  8,
+  9,
+  10,
+  11,
+  12,
+  13,
+  14,
+  17,
+  20,
+  21,
+  22,
+  24
+ ],
+ "s_n_scenes": 17,
+ "s_scenes_by_split": {
+  "train": [
+   2,
+   3,
+   4,
+   5,
+   8,
+   10,
+   11,
+   12,
+   14,
+   17,
+   20,
+   22
+  ],
+  "val_seen": [
+   2,
+   3,
+   5,
+   8,
+   10,
+   12,
+   14,
+   17
+  ],
+  "val_unseen": [
+   7,
+   9,
+   13,
+   21,
+   24
+  ],
+  "test": [
+   7,
+   9,
+   13,
+   21,
+   24
+  ]
+ },
+ "s_internal_overlap": {
+  "train__val_seen": {
+   "shared_scenes": [
+    2,
+    3,
+    5,
+    8,
+    10,
+    12,
+    14,
+    17
+   ],
+   "n_shared_scenes": 8,
+   "shared_trajectory_ids": [
+    "302OLP89E75X7MFPRR58QG7CJ7VAC1",
+    "306W7JMRZ6W0ETU4GTPZJ5VZBDKB8A",
+    "30F94FBDOZIJCDMSJR0UA1RMNX2BT8",
+    "30F94FBDOZIJCDMSJR0UA1RMO27TB6",
+    "30OITAWPCY1AJBG0LD595CT8QY99HJ",
+    "30OITAWPCY1AJBG0LD595CT8RBO9HP",
+    "30U1YOGZHIUBCA7X8NMAVMJ0R7KSDA",
+    "30ZKOOGW344DKJ5RBUGO9KOLDP4A13",
+    "3126F2F5GG1JRO55C1T06ZWA3MZEP3",
+    "3126F2F5GG1JRO55C1T06ZWA4ZEEP9",
+    "31ANT7FQOG0RIOEOINSSTWO633TH54",
+    "31ANT7FQOG0RIOEOINSSTWO64ZY5HQ",
+    "31D0ZWOD1IXDDUK9FBCOVF5B8XYA00",
+    "31JUPBOOSV2CR2GG76ETX8R4L6N8LF",
+    "31KPKEKW5IBIW4P1LPCKQQPHRTV0BQ",
+    "31MBOZ6PBWPE356TOIUYZUNNBWNCL2",
+    "31SIZS5W6HDT04BPYKSP5BL3OKQQRP",
+    "31YWE12TF8A3RISMBKPBU2QWHOC7XK",
+    "31YWE12TF8A3RISMBKPBU2QWJRQX7W",
+    "324N5FAHT59ZI8UBUZD2AMYX93SVKD",
+    "329E6HTMT40F6ZSSAP7WRR6EH013KN",
+    "32L724R86TIV7T7R8KJRREU2V8SPIV",
+    "32TMVRKDHVWGTU9V1EFCBRPT0XN848",
+    "32TMVRKDHVWGTU9V1EFCBRPT1BH48R",
+    "32W3UF2E0WJI5XZ8IQVHDDLCR7DC4Q",
+    "32ZCLEW0C7IR24RXQ24R3F928NIJP2",
+    "335HHSX8DL3MM1THXTABR8CYG49DHU",
+    "335HHSX8DL3MM1THXTABR8CYGKRHDC",
+    "337F8MIIN7BYB54S6A2XICJBIOC40X",
+    "33CLA8O0NQ9W9FLGK4HVTCHPE3BFRH",
+    "33P2GD6NSVQU07ZRPAWYVL7O250KHU",
+    "33QQ60S6B0GXS3Y7LGTFVGH5HLR0UB",
+    "341YLJU22QXZFM6L6M8FV1M9I3NI2W",
+    "341YLJU22QXZFM6L6M8FV1M9IVM2IZ",
+    "344M16OZLQDJO3TSWMG82ARF1X5NE1",
+    "34HEO7RUHES1DO489OV3FB6YJIBAR4",
+    "34R3P23QI0ZLV7T8EOF1JW1JPMZHWX",
+    "3538U0YQ2NS4QD0E9EGZBEE994K3FL",
+    "359AP8GAHOIFOKHRKOTOGP5MGC3C7E",
+    "359AP8GAHOIFOKHRKOTOGP5MIJ77CT",
+    "35A1YQPVGMEREJP8O5ADT8PL4YEI55",
+    "35NNO802B3UV48VES56ZNPP7VY3NIJ",
+    "35O6H0UNM0EN9U9E6NVD594LHSS5JN",
+    "35O6H0UNM0EN9U9E6NVD594LHSSJ51",
+    "35O6H0UNM0EN9U9E6NVD594LI79J5D",
+    "35XW21VSWOCUAMVPL4KYEZR5X0USLZ",
+    "35XW21VSWOCUAMVPL4KYEZR5YOSLS3",
+    "35YHTYFL2O1O2M2XTOM5U96S0LFFVQ",
+    "366FYU4PUONIGX8PZ9OSAIABAP8EK8",
+    "36818Z1KWBB9UMJ6YYU7XD3ICNU3AT",
+    "36818Z1KWBB9UMJ6YYU7XD3IDUJ3AX",
+    "36D1BWBEIVZLB5WCR167NUTQ1X7M2O",
+    "36JW4WBR1EIJKL7DOZ51F8FJRVUHF5",
+    "36JW4WBR1EIJKL7DOZ51F8FJTFDFHS",
+    "371DNNCG5C00AFOLGFGKJZ1LFR58TU",
+    "373L46LKQF4QRDUHDAZJ7YN3CL2KJ6",
+    "373L46LKQF4QRDUHDAZJ7YN3E3YKJ4",
+    "374UMBUHODN2MIEYXRWPLLX45EETC1",
+    "375VMB7D5RHMIW413BSWRKDDHFCDI8",
+    "37M4O367WRGDA2FZ9K85L1W2K0A5M5",
+    "37M4O367WRGDA2FZ9K85L1W2LMN5MR",
+    "37VHPF5VZK1JOYMAUTLUUP1HRW9C81",
+    "37VUR2VJ7IN1DY2PV8CFFFE9G7VC1A",
+    "37ZQELHER8WH0RL5DK4RFIWOA7YMN7",
+    "37ZQELHER8WH0RL5DK4RFIWOC2BMNC",
+    "385MDVINGKDHMDOY2OIMV9HY04VWJN",
+    "386659BNUTFHJ679JSJVKEC873K10Y",
+    "38DCH97KIP0C2GSCQFJG3KZCCRKJQO",
+    "38EHZ67RJUQBQZ4JQGRWPYNR9T5MGO",
+    "38Z7YZ2SCB0G75868XYGRJKC07OQI3",
+    "38Z7YZ2SCB0G75868XYGRJKC0I0IQT",
+    "38Z7YZ2SCB0G75868XYGRJKCZLAIQ8",
+    "3909MD9T37F70BGBYYXVU5I619YFE9",
+    "3909MD9T37F70BGBYYXVU5I61ZLFEC",
+    "391JB9X4066GSL02G7CBNQFKHFNMK3",
+    "39I4RL8QHRF9M5AO4I9IO4IS5JAH41",
+    "39KV3A5D2G5VV16NHAJOVU944CO7SY",
+    "39N6W9XWSLLBKGTX9JF7JTAYKQQYG9",
+    "39O0SQZVKV5JUM6A2LJJ5K48I0S7RD",
+    "39O0SQZVKV5JUM6A2LJJ5K48JUYR7S",
+    "39O6Z4JLYAV528TITISR0G6Z4QBVXX",
+    "39O6Z4JLYAV528TITISR0G6Z4QBXVZ",
+    "39XCQ6V3L62BLZU7M41OW5ZGVS156M",
+    "3A520CCNXVYC4KZ3NIB3G47F3DWEA9",
+    "3A9LA2FRX0C0K7YYOTBNLFFQXPBXHD",
+    "3ABAOCJ4SG223OYXTCW8JCRTFGEMQJ",
+    "3ABAOCJ4SG223OYXTCW8JCRTFGZMQ4",
+    "3ABAOCJ4SG223OYXTCW8JCRTFJ2MQD",
+    "3ABAOCJ4SG223OYXTCW8JCRTHO3MQQ",
+    "3ACRLU861VCHNU4VTWBZBFRLLVHEB4",
+    "3AFT28WXMN0DMTVQTK6C2EPCKSKIO8",
+    "3APP19WN89C91WJR30KF02Q5KI9G66",
+    "3APP19WN89C91WJR30KF02Q5L4WG62",
+    "3ATYLI1PS109H4FWB2RCEF4CXQ2JOG",
+    "3B0MCRZMCZSNOFUVLF9B0BVEFYWPP2",
+    "3B286OTITMFKF0LV1JMUDKK7792JAK",
+    "3B6F54KMSAAHKFRLSU2FUKIRZN9S1Z",
+    "3BCRDCM0PLSE3IFATR5UYUIYQAS6KM",
+    "3BFNCI9LZSORBKL8RVINNM1SDGI734",
+    "3CESM1J3FQ15YI9RI5OXM5CTF4NW66",
+    "3CMIQF80HVO0ELD56WPRUGU7PA4Q66",
+    "3CMV9YRYQBZ1BJCZYABKMY0I4X9JL1",
+    "3CVDZS289PY5CZ8OFWLE7DNF8GCFMT",
+    "3D06DR523DHAG8RG4GZMTCCOD6HAM7",
+    "3D1TUISJXQY8ZYFNP6IL1KH126YIUV",
+    "3D42WVSDIGT56GX2YZ9P18AMHTOYF6",
+    "3D42WVSDIGT56GX2YZ9P18AMJPPFYI",
+    "3D7VY91L7DVFZIW8AUZIONWUZ35MBF",
+    "3DFYDSXB34Y4U9ZT7O3LDLW1FCQJUT",
+    "3DQYSJDTZT9O0X7WYS3H0CID5R5EX0",
+    "3DWNFENNFBT5DB5ESIC30HY7FUM4J0",
+    "3DWNFENNFBT5DB5ESIC30HY7IBEJ48",
+    "3DZKABX20Q3HZAIN2MW4M3LP236CVK",
+    "3DZKABX20Q3HZAIN2MW4M3LP3ZQCVX",
+    "3E22YV8GH94NLUII50WJWMQJGQKPNA",
+    "3E9VAUV7C4CAAPGUNJNXN7ZVKHMYAC",
+    "3EHIMLB7GFXA56XQGLZV5GYX5TUH86",
+    "3EHVO81VODJSU6D5H0QGQ6BPQNSH1P",
+    "3EKTG13I021RCRIK17OC2QSZ5JKML5",
+    "3EN4YVUOVKQWBDTOCTE8XSV59U7JXL",
+    "3EQPA8A38CULG8T3DB2TUDBGGJ9ZJF",
+    "3EQPA8A38CULG8T3DB2TUDBGGP4JZ6",
+    "3EQVJH0T58JT3QPEJJAQWCUKLSHHT7",
+    "3FBEFUUYSS38R56OH0S54GF2L0KA61",
+    "3FI30CQHWSHDAFBGNES1ZRZ85IUB6O",
+    "3G3AJKPCYTQV800DEID6A4DVSSG4Y3",
+    "3G4VVJO6Q7EMDOXF8N434U9FMVFKP0",
+    "3G5RUKN2FK12T72BOB0MAWQ4AFD9NV",
+    "3G5RUKN2FK12T72BOB0MAWQ4C8GN90",
+    "3G5RUKN2FK12T72BOB0MAWQ4CD99NP",
+    "3GONHBMNI3WBHGZOG8FLA53XL57MZU",
+    "3H1C3QRA19H0XZW17W7UMZX33GHECB",
+    "3H1C3QRA19H0XZW17W7UMZX35GZCET",
+    "3H6W48L9GCND8ORWX1N6S53A8NRPW9",
+    "3HEADTGN3XQL5C76KJMZBYKB46XVR3",
+    "3HEM8MA6IHA8ORVALSO00GLOKUIPQT",
+    "3HFWPF5ALHHDUI50FYGYIDXO3XQS3G",
+    "3HKIF5DF76VWJFLP17NRKCH7CBB9GQ",
+    "3HRWUH63R20JSK0ZLLN5YGL2Q7L5N5",
+    "3HXCEECSRURBBXO2ZB3W40Q4U7SYZN",
+    "3HXK2V1N5SDLJV0QGY8CAP9T5QKG2T",
+    "3HYV4299I8UYLW6OQKRPKD1KEBIE80",
+    "3I01FDIL7U6I7BQZE874446WQZWD28",
+    "3I7SHAD36UUSX6TIXDN2JLAYAQM7M6",
+    "3IKDQS3DRMYCD4YN3FXL7EVVUSTCIO",
+    "3IKMEYR0M4TQLHW96PTR8H1MC6B2KQ",
+    "3INZSNUD98OT7VBYZHMJEREAW239DN",
+    "3INZSNUD98OT7VBYZHMJEREAYDOD90",
+    "3IQ9O0AYXEXTZL0YP1SBWOVZJ3CITB",
+    "3IQ9O0AYXEXTZL0YP1SBWOVZJVOTII",
+    "3IVEC1GSMXXOLC8V50T12JR44OPJ18",
+    "3IVEC1GSMXXOLC8V50T12JR46R4J1V",
+    "3IZVJEBJ7II9SDEWTS84L96BX0X6Z1",
+    "3J9UN9O9KBQOENND9HP1OE8U1ZYJ0S",
+    "3J9UN9O9KBQOENND9HP1OE8UYBNJ02",
+    "3J9UN9O9KBQOENND9HP1OE8UZW10J4",
+    "3JMQI2OLG73EWXFS0R5OWS9U3TVDN7",
+    "3JUDR1D0EEPCWKU4JUDO43DV9KDQ2U",
+    "3JUDR1D0EEPCWKU4JUDO43DVAS12QB",
+    "3JYPJ2TAZQ6BX2517CD6OHHADLNFPP",
+    "3K2CEDRADJZFV4QPAGQ3OH2GZPKMT8",
+    "3K8CQCU3LMZD53FJHMAEOGYFBOINW2",
+    "3KA7IJSNXE3LKLTL2ARA5RQPZQPPBI",
+    "3KTZHH2OOQDWXKY17IF8XL6TLBD8MH",
+    "3KTZHH2OOQDWXKY17IF8XL6TNLY8MO",
+    "3L60IFZKGBG3YHYJJPT1ITRW8CKHHL",
+    "3LAZVA75OQP9B8HO4HLKFYIVW2P2OW",
+    "3LEG2HW4VNLF5V4V5E2US49H299F2C",
+    "3LG268AV4G4431LKPTXPBUWP3HKREU",
+    "3LN3BXKGD8T7VBYXUIXJYWPI8CEGW3",
+    "3LN3BXKGD8T7VBYXUIXJYWPI8CEWGJ",
+    "3M05562440IBUHTORX0EKSCFEKXNF5",
+    "3M93N4X8ISLOFW7PIJ8LYKEDTCBJSC",
+    "3MA5N0ATUK9CXXUGK9IYWOHBHTDWK6",
+    "3MD8CKRQ07LCEH7C3U8G8A9H8DMJRP",
+    "3MD8CKRQ07LCEH7C3U8G8A9H956JRU",
+    "3MDKGGG62YLD615XN0JMZL5UCPX6TD",
+    "3MDWE879VP00SYDELLVDJ1QAVJ2B9Z",
+    "3MIVREZQWPW7D0YU80JS4ZZPRR1KQR",
+    "3MNJFORX9J274SNINX4SQBCTMJFF5S",
+    "3MNJFORX9J274SNINX4SQBCTNOG5FU",
+    "3MWOYZD5X3M50U6HQ0J47MLT5Y8NO0",
+    "3MXX6RQ9F331ZM8CNVHNXDKJOT7P40",
+    "3MYASTQBHF9ZZUSKGJX50M4Z7G2DQ1",
+    "3MZ3TAMYUTLGJ6N6LCNGW9UHUTWRI9",
+    "3N5YJ55YYO1GYQCGGHEM6R1OH2IAN9",
+    "3NC6WP7WKPI3SXOX9N11KZB64ACWWC",
+    "3NCN4N1H2OFLH0H8MVEI12LU08JNBA",
+    "3O2Y2UIUDYSAMB8LUK8YS0VBL6UFKT",
+    "3O4VWC1GF44KVFMAS47KQC613W1J3B",
+    "3O71U79SSJNEG4DALGLDEC6UX5KSM1",
+    "3O71U79SSJNEG4DALGLDEC6UZW8SM9",
+    "3OB6JN3AAYN2FPDX6RL8O21YCJBRMJ",
+    "3OB6JN3AAYN2FPDX6RL8O21YE4EMRP",
+    "3OCZWXS70W5T4KXE987QLOHDJOI5LM",
+    "3OEWW2KGRR9WEIF41651BH9ZSF2DOB",
+    "3OEWW2KGRR9WEIF41651BH9ZUIHOD9",
+    "3OKP4QVBQAVAOYVUTD1RG7SRH90AG8",
+    "3OLZC0DJ9RD8CD4NUWSQX6JKHAFIVN",
+    "3OND0WXMI4DRE77HTOLVXQUJGWSHE5",
+    "3OPLMF3EVDLXU93KD83CF5HZBGJNLA",
+    "3OQQD2WO9Q4O0424AMMKEBR1PWC3IC",
+    "3OWZNK3RZTN4OD1L03XTE4AKDAJ2UM",
+    "3OZ4VAIBF5D47OOTCEDQ97YKTVTJV0",
+    "3OZ4VAIBF5D47OOTCEDQ97YKUESVJE",
+    "3P4ZBJFX3311HB22JYR1GBP68IFFWB",
+    "3P7QK0GJ41JLACVV6QW1VWPZEJU2ZO",
+    "3P888QFVYBSQ3RJ96SBLBGGYC30OQJ",
+    "3PKJ68EHEVUZPNT97PWMU67BNG0HJS",
+    "3PMR2DOWPWZX6CQT3G89Z7F20V545Z",
+    "3PMR2DOWPWZX6CQT3G89Z7F2ZLG45P",
+    "3PN6H8C9SCO7CEL3RN0JAMPU2NOADC",
+    "3Q7TKIAPP18O8XC7OEP9J055XAXDLU",
+    "3Q9SPIIRXRK6LKLU8I592AEFBNDWAW",
+    "3QD8LUVX55WO4EE3NRAEWIC0SLVX5H",
+    "3QMELQS6ZD90QMS5JBERZ64COJER6T",
+    "3QTFNPMJDEGHZYKOS9ULNKSXSQMNZS",
+    "3QX22DUVPWFU8WUEFBQIPZQ1W1VVMA",
+    "3R0WOCG22U7RRNZ1XSHAAN1OA18DU6",
+    "3R15W654WLRIX6GCT0VTJZC4FGTLQV",
+    "3R5OYNIC3K7LG7N22WIV5LWB5XPPT8",
+    "3R6RZGK0YNAU2DJSYEETJUD86WMYVN",
+    "3RBI0I35YM1AQ4H9E48N0ZLPFCCY39",
+    "3RKHNXPHH4UZ5T5BP93XE0WET10UKC",
+    "3RWB1RTQERL2INVEZY70EP0OQHAP8I",
+    "3S1L4CQSG534AYZZITV9YMSFE6XAFS",
+    "3S1L4CQSG534AYZZITV9YMSFG55FA5",
+    "3S1WOPCJGORN5D27HOOG93AYSO0EJA",
+    "3S829FDFUAZJ8RTW2XSXUU0S36UDXC",
+    "3S829FDFUAZJ8RTW2XSXUU0S575DXR",
+    "3S8A4GJREB1SJT9MSVJ103TF9PR6V1",
+    "3SMIWMMK793Q0TZSENM02BQ9IV7UWI",
+    "3T2HW4QDV35J235KZLR8ULWSEJJC9J",
+    "3T8DUCXY1V40OK7VL7MYJVWW04OT9K",
+    "3TKSOBLOITEJGRSBJ599A7L0JJ5BB9",
+    "3TLFH2L6ZHMPO0MW0Y7J98OITN82T8",
+    "3TTPFEFXD1IN1SE2N62XL226ZY4H6K",
+    "3TZDZ3Y0K04ZF0VMJO2ODPD19GL19Y",
+    "3U18MJKL22K4R59E0VADCMRCGRNCN4",
+    "3U18MJKL22K4R59E0VADCMRCH75NCU",
+    "3UAU495MJQQIVKQQN1VQLHDNEIUOUZ",
+    "3UAU495MJQQIVKQQN1VQLHDNG3XUOG",
+    "3UDTAB6HIEXZ8BA4N5YOZKUR3TS09G",
+    "3UEBBGULQNMOP7DXOYC0YN49N24FUC",
+    "3URJ6VVYVXLJEMWB8V488DFTGRSO47",
+    "3UY4PIS8RZJK42ZGKYLTVQ8LERGN15",
+    "3UYRNV2KJ1X2F2J1JJU8A0VTQ1N8NH",
+    "3V7ICJJA0IEZVS724QZM2TFU7QDB4O",
+    "3VCK0Q0PPDCKXDEYOFHTHLPB771N07",
+    "3VCK0Q0PPDCKXDEYOFHTHLPB8JM0NU",
+    "3VCK0Q0PPDCKXDEYOFHTHLPB9PXN05",
+    "3VDI8GSXBNRW5A2FWFHDKGMWRQC8GO",
+    "3VEI3XUC0ZV80SAAY7D056VTGGKPRU",
+    "3VGET1QS08XO2INW1FTPSJCP9X37WB",
+    "3VIVIU06GSAPMQAEG4RZAA07O6IMI1",
+    "3VJ4PFXFKB5TTGWPDIQ8KMTIP9EAUQ",
+    "3VJ4PFXFKB5TTGWPDIQ8KMTIPPWAU4",
+    "3VMHWJRYI3EG6B7ST3NNIU3DHKLFX4",
+    "3VQTAXTYOBJYCQ1HJWQ4FXDO85XBUD",
+    "3VW0145YM6ALH1UKYMCZMBF77AAJMX",
+    "3W0XM68Y0XTJWWEDNLTD3YRHIZRK1H",
+    "3W5PY7V3VX5LBIJYHP0AG62EDXYJYK",
+    "3WGZLY9VDPKTTQSOUPG5EVJZE76D8B",
+    "3WGZLY9VDPKTTQSOUPG5EVJZEX6D8R",
+    "3WPCIUYH2I6CRAKCXNR05RFMRP3TD1",
+    "3WPCIUYH2I6CRAKCXNR05RFMS9FTDI",
+    "3WRBLBQ2HZ6ENLXC1B4YR1GE8S0G09",
+    "3X2LT8FDI4GS2WSFBKLV6J8KLZDW8S",
+    "3X2YVV51Q22ARW8UCZCGR9LC7T7W18",
+    "3X4Q1O9UCPKGX9EUAT2FBPZ35V6O7H",
+    "3X52SWXE153UEZISSW10854396FCWP",
+    "3XAOZ9UYS7P57ZC80QDAZK3QHEZQ1D",
+    "3XBXDSS89GH263HOFEQLD78XEFGXLY",
+    "3XD2A6FGGVSZ9KUGW7H89Q0A0WVS93",
+    "3XEDXEGFYBMJP7TVR2PDPT87D7LK0E",
+    "3XEDXEGFYBMJP7TVR2PDPT87FEAK0J",
+    "3XEIP58NM8LRBYH3GWE6ASO8N5CZLC",
+    "3XQ4XW3OEHAO909HBY2TZ3SWR1PS2Y",
+    "3XQ4XW3OEHAO909HBY2TZ3SWRSL2SM",
+    "3XUY87HIWXCBI9051JPR237O5FHMMW",
+    "3XWUWJ18UTOD8PANJN7ZKN5CXFWUUJ",
+    "3YCT0L9ONU7KYMYAXH0DRRVU2VUSN1",
+    "3YD0MU1NDAZRV5KT0AXXAUFYHQ17AP",
+    "3YGE63DIOGVAK7NCGG8GD422211W05",
+    "3YLTXLH3EN4VBYW72216R2TNU3UPHY",
+    "3YLTXLH3EN4VBYW72216R2TNV5IPHR",
+    "3YLTXLH3EN4VBYW72216R2TNWF6PH0",
+    "3YZ7A3YHSDRG8XS4TH4RXAV8B3ES5H",
+    "3YZ7A3YHSDRG8XS4TH4RXAV8DB55S3",
+    "3Z33IC0JD8KF1CBKQ2MDKDKHXP4V92",
+    "3ZG552ORBU241SQL5T7YAQC3RHS2VB",
+    "3ZTE0JGGDMQM9Q9Q1AAQRBRH9I5OC9",
+    "3ZVPAMTJXV12NFHBVONDBXH1GXZRGB"
+   ],
+   "n_shared_trajectory_ids": 293,
+   "shared_episode_ids": [],
+   "n_shared_episode_ids": 0
+  },
+  "train__val_unseen": {
+   "shared_scenes": [],
+   "n_shared_scenes": 0,
+   "shared_trajectory_ids": [],
+   "n_shared_trajectory_ids": 0,
+   "shared_episode_ids": [],
+   "n_shared_episode_ids": 0
+  },
+  "train__test": {
+   "shared_scenes": [],
+   "n_shared_scenes": 0,
+   "shared_trajectory_ids": [],
+   "n_shared_trajectory_ids": 0,
+   "shared_episode_ids": [],
+   "n_shared_episode_ids": 0
+  },
+  "val_seen__val_unseen": {
+   "shared_scenes": [],
+   "n_shared_scenes": 0,
+   "shared_trajectory_ids": [],
+   "n_shared_trajectory_ids": 0,
+   "shared_episode_ids": [],
+   "n_shared_episode_ids": 0
+  },
+  "val_seen__test": {
+   "shared_scenes": [],
+   "n_shared_scenes": 0,
+   "shared_trajectory_ids": [],
+   "n_shared_trajectory_ids": 0,
+   "shared_episode_ids": [],
+   "n_shared_episode_ids": 0
+  },
+  "val_unseen__test": {
+   "shared_scenes": [
+    7,
+    9,
+    13,
+    21,
+    24
+   ],
+   "n_shared_scenes": 5,
+   "shared_trajectory_ids": [],
+   "n_shared_trajectory_ids": 0,
+   "shared_episode_ids": [],
+   "n_shared_episode_ids": 0
+  }
+ },
+ "s_n_traj_spanning_multiple_splits": 293,
+ "s_traj_spanning_multiple_splits": {
+  "3ABAOCJ4SG223OYXTCW8JCRTFGZMQ4": [
+   "train",
+   "val_seen"
+  ],
+  "3OWZNK3RZTN4OD1L03XTE4AKDAJ2UM": [
+   "train",
+   "val_seen"
+  ],
+  "3I7SHAD36UUSX6TIXDN2JLAYAQM7M6": [
+   "train",
+   "val_seen"
+  ],
+  "3UYRNV2KJ1X2F2J1JJU8A0VTQ1N8NH": [
+   "train",
+   "val_seen"
+  ],
+  "3S8A4GJREB1SJT9MSVJ103TF9PR6V1": [
+   "train",
+   "val_seen"
+  ],
+  "3R5OYNIC3K7LG7N22WIV5LWB5XPPT8": [
+   "train",
+   "val_seen"
+  ],
+  "3ACRLU861VCHNU4VTWBZBFRLLVHEB4": [
+   "train",
+   "val_seen"
+  ],
+  "3O4VWC1GF44KVFMAS47KQC613W1J3B": [
+   "train",
+   "val_seen"
+  ],
+  "329E6HTMT40F6ZSSAP7WRR6EH013KN": [
+   "train",
+   "val_seen"
+  ],
+  "3HEADTGN3XQL5C76KJMZBYKB46XVR3": [
+   "train",
+   "val_seen"
+  ],
+  "32TMVRKDHVWGTU9V1EFCBRPT0XN848": [
+   "train",
+   "val_seen"
+  ],
+  "3IVEC1GSMXXOLC8V50T12JR44OPJ18": [
+   "train",
+   "val_seen"
+  ],
+  "3X2YVV51Q22ARW8UCZCGR9LC7T7W18": [
+   "train",
+   "val_seen"
+  ],
+  "3ABAOCJ4SG223OYXTCW8JCRTFGEMQJ": [
+   "train",
+   "val_seen"
+  ],
+  "3H1C3QRA19H0XZW17W7UMZX33GHECB": [
+   "train",
+   "val_seen"
+  ],
+  "373L46LKQF4QRDUHDAZJ7YN3E3YKJ4": [
+   "train",
+   "val_seen"
+  ],
+  "3YCT0L9ONU7KYMYAXH0DRRVU2VUSN1": [
+   "train",
+   "val_seen"
+  ],
+  "3APP19WN89C91WJR30KF02Q5L4WG62": [
+   "train",
+   "val_seen"
+  ],
+  "3ZVPAMTJXV12NFHBVONDBXH1GXZRGB": [
+   "train",
+   "val_seen"
+  ],
+  "3909MD9T37F70BGBYYXVU5I61ZLFEC": [
+   "train",
+   "val_seen"
+  ],
+  "386659BNUTFHJ679JSJVKEC873K10Y": [
+   "train",
+   "val_seen"
+  ],
+  "36818Z1KWBB9UMJ6YYU7XD3IDUJ3AX": [
+   "train",
+   "val_seen"
+  ],
+  "3MIVREZQWPW7D0YU80JS4ZZPRR1KQR": [
+   "train",
+   "val_seen"
+  ],
+  "3PMR2DOWPWZX6CQT3G89Z7F2ZLG45P": [
+   "train",
+   "val_seen"
+  ],
+  "3VCK0Q0PPDCKXDEYOFHTHLPB8JM0NU": [
+   "train",
+   "val_seen"
+  ],
+  "30U1YOGZHIUBCA7X8NMAVMJ0R7KSDA": [
+   "train",
+   "val_seen"
+  ],
+  "3D42WVSDIGT56GX2YZ9P18AMJPPFYI": [
+   "train",
+   "val_seen"
+  ],
+  "3MD8CKRQ07LCEH7C3U8G8A9H8DMJRP": [
+   "train",
+   "val_seen"
+  ],
+  "3W0XM68Y0XTJWWEDNLTD3YRHIZRK1H": [
+   "train",
+   "val_seen"
+  ],
+  "3UY4PIS8RZJK42ZGKYLTVQ8LERGN15": [
+   "train",
+   "val_seen"
+  ],
+  "3EKTG13I021RCRIK17OC2QSZ5JKML5": [
+   "train",
+   "val_seen"
+  ],
+  "3LN3BXKGD8T7VBYXUIXJYWPI8CEWGJ": [
+   "train",
+   "val_seen"
+  ],
+  "3IZVJEBJ7II9SDEWTS84L96BX0X6Z1": [
+   "train",
+   "val_seen"
+  ],
+  "3X52SWXE153UEZISSW10854396FCWP": [
+   "train",
+   "val_seen"
+  ],
+  "3O71U79SSJNEG4DALGLDEC6UZW8SM9": [
+   "train",
+   "val_seen"
+  ],
+  "3YD0MU1NDAZRV5KT0AXXAUFYHQ17AP": [
+   "train",
+   "val_seen"
+  ],
+  "3P7QK0GJ41JLACVV6QW1VWPZEJU2ZO": [
+   "train",
+   "val_seen"
+  ],
+  "3OEWW2KGRR9WEIF41651BH9ZSF2DOB": [
+   "train",
+   "val_seen"
+  ],
+  "31SIZS5W6HDT04BPYKSP5BL3OKQQRP": [
+   "train",
+   "val_seen"
+  ],
+  "33P2GD6NSVQU07ZRPAWYVL7O250KHU": [
+   "train",
+   "val_seen"
+  ],
+  "31YWE12TF8A3RISMBKPBU2QWJRQX7W": [
+   "train",
+   "val_seen"
+  ],
+  "3PN6H8C9SCO7CEL3RN0JAMPU2NOADC": [
+   "train",
+   "val_seen"
+  ],
+  "35XW21VSWOCUAMVPL4KYEZR5X0USLZ": [
+   "train",
+   "val_seen"
+  ],
+  "3U18MJKL22K4R59E0VADCMRCH75NCU": [
+   "train",
+   "val_seen"
+  ],
+  "3QTFNPMJDEGHZYKOS9ULNKSXSQMNZS": [
+   "train",
+   "val_seen"
+  ],
+  "3CVDZS289PY5CZ8OFWLE7DNF8GCFMT": [
+   "train",
+   "val_seen"
+  ],
+  "3LAZVA75OQP9B8HO4HLKFYIVW2P2OW": [
+   "train",
+   "val_seen"
+  ],
+  "3P4ZBJFX3311HB22JYR1GBP68IFFWB": [
+   "train",
+   "val_seen"
+  ],
+  "37VHPF5VZK1JOYMAUTLUUP1HRW9C81": [
+   "train",
+   "val_seen"
+  ],
+  "3TKSOBLOITEJGRSBJ599A7L0JJ5BB9": [
+   "train",
+   "val_seen"
+  ],
+  "39I4RL8QHRF9M5AO4I9IO4IS5JAH41": [
+   "train",
+   "val_seen"
+  ],
+  "3VIVIU06GSAPMQAEG4RZAA07O6IMI1": [
+   "train",
+   "val_seen"
+  ],
+  "35O6H0UNM0EN9U9E6NVD594LI79J5D": [
+   "train",
+   "val_seen"
+  ],
+  "3DFYDSXB34Y4U9ZT7O3LDLW1FCQJUT": [
+   "train",
+   "val_seen"
+  ],
+  "3APP19WN89C91WJR30KF02Q5KI9G66": [
+   "train",
+   "val_seen"
+  ],
+  "37ZQELHER8WH0RL5DK4RFIWOA7YMN7": [
+   "train",
+   "val_seen"
+  ],
+  "3OKP4QVBQAVAOYVUTD1RG7SRH90AG8": [
+   "train",
+   "val_seen"
+  ],
+  "3LEG2HW4VNLF5V4V5E2US49H299F2C": [
+   "train",
+   "val_seen"
+  ],
+  "3YZ7A3YHSDRG8XS4TH4RXAV8B3ES5H": [
+   "train",
+   "val_seen"
+  ],
+  "3WGZLY9VDPKTTQSOUPG5EVJZEX6D8R": [
+   "train",
+   "val_seen"
+  ],
+  "35A1YQPVGMEREJP8O5ADT8PL4YEI55": [
+   "train",
+   "val_seen"
+  ],
+  "3K2CEDRADJZFV4QPAGQ3OH2GZPKMT8": [
+   "train",
+   "val_seen"
+  ],
+  "3PKJ68EHEVUZPNT97PWMU67BNG0HJS": [
+   "train",
+   "val_seen"
+  ],
+  "3Q7TKIAPP18O8XC7OEP9J055XAXDLU": [
+   "train",
+   "val_seen"
+  ],
+  "3Z33IC0JD8KF1CBKQ2MDKDKHXP4V92": [
+   "train",
+   "val_seen"
+  ],
+  "3MA5N0ATUK9CXXUGK9IYWOHBHTDWK6": [
+   "train",
+   "val_seen"
+  ],
+  "335HHSX8DL3MM1THXTABR8CYGKRHDC": [
+   "train",
+   "val_seen"
+  ],
+  "3YGE63DIOGVAK7NCGG8GD422211W05": [
+   "train",
+   "val_seen"
+  ],
+  "37M4O367WRGDA2FZ9K85L1W2K0A5M5": [
+   "train",
+   "val_seen"
+  ],
+  "3A9LA2FRX0C0K7YYOTBNLFFQXPBXHD": [
+   "train",
+   "val_seen"
+  ],
+  "341YLJU22QXZFM6L6M8FV1M9IVM2IZ": [
+   "train",
+   "val_seen"
+  ],
+  "34HEO7RUHES1DO489OV3FB6YJIBAR4": [
+   "train",
+   "val_seen"
+  ],
+  "39N6W9XWSLLBKGTX9JF7JTAYKQQYG9": [
+   "train",
+   "val_seen"
+  ],
+  "32W3UF2E0WJI5XZ8IQVHDDLCR7DC4Q": [
+   "train",
+   "val_seen"
+  ],
+  "3QD8LUVX55WO4EE3NRAEWIC0SLVX5H": [
+   "train",
+   "val_seen"
+  ],
+  "38Z7YZ2SCB0G75868XYGRJKC07OQI3": [
+   "train",
+   "val_seen"
+  ],
+  "32L724R86TIV7T7R8KJRREU2V8SPIV": [
+   "train",
+   "val_seen"
+  ],
+  "302OLP89E75X7MFPRR58QG7CJ7VAC1": [
+   "train",
+   "val_seen"
+  ],
+  "3QX22DUVPWFU8WUEFBQIPZQ1W1VVMA": [
+   "train",
+   "val_seen"
+  ],
+  "3FI30CQHWSHDAFBGNES1ZRZ85IUB6O": [
+   "train",
+   "val_seen"
+  ],
+  "3N5YJ55YYO1GYQCGGHEM6R1OH2IAN9": [
+   "train",
+   "val_seen"
+  ],
+  "3538U0YQ2NS4QD0E9EGZBEE994K3FL": [
+   "train",
+   "val_seen"
+  ],
+  "3MDWE879VP00SYDELLVDJ1QAVJ2B9Z": [
+   "train",
+   "val_seen"
+  ],
+  "3JUDR1D0EEPCWKU4JUDO43DV9KDQ2U": [
+   "train",
+   "val_seen"
+  ],
+  "3XQ4XW3OEHAO909HBY2TZ3SWRSL2SM": [
+   "train",
+   "val_seen"
+  ],
+  "3VJ4PFXFKB5TTGWPDIQ8KMTIP9EAUQ": [
+   "train",
+   "val_seen"
+  ],
+  "39KV3A5D2G5VV16NHAJOVU944CO7SY": [
+   "train",
+   "val_seen"
+  ],
+  "3RKHNXPHH4UZ5T5BP93XE0WET10UKC": [
+   "train",
+   "val_seen"
+  ],
+  "31KPKEKW5IBIW4P1LPCKQQPHRTV0BQ": [
+   "train",
+   "val_seen"
+  ],
+  "35XW21VSWOCUAMVPL4KYEZR5YOSLS3": [
+   "train",
+   "val_seen"
+  ],
+  "3OPLMF3EVDLXU93KD83CF5HZBGJNLA": [
+   "train",
+   "val_seen"
+  ],
+  "30OITAWPCY1AJBG0LD595CT8RBO9HP": [
+   "train",
+   "val_seen"
+  ],
+  "36JW4WBR1EIJKL7DOZ51F8FJTFDFHS": [
+   "train",
+   "val_seen"
+  ],
+  "3YZ7A3YHSDRG8XS4TH4RXAV8DB55S3": [
+   "train",
+   "val_seen"
+  ],
+  "359AP8GAHOIFOKHRKOTOGP5MGC3C7E": [
+   "train",
+   "val_seen"
+  ],
+  "3URJ6VVYVXLJEMWB8V488DFTGRSO47": [
+   "train",
+   "val_seen"
+  ],
+  "3VMHWJRYI3EG6B7ST3NNIU3DHKLFX4": [
+   "train",
+   "val_seen"
+  ],
+  "3I01FDIL7U6I7BQZE874446WQZWD28": [
+   "train",
+   "val_seen"
+  ],
+  "3BFNCI9LZSORBKL8RVINNM1SDGI734": [
+   "train",
+   "val_seen"
+  ],
+  "3VCK0Q0PPDCKXDEYOFHTHLPB771N07": [
+   "train",
+   "val_seen"
+  ],
+  "3TLFH2L6ZHMPO0MW0Y7J98OITN82T8": [
+   "train",
+   "val_seen"
+  ],
+  "3O2Y2UIUDYSAMB8LUK8YS0VBL6UFKT": [
+   "train",
+   "val_seen"
+  ],
+  "3EQVJH0T58JT3QPEJJAQWCUKLSHHT7": [
+   "train",
+   "val_seen"
+  ],
+  "31MBOZ6PBWPE356TOIUYZUNNBWNCL2": [
+   "train",
+   "val_seen"
+  ],
+  "38EHZ67RJUQBQZ4JQGRWPYNR9T5MGO": [
+   "train",
+   "val_seen"
+  ],
+  "3BCRDCM0PLSE3IFATR5UYUIYQAS6KM": [
+   "train",
+   "val_seen"
+  ],
+  "3R6RZGK0YNAU2DJSYEETJUD86WMYVN": [
+   "train",
+   "val_seen"
+  ],
+  "3T8DUCXY1V40OK7VL7MYJVWW04OT9K": [
+   "train",
+   "val_seen"
+  ],
+  "3INZSNUD98OT7VBYZHMJEREAYDOD90": [
+   "train",
+   "val_seen"
+  ],
+  "3OLZC0DJ9RD8CD4NUWSQX6JKHAFIVN": [
+   "train",
+   "val_seen"
+  ],
+  "3OB6JN3AAYN2FPDX6RL8O21YCJBRMJ": [
+   "train",
+   "val_seen"
+  ],
+  "39O0SQZVKV5JUM6A2LJJ5K48I0S7RD": [
+   "train",
+   "val_seen"
+  ],
+  "39O6Z4JLYAV528TITISR0G6Z4QBVXX": [
+   "train",
+   "val_seen"
+  ],
+  "3ATYLI1PS109H4FWB2RCEF4CXQ2JOG": [
+   "train",
+   "val_seen"
+  ],
+  "3ABAOCJ4SG223OYXTCW8JCRTHO3MQQ": [
+   "train",
+   "val_seen"
+  ],
+  "3KTZHH2OOQDWXKY17IF8XL6TNLY8MO": [
+   "train",
+   "val_seen"
+  ],
+  "3Q9SPIIRXRK6LKLU8I592AEFBNDWAW": [
+   "train",
+   "val_seen"
+  ],
+  "30ZKOOGW344DKJ5RBUGO9KOLDP4A13": [
+   "train",
+   "val_seen"
+  ],
+  "3OEWW2KGRR9WEIF41651BH9ZUIHOD9": [
+   "train",
+   "val_seen"
+  ],
+  "3D06DR523DHAG8RG4GZMTCCOD6HAM7": [
+   "train",
+   "val_seen"
+  ],
+  "3ZG552ORBU241SQL5T7YAQC3RHS2VB": [
+   "train",
+   "val_seen"
+  ],
+  "3OND0WXMI4DRE77HTOLVXQUJGWSHE5": [
+   "train",
+   "val_seen"
+  ],
+  "373L46LKQF4QRDUHDAZJ7YN3CL2KJ6": [
+   "train",
+   "val_seen"
+  ],
+  "39O6Z4JLYAV528TITISR0G6Z4QBXVZ": [
+   "train",
+   "val_seen"
+  ],
+  "335HHSX8DL3MM1THXTABR8CYG49DHU": [
+   "train",
+   "val_seen"
+  ],
+  "3TTPFEFXD1IN1SE2N62XL226ZY4H6K": [
+   "train",
+   "val_seen"
+  ],
+  "337F8MIIN7BYB54S6A2XICJBIOC40X": [
+   "train",
+   "val_seen"
+  ],
+  "3WGZLY9VDPKTTQSOUPG5EVJZE76D8B": [
+   "train",
+   "val_seen"
+  ],
+  "3JUDR1D0EEPCWKU4JUDO43DVAS12QB": [
+   "train",
+   "val_seen"
+  ],
+  "3OCZWXS70W5T4KXE987QLOHDJOI5LM": [
+   "train",
+   "val_seen"
+  ],
+  "3G3AJKPCYTQV800DEID6A4DVSSG4Y3": [
+   "train",
+   "val_seen"
+  ],
+  "3UDTAB6HIEXZ8BA4N5YOZKUR3TS09G": [
+   "train",
+   "val_seen"
+  ],
+  "3E22YV8GH94NLUII50WJWMQJGQKPNA": [
+   "train",
+   "val_seen"
+  ],
+  "3INZSNUD98OT7VBYZHMJEREAW239DN": [
+   "train",
+   "val_seen"
+  ],
+  "3XWUWJ18UTOD8PANJN7ZKN5CXFWUUJ": [
+   "train",
+   "val_seen"
+  ],
+  "3S829FDFUAZJ8RTW2XSXUU0S36UDXC": [
+   "train",
+   "val_seen"
+  ],
+  "3M05562440IBUHTORX0EKSCFEKXNF5": [
+   "train",
+   "val_seen"
+  ],
+  "3WPCIUYH2I6CRAKCXNR05RFMRP3TD1": [
+   "train",
+   "val_seen"
+  ],
+  "3ABAOCJ4SG223OYXTCW8JCRTFJ2MQD": [
+   "train",
+   "val_seen"
+  ],
+  "344M16OZLQDJO3TSWMG82ARF1X5NE1": [
+   "train",
+   "val_seen"
+  ],
+  "3ZTE0JGGDMQM9Q9Q1AAQRBRH9I5OC9": [
+   "train",
+   "val_seen"
+  ],
+  "3B0MCRZMCZSNOFUVLF9B0BVEFYWPP2": [
+   "train",
+   "val_seen"
+  ],
+  "3EQPA8A38CULG8T3DB2TUDBGGJ9ZJF": [
+   "train",
+   "val_seen"
+  ],
+  "3HKIF5DF76VWJFLP17NRKCH7CBB9GQ": [
+   "train",
+   "val_seen"
+  ],
+  "3J9UN9O9KBQOENND9HP1OE8U1ZYJ0S": [
+   "train",
+   "val_seen"
+  ],
+  "3IQ9O0AYXEXTZL0YP1SBWOVZJVOTII": [
+   "train",
+   "val_seen"
+  ],
+  "3909MD9T37F70BGBYYXVU5I619YFE9": [
+   "train",
+   "val_seen"
+  ],
+  "31D0ZWOD1IXDDUK9FBCOVF5B8XYA00": [
+   "train",
+   "val_seen"
+  ],
+  "3X2LT8FDI4GS2WSFBKLV6J8KLZDW8S": [
+   "train",
+   "val_seen"
+  ],
+  "3AFT28WXMN0DMTVQTK6C2EPCKSKIO8": [
+   "train",
+   "val_seen"
+  ],
+  "3D1TUISJXQY8ZYFNP6IL1KH126YIUV": [
+   "train",
+   "val_seen"
+  ],
+  "3XQ4XW3OEHAO909HBY2TZ3SWR1PS2Y": [
+   "train",
+   "val_seen"
+  ],
+  "3UAU495MJQQIVKQQN1VQLHDNEIUOUZ": [
+   "train",
+   "val_seen"
+  ],
+  "3XUY87HIWXCBI9051JPR237O5FHMMW": [
+   "train",
+   "val_seen"
+  ],
+  "3S1WOPCJGORN5D27HOOG93AYSO0EJA": [
+   "train",
+   "val_seen"
+  ],
+  "3YLTXLH3EN4VBYW72216R2TNV5IPHR": [
+   "train",
+   "val_seen"
+  ],
+  "3G4VVJO6Q7EMDOXF8N434U9FMVFKP0": [
+   "train",
+   "val_seen"
+  ],
+  "3K8CQCU3LMZD53FJHMAEOGYFBOINW2": [
+   "train",
+   "val_seen"
+  ],
+  "306W7JMRZ6W0ETU4GTPZJ5VZBDKB8A": [
+   "train",
+   "val_seen"
+  ],
+  "3KTZHH2OOQDWXKY17IF8XL6TLBD8MH": [
+   "train",
+   "val_seen"
+  ],
+  "31ANT7FQOG0RIOEOINSSTWO633TH54": [
+   "train",
+   "val_seen"
+  ],
+  "3J9UN9O9KBQOENND9HP1OE8UYBNJ02": [
+   "train",
+   "val_seen"
+  ],
+  "3CESM1J3FQ15YI9RI5OXM5CTF4NW66": [
+   "train",
+   "val_seen"
+  ],
+  "3NCN4N1H2OFLH0H8MVEI12LU08JNBA": [
+   "train",
+   "val_seen"
+  ],
+  "3MNJFORX9J274SNINX4SQBCTMJFF5S": [
+   "train",
+   "val_seen"
+  ],
+  "3S1L4CQSG534AYZZITV9YMSFG55FA5": [
+   "train",
+   "val_seen"
+  ],
+  "31JUPBOOSV2CR2GG76ETX8R4L6N8LF": [
+   "train",
+   "val_seen"
+  ],
+  "31ANT7FQOG0RIOEOINSSTWO64ZY5HQ": [
+   "train",
+   "val_seen"
+  ],
+  "3D7VY91L7DVFZIW8AUZIONWUZ35MBF": [
+   "train",
+   "val_seen"
+  ],
+  "3O71U79SSJNEG4DALGLDEC6UX5KSM1": [
+   "train",
+   "val_seen"
+  ],
+  "3VDI8GSXBNRW5A2FWFHDKGMWRQC8GO": [
+   "train",
+   "val_seen"
+  ],
+  "3YLTXLH3EN4VBYW72216R2TNWF6PH0": [
+   "train",
+   "val_seen"
+  ],
+  "3HYV4299I8UYLW6OQKRPKD1KEBIE80": [
+   "train",
+   "val_seen"
+  ],
+  "3HRWUH63R20JSK0ZLLN5YGL2Q7L5N5": [
+   "train",
+   "val_seen"
+  ],
+  "3MZ3TAMYUTLGJ6N6LCNGW9UHUTWRI9": [
+   "train",
+   "val_seen"
+  ],
+  "3JMQI2OLG73EWXFS0R5OWS9U3TVDN7": [
+   "train",
+   "val_seen"
+  ],
+  "3JYPJ2TAZQ6BX2517CD6OHHADLNFPP": [
+   "train",
+   "val_seen"
+  ],
+  "3VJ4PFXFKB5TTGWPDIQ8KMTIPPWAU4": [
+   "train",
+   "val_seen"
+  ],
+  "3G5RUKN2FK12T72BOB0MAWQ4C8GN90": [
+   "train",
+   "val_seen"
+  ],
+  "324N5FAHT59ZI8UBUZD2AMYX93SVKD": [
+   "train",
+   "val_seen"
+  ],
+  "3S1L4CQSG534AYZZITV9YMSFE6XAFS": [
+   "train",
+   "val_seen"
+  ],
+  "3QMELQS6ZD90QMS5JBERZ64COJER6T": [
+   "train",
+   "val_seen"
+  ],
+  "3D42WVSDIGT56GX2YZ9P18AMHTOYF6": [
+   "train",
+   "val_seen"
+  ],
+  "3LG268AV4G4431LKPTXPBUWP3HKREU": [
+   "train",
+   "val_seen"
+  ],
+  "38DCH97KIP0C2GSCQFJG3KZCCRKJQO": [
+   "train",
+   "val_seen"
+  ],
+  "35NNO802B3UV48VES56ZNPP7VY3NIJ": [
+   "train",
+   "val_seen"
+  ],
+  "3MD8CKRQ07LCEH7C3U8G8A9H956JRU": [
+   "train",
+   "val_seen"
+  ],
+  "341YLJU22QXZFM6L6M8FV1M9I3NI2W": [
+   "train",
+   "val_seen"
+  ],
+  "3PMR2DOWPWZX6CQT3G89Z7F20V545Z": [
+   "train",
+   "val_seen"
+  ],
+  "39O0SQZVKV5JUM6A2LJJ5K48JUYR7S": [
+   "train",
+   "val_seen"
+  ],
+  "3RWB1RTQERL2INVEZY70EP0OQHAP8I": [
+   "train",
+   "val_seen"
+  ],
+  "3126F2F5GG1JRO55C1T06ZWA4ZEEP9": [
+   "train",
+   "val_seen"
+  ],
+  "3XEIP58NM8LRBYH3GWE6ASO8N5CZLC": [
+   "train",
+   "val_seen"
+  ],
+  "3B286OTITMFKF0LV1JMUDKK7792JAK": [
+   "train",
+   "val_seen"
+  ],
+  "3R15W654WLRIX6GCT0VTJZC4FGTLQV": [
+   "train",
+   "val_seen"
+  ],
+  "34R3P23QI0ZLV7T8EOF1JW1JPMZHWX": [
+   "train",
+   "val_seen"
+  ],
+  "35O6H0UNM0EN9U9E6NVD594LHSSJ51": [
+   "train",
+   "val_seen"
+  ],
+  "3CMV9YRYQBZ1BJCZYABKMY0I4X9JL1": [
+   "train",
+   "val_seen"
+  ],
+  "3GONHBMNI3WBHGZOG8FLA53XL57MZU": [
+   "train",
+   "val_seen"
+  ],
+  "3HFWPF5ALHHDUI50FYGYIDXO3XQS3G": [
+   "train",
+   "val_seen"
+  ],
+  "359AP8GAHOIFOKHRKOTOGP5MIJ77CT": [
+   "train",
+   "val_seen"
+  ],
+  "3EHVO81VODJSU6D5H0QGQ6BPQNSH1P": [
+   "train",
+   "val_seen"
+  ],
+  "37VUR2VJ7IN1DY2PV8CFFFE9G7VC1A": [
+   "train",
+   "val_seen"
+  ],
+  "30OITAWPCY1AJBG0LD595CT8QY99HJ": [
+   "train",
+   "val_seen"
+  ],
+  "36D1BWBEIVZLB5WCR167NUTQ1X7M2O": [
+   "train",
+   "val_seen"
+  ],
+  "37ZQELHER8WH0RL5DK4RFIWOC2BMNC": [
+   "train",
+   "val_seen"
+  ],
+  "33CLA8O0NQ9W9FLGK4HVTCHPE3BFRH": [
+   "train",
+   "val_seen"
+  ],
+  "3OZ4VAIBF5D47OOTCEDQ97YKTVTJV0": [
+   "train",
+   "val_seen"
+  ],
+  "3X4Q1O9UCPKGX9EUAT2FBPZ35V6O7H": [
+   "train",
+   "val_seen"
+  ],
+  "371DNNCG5C00AFOLGFGKJZ1LFR58TU": [
+   "train",
+   "val_seen"
+  ],
+  "3MWOYZD5X3M50U6HQ0J47MLT5Y8NO0": [
+   "train",
+   "val_seen"
+  ],
+  "3MXX6RQ9F331ZM8CNVHNXDKJOT7P40": [
+   "train",
+   "val_seen"
+  ],
+  "3A520CCNXVYC4KZ3NIB3G47F3DWEA9": [
+   "train",
+   "val_seen"
+  ],
+  "31YWE12TF8A3RISMBKPBU2QWHOC7XK": [
+   "train",
+   "val_seen"
+  ],
+  "38Z7YZ2SCB0G75868XYGRJKC0I0IQT": [
+   "train",
+   "val_seen"
+  ],
+  "3EN4YVUOVKQWBDTOCTE8XSV59U7JXL": [
+   "train",
+   "val_seen"
+  ],
+  "3EHIMLB7GFXA56XQGLZV5GYX5TUH86": [
+   "train",
+   "val_seen"
+  ],
+  "3S829FDFUAZJ8RTW2XSXUU0S575DXR": [
+   "train",
+   "val_seen"
+  ],
+  "3M93N4X8ISLOFW7PIJ8LYKEDTCBJSC": [
+   "train",
+   "val_seen"
+  ],
+  "30F94FBDOZIJCDMSJR0UA1RMNX2BT8": [
+   "train",
+   "val_seen"
+  ],
+  "3WRBLBQ2HZ6ENLXC1B4YR1GE8S0G09": [
+   "train",
+   "val_seen"
+  ],
+  "3DWNFENNFBT5DB5ESIC30HY7IBEJ48": [
+   "train",
+   "val_seen"
+  ],
+  "3H1C3QRA19H0XZW17W7UMZX35GZCET": [
+   "train",
+   "val_seen"
+  ],
+  "3V7ICJJA0IEZVS724QZM2TFU7QDB4O": [
+   "train",
+   "val_seen"
+  ],
+  "3G5RUKN2FK12T72BOB0MAWQ4CD99NP": [
+   "train",
+   "val_seen"
+  ],
+  "3MNJFORX9J274SNINX4SQBCTNOG5FU": [
+   "train",
+   "val_seen"
+  ],
+  "3R0WOCG22U7RRNZ1XSHAAN1OA18DU6": [
+   "train",
+   "val_seen"
+  ],
+  "3E9VAUV7C4CAAPGUNJNXN7ZVKHMYAC": [
+   "train",
+   "val_seen"
+  ],
+  "3FBEFUUYSS38R56OH0S54GF2L0KA61": [
+   "train",
+   "val_seen"
+  ],
+  "3HXCEECSRURBBXO2ZB3W40Q4U7SYZN": [
+   "train",
+   "val_seen"
+  ],
+  "3XAOZ9UYS7P57ZC80QDAZK3QHEZQ1D": [
+   "train",
+   "val_seen"
+  ],
+  "3U18MJKL22K4R59E0VADCMRCGRNCN4": [
+   "train",
+   "val_seen"
+  ],
+  "3IQ9O0AYXEXTZL0YP1SBWOVZJ3CITB": [
+   "train",
+   "val_seen"
+  ],
+  "3DQYSJDTZT9O0X7WYS3H0CID5R5EX0": [
+   "train",
+   "val_seen"
+  ],
+  "3W5PY7V3VX5LBIJYHP0AG62EDXYJYK": [
+   "train",
+   "val_seen"
+  ],
+  "366FYU4PUONIGX8PZ9OSAIABAP8EK8": [
+   "train",
+   "val_seen"
+  ],
+  "3MDKGGG62YLD615XN0JMZL5UCPX6TD": [
+   "train",
+   "val_seen"
+  ],
+  "3UEBBGULQNMOP7DXOYC0YN49N24FUC": [
+   "train",
+   "val_seen"
+  ],
+  "3VEI3XUC0ZV80SAAY7D056VTGGKPRU": [
+   "train",
+   "val_seen"
+  ],
+  "3G5RUKN2FK12T72BOB0MAWQ4AFD9NV": [
+   "train",
+   "val_seen"
+  ],
+  "33QQ60S6B0GXS3Y7LGTFVGH5HLR0UB": [
+   "train",
+   "val_seen"
+  ],
+  "3RBI0I35YM1AQ4H9E48N0ZLPFCCY39": [
+   "train",
+   "val_seen"
+  ],
+  "374UMBUHODN2MIEYXRWPLLX45EETC1": [
+   "train",
+   "val_seen"
+  ],
+  "3LN3BXKGD8T7VBYXUIXJYWPI8CEGW3": [
+   "train",
+   "val_seen"
+  ],
+  "36JW4WBR1EIJKL7DOZ51F8FJRVUHF5": [
+   "train",
+   "val_seen"
+  ],
+  "3HEM8MA6IHA8ORVALSO00GLOKUIPQT": [
+   "train",
+   "val_seen"
+  ],
+  "3DZKABX20Q3HZAIN2MW4M3LP3ZQCVX": [
+   "train",
+   "val_seen"
+  ],
+  "3HXK2V1N5SDLJV0QGY8CAP9T5QKG2T": [
+   "train",
+   "val_seen"
+  ],
+  "3SMIWMMK793Q0TZSENM02BQ9IV7UWI": [
+   "train",
+   "val_seen"
+  ],
+  "3OZ4VAIBF5D47OOTCEDQ97YKUESVJE": [
+   "train",
+   "val_seen"
+  ],
+  "32ZCLEW0C7IR24RXQ24R3F928NIJP2": [
+   "train",
+   "val_seen"
+  ],
+  "3NC6WP7WKPI3SXOX9N11KZB64ACWWC": [
+   "train",
+   "val_seen"
+  ],
+  "385MDVINGKDHMDOY2OIMV9HY04VWJN": [
+   "train",
+   "val_seen"
+  ],
+  "36818Z1KWBB9UMJ6YYU7XD3ICNU3AT": [
+   "train",
+   "val_seen"
+  ],
+  "38Z7YZ2SCB0G75868XYGRJKCZLAIQ8": [
+   "train",
+   "val_seen"
+  ],
+  "3XD2A6FGGVSZ9KUGW7H89Q0A0WVS93": [
+   "train",
+   "val_seen"
+  ],
+  "3VGET1QS08XO2INW1FTPSJCP9X37WB": [
+   "train",
+   "val_seen"
+  ],
+  "3MYASTQBHF9ZZUSKGJX50M4Z7G2DQ1": [
+   "train",
+   "val_seen"
+  ],
+  "30F94FBDOZIJCDMSJR0UA1RMO27TB6": [
+   "train",
+   "val_seen"
+  ],
+  "3UAU495MJQQIVKQQN1VQLHDNG3XUOG": [
+   "train",
+   "val_seen"
+  ],
+  "35YHTYFL2O1O2M2XTOM5U96S0LFFVQ": [
+   "train",
+   "val_seen"
+  ],
+  "3KA7IJSNXE3LKLTL2ARA5RQPZQPPBI": [
+   "train",
+   "val_seen"
+  ],
+  "3XBXDSS89GH263HOFEQLD78XEFGXLY": [
+   "train",
+   "val_seen"
+  ],
+  "3WPCIUYH2I6CRAKCXNR05RFMS9FTDI": [
+   "train",
+   "val_seen"
+  ],
+  "32TMVRKDHVWGTU9V1EFCBRPT1BH48R": [
+   "train",
+   "val_seen"
+  ],
+  "3EQPA8A38CULG8T3DB2TUDBGGP4JZ6": [
+   "train",
+   "val_seen"
+  ],
+  "3VQTAXTYOBJYCQ1HJWQ4FXDO85XBUD": [
+   "train",
+   "val_seen"
+  ],
+  "3DZKABX20Q3HZAIN2MW4M3LP236CVK": [
+   "train",
+   "val_seen"
+  ],
+  "3YLTXLH3EN4VBYW72216R2TNU3UPHY": [
+   "train",
+   "val_seen"
+  ],
+  "391JB9X4066GSL02G7CBNQFKHFNMK3": [
+   "train",
+   "val_seen"
+  ],
+  "3CMIQF80HVO0ELD56WPRUGU7PA4Q66": [
+   "train",
+   "val_seen"
+  ],
+  "3OQQD2WO9Q4O0424AMMKEBR1PWC3IC": [
+   "train",
+   "val_seen"
+  ],
+  "3P888QFVYBSQ3RJ96SBLBGGYC30OQJ": [
+   "train",
+   "val_seen"
+  ],
+  "39XCQ6V3L62BLZU7M41OW5ZGVS156M": [
+   "train",
+   "val_seen"
+  ],
+  "3IVEC1GSMXXOLC8V50T12JR46R4J1V": [
+   "train",
+   "val_seen"
+  ],
+  "3OB6JN3AAYN2FPDX6RL8O21YE4EMRP": [
+   "train",
+   "val_seen"
+  ],
+  "3L60IFZKGBG3YHYJJPT1ITRW8CKHHL": [
+   "train",
+   "val_seen"
+  ],
+  "3TZDZ3Y0K04ZF0VMJO2ODPD19GL19Y": [
+   "train",
+   "val_seen"
+  ],
+  "3IKDQS3DRMYCD4YN3FXL7EVVUSTCIO": [
+   "train",
+   "val_seen"
+  ],
+  "375VMB7D5RHMIW413BSWRKDDHFCDI8": [
+   "train",
+   "val_seen"
+  ],
+  "3H6W48L9GCND8ORWX1N6S53A8NRPW9": [
+   "train",
+   "val_seen"
+  ],
+  "3XEDXEGFYBMJP7TVR2PDPT87D7LK0E": [
+   "train",
+   "val_seen"
+  ],
+  "3J9UN9O9KBQOENND9HP1OE8UZW10J4": [
+   "train",
+   "val_seen"
+  ],
+  "35O6H0UNM0EN9U9E6NVD594LHSS5JN": [
+   "train",
+   "val_seen"
+  ],
+  "3T2HW4QDV35J235KZLR8ULWSEJJC9J": [
+   "train",
+   "val_seen"
+  ],
+  "3DWNFENNFBT5DB5ESIC30HY7FUM4J0": [
+   "train",
+   "val_seen"
+  ],
+  "3126F2F5GG1JRO55C1T06ZWA3MZEP3": [
+   "train",
+   "val_seen"
+  ],
+  "3XEDXEGFYBMJP7TVR2PDPT87FEAK0J": [
+   "train",
+   "val_seen"
+  ],
+  "37M4O367WRGDA2FZ9K85L1W2LMN5MR": [
+   "train",
+   "val_seen"
+  ],
+  "3B6F54KMSAAHKFRLSU2FUKIRZN9S1Z": [
+   "train",
+   "val_seen"
+  ],
+  "3VCK0Q0PPDCKXDEYOFHTHLPB9PXN05": [
+   "train",
+   "val_seen"
+  ],
+  "3IKMEYR0M4TQLHW96PTR8H1MC6B2KQ": [
+   "train",
+   "val_seen"
+  ],
+  "3VW0145YM6ALH1UKYMCZMBF77AAJMX": [
+   "train",
+   "val_seen"
+  ]
+ },
+ "compact": {
+  "n_traj": 1886,
+  "n_episodes": 4104,
+  "episodes_by_s_split": {
+   "test": 50,
+   "train": 2010,
+   "val_seen": 63,
+   "val_unseen": 37
+  },
+  "n_episodes_not_in_s": 1944,
+  "episodes_not_in_s_sample": [
+   "336YQZE834CGWMCSZND7AKRQBBY5ML",
+   "3ERMJ6L4D7QVJQQBNGS4845NP3VM7G",
+   "3B837J3LDXU8Z4NVGRMWPUVS06ASRK",
+   "39RP059MEQRIL2T10X4KD6RIQBTBME",
+   "3R9WASFE28E8XQ40KOGA4YED5XJFZO",
+   "34FNN24DCV7GQ316IQ1I4FEY7975Y7",
+   "3LPW2N6LK20Z9UH18P4T1U8KNAI5UJ",
+   "3PXX5PX6L6WHJ1KC3UEF4FWIWMUBA4",
+   "3EKVH9QME72LTVNS4BC6TN1KK9HD2M",
+   "3JPSL1DZ51XJKA996KJOVAWCCGLANE",
+   "3CN4LGXD56MYUKX64LI8ZN8JPL4Y4J",
+   "3S0TNUHWK2GWFAPHKSL73EEN9M28D6",
+   "39K0FND3AQDD2SO9UJ4OIV7C7CAAML",
+   "30X31N5D6COG0N1EEG0AU46JHNFSAU",
+   "35K3O9HUAKBAMVD4O12XJODVHTHEFS",
+   "34T446B1C9C4STE0PSDHQTQNKHNC0X",
+   "3YOH7BII0I524SR4K2I4Z5TMOF6VKB",
+   "3STRJBFXO5PNR0NFF7IPYN507ZUKTC",
+   "3MYYFCXHJC5Y8TC6AFW2SN1FEW94GU",
+   "33PPO7FEC4DP4G1UTEXYG381DUADIB"
+  ],
+  "n_traj_all_episodes_in_s": 883,
+  "n_traj_any_episode_in_s": 915,
+  "n_traj_no_episode_in_s": 971,
+  "traj_no_episode_in_s_sample": [
+   "304QEQWK0XI2FYEAPUH6WAPGX8SO0R",
+   "304QEQWK0XI2FYEAPUH6WAPGX8T0O4",
+   "309D674SI7J2QWKHX554LRRI1ZTCBV",
+   "30EMX9PEWSHJQGD7048XZZEQ8WZKSQ",
+   "30EMX9PEWSHJQGD7048XZZEQ8X3SK4",
+   "30OITAWPCY1AJBG0LD595CT8QRVH9Z",
+   "30QQTY5GNSIBAEYR6FEOAVRSONF7UB",
+   "30ZKOOGW344DKJ5RBUGO9KOLFA4A1B",
+   "3126F2F5GG1JRO55C1T06ZWA40VEPS",
+   "3126F2F5GG1JRO55C1T06ZWA729PEO",
+   "31KPKEKW5IBIW4P1LPCKQQPHSRHB0K",
+   "31MBOZ6PBWPE356TOIUYZUNNEE1LCS",
+   "31MBOZ6PBWPE356TOIUYZUNNEEHCLZ",
+   "31N9JPQXJXGV8DKUMNOENDOSVXXHNH",
+   "31S7M7DAHOOVPM84A4POO4NR52VTLK",
+   "32CAVSKPDMNXZSJPHZXF9L0FNHT1UK",
+   "335HHSX8DL3MM1THXTABR8CYFDPDHR",
+   "335VBRURERYYZ1PYVCX3K9WVY16E9Z",
+   "33IXYHIZCDGNZH4ZA3IOAMOHWXX2E4",
+   "33J5JKFMLEW1H2QNNURTNDINI7BQ3O"
+  ],
+  "n_traj_spanning_multiple_s_splits": 56,
+  "traj_spanning_multiple_s_splits": [
+   {
+    "trajectory_id": "31SIZS5W6HDT04BPYKSP5BL3OKQQRP",
+    "compact_split": "train",
+    "s_split_counts": {
+     "train": 2,
+     "val_seen": 1
+    }
+   },
+   {
+    "trajectory_id": "33QQ60S6B0GXS3Y7LGTFVGH5HLR0UB",
+    "compact_split": "train",
+    "s_split_counts": {
+     "train": 2,
+     "val_seen": 1
+    }
+   },
+   {
+    "trajectory_id": "35A1YQPVGMEREJP8O5ADT8PL4YEI55",
+    "compact_split": "train",
+    "s_split_counts": {
+     "val_seen": 1,
+     "train": 2
+    }
+   },
+   {
+    "trajectory_id": "35O6H0UNM0EN9U9E6NVD594LI79J5D",
+    "compact_split": "train",
+    "s_split_counts": {
+     "train": 2,
+     "val_seen": 1
+    }
+   },
+   {
+    "trajectory_id": "375VMB7D5RHMIW413BSWRKDDHFCDI8",
+    "compact_split": "train",
+    "s_split_counts": {
+     "val_seen": 1,
+     "train": 2
+    }
+   },
+   {
+    "trajectory_id": "37VUR2VJ7IN1DY2PV8CFFFE9G7VC1A",
+    "compact_split": "train",
+    "s_split_counts": {
+     "train": 2,
+     "val_seen": 1
+    }
+   },
+   {
+    "trajectory_id": "3HRWUH63R20JSK0ZLLN5YGL2Q7L5N5",
+    "compact_split": "train",
+    "s_split_counts": {
+     "val_seen": 1,
+     "train": 2
+    }
+   },
+   {
+    "trajectory_id": "3QTFNPMJDEGHZYKOS9ULNKSXSQMNZS",
+    "compact_split": "train",
+    "s_split_counts": {
+     "train": 2,
+     "val_seen": 1
+    }
+   },
+   {
+    "trajectory_id": "3VCK0Q0PPDCKXDEYOFHTHLPB9PXN05",
+    "compact_split": "train",
+    "s_split_counts": {
+     "train": 1,
+     "val_seen": 1
+    }
+   },
+   {
+    "trajectory_id": "3XD2A6FGGVSZ9KUGW7H89Q0A0WVS93",
+    "compact_split": "train",
+    "s_split_counts": {
+     "val_seen": 2,
+     "train": 1
+    }
+   },
+   {
+    "trajectory_id": "3126F2F5GG1JRO55C1T06ZWA4ZEEP9",
+    "compact_split": "train",
+    "s_split_counts": {
+     "train": 2,
+     "val_seen": 1
+    }
+   },
+   {
+    "trajectory_id": "32TMVRKDHVWGTU9V1EFCBRPT1BH48R",
+    "compact_split": "train",
+    "s_split_counts": {
+     "val_seen": 1,
+     "train": 2
+    }
+   },
+   {
+    "trajectory_id": "3BFNCI9LZSORBKL8RVINNM1SDGI734",
+    "compact_split": "train",
+    "s_split_counts": {
+     "train": 2,
+     "val_seen": 1
+    }
+   },
+   {
+    "trajectory_id": "3MD8CKRQ07LCEH7C3U8G8A9H956JRU",
+    "compact_split": "train",
+    "s_split_counts": {
+     "val_seen": 1,
+     "train": 1
+    }
+   },
+   {
+    "trajectory_id": "3PKJ68EHEVUZPNT97PWMU67BNG0HJS",
+    "compact_split": "train",
+    "s_split_counts": {
+     "train": 2,
+     "val_seen": 1
+    }
+   },
+   {
+    "trajectory_id": "3VW0145YM6ALH1UKYMCZMBF77AAJMX",
+    "compact_split": "train",
+    "s_split_counts": {
+     "train": 1,
+     "val_seen": 1
+    }
+   },
+   {
+    "trajectory_id": "344M16OZLQDJO3TSWMG82ARF1X5NE1",
+    "compact_split": "train",
+    "s_split_counts": {
+     "train": 2,
+     "val_seen": 1
+    }
+   },
+   {
+    "trajectory_id": "3HEADTGN3XQL5C76KJMZBYKB46XVR3",
+    "compact_split": "train",
+    "s_split_counts": {
+     "train": 2,
+     "val_seen": 1
+    }
+   },
+   {
+    "trajectory_id": "3MDKGGG62YLD615XN0JMZL5UCPX6TD",
+    "compact_split": "train",
+    "s_split_counts": {
+     "val_seen": 1,
+     "train": 1
+    }
+   },
+   {
+    "trajectory_id": "3XQ4XW3OEHAO909HBY2TZ3SWRSL2SM",
+    "compact_split": "train",
+    "s_split_counts": {
+     "val_seen": 1,
+     "train": 2
+    }
+   },
+   {
+    "trajectory_id": "3KTZHH2OOQDWXKY17IF8XL6TNLY8MO",
+    "compact_split": "train",
+    "s_split_counts": {
+     "val_seen": 1,
+     "train": 2
+    }
+   },
+   {
+    "trajectory_id": "3O2Y2UIUDYSAMB8LUK8YS0VBL6UFKT",
+    "compact_split": "train",
+    "s_split_counts": {
+     "train": 2,
+     "val_seen": 1
+    }
+   },
+   {
+    "trajectory_id": "3RKHNXPHH4UZ5T5BP93XE0WET10UKC",
+    "compact_split": "train",
+    "s_split_counts": {
+     "train": 2,
+     "val_seen": 1
+    }
+   },
+   {
+    "trajectory_id": "31D0ZWOD1IXDDUK9FBCOVF5B8XYA00",
+    "compact_split": "train",
+    "s_split_counts": {
+     "val_seen": 2,
+     "train": 1
+    }
+   },
+   {
+    "trajectory_id": "31JUPBOOSV2CR2GG76ETX8R4L6N8LF",
+    "compact_split": "train",
+    "s_split_counts": {
+     "train": 2,
+     "val_seen": 1
+    }
+   },
+   {
+    "trajectory_id": "341YLJU22QXZFM6L6M8FV1M9I3NI2W",
+    "compact_split": "train",
+    "s_split_counts": {
+     "train": 2,
+     "val_seen": 1
+    }
+   },
+   {
+    "trajectory_id": "359AP8GAHOIFOKHRKOTOGP5MGC3C7E",
+    "compact_split": "train",
+    "s_split_counts": {
+     "train": 2,
+     "val_seen": 1
+    }
+   },
+   {
+    "trajectory_id": "36818Z1KWBB9UMJ6YYU7XD3ICNU3AT",
+    "compact_split": "train",
+    "s_split_counts": {
+     "train": 2,
+     "val_seen": 1
+    }
+   },
+   {
+    "trajectory_id": "374UMBUHODN2MIEYXRWPLLX45EETC1",
+    "compact_split": "train",
+    "s_split_counts": {
+     "train": 2,
+     "val_seen": 1
+    }
+   },
+   {
+    "trajectory_id": "37M4O367WRGDA2FZ9K85L1W2K0A5M5",
+    "compact_split": "train",
+    "s_split_counts": {
+     "train": 2,
+     "val_seen": 1
+    }
+   },
+   {
+    "trajectory_id": "3LEG2HW4VNLF5V4V5E2US49H299F2C",
+    "compact_split": "train",
+    "s_split_counts": {
+     "val_seen": 1,
+     "train": 2
+    }
+   },
+   {
+    "trajectory_id": "3MIVREZQWPW7D0YU80JS4ZZPRR1KQR",
+    "compact_split": "train",
+    "s_split_counts": {
+     "train": 2,
+     "val_seen": 1
+    }
+   },
+   {
+    "trajectory_id": "3O71U79SSJNEG4DALGLDEC6UX5KSM1",
+    "compact_split": "train",
+    "s_split_counts": {
+     "train": 2,
+     "val_seen": 1
+    }
+   },
+   {
+    "trajectory_id": "3OPLMF3EVDLXU93KD83CF5HZBGJNLA",
+    "compact_split": "train",
+    "s_split_counts": {
+     "train": 2,
+     "val_seen": 1
+    }
+   },
+   {
+    "trajectory_id": "3R0WOCG22U7RRNZ1XSHAAN1OA18DU6",
+    "compact_split": "train",
+    "s_split_counts": {
+     "train": 2,
+     "val_seen": 1
+    }
+   },
+   {
+    "trajectory_id": "3V7ICJJA0IEZVS724QZM2TFU7QDB4O",
+    "compact_split": "train",
+    "s_split_counts": {
+     "train": 2,
+     "val_seen": 1
+    }
+   },
+   {
+    "trajectory_id": "3VIVIU06GSAPMQAEG4RZAA07O6IMI1",
+    "compact_split": "train",
+    "s_split_counts": {
+     "train": 2,
+     "val_seen": 1
+    }
+   },
+   {
+    "trajectory_id": "3X52SWXE153UEZISSW10854396FCWP",
+    "compact_split": "train",
+    "s_split_counts": {
+     "train": 2,
+     "val_seen": 1
+    }
+   },
+   {
+    "trajectory_id": "3ZG552ORBU241SQL5T7YAQC3RHS2VB",
+    "compact_split": "train",
+    "s_split_counts": {
+     "train": 2,
+     "val_seen": 1
+    }
+   },
+   {
+    "trajectory_id": "30F94FBDOZIJCDMSJR0UA1RMNX2BT8",
+    "compact_split": "train",
+    "s_split_counts": {
+     "val_seen": 1,
+     "train": 2
+    }
+   },
+   {
+    "trajectory_id": "3538U0YQ2NS4QD0E9EGZBEE994K3FL",
+    "compact_split": "train",
+    "s_split_counts": {
+     "train": 2,
+     "val_seen": 1
+    }
+   },
+   {
+    "trajectory_id": "39O6Z4JLYAV528TITISR0G6Z4QBXVZ",
+    "compact_split": "train",
+    "s_split_counts": {
+     "train": 2,
+     "val_seen": 1
+    }
+   },
+   {
+    "trajectory_id": "3A520CCNXVYC4KZ3NIB3G47F3DWEA9",
+    "compact_split": "train",
+    "s_split_counts": {
+     "val_seen": 1,
+     "train": 2
+    }
+   },
+   {
+    "trajectory_id": "3E9VAUV7C4CAAPGUNJNXN7ZVKHMYAC",
+    "compact_split": "train",
+    "s_split_counts": {
+     "train": 2,
+     "val_seen": 1
+    }
+   },
+   {
+    "trajectory_id": "3HEM8MA6IHA8ORVALSO00GLOKUIPQT",
+    "compact_split": "train",
+    "s_split_counts": {
+     "train": 2,
+     "val_seen": 1
+    }
+   },
+   {
+    "trajectory_id": "3OB6JN3AAYN2FPDX6RL8O21YCJBRMJ",
+    "compact_split": "train",
+    "s_split_counts": {
+     "train": 2,
+     "val_seen": 1
+    }
+   },
+   {
+    "trajectory_id": "3OZ4VAIBF5D47OOTCEDQ97YKTVTJV0",
+    "compact_split": "train",
+    "s_split_counts": {
+     "train": 2,
+     "val_seen": 1
+    }
+   },
+   {
+    "trajectory_id": "3OZ4VAIBF5D47OOTCEDQ97YKUESVJE",
+    "compact_split": "train",
+    "s_split_counts": {
+     "train": 2,
+     "val_seen": 1
+    }
+   },
+   {
+    "trajectory_id": "3RBI0I35YM1AQ4H9E48N0ZLPFCCY39",
+    "compact_split": "train",
+    "s_split_counts": {
+     "train": 1,
+     "val_seen": 2
+    }
+   },
+   {
+    "trajectory_id": "35XW21VSWOCUAMVPL4KYEZR5YOSLS3",
+    "compact_split": "train",
+    "s_split_counts": {
+     "train": 2,
+     "val_seen": 1
+    }
+   },
+   {
+    "trajectory_id": "3MNJFORX9J274SNINX4SQBCTNOG5FU",
+    "compact_split": "train",
+    "s_split_counts": {
+     "train": 2,
+     "val_seen": 1
+    }
+   },
+   {
+    "trajectory_id": "3VGET1QS08XO2INW1FTPSJCP9X37WB",
+    "compact_split": "train",
+    "s_split_counts": {
+     "train": 2,
+     "val_seen": 1
+    }
+   },
+   {
+    "trajectory_id": "3YLTXLH3EN4VBYW72216R2TNV5IPHR",
+    "compact_split": "train",
+    "s_split_counts": {
+     "train": 2,
+     "val_seen": 1
+    }
+   },
+   {
+    "trajectory_id": "306W7JMRZ6W0ETU4GTPZJ5VZBDKB8A",
+    "compact_split": "train",
+    "s_split_counts": {
+     "train": 2,
+     "val_seen": 1
+    }
+   },
+   {
+    "trajectory_id": "3D42WVSDIGT56GX2YZ9P18AMJPPFYI",
+    "compact_split": "train",
+    "s_split_counts": {
+     "train": 2,
+     "val_seen": 1
+    }
+   },
+   {
+    "trajectory_id": "3FI30CQHWSHDAFBGNES1ZRZ85IUB6O",
+    "compact_split": "train",
+    "s_split_counts": {
+     "train": 2,
+     "val_seen": 1
+    }
+   }
+  ],
+  "n_traj_partly_in_s": 32,
+  "traj_partly_in_s_sample": [
+   {
+    "trajectory_id": "338431Z1GTDQFSY9J70LG6Q38OBROU",
+    "compact_split": "train",
+    "s_split_counts": {
+     "train": 2,
+     "not_in_s": 1
+    }
+   },
+   {
+    "trajectory_id": "379OL9DBT0CW566PVD9XRCOBGC4Y9P",
+    "compact_split": "train",
+    "s_split_counts": {
+     "not_in_s": 1,
+     "train": 1
+    }
+   },
+   {
+    "trajectory_id": "38XPGNCKI1YE465897QM3591C3OV4H",
+    "compact_split": "train",
+    "s_split_counts": {
+     "train": 2,
+     "not_in_s": 1
+    }
+   },
+   {
+    "trajectory_id": "3K1H3NEY8TX8M5Y6DNST680X21TGDQ",
+    "compact_split": "train",
+    "s_split_counts": {
+     "train": 2,
+     "not_in_s": 1
+    }
+   },
+   {
+    "trajectory_id": "3OEWW2KGRR9WEIF41651BH9ZTNKDOA",
+    "compact_split": "train",
+    "s_split_counts": {
+     "train": 2,
+     "not_in_s": 1
+    }
+   },
+   {
+    "trajectory_id": "3SMIWMMK793Q0TZSENM02BQ9IPEUWD",
+    "compact_split": "train",
+    "s_split_counts": {
+     "not_in_s": 1,
+     "train": 2
+    }
+   },
+   {
+    "trajectory_id": "3UY4PIS8RZJK42ZGKYLTVQ8LEGD1NU",
+    "compact_split": "train",
+    "s_split_counts": {
+     "train": 1,
+     "not_in_s": 2
+    }
+   },
+   {
+    "trajectory_id": "3VDI8GSXBNRW5A2FWFHDKGMWRAW8GC",
+    "compact_split": "train",
+    "s_split_counts": {
+     "train": 2,
+     "not_in_s": 1
+    }
+   },
+   {
+    "trajectory_id": "3087LXLJ7UE89L1HQRYG9GG270ZF0I",
+    "compact_split": "train",
+    "s_split_counts": {
+     "not_in_s": 1,
+     "train": 2
+    }
+   },
+   {
+    "trajectory_id": "372AGES0JC3D91C1KYNHZJHWIFTRXK",
+    "compact_split": "train",
+    "s_split_counts": {
+     "train": 2,
+     "not_in_s": 1
+    }
+   },
+   {
+    "trajectory_id": "38LRF35D6TUT9VX443BYXEFCKKYU3X",
+    "compact_split": "train",
+    "s_split_counts": {
+     "not_in_s": 1,
+     "train": 2
+    }
+   },
+   {
+    "trajectory_id": "3BFNCI9LZSORBKL8RVINNM1SBG973T",
+    "compact_split": "train",
+    "s_split_counts": {
+     "train": 1,
+     "not_in_s": 1
+    }
+   },
+   {
+    "trajectory_id": "3CVDZS289PY5CZ8OFWLE7DNFAO0FMZ",
+    "compact_split": "train",
+    "s_split_counts": {
+     "not_in_s": 1,
+     "train": 2
+    }
+   },
+   {
+    "trajectory_id": "3FHTJGYT9VYHB21WIWJO62HMFFJPGP",
+    "compact_split": "train",
+    "s_split_counts": {
+     "train": 2,
+     "not_in_s": 1
+    }
+   },
+   {
+    "trajectory_id": "3HEADTGN3XQL5C76KJMZBYKB3CVRV8",
+    "compact_split": "train",
+    "s_split_counts": {
+     "train": 2,
+     "not_in_s": 1
+    }
+   },
+   {
+    "trajectory_id": "3TX9T2ZCCHZ7MST2KAL8J35OJ48WZC",
+    "compact_split": "train",
+    "s_split_counts": {
+     "not_in_s": 2,
+     "train": 1
+    }
+   },
+   {
+    "trajectory_id": "3ULIZ0H1WI3GEDTAGYP7198ZMQ051K",
+    "compact_split": "train",
+    "s_split_counts": {
+     "not_in_s": 1,
+     "train": 2
+    }
+   },
+   {
+    "trajectory_id": "3VZYA8PIUWWG7O8SKFL7N4PPHYU50H",
+    "compact_split": "train",
+    "s_split_counts": {
+     "not_in_s": 1,
+     "train": 2
+    }
+   },
+   {
+    "trajectory_id": "3XEDXEGFYBMJP7TVR2PDPT87FWGK0P",
+    "compact_split": "train",
+    "s_split_counts": {
+     "not_in_s": 1,
+     "train": 2
+    }
+   },
+   {
+    "trajectory_id": "3Y7LTZE0Z1KUUO4XPA671FKRYMOUZY",
+    "compact_split": "train",
+    "s_split_counts": {
+     "train": 2,
+     "not_in_s": 1
+    }
+   }
+  ],
+  "clean_s_assignment": {
+   "definition": "所有 episode 都在 S 且同属一个 S split；可无泄漏地归入该 split",
+   "episodes_by_s_split": {
+    "train": 1853,
+    "val_seen": 4,
+    "val_unseen": 37,
+    "test": 48
+   },
+   "trajectories_by_s_split": {
+    "train": 792,
+    "val_seen": 4,
+    "val_unseen": 13,
+    "test": 18
+   },
+   "clean_traj_counts_by_compact_split": {
+    "train": {
+     "train": 774,
+     "val_seen": 3
+    },
+    "val_seen": {
+     "train": 18,
+     "val_seen": 1
+    },
+    "val_unseen": {
+     "val_unseen": 13,
+     "test": 18
+    }
+   }
+  },
+  "scenes_all": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8,
+   9,
+   10,
+   11,
+   12,
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   20,
+   21,
+   22,
+   23,
+   24,
+   25,
+   26
+  ],
+  "scenes_by_compact_split": {
+   "train": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    8,
+    10,
+    11,
+    12,
+    14,
+    16,
+    17,
+    20,
+    22,
+    23,
+    25,
+    26
+   ],
+   "val_seen": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    8,
+    10,
+    11,
+    12,
+    14,
+    16,
+    17,
+    20,
+    22,
+    23,
+    26
+   ],
+   "val_unseen": [
+    6,
+    7,
+    9,
+    13,
+    15,
+    18,
+    21,
+    24
+   ]
+  },
+  "scenes_outside_s": [
+   1,
+   6,
+   15,
+   16,
+   18,
+   23,
+   25,
+   26
+  ],
+  "n_scenes_outside_s": 8,
+  "scenes_s_but_missing_in_compact": []
+ },
+ "s_vs_raw_identity_for_compact_episodes": {
+  "n_compared": 2160,
+  "n_with_labels": 2110,
+  "n_without_labels_S_test": 50,
+  "instruction_equal": 2160,
+  "start_equal": 2160,
+  "scene_id_equal": 2160,
+  "trajectory_id_equal": 2160,
+  "reference_path_equal_labeled": 2110,
+  "actions_equal_labeled": 2110,
+  "goals_equal_labeled": 2110,
+  "n_mismatches": 0,
+  "mismatches_sample": []
+ },
+ "compact_x_s_matrix_episodes": {
+  "train": {
+   "train": 1973,
+   "val_seen": 62,
+   "val_unseen": 0,
+   "test": 0,
+   "not_in_s": 1220
+  },
+  "val_seen": {
+   "train": 37,
+   "val_seen": 1,
+   "val_unseen": 0,
+   "test": 0,
+   "not_in_s": 339
+  },
+  "val_unseen": {
+   "train": 0,
+   "val_seen": 0,
+   "val_unseen": 37,
+   "test": 50,
+   "not_in_s": 385
+  }
+ },
+ "compact_x_s_matrix_trajectories": {
+  "train": {
+   "train": 860,
+   "val_seen": 59,
+   "val_unseen": 0,
+   "test": 0,
+   "not_in_s": 631
+  },
+  "val_seen": {
+   "train": 18,
+   "val_seen": 1,
+   "val_unseen": 0,
+   "test": 0,
+   "not_in_s": 215
+  },
+  "val_unseen": {
+   "train": 0,
+   "val_seen": 0,
+   "val_unseen": 13,
+   "test": 20,
+   "not_in_s": 157
+  }
+ },
+ "s_coverage_by_compact": {
+  "train": {
+   "s_episodes_total": 10113,
+   "s_episodes_covered_by_compact": 2010,
+   "episode_coverage_frac": 0.198754,
+   "s_trajectories_total": 4406,
+   "s_trajectories_covered_by_compact": 878,
+   "trajectory_coverage_frac": 0.199274,
+   "scenes": [
+    2,
+    3,
+    4,
+    5,
+    8,
+    10,
+    11,
+    12,
+    14,
+    17,
+    20,
+    22
+   ]
+  },
+  "val_seen": {
+   "s_episodes_total": 333,
+   "s_episodes_covered_by_compact": 63,
+   "episode_coverage_frac": 0.189189,
+   "s_trajectories_total": 320,
+   "s_trajectories_covered_by_compact": 60,
+   "trajectory_coverage_frac": 0.1875,
+   "scenes": [
+    2,
+    3,
+    5,
+    8,
+    10,
+    12,
+    14,
+    17
+   ]
+  },
+  "val_unseen": {
+   "s_episodes_total": 531,
+   "s_episodes_covered_by_compact": 37,
+   "episode_coverage_frac": 0.06968,
+   "s_trajectories_total": 197,
+   "s_trajectories_covered_by_compact": 13,
+   "trajectory_coverage_frac": 0.06599,
+   "scenes": [
+    7,
+    9,
+    13,
+    21,
+    24
+   ]
+  },
+  "test": {
+   "s_episodes_total": 770,
+   "s_episodes_covered_by_compact": 50,
+   "episode_coverage_frac": 0.064935,
+   "s_trajectories_total": 336,
+   "s_trajectories_covered_by_compact": 20,
+   "trajectory_coverage_frac": 0.059524,
+   "scenes": [
+    7,
+    9,
+    13,
+    21,
+    24
+   ]
+  }
+ },
+ "leakage_compact_split_contains_s_episodes": {
+  "train": {
+   "train": 1973,
+   "val_seen": 62,
+   "val_unseen": 0,
+   "test": 0,
+   "not_in_s": 1220
+  },
+  "val_seen": {
+   "train": 37,
+   "val_seen": 1,
+   "val_unseen": 0,
+   "test": 0,
+   "not_in_s": 339
+  },
+  "val_unseen": {
+   "train": 0,
+   "val_seen": 0,
+   "val_unseen": 37,
+   "test": 50,
+   "not_in_s": 385
+  }
+ },
+ "wall_s": 27.27
+}

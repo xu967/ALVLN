@@ -1,0 +1,4718 @@
+{
+  "schema": "aerialvln.version_audit.v1",
+  "generated_by": "EVIDENCE/scripts/version_audit_stats.py",
+  "cache_source": "/tmp/aerialvln_audit/episode_cache.pkl",
+  "basic": {
+    "AerialVLN": {
+      "train": {
+        "episodes": 16386,
+        "unique_episode_id": 16386,
+        "unique_trajectory_id": 7326,
+        "unique_scene_id": 17,
+        "unique_start": 726,
+        "unique_start_goal_path": 6199,
+        "unique_reference_path_hash": 6199,
+        "unique_scene_start_goal": 6199,
+        "episodes_per_path_mean": 2.643,
+        "scenes": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          8,
+          10,
+          11,
+          12,
+          14,
+          16,
+          17,
+          20,
+          22,
+          23,
+          25,
+          26
+        ],
+        "action_steps": 3162458,
+        "action_vocab": {
+          "0": 16386,
+          "1": 1587820,
+          "2": 307323,
+          "3": 311141,
+          "4": 413073,
+          "5": 393398,
+          "6": 68488,
+          "7": 64625,
+          "8": 84,
+          "9": 120
+        },
+        "invalid_action_occurrences": 204,
+        "invalid_action_episodes": 6,
+        "invalid_action_examples": [
+          "38V5ACM9HTL2IRBHUTIGR4HN7UCP0J",
+          "31PDM6H9HPNAISB6UOAPCA7L0QLPQ9",
+          "3P8AAD6WLQM1L3VLBTFKR8K5YDV8UK",
+          "PA8YAFZGXT95SUIEUTOEW9HOHRC5Y6",
+          "4DAMLQFOREFQ6UEYUH5E3O1KTFQMC6",
+          "1ODRQ0HXHSLX7GZUR74MEW7UYHQNQV"
+        ],
+        "empty_action_episodes": 0,
+        "empty_action_examples": [],
+        "stop_only_episodes": 9,
+        "stop_only_examples": [
+          "3F0BG9B9MYLVD7FP6JGF2ZSTHMK7Y1",
+          "3FE7TXL1LRLFI4RX9XIQTM8J6YRQ2C",
+          "3IGI0VL64GI8ME3AG3O6W5GIJB2ONG",
+          "3JNQLM5FTDK4R7BKHSAUC09QE3D2LE",
+          "3LS2AMNW5OOTPBG2WVGN0ZBM8B4QOG",
+          "3R2UR8A0IJEDY8HEI9BFU77F3QOXO3",
+          "3RKNTXVS3VWXY2Z3OF4SW1QCM094AZ",
+          "3T111IHZ5NOQUPRW7LM58ZQ27AI9R6"
+        ],
+        "last_action_not_stop_episodes": 0,
+        "last_action_not_stop_examples": [],
+        "episodes_with_nonstop_action": 16377,
+        "instructions": 16386,
+        "unique_instruction_texts": 16385,
+        "duplicate_instruction_groups": 1,
+        "duplicate_instruction_extra_episodes": 1,
+        "duplicate_instruction_lengths": [
+          15284
+        ],
+        "mean_words": 84.74,
+        "median_words": 70,
+        "min_words": 3,
+        "max_words": 7380,
+        "mean_chars": 454.53,
+        "min_chars": 21,
+        "max_chars": 41778,
+        "empty_instruction_count": 0,
+        "instructions_over_2000_chars": 49,
+        "instructions_over_500_words": 23,
+        "duplicate_episode_ids_within_split": 0,
+        "duplicate_episode_id_examples": [],
+        "duplicate_full_records_within_split": 0
+      },
+      "val_seen": {
+        "episodes": 1818,
+        "unique_episode_id": 1818,
+        "unique_trajectory_id": 1154,
+        "unique_scene_id": 16,
+        "unique_start": 356,
+        "unique_start_goal_path": 760,
+        "unique_reference_path_hash": 760,
+        "unique_scene_start_goal": 760,
+        "episodes_per_path_mean": 2.392,
+        "scenes": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          8,
+          10,
+          11,
+          12,
+          14,
+          16,
+          17,
+          20,
+          22,
+          23,
+          26
+        ],
+        "action_steps": 394540,
+        "action_vocab": {
+          "0": 1818,
+          "1": 188083,
+          "2": 38833,
+          "3": 37402,
+          "4": 58975,
+          "5": 54332,
+          "6": 8209,
+          "7": 6888
+        },
+        "invalid_action_occurrences": 0,
+        "invalid_action_episodes": 0,
+        "invalid_action_examples": [],
+        "empty_action_episodes": 0,
+        "empty_action_examples": [],
+        "stop_only_episodes": 0,
+        "stop_only_examples": [],
+        "last_action_not_stop_episodes": 0,
+        "last_action_not_stop_examples": [],
+        "episodes_with_nonstop_action": 1818,
+        "instructions": 1818,
+        "unique_instruction_texts": 1818,
+        "duplicate_instruction_groups": 0,
+        "duplicate_instruction_extra_episodes": 0,
+        "duplicate_instruction_lengths": [],
+        "mean_words": 83.3,
+        "median_words": 71,
+        "min_words": 10,
+        "max_words": 756,
+        "mean_chars": 444.09,
+        "min_chars": 47,
+        "max_chars": 4031,
+        "empty_instruction_count": 0,
+        "instructions_over_2000_chars": 6,
+        "instructions_over_500_words": 3,
+        "duplicate_episode_ids_within_split": 0,
+        "duplicate_episode_id_examples": [],
+        "duplicate_full_records_within_split": 0
+      },
+      "val_unseen": {
+        "episodes": 2310,
+        "unique_episode_id": 2310,
+        "unique_trajectory_id": 942,
+        "unique_scene_id": 8,
+        "unique_start": 282,
+        "unique_start_goal_path": 916,
+        "unique_reference_path_hash": 916,
+        "unique_scene_start_goal": 916,
+        "episodes_per_path_mean": 2.522,
+        "scenes": [
+          6,
+          7,
+          9,
+          13,
+          15,
+          18,
+          21,
+          24
+        ],
+        "action_steps": 515381,
+        "action_vocab": {
+          "0": 2310,
+          "1": 258741,
+          "2": 40028,
+          "3": 42625,
+          "4": 74091,
+          "5": 77420,
+          "6": 9184,
+          "7": 10982
+        },
+        "invalid_action_occurrences": 0,
+        "invalid_action_episodes": 0,
+        "invalid_action_examples": [],
+        "empty_action_episodes": 0,
+        "empty_action_examples": [],
+        "stop_only_episodes": 0,
+        "stop_only_examples": [],
+        "last_action_not_stop_episodes": 0,
+        "last_action_not_stop_examples": [],
+        "episodes_with_nonstop_action": 2310,
+        "instructions": 2310,
+        "unique_instruction_texts": 2310,
+        "duplicate_instruction_groups": 0,
+        "duplicate_instruction_extra_episodes": 0,
+        "duplicate_instruction_lengths": [],
+        "mean_words": 80.16,
+        "median_words": 71,
+        "min_words": 11,
+        "max_words": 440,
+        "mean_chars": 428.45,
+        "min_chars": 62,
+        "max_chars": 2364,
+        "empty_instruction_count": 0,
+        "instructions_over_2000_chars": 6,
+        "instructions_over_500_words": 0,
+        "duplicate_episode_ids_within_split": 0,
+        "duplicate_episode_id_examples": [],
+        "duplicate_full_records_within_split": 0
+      },
+      "test": {
+        "episodes": 4830,
+        "unique_episode_id": 4830,
+        "unique_trajectory_id": 2321,
+        "unique_scene_id": 8,
+        "unique_start": 302,
+        "unique_start_goal_path": null,
+        "unique_reference_path_hash": null,
+        "unique_scene_start_goal": null,
+        "episodes_per_path_mean": null,
+        "scenes": [
+          6,
+          7,
+          9,
+          13,
+          15,
+          18,
+          21,
+          24
+        ],
+        "action_fields_present": false,
+        "actions": "not released",
+        "goals": "not released",
+        "reference_path": "not released",
+        "instruction_chars_mean": 425.3,
+        "instruction_chars_min": 46,
+        "instruction_chars_max": 3320,
+        "empty_instruction_count": 0,
+        "unique_instruction_hashes": 4830,
+        "duplicate_episode_ids_within_split": 0,
+        "duplicate_episode_id_examples": [],
+        "duplicate_full_records_within_split": 0
+      }
+    },
+    "AerialVLN-S": {
+      "train": {
+        "episodes": 10113,
+        "unique_episode_id": 10113,
+        "unique_trajectory_id": 4406,
+        "unique_scene_id": 12,
+        "unique_start": 480,
+        "unique_start_goal_path": 3840,
+        "unique_reference_path_hash": 3840,
+        "unique_scene_start_goal": 3840,
+        "episodes_per_path_mean": 2.634,
+        "scenes": [
+          2,
+          3,
+          4,
+          5,
+          8,
+          10,
+          11,
+          12,
+          14,
+          17,
+          20,
+          22
+        ],
+        "action_steps": 1171047,
+        "action_vocab": {
+          "0": 10113,
+          "1": 522437,
+          "2": 170282,
+          "3": 177146,
+          "4": 128848,
+          "5": 123532,
+          "6": 19681,
+          "7": 19008
+        },
+        "invalid_action_occurrences": 0,
+        "invalid_action_episodes": 0,
+        "invalid_action_examples": [],
+        "empty_action_episodes": 0,
+        "empty_action_examples": [],
+        "stop_only_episodes": 6,
+        "stop_only_examples": [
+          "3WYGZ5XF35DMC0A0Q7DZOI9E46IKS4",
+          "3T111IHZ5NOQUPRW7LM58ZQ27AI9R6",
+          "3F0BG9B9MYLVD7FP6JGF2ZSTHMK7Y1",
+          "3JNQLM5FTDK4R7BKHSAUC09QE3D2LE",
+          "3R2UR8A0IJEDY8HEI9BFU77F3QOXO3",
+          "3LS2AMNW5OOTPBG2WVGN0ZBM8B4QOG"
+        ],
+        "last_action_not_stop_episodes": 0,
+        "last_action_not_stop_examples": [],
+        "episodes_with_nonstop_action": 10107,
+        "instructions": 10113,
+        "unique_instruction_texts": 10112,
+        "duplicate_instruction_groups": 1,
+        "duplicate_instruction_extra_episodes": 1,
+        "duplicate_instruction_lengths": [
+          15284
+        ],
+        "mean_words": 82.18,
+        "median_words": 68,
+        "min_words": 7,
+        "max_words": 7380,
+        "mean_chars": 439.91,
+        "min_chars": 33,
+        "max_chars": 41778,
+        "empty_instruction_count": 0,
+        "instructions_over_2000_chars": 23,
+        "instructions_over_500_words": 15,
+        "duplicate_episode_ids_within_split": 0,
+        "duplicate_episode_id_examples": [],
+        "duplicate_full_records_within_split": 0
+      },
+      "val_seen": {
+        "episodes": 333,
+        "unique_episode_id": 333,
+        "unique_trajectory_id": 320,
+        "unique_scene_id": 8,
+        "unique_start": 198,
+        "unique_start_goal_path": 319,
+        "unique_reference_path_hash": 319,
+        "unique_scene_start_goal": 319,
+        "episodes_per_path_mean": 1.044,
+        "scenes": [
+          2,
+          3,
+          5,
+          8,
+          10,
+          12,
+          14,
+          17
+        ],
+        "action_steps": 32699,
+        "action_vocab": {
+          "0": 333,
+          "1": 13665,
+          "2": 5706,
+          "3": 5710,
+          "4": 3282,
+          "5": 3248,
+          "6": 381,
+          "7": 374
+        },
+        "invalid_action_occurrences": 0,
+        "invalid_action_episodes": 0,
+        "invalid_action_examples": [],
+        "empty_action_episodes": 0,
+        "empty_action_examples": [],
+        "stop_only_episodes": 0,
+        "stop_only_examples": [],
+        "last_action_not_stop_episodes": 0,
+        "last_action_not_stop_examples": [],
+        "episodes_with_nonstop_action": 333,
+        "instructions": 333,
+        "unique_instruction_texts": 333,
+        "duplicate_instruction_groups": 0,
+        "duplicate_instruction_extra_episodes": 0,
+        "duplicate_instruction_lengths": [],
+        "mean_words": 78.01,
+        "median_words": 67,
+        "min_words": 9,
+        "max_words": 343,
+        "mean_chars": 413.45,
+        "min_chars": 52,
+        "max_chars": 1704,
+        "empty_instruction_count": 0,
+        "instructions_over_2000_chars": 0,
+        "instructions_over_500_words": 0,
+        "duplicate_episode_ids_within_split": 0,
+        "duplicate_episode_id_examples": [],
+        "duplicate_full_records_within_split": 0
+      },
+      "val_unseen": {
+        "episodes": 531,
+        "unique_episode_id": 531,
+        "unique_trajectory_id": 197,
+        "unique_scene_id": 5,
+        "unique_start": 80,
+        "unique_start_goal_path": 197,
+        "unique_reference_path_hash": 197,
+        "unique_scene_start_goal": 197,
+        "episodes_per_path_mean": 2.695,
+        "scenes": [
+          7,
+          9,
+          13,
+          21,
+          24
+        ],
+        "action_steps": 57220,
+        "action_vocab": {
+          "0": 531,
+          "1": 25975,
+          "2": 9612,
+          "3": 10779,
+          "4": 4467,
+          "5": 4275,
+          "6": 770,
+          "7": 811
+        },
+        "invalid_action_occurrences": 0,
+        "invalid_action_episodes": 0,
+        "invalid_action_examples": [],
+        "empty_action_episodes": 0,
+        "empty_action_examples": [],
+        "stop_only_episodes": 0,
+        "stop_only_examples": [],
+        "last_action_not_stop_episodes": 0,
+        "last_action_not_stop_examples": [],
+        "episodes_with_nonstop_action": 531,
+        "instructions": 531,
+        "unique_instruction_texts": 531,
+        "duplicate_instruction_groups": 0,
+        "duplicate_instruction_extra_episodes": 0,
+        "duplicate_instruction_lengths": [],
+        "mean_words": 81.8,
+        "median_words": 71,
+        "min_words": 10,
+        "max_words": 440,
+        "mean_chars": 440.91,
+        "min_chars": 55,
+        "max_chars": 2364,
+        "empty_instruction_count": 0,
+        "instructions_over_2000_chars": 2,
+        "instructions_over_500_words": 0,
+        "duplicate_episode_ids_within_split": 0,
+        "duplicate_episode_id_examples": [],
+        "duplicate_full_records_within_split": 0
+      },
+      "test": {
+        "episodes": 770,
+        "unique_episode_id": 770,
+        "unique_trajectory_id": 336,
+        "unique_scene_id": 5,
+        "unique_start": 91,
+        "unique_start_goal_path": null,
+        "unique_reference_path_hash": null,
+        "unique_scene_start_goal": null,
+        "episodes_per_path_mean": null,
+        "scenes": [
+          7,
+          9,
+          13,
+          21,
+          24
+        ],
+        "action_fields_present": false,
+        "actions": "not released",
+        "goals": "not released",
+        "reference_path": "not released",
+        "instruction_chars_mean": 419.0,
+        "instruction_chars_min": 93,
+        "instruction_chars_max": 2255,
+        "empty_instruction_count": 0,
+        "unique_instruction_hashes": 770,
+        "duplicate_episode_ids_within_split": 0,
+        "duplicate_episode_id_examples": [],
+        "duplicate_full_records_within_split": 0
+      }
+    },
+    "AerialVLN-Verified": {
+      "train": {
+        "episodes": 16273,
+        "unique_episode_id": 16273,
+        "unique_trajectory_id": 7310,
+        "unique_scene_id": 17,
+        "unique_start": 726,
+        "unique_start_goal_path": 6220,
+        "unique_reference_path_hash": 6371,
+        "unique_scene_start_goal": 6220,
+        "episodes_per_path_mean": 2.616,
+        "scenes": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          8,
+          10,
+          11,
+          12,
+          14,
+          16,
+          17,
+          20,
+          22,
+          23,
+          25,
+          26
+        ],
+        "action_steps": 3119347,
+        "action_vocab": {
+          "0": 16273,
+          "1": 1573316,
+          "2": 300025,
+          "3": 303870,
+          "4": 406513,
+          "5": 387319,
+          "6": 67723,
+          "7": 64308
+        },
+        "invalid_action_occurrences": 0,
+        "invalid_action_episodes": 0,
+        "invalid_action_examples": [],
+        "empty_action_episodes": 0,
+        "empty_action_examples": [],
+        "stop_only_episodes": 0,
+        "stop_only_examples": [],
+        "last_action_not_stop_episodes": 0,
+        "last_action_not_stop_examples": [],
+        "episodes_with_nonstop_action": 16273,
+        "instructions": 16273,
+        "unique_instruction_texts": 16272,
+        "duplicate_instruction_groups": 1,
+        "duplicate_instruction_extra_episodes": 1,
+        "duplicate_instruction_lengths": [
+          83
+        ],
+        "mean_words": 82.05,
+        "median_words": 71,
+        "min_words": 3,
+        "max_words": 832,
+        "mean_chars": 442.06,
+        "min_chars": 21,
+        "max_chars": 4220,
+        "empty_instruction_count": 0,
+        "instructions_over_2000_chars": 32,
+        "instructions_over_500_words": 9,
+        "duplicate_episode_ids_within_split": 0,
+        "duplicate_episode_id_examples": [],
+        "duplicate_full_records_within_split": 0
+      },
+      "val_seen": {
+        "episodes": 1802,
+        "unique_episode_id": 1802,
+        "unique_trajectory_id": 1144,
+        "unique_scene_id": 16,
+        "unique_start": 356,
+        "unique_start_goal_path": 772,
+        "unique_reference_path_hash": 841,
+        "unique_scene_start_goal": 772,
+        "episodes_per_path_mean": 2.334,
+        "scenes": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          8,
+          10,
+          11,
+          12,
+          14,
+          16,
+          17,
+          20,
+          22,
+          23,
+          26
+        ],
+        "action_steps": 388086,
+        "action_vocab": {
+          "0": 1802,
+          "1": 186212,
+          "2": 37795,
+          "3": 36424,
+          "4": 57692,
+          "5": 53045,
+          "6": 8216,
+          "7": 6900
+        },
+        "invalid_action_occurrences": 0,
+        "invalid_action_episodes": 0,
+        "invalid_action_examples": [],
+        "empty_action_episodes": 0,
+        "empty_action_examples": [],
+        "stop_only_episodes": 0,
+        "stop_only_examples": [],
+        "last_action_not_stop_episodes": 0,
+        "last_action_not_stop_examples": [],
+        "episodes_with_nonstop_action": 1802,
+        "instructions": 1802,
+        "unique_instruction_texts": 1802,
+        "duplicate_instruction_groups": 0,
+        "duplicate_instruction_extra_episodes": 0,
+        "duplicate_instruction_lengths": [],
+        "mean_words": 83.18,
+        "median_words": 71,
+        "min_words": 8,
+        "max_words": 756,
+        "mean_chars": 446.46,
+        "min_chars": 51,
+        "max_chars": 4031,
+        "empty_instruction_count": 0,
+        "instructions_over_2000_chars": 6,
+        "instructions_over_500_words": 2,
+        "duplicate_episode_ids_within_split": 0,
+        "duplicate_episode_id_examples": [],
+        "duplicate_full_records_within_split": 0
+      },
+      "val_unseen": {
+        "episodes": 2306,
+        "unique_episode_id": 2306,
+        "unique_trajectory_id": 942,
+        "unique_scene_id": 8,
+        "unique_start": 282,
+        "unique_start_goal_path": 916,
+        "unique_reference_path_hash": 921,
+        "unique_scene_start_goal": 916,
+        "episodes_per_path_mean": 2.517,
+        "scenes": [
+          6,
+          7,
+          9,
+          13,
+          15,
+          18,
+          21,
+          24
+        ],
+        "action_steps": 513417,
+        "action_vocab": {
+          "0": 2306,
+          "1": 258087,
+          "2": 39377,
+          "3": 41892,
+          "4": 74102,
+          "5": 77220,
+          "6": 9320,
+          "7": 11113
+        },
+        "invalid_action_occurrences": 0,
+        "invalid_action_episodes": 0,
+        "invalid_action_examples": [],
+        "empty_action_episodes": 0,
+        "empty_action_examples": [],
+        "stop_only_episodes": 0,
+        "stop_only_examples": [],
+        "last_action_not_stop_episodes": 0,
+        "last_action_not_stop_examples": [],
+        "episodes_with_nonstop_action": 2306,
+        "instructions": 2306,
+        "unique_instruction_texts": 2306,
+        "duplicate_instruction_groups": 0,
+        "duplicate_instruction_extra_episodes": 0,
+        "duplicate_instruction_lengths": [],
+        "mean_words": 80.2,
+        "median_words": 70,
+        "min_words": 11,
+        "max_words": 440,
+        "mean_chars": 431.67,
+        "min_chars": 60,
+        "max_chars": 2364,
+        "empty_instruction_count": 0,
+        "instructions_over_2000_chars": 6,
+        "instructions_over_500_words": 0,
+        "duplicate_episode_ids_within_split": 0,
+        "duplicate_episode_id_examples": [],
+        "duplicate_full_records_within_split": 0
+      },
+      "test": {
+        "episodes": 4807,
+        "unique_episode_id": 4807,
+        "unique_trajectory_id": 2311,
+        "unique_scene_id": 8,
+        "unique_start": 302,
+        "unique_start_goal_path": null,
+        "unique_reference_path_hash": null,
+        "unique_scene_start_goal": null,
+        "episodes_per_path_mean": null,
+        "scenes": [
+          6,
+          7,
+          9,
+          13,
+          15,
+          18,
+          21,
+          24
+        ],
+        "action_fields_present": false,
+        "actions": "not released",
+        "goals": "not released",
+        "reference_path": "not released",
+        "instruction_chars_mean": 428.1,
+        "instruction_chars_min": 46,
+        "instruction_chars_max": 3310,
+        "empty_instruction_count": 0,
+        "unique_instruction_hashes": 4807,
+        "duplicate_episode_ids_within_split": 0,
+        "duplicate_episode_id_examples": [],
+        "duplicate_full_records_within_split": 0
+      }
+    },
+    "AerialVLN-S-Verified": {
+      "train": {
+        "episodes": 10064,
+        "unique_episode_id": 10064,
+        "unique_trajectory_id": 4395,
+        "unique_scene_id": 12,
+        "unique_start": 480,
+        "unique_start_goal_path": 3863,
+        "unique_reference_path_hash": 3987,
+        "unique_scene_start_goal": 3863,
+        "episodes_per_path_mean": 2.605,
+        "scenes": [
+          2,
+          3,
+          4,
+          5,
+          8,
+          10,
+          11,
+          12,
+          14,
+          17,
+          20,
+          22
+        ],
+        "action_steps": 1157437,
+        "action_vocab": {
+          "0": 10064,
+          "1": 519676,
+          "2": 166035,
+          "3": 172897,
+          "4": 127405,
+          "5": 122215,
+          "6": 19890,
+          "7": 19255
+        },
+        "invalid_action_occurrences": 0,
+        "invalid_action_episodes": 0,
+        "invalid_action_examples": [],
+        "empty_action_episodes": 0,
+        "empty_action_examples": [],
+        "stop_only_episodes": 0,
+        "stop_only_examples": [],
+        "last_action_not_stop_episodes": 0,
+        "last_action_not_stop_examples": [],
+        "episodes_with_nonstop_action": 10064,
+        "instructions": 10064,
+        "unique_instruction_texts": 10064,
+        "duplicate_instruction_groups": 0,
+        "duplicate_instruction_extra_episodes": 0,
+        "duplicate_instruction_lengths": [],
+        "mean_words": 78.15,
+        "median_words": 68,
+        "min_words": 7,
+        "max_words": 832,
+        "mean_chars": 419.79,
+        "min_chars": 33,
+        "max_chars": 4220,
+        "empty_instruction_count": 0,
+        "instructions_over_2000_chars": 11,
+        "instructions_over_500_words": 2,
+        "duplicate_episode_ids_within_split": 0,
+        "duplicate_episode_id_examples": [],
+        "duplicate_full_records_within_split": 0
+      },
+      "val_seen": {
+        "episodes": 332,
+        "unique_episode_id": 332,
+        "unique_trajectory_id": 319,
+        "unique_scene_id": 8,
+        "unique_start": 198,
+        "unique_start_goal_path": 319,
+        "unique_reference_path_hash": 319,
+        "unique_scene_start_goal": 319,
+        "episodes_per_path_mean": 1.041,
+        "scenes": [
+          2,
+          3,
+          5,
+          8,
+          10,
+          12,
+          14,
+          17
+        ],
+        "action_steps": 32460,
+        "action_vocab": {
+          "0": 332,
+          "1": 13662,
+          "2": 5561,
+          "3": 5611,
+          "4": 3276,
+          "5": 3242,
+          "6": 391,
+          "7": 385
+        },
+        "invalid_action_occurrences": 0,
+        "invalid_action_episodes": 0,
+        "invalid_action_examples": [],
+        "empty_action_episodes": 0,
+        "empty_action_examples": [],
+        "stop_only_episodes": 0,
+        "stop_only_examples": [],
+        "last_action_not_stop_episodes": 0,
+        "last_action_not_stop_examples": [],
+        "episodes_with_nonstop_action": 332,
+        "instructions": 332,
+        "unique_instruction_texts": 332,
+        "duplicate_instruction_groups": 0,
+        "duplicate_instruction_extra_episodes": 0,
+        "duplicate_instruction_lengths": [],
+        "mean_words": 77.84,
+        "median_words": 67,
+        "min_words": 9,
+        "max_words": 313,
+        "mean_chars": 416.04,
+        "min_chars": 52,
+        "max_chars": 1606,
+        "empty_instruction_count": 0,
+        "instructions_over_2000_chars": 0,
+        "instructions_over_500_words": 0,
+        "duplicate_episode_ids_within_split": 0,
+        "duplicate_episode_id_examples": [],
+        "duplicate_full_records_within_split": 0
+      },
+      "val_unseen": {
+        "episodes": 530,
+        "unique_episode_id": 530,
+        "unique_trajectory_id": 197,
+        "unique_scene_id": 5,
+        "unique_start": 80,
+        "unique_start_goal_path": 197,
+        "unique_reference_path_hash": 197,
+        "unique_scene_start_goal": 197,
+        "episodes_per_path_mean": 2.69,
+        "scenes": [
+          7,
+          9,
+          13,
+          21,
+          24
+        ],
+        "action_steps": 56651,
+        "action_vocab": {
+          "0": 530,
+          "1": 25950,
+          "2": 9339,
+          "3": 10463,
+          "4": 4454,
+          "5": 4262,
+          "6": 806,
+          "7": 847
+        },
+        "invalid_action_occurrences": 0,
+        "invalid_action_episodes": 0,
+        "invalid_action_examples": [],
+        "empty_action_episodes": 0,
+        "empty_action_examples": [],
+        "stop_only_episodes": 0,
+        "stop_only_examples": [],
+        "last_action_not_stop_episodes": 0,
+        "last_action_not_stop_examples": [],
+        "episodes_with_nonstop_action": 530,
+        "instructions": 530,
+        "unique_instruction_texts": 530,
+        "duplicate_instruction_groups": 0,
+        "duplicate_instruction_extra_episodes": 0,
+        "duplicate_instruction_lengths": [],
+        "mean_words": 81.75,
+        "median_words": 70,
+        "min_words": 10,
+        "max_words": 440,
+        "mean_chars": 443.18,
+        "min_chars": 55,
+        "max_chars": 2364,
+        "empty_instruction_count": 0,
+        "instructions_over_2000_chars": 2,
+        "instructions_over_500_words": 0,
+        "duplicate_episode_ids_within_split": 0,
+        "duplicate_episode_id_examples": [],
+        "duplicate_full_records_within_split": 0
+      },
+      "test": {
+        "episodes": 766,
+        "unique_episode_id": 766,
+        "unique_trajectory_id": 333,
+        "unique_scene_id": 5,
+        "unique_start": 90,
+        "unique_start_goal_path": null,
+        "unique_reference_path_hash": null,
+        "unique_scene_start_goal": null,
+        "episodes_per_path_mean": null,
+        "scenes": [
+          7,
+          9,
+          13,
+          21,
+          24
+        ],
+        "action_fields_present": false,
+        "actions": "not released",
+        "goals": "not released",
+        "reference_path": "not released",
+        "instruction_chars_mean": 421.0,
+        "instruction_chars_min": 87,
+        "instruction_chars_max": 2259,
+        "empty_instruction_count": 0,
+        "unique_instruction_hashes": 766,
+        "duplicate_episode_ids_within_split": 0,
+        "duplicate_episode_id_examples": [],
+        "duplicate_full_records_within_split": 0
+      }
+    }
+  },
+  "scene_leakage": {
+    "AerialVLN": {
+      "train_unique_scenes": 17,
+      "val_seen_unique_scenes": 16,
+      "val_unseen_unique_scenes": 8,
+      "test_unique_scenes": 8,
+      "train_val_seen_shared": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        8,
+        10,
+        11,
+        12,
+        14,
+        16,
+        17,
+        20,
+        22,
+        23,
+        26
+      ],
+      "train_val_unseen_shared": [],
+      "train_test_shared": [],
+      "val_unseen_test_shared": [
+        6,
+        7,
+        9,
+        13,
+        15,
+        18,
+        21,
+        24
+      ],
+      "val_seen_subset_of_train": true,
+      "val_unseen_disjoint_from_train": true,
+      "test_disjoint_from_train": true
+    },
+    "AerialVLN-S": {
+      "train_unique_scenes": 12,
+      "val_seen_unique_scenes": 8,
+      "val_unseen_unique_scenes": 5,
+      "test_unique_scenes": 5,
+      "train_val_seen_shared": [
+        2,
+        3,
+        5,
+        8,
+        10,
+        12,
+        14,
+        17
+      ],
+      "train_val_unseen_shared": [],
+      "train_test_shared": [],
+      "val_unseen_test_shared": [
+        7,
+        9,
+        13,
+        21,
+        24
+      ],
+      "val_seen_subset_of_train": true,
+      "val_unseen_disjoint_from_train": true,
+      "test_disjoint_from_train": true
+    },
+    "AerialVLN-Verified": {
+      "train_unique_scenes": 17,
+      "val_seen_unique_scenes": 16,
+      "val_unseen_unique_scenes": 8,
+      "test_unique_scenes": 8,
+      "train_val_seen_shared": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        8,
+        10,
+        11,
+        12,
+        14,
+        16,
+        17,
+        20,
+        22,
+        23,
+        26
+      ],
+      "train_val_unseen_shared": [],
+      "train_test_shared": [],
+      "val_unseen_test_shared": [
+        6,
+        7,
+        9,
+        13,
+        15,
+        18,
+        21,
+        24
+      ],
+      "val_seen_subset_of_train": true,
+      "val_unseen_disjoint_from_train": true,
+      "test_disjoint_from_train": true
+    },
+    "AerialVLN-S-Verified": {
+      "train_unique_scenes": 12,
+      "val_seen_unique_scenes": 8,
+      "val_unseen_unique_scenes": 5,
+      "test_unique_scenes": 5,
+      "train_val_seen_shared": [
+        2,
+        3,
+        5,
+        8,
+        10,
+        12,
+        14,
+        17
+      ],
+      "train_val_unseen_shared": [],
+      "train_test_shared": [],
+      "val_unseen_test_shared": [
+        7,
+        9,
+        13,
+        21,
+        24
+      ],
+      "val_seen_subset_of_train": true,
+      "val_unseen_disjoint_from_train": true,
+      "test_disjoint_from_train": true
+    }
+  },
+  "split_overlap": {
+    "AerialVLN": {
+      "episode_id:train&val_seen": 0,
+      "episode_id:train&val_unseen": 0,
+      "episode_id:train&test": 0,
+      "episode_id:val_seen&val_unseen": 0,
+      "episode_id:val_seen&test": 0,
+      "episode_id:val_unseen&test": 0,
+      "trajectory_id:train&val_seen": 0,
+      "trajectory_id:train&val_unseen": 0,
+      "trajectory_id:train&test": 0,
+      "trajectory_id:val_seen&val_unseen": 0,
+      "trajectory_id:val_seen&test": 0,
+      "trajectory_id:val_unseen&test": 0
+    },
+    "AerialVLN-S": {
+      "episode_id:train&val_seen": 0,
+      "episode_id:train&val_unseen": 0,
+      "episode_id:train&test": 0,
+      "episode_id:val_seen&val_unseen": 0,
+      "episode_id:val_seen&test": 0,
+      "episode_id:val_unseen&test": 0,
+      "trajectory_id:train&val_seen": 293,
+      "trajectory_id:train&val_unseen": 0,
+      "trajectory_id:train&test": 0,
+      "trajectory_id:val_seen&val_unseen": 0,
+      "trajectory_id:val_seen&test": 0,
+      "trajectory_id:val_unseen&test": 0
+    },
+    "AerialVLN-Verified": {
+      "episode_id:train&val_seen": 0,
+      "episode_id:train&val_unseen": 0,
+      "episode_id:train&test": 0,
+      "episode_id:val_seen&val_unseen": 0,
+      "episode_id:val_seen&test": 0,
+      "episode_id:val_unseen&test": 0,
+      "trajectory_id:train&val_seen": 0,
+      "trajectory_id:train&val_unseen": 0,
+      "trajectory_id:train&test": 0,
+      "trajectory_id:val_seen&val_unseen": 0,
+      "trajectory_id:val_seen&test": 0,
+      "trajectory_id:val_unseen&test": 0
+    },
+    "AerialVLN-S-Verified": {
+      "episode_id:train&val_seen": 0,
+      "episode_id:train&val_unseen": 0,
+      "episode_id:train&test": 0,
+      "episode_id:val_seen&val_unseen": 0,
+      "episode_id:val_seen&test": 0,
+      "episode_id:val_unseen&test": 0,
+      "trajectory_id:train&val_seen": 293,
+      "trajectory_id:train&val_unseen": 0,
+      "trajectory_id:train&test": 0,
+      "trajectory_id:val_seen&val_unseen": 0,
+      "trajectory_id:val_seen&test": 0,
+      "trajectory_id:val_unseen&test": 0
+    }
+  },
+  "s_remap": {
+    "source_of_S_episode_by_original_split": {
+      "train": {
+        "train": 9941,
+        "val_seen": 172
+      },
+      "val_seen": {
+        "train": 327,
+        "val_seen": 6
+      },
+      "val_unseen": {
+        "test": 354,
+        "val_unseen": 176,
+        "S-only": 1
+      },
+      "test": {
+        "test": 552,
+        "val_unseen": 217,
+        "S-only": 1
+      }
+    },
+    "S_only_episode_ids": [
+      "3QJOXOW4XSPGS55LAO6AEEX3SKUME0",
+      "39N5ACM9HNL5ICBHUTIG34QN7DCP9J"
+    ],
+    "S_ids_found_in_multiple_original_splits": [],
+    "field_equality_on_shared_ids": {
+      "train": {
+        "shared": 10113,
+        "equal": {
+          "scene_id": 10113,
+          "trajectory_id": 10113,
+          "start": 10113,
+          "instruction": 10112,
+          "actions": 10113,
+          "goal": 10113,
+          "ref_hash": 10113
+        },
+        "mismatch_examples": {
+          "instruction": [
+            "3N8OEVH1F0OQ4Z3MHIOJBUGNAHUOOB"
+          ]
+        }
+      },
+      "val_seen": {
+        "shared": 333,
+        "equal": {
+          "scene_id": 333,
+          "trajectory_id": 333,
+          "start": 333,
+          "instruction": 333,
+          "actions": 333,
+          "goal": 333,
+          "ref_hash": 333
+        },
+        "mismatch_examples": {}
+      },
+      "val_unseen": {
+        "shared": 530,
+        "equal": {
+          "scene_id": 530,
+          "trajectory_id": 530,
+          "start": 530,
+          "instruction_hash": 354,
+          "instruction": 176,
+          "actions": 176,
+          "goal": 176,
+          "ref_hash": 176
+        },
+        "mismatch_examples": {}
+      },
+      "test": {
+        "shared": 769,
+        "equal": {
+          "scene_id": 769,
+          "trajectory_id": 769,
+          "start": 769,
+          "instruction_hash": 769
+        },
+        "mismatch_examples": {}
+      }
+    }
+  },
+  "verified_vs_base": {
+    "AerialVLN-Verified": {
+      "train": {
+        "base_episodes": 16386,
+        "verified_episodes": 16273,
+        "kept": 16273,
+        "removed": 113,
+        "added": 0,
+        "removed_examples": [
+          "3180JW2OTDAQVE67WQ0FUSZ9BHB5JT",
+          "31LVTDXBLG8LVRS5WIPVD8HX6D4LR1",
+          "31LVTDXBLG8LVRS5WIPVD8HXY52LRB",
+          "31Q0U3WYDYDYN14MUU96OCHJO3Q17U",
+          "31T4R4OBO1EIA4EKARYQ580AAKBC7B",
+          "31UV0MXWNZAU03M1E8FFIRK9WJLI5P",
+          "320DUZ38GGKOBBVRDMJ6YPQY1WWGJ5",
+          "326O153BMRWDOBZ8XV77VOA9M6RED2"
+        ],
+        "added_examples": [],
+        "diff_counts": {
+          "instruction_changed": 13106,
+          "actions_changed": 6913,
+          "action_length_changed": 5971,
+          "goal_changed": 15912,
+          "reference_path_changed": 16273
+        },
+        "diff_examples": {
+          "instruction_changed": [
+            "39GAF6DQW0Y0YR5ICSCMUQXMUI01V3",
+            "3KMS4QQVKBOD8V5EKND0HJQZF3KFKM",
+            "3OB0CAO74QNS6WL1JS2RTCHNX44HYX",
+            "3YMTUJH0D1E2DYYCUFV9R6G40NET4F",
+            "3WT783CTPKF5CGHAN8A6AAM6XA5BC3"
+          ],
+          "actions_changed": [
+            "39GAF6DQW0Y0YR5ICSCMUQXMUI01V3",
+            "3KMS4QQVKBOD8V5EKND0HJQZF3KFKM",
+            "3OB0CAO74QNS6WL1JS2RTCHNX44HYX",
+            "3YMTUJH0D1E2DYYCUFV9R6G40NET4F",
+            "35H6S234SJYE7JR0C76QLOU4O4F56W"
+          ],
+          "action_length_changed": [
+            "39GAF6DQW0Y0YR5ICSCMUQXMUI01V3",
+            "3KMS4QQVKBOD8V5EKND0HJQZF3KFKM",
+            "3YMTUJH0D1E2DYYCUFV9R6G40NET4F",
+            "3CTOC39K3GO5IIKQKJFCSCD5V2W7JN",
+            "3GNCZX450RLJNVLMMZWGZZ17C4XPAI"
+          ],
+          "goal_changed": [
+            "39GAF6DQW0Y0YR5ICSCMUQXMUI01V3",
+            "3KMS4QQVKBOD8V5EKND0HJQZF3KFKM",
+            "3OB0CAO74QNS6WL1JS2RTCHNX44HYX",
+            "3YMTUJH0D1E2DYYCUFV9R6G40NET4F",
+            "3WT783CTPKF5CGHAN8A6AAM6XA5BC3"
+          ],
+          "reference_path_changed": [
+            "39GAF6DQW0Y0YR5ICSCMUQXMUI01V3",
+            "3KMS4QQVKBOD8V5EKND0HJQZF3KFKM",
+            "3OB0CAO74QNS6WL1JS2RTCHNX44HYX",
+            "3YMTUJH0D1E2DYYCUFV9R6G40NET4F",
+            "3WT783CTPKF5CGHAN8A6AAM6XA5BC3"
+          ]
+        }
+      },
+      "val_seen": {
+        "base_episodes": 1818,
+        "verified_episodes": 1802,
+        "kept": 1802,
+        "removed": 16,
+        "added": 0,
+        "removed_examples": [
+          "32VNZTT0AG2PXJLKQQQERRFN9APR4N",
+          "33CUSNVVNWAKYFTQ3KARHM0MYRO88B",
+          "33LK57MYL23H1V9MQ8G9BXXSQFHZSB",
+          "33UKMF931IIMUJD29GWHZESWSY4TTK",
+          "35K3O9HUAKBAMVD4O12XJODVEEXFEC",
+          "36DSNE9QZEWC3OCP15WE3YZ1GKXOJ4",
+          "3E7TUJ2EGLKWTF8RPKRL3A9ZG1S9DB",
+          "3FTF2T8WL0GV2L8I6FWBVYYJD45W9C"
+        ],
+        "added_examples": [],
+        "diff_counts": {
+          "instruction_changed": 1534,
+          "actions_changed": 954,
+          "action_length_changed": 844,
+          "goal_changed": 1756,
+          "reference_path_changed": 1802
+        },
+        "diff_examples": {
+          "instruction_changed": [
+            "38YMOXR4M3X8K26K88TZBO7ISLC6WX",
+            "3B1NLC6UG8UKXMYP8ZOQVLCBW3UPGA",
+            "3NAPMVF0Z5D5CMMIDY9KTVRPJOU726",
+            "31JLPPHS23S1IAA0YK4RNRICI2PO3Y",
+            "3I33IC7ZWO0NVOKGK1L43MTFM3OA24"
+          ],
+          "actions_changed": [
+            "38YMOXR4M3X8K26K88TZBO7ISLC6WX",
+            "3B1NLC6UG8UKXMYP8ZOQVLCBW3UPGA",
+            "3NAPMVF0Z5D5CMMIDY9KTVRPJOU726",
+            "3I33IC7ZWO0NVOKGK1L43MTFM3OA24",
+            "3ZPBJO59KYZP8LQANWFDGR7MCSLDHT"
+          ],
+          "action_length_changed": [
+            "38YMOXR4M3X8K26K88TZBO7ISLC6WX",
+            "3B1NLC6UG8UKXMYP8ZOQVLCBW3UPGA",
+            "3NAPMVF0Z5D5CMMIDY9KTVRPJOU726",
+            "3I33IC7ZWO0NVOKGK1L43MTFM3OA24",
+            "3ZPBJO59KYZP8LQANWFDGR7MCSLDHT"
+          ],
+          "goal_changed": [
+            "38YMOXR4M3X8K26K88TZBO7ISLC6WX",
+            "3B1NLC6UG8UKXMYP8ZOQVLCBW3UPGA",
+            "3NAPMVF0Z5D5CMMIDY9KTVRPJOU726",
+            "31JLPPHS23S1IAA0YK4RNRICI2PO3Y",
+            "3I33IC7ZWO0NVOKGK1L43MTFM3OA24"
+          ],
+          "reference_path_changed": [
+            "38YMOXR4M3X8K26K88TZBO7ISLC6WX",
+            "3B1NLC6UG8UKXMYP8ZOQVLCBW3UPGA",
+            "3NAPMVF0Z5D5CMMIDY9KTVRPJOU726",
+            "31JLPPHS23S1IAA0YK4RNRICI2PO3Y",
+            "3I33IC7ZWO0NVOKGK1L43MTFM3OA24"
+          ]
+        }
+      },
+      "val_unseen": {
+        "base_episodes": 2310,
+        "verified_episodes": 2306,
+        "kept": 2306,
+        "removed": 4,
+        "added": 0,
+        "removed_examples": [
+          "3KGTPGBS66J7AXYEQ62V3N58BM8U24",
+          "3KYQYYSHY45Z02CXR9A3004NO99DOH",
+          "3UWN2HHPU73NK6V3NK5FGAQI0ZCSN4",
+          "3W8CV64QJBXD5VDTBGABUVOWLL99H3"
+        ],
+        "added_examples": [],
+        "diff_counts": {
+          "goal_changed": 2257,
+          "reference_path_changed": 2306,
+          "instruction_changed": 1822,
+          "actions_changed": 1073,
+          "action_length_changed": 955
+        },
+        "diff_examples": {
+          "goal_changed": [
+            "3B3WTRP3DK09Q5ABSV747RIUOTU92Y",
+            "35L9RVQFCXGBPN1W9R52QRBAYAAHU1",
+            "3IOEN3P9SGHFJ1QHBK4EIYHNE3O61P",
+            "3VW6495TLSYESRBQTS6FFCCQI4XYYW",
+            "351SEKWQS9FB0ZRLETVQ8WFITZWMDT"
+          ],
+          "reference_path_changed": [
+            "3B3WTRP3DK09Q5ABSV747RIUOTU92Y",
+            "35L9RVQFCXGBPN1W9R52QRBAYAAHU1",
+            "3IOEN3P9SGHFJ1QHBK4EIYHNE3O61P",
+            "3VW6495TLSYESRBQTS6FFCCQI4XYYW",
+            "351SEKWQS9FB0ZRLETVQ8WFITZWMDT"
+          ],
+          "instruction_changed": [
+            "35L9RVQFCXGBPN1W9R52QRBAYAAHU1",
+            "3IOEN3P9SGHFJ1QHBK4EIYHNE3O61P",
+            "3VW6495TLSYESRBQTS6FFCCQI4XYYW",
+            "351SEKWQS9FB0ZRLETVQ8WFITZWMDT",
+            "35USIKEBN0EIX8X6G72CF5UQFDQN6R"
+          ],
+          "actions_changed": [
+            "3IOEN3P9SGHFJ1QHBK4EIYHNE3O61P",
+            "3AMYWKA6YKK0FTXIHM2PUUUVM65O60",
+            "33L7PJKHCPW3WZLE6ILM8IW9DHUT8X",
+            "35H6S234SJYE7JR0C76QLOU4P9R65K",
+            "3GD6L00D31VH84B9Y0BV7UEAM94M1C"
+          ],
+          "action_length_changed": [
+            "3IOEN3P9SGHFJ1QHBK4EIYHNE3O61P",
+            "3AMYWKA6YKK0FTXIHM2PUUUVM65O60",
+            "33L7PJKHCPW3WZLE6ILM8IW9DHUT8X",
+            "35H6S234SJYE7JR0C76QLOU4P9R65K",
+            "3GD6L00D31VH84B9Y0BV7UEAM94M1C"
+          ]
+        }
+      },
+      "test": {
+        "base_episodes": 4830,
+        "verified_episodes": 4807,
+        "kept": 4807,
+        "removed": 23,
+        "added": 0,
+        "removed_examples": [
+          "31EUONYN241LUJCJIUAX6MAUDEJOVI",
+          "32VNZTT0AG2PXJLKQQQERRFMN264RD",
+          "33FBRBDW6XXMAIJ3KWQWJ8W65IR8CI",
+          "33IZTU6J8AZSW097PQSOECHGGWGSXY",
+          "35LDD5557J2JE5XV6AHDC9A8EEZKMN",
+          "36U2A8VAGAXJ8MM9PD5O64XFMJ3KYS",
+          "37Q970SNZN6K6ZOEIX7HJ3DFBAA1SA",
+          "37W3JXSD6F6A3MGQERORUFRA5WJWYF"
+        ],
+        "added_examples": []
+      }
+    },
+    "AerialVLN-S-Verified": {
+      "train": {
+        "base_episodes": 10113,
+        "verified_episodes": 10064,
+        "kept": 10064,
+        "removed": 49,
+        "added": 0,
+        "removed_examples": [
+          "3180JW2OTDAQVE67WQ0FUSZ9BHB5JT",
+          "31LVTDXBLG8LVRS5WIPVD8HX6D4LR1",
+          "31T4R4OBO1EIA4EKARYQ580AAKBC7B",
+          "31UV0MXWNZAU03M1E8FFIRK9WJLI5P",
+          "320DUZ38GGKOBBVRDMJ6YPQY1WWGJ5",
+          "33PPUNGG3H350G99BJG4LNSVKDBRZ6",
+          "345LHZDED6QWVFUXU6G0MXA0GZI3UV",
+          "35K3O9HUAKBAMVD4O12XJODUPR5FEJ"
+        ],
+        "added_examples": [],
+        "diff_counts": {
+          "instruction_changed": 8044,
+          "actions_changed": 4454,
+          "action_length_changed": 3714,
+          "goal_changed": 10001,
+          "reference_path_changed": 10064
+        },
+        "diff_examples": {
+          "instruction_changed": [
+            "39GAF6DQW0Y0YR5ICSCMUQXMUI01V3",
+            "3KMS4QQVKBOD8V5EKND0HJQZF3KFKM",
+            "3YMTUJH0D1E2DYYCUFV9R6G40NET4F",
+            "3CTOC39K3GO5IIKQKJFCSCD5V2W7JN",
+            "3GNCZX450RLJNVLMMZWGZZ17C4XPAI"
+          ],
+          "actions_changed": [
+            "39GAF6DQW0Y0YR5ICSCMUQXMUI01V3",
+            "3KMS4QQVKBOD8V5EKND0HJQZF3KFKM",
+            "3YMTUJH0D1E2DYYCUFV9R6G40NET4F",
+            "3CTOC39K3GO5IIKQKJFCSCD5V2W7JN",
+            "3GNCZX450RLJNVLMMZWGZZ17C4XPAI"
+          ],
+          "action_length_changed": [
+            "39GAF6DQW0Y0YR5ICSCMUQXMUI01V3",
+            "3KMS4QQVKBOD8V5EKND0HJQZF3KFKM",
+            "3YMTUJH0D1E2DYYCUFV9R6G40NET4F",
+            "3CTOC39K3GO5IIKQKJFCSCD5V2W7JN",
+            "3GNCZX450RLJNVLMMZWGZZ17C4XPAI"
+          ],
+          "goal_changed": [
+            "39GAF6DQW0Y0YR5ICSCMUQXMUI01V3",
+            "3KMS4QQVKBOD8V5EKND0HJQZF3KFKM",
+            "3YMTUJH0D1E2DYYCUFV9R6G40NET4F",
+            "36H9ULYP6BSIXBZW22DOG4QMQCSFJH",
+            "3CTOC39K3GO5IIKQKJFCSCD5V2W7JN"
+          ],
+          "reference_path_changed": [
+            "39GAF6DQW0Y0YR5ICSCMUQXMUI01V3",
+            "3KMS4QQVKBOD8V5EKND0HJQZF3KFKM",
+            "3YMTUJH0D1E2DYYCUFV9R6G40NET4F",
+            "36H9ULYP6BSIXBZW22DOG4QMQCSFJH",
+            "3CTOC39K3GO5IIKQKJFCSCD5V2W7JN"
+          ]
+        }
+      },
+      "val_seen": {
+        "base_episodes": 333,
+        "verified_episodes": 332,
+        "kept": 332,
+        "removed": 1,
+        "added": 0,
+        "removed_examples": [
+          "3K9FOBBF2QH0GT0D3B8E4OCOOTHLNQ"
+        ],
+        "added_examples": [],
+        "diff_counts": {
+          "instruction_changed": 248,
+          "actions_changed": 146,
+          "action_length_changed": 121,
+          "goal_changed": 331,
+          "reference_path_changed": 332
+        },
+        "diff_examples": {
+          "instruction_changed": [
+            "30BXRYBRPDVOHRQ14RK38FW81T1WHL",
+            "3GLB5JMZF6TB8PVZ3QXVVRVLWOBDGO",
+            "3IKZ72A5BDEEG1QHH05G9B736I1FN4",
+            "3OF2M9AATPMJDCWELZ77KB6HLXJKZS",
+            "3VA45EW49WL587WLBGQ8ZY3EPYMO1G"
+          ],
+          "actions_changed": [
+            "30BXRYBRPDVOHRQ14RK38FW81T1WHL",
+            "3GLB5JMZF6TB8PVZ3QXVVRVLWOBDGO",
+            "3HYA4D4520HIRF1OVH7WHN451462F0",
+            "3YDGXNSEO8SJFE6ORHKE0AKIDJW84J",
+            "3TPWUS5F8IZX0JFLIZ62XOZR4DGCWE"
+          ],
+          "action_length_changed": [
+            "30BXRYBRPDVOHRQ14RK38FW81T1WHL",
+            "3GLB5JMZF6TB8PVZ3QXVVRVLWOBDGO",
+            "3HYA4D4520HIRF1OVH7WHN451462F0",
+            "3YDGXNSEO8SJFE6ORHKE0AKIDJW84J",
+            "3TPWUS5F8IZX0JFLIZ62XOZR4DGCWE"
+          ],
+          "goal_changed": [
+            "30BXRYBRPDVOHRQ14RK38FW81T1WHL",
+            "3GLB5JMZF6TB8PVZ3QXVVRVLWOBDGO",
+            "3IKZ72A5BDEEG1QHH05G9B736I1FN4",
+            "3HYA4D4520HIRF1OVH7WHN451462F0",
+            "3OF2M9AATPMJDCWELZ77KB6HLXJKZS"
+          ],
+          "reference_path_changed": [
+            "30BXRYBRPDVOHRQ14RK38FW81T1WHL",
+            "3GLB5JMZF6TB8PVZ3QXVVRVLWOBDGO",
+            "3IKZ72A5BDEEG1QHH05G9B736I1FN4",
+            "3HYA4D4520HIRF1OVH7WHN451462F0",
+            "3OF2M9AATPMJDCWELZ77KB6HLXJKZS"
+          ]
+        }
+      },
+      "val_unseen": {
+        "base_episodes": 531,
+        "verified_episodes": 530,
+        "kept": 530,
+        "removed": 1,
+        "added": 0,
+        "removed_examples": [
+          "3PEIJLRY62RL3HQG9V2PB1K1113WX7"
+        ],
+        "added_examples": [],
+        "diff_counts": {
+          "instruction_changed": 421,
+          "goal_changed": 521,
+          "reference_path_changed": 530,
+          "actions_changed": 225,
+          "action_length_changed": 216
+        },
+        "diff_examples": {
+          "instruction_changed": [
+            "3FQ5JJ512UMPWNIVIBWDPOZ8BIJKNH",
+            "3KYQYYSHY45Z02CXR9A3004NHIMODG",
+            "379J5II41XEWMNN0AC5VE1IENU7ELI",
+            "3DL65MZB8MD3JJTUXZCWBISRRQECET",
+            "3QBD8R3Z2AHM06T4YY9AXWAH3UN4OQ"
+          ],
+          "goal_changed": [
+            "3FQ5JJ512UMPWNIVIBWDPOZ8BIJKNH",
+            "3KYQYYSHY45Z02CXR9A3004NHIMODG",
+            "379J5II41XEWMNN0AC5VE1IENU7ELI",
+            "3QBD8R3Z2AHM06T4YY9AXWAH3UN4OQ",
+            "3X3OR7WPZ8YFDMD9X9JVMRMSA9PL84"
+          ],
+          "reference_path_changed": [
+            "3FQ5JJ512UMPWNIVIBWDPOZ8BIJKNH",
+            "3KYQYYSHY45Z02CXR9A3004NHIMODG",
+            "379J5II41XEWMNN0AC5VE1IENU7ELI",
+            "3DL65MZB8MD3JJTUXZCWBISRRQECET",
+            "3QBD8R3Z2AHM06T4YY9AXWAH3UN4OQ"
+          ],
+          "actions_changed": [
+            "379J5II41XEWMNN0AC5VE1IENU7ELI",
+            "3JMSRU9HQRSZISZUOG711AGGES4VED",
+            "3B3WTRP3DK09Q5ABSV747RIUOKP92B",
+            "39RP059MEQRIL2T10X4KD6RIOXJMBL",
+            "35DR22AR5MIOCJOSZBRN64948YJX3X"
+          ],
+          "action_length_changed": [
+            "379J5II41XEWMNN0AC5VE1IENU7ELI",
+            "3JMSRU9HQRSZISZUOG711AGGES4VED",
+            "3B3WTRP3DK09Q5ABSV747RIUOKP92B",
+            "35DR22AR5MIOCJOSZBRN64948YJX3X",
+            "3FK0YFF9P8EGK3LGJ6WB1E42EDUVVM"
+          ]
+        }
+      },
+      "test": {
+        "base_episodes": 770,
+        "verified_episodes": 766,
+        "kept": 766,
+        "removed": 4,
+        "added": 0,
+        "removed_examples": [
+          "36U2A8VAGAXJ8MM9PD5O64XFMJ3KYS",
+          "384PI804X1ZKZA3WME3H5YU5R0R0SE",
+          "3FTF2T8WL0GV2L8I6FWBVYYJ0HXW9H",
+          "3HMIGG0U4U4ZDLK8GO8LGZOP9OIY8Q"
+        ],
+        "added_examples": []
+      }
+    }
+  },
+  "anomaly_fix_summary": {
+    "AerialVLN": {
+      "train": {
+        "invalid_action_episodes_before_after": 6,
+        "empty_action_episodes": 0,
+        "stop_only_episodes": 9,
+        "last_action_not_stop_episodes": 0
+      },
+      "val_seen": {
+        "invalid_action_episodes_before_after": 0,
+        "empty_action_episodes": 0,
+        "stop_only_episodes": 0,
+        "last_action_not_stop_episodes": 0
+      },
+      "val_unseen": {
+        "invalid_action_episodes_before_after": 0,
+        "empty_action_episodes": 0,
+        "stop_only_episodes": 0,
+        "last_action_not_stop_episodes": 0
+      }
+    },
+    "AerialVLN-S": {
+      "train": {
+        "invalid_action_episodes_before_after": 0,
+        "empty_action_episodes": 0,
+        "stop_only_episodes": 6,
+        "last_action_not_stop_episodes": 0
+      },
+      "val_seen": {
+        "invalid_action_episodes_before_after": 0,
+        "empty_action_episodes": 0,
+        "stop_only_episodes": 0,
+        "last_action_not_stop_episodes": 0
+      },
+      "val_unseen": {
+        "invalid_action_episodes_before_after": 0,
+        "empty_action_episodes": 0,
+        "stop_only_episodes": 0,
+        "last_action_not_stop_episodes": 0
+      }
+    },
+    "AerialVLN-Verified": {
+      "train": {
+        "invalid_action_episodes_before_after": 0,
+        "empty_action_episodes": 0,
+        "stop_only_episodes": 0,
+        "last_action_not_stop_episodes": 0
+      },
+      "val_seen": {
+        "invalid_action_episodes_before_after": 0,
+        "empty_action_episodes": 0,
+        "stop_only_episodes": 0,
+        "last_action_not_stop_episodes": 0
+      },
+      "val_unseen": {
+        "invalid_action_episodes_before_after": 0,
+        "empty_action_episodes": 0,
+        "stop_only_episodes": 0,
+        "last_action_not_stop_episodes": 0
+      }
+    },
+    "AerialVLN-S-Verified": {
+      "train": {
+        "invalid_action_episodes_before_after": 0,
+        "empty_action_episodes": 0,
+        "stop_only_episodes": 0,
+        "last_action_not_stop_episodes": 0
+      },
+      "val_seen": {
+        "invalid_action_episodes_before_after": 0,
+        "empty_action_episodes": 0,
+        "stop_only_episodes": 0,
+        "last_action_not_stop_episodes": 0
+      },
+      "val_unseen": {
+        "invalid_action_episodes_before_after": 0,
+        "empty_action_episodes": 0,
+        "stop_only_episodes": 0,
+        "last_action_not_stop_episodes": 0
+      }
+    }
+  },
+  "anomaly_details": {
+    "AerialVLN": {
+      "train": {
+        "invalid_action_episode_ids": [
+          "38V5ACM9HTL2IRBHUTIGR4HN7UCP0J",
+          "31PDM6H9HPNAISB6UOAPCA7L0QLPQ9",
+          "3P8AAD6WLQM1L3VLBTFKR8K5YDV8UK",
+          "PA8YAFZGXT95SUIEUTOEW9HOHRC5Y6",
+          "4DAMLQFOREFQ6UEYUH5E3O1KTFQMC6",
+          "1ODRQ0HXHSLX7GZUR74MEW7UYHQNQV"
+        ],
+        "invalid_action_occurrences": 204,
+        "stop_only_episode_ids": [
+          "3F0BG9B9MYLVD7FP6JGF2ZSTHMK7Y1",
+          "3FE7TXL1LRLFI4RX9XIQTM8J6YRQ2C",
+          "3IGI0VL64GI8ME3AG3O6W5GIJB2ONG",
+          "3JNQLM5FTDK4R7BKHSAUC09QE3D2LE",
+          "3LS2AMNW5OOTPBG2WVGN0ZBM8B4QOG",
+          "3R2UR8A0IJEDY8HEI9BFU77F3QOXO3",
+          "3RKNTXVS3VWXY2Z3OF4SW1QCM094AZ",
+          "3T111IHZ5NOQUPRW7LM58ZQ27AI9R6",
+          "3WYGZ5XF35DMC0A0Q7DZOI9E46IKS4"
+        ],
+        "last_action_not_stop_ids": [],
+        "empty_action_ids": [],
+        "offtopic_spam_instruction_ids": [
+          "31T4R4OBO1EIA4EKARYQ580AAKBC7B",
+          "36NEMU28XOBA95RCVO0G0K43XPTWMK",
+          "373ERPL3YX69E40A5RRMZZREZIETRJ",
+          "37TD41K0AQ74T2YCYUW10ZW6XXLSC9",
+          "3B1NLC6UG8UKXMYP8ZOQVLCA850PGU",
+          "3DY4FPOOAAMORW4ZAMR10HFZW3KRVN",
+          "3SPJ03342A1OX2GR7S5C5PX2431YJK",
+          "3TPWUS5F8IZX0JFLIZ62XOZR3BLCWE",
+          "3VE8AYVF8VVTDU3DBYGXREH8IHG8FC",
+          "3W92K5RLW3FZM961DFEYXGA34L55VX",
+          "3X66WABAJ5GDQXT2A1RJII993AI3G8",
+          "3ZV9H2YQQM59NJJ2P6V14LVXXY93W8"
+        ],
+        "offtopic_spam_instruction_count": 12
+      },
+      "val_seen": {
+        "invalid_action_episode_ids": [],
+        "invalid_action_occurrences": 0,
+        "stop_only_episode_ids": [],
+        "last_action_not_stop_ids": [],
+        "empty_action_ids": [],
+        "offtopic_spam_instruction_ids": [],
+        "offtopic_spam_instruction_count": 0
+      },
+      "val_unseen": {
+        "invalid_action_episode_ids": [],
+        "invalid_action_occurrences": 0,
+        "stop_only_episode_ids": [],
+        "last_action_not_stop_ids": [],
+        "empty_action_ids": [],
+        "offtopic_spam_instruction_ids": [],
+        "offtopic_spam_instruction_count": 0
+      }
+    },
+    "AerialVLN-S": {
+      "train": {
+        "invalid_action_episode_ids": [],
+        "invalid_action_occurrences": 0,
+        "stop_only_episode_ids": [
+          "3WYGZ5XF35DMC0A0Q7DZOI9E46IKS4",
+          "3T111IHZ5NOQUPRW7LM58ZQ27AI9R6",
+          "3F0BG9B9MYLVD7FP6JGF2ZSTHMK7Y1",
+          "3JNQLM5FTDK4R7BKHSAUC09QE3D2LE",
+          "3R2UR8A0IJEDY8HEI9BFU77F3QOXO3",
+          "3LS2AMNW5OOTPBG2WVGN0ZBM8B4QOG"
+        ],
+        "last_action_not_stop_ids": [],
+        "empty_action_ids": [],
+        "offtopic_spam_instruction_ids": [
+          "373ERPL3YX69E40A5RRMZZREZIETRJ",
+          "3ZV9H2YQQM59NJJ2P6V14LVXXY93W8",
+          "3DY4FPOOAAMORW4ZAMR10HFZW3KRVN",
+          "3W92K5RLW3FZM961DFEYXGA34L55VX",
+          "3VE8AYVF8VVTDU3DBYGXREH8IHG8FC",
+          "3B1NLC6UG8UKXMYP8ZOQVLCA850PGU",
+          "37TD41K0AQ74T2YCYUW10ZW6XXLSC9",
+          "36NEMU28XOBA95RCVO0G0K43XPTWMK",
+          "3X66WABAJ5GDQXT2A1RJII993AI3G8",
+          "3TPWUS5F8IZX0JFLIZ62XOZR3BLCWE",
+          "31T4R4OBO1EIA4EKARYQ580AAKBC7B",
+          "3SPJ03342A1OX2GR7S5C5PX2431YJK"
+        ],
+        "offtopic_spam_instruction_count": 12
+      },
+      "val_seen": {
+        "invalid_action_episode_ids": [],
+        "invalid_action_occurrences": 0,
+        "stop_only_episode_ids": [],
+        "last_action_not_stop_ids": [],
+        "empty_action_ids": [],
+        "offtopic_spam_instruction_ids": [],
+        "offtopic_spam_instruction_count": 0
+      },
+      "val_unseen": {
+        "invalid_action_episode_ids": [],
+        "invalid_action_occurrences": 0,
+        "stop_only_episode_ids": [],
+        "last_action_not_stop_ids": [],
+        "empty_action_ids": [],
+        "offtopic_spam_instruction_ids": [],
+        "offtopic_spam_instruction_count": 0
+      }
+    },
+    "AerialVLN-Verified": {
+      "train": {
+        "invalid_action_episode_ids": [],
+        "invalid_action_occurrences": 0,
+        "stop_only_episode_ids": [],
+        "last_action_not_stop_ids": [],
+        "empty_action_ids": [],
+        "offtopic_spam_instruction_ids": [],
+        "offtopic_spam_instruction_count": 0
+      },
+      "val_seen": {
+        "invalid_action_episode_ids": [],
+        "invalid_action_occurrences": 0,
+        "stop_only_episode_ids": [],
+        "last_action_not_stop_ids": [],
+        "empty_action_ids": [],
+        "offtopic_spam_instruction_ids": [],
+        "offtopic_spam_instruction_count": 0
+      },
+      "val_unseen": {
+        "invalid_action_episode_ids": [],
+        "invalid_action_occurrences": 0,
+        "stop_only_episode_ids": [],
+        "last_action_not_stop_ids": [],
+        "empty_action_ids": [],
+        "offtopic_spam_instruction_ids": [],
+        "offtopic_spam_instruction_count": 0
+      }
+    },
+    "AerialVLN-S-Verified": {
+      "train": {
+        "invalid_action_episode_ids": [],
+        "invalid_action_occurrences": 0,
+        "stop_only_episode_ids": [],
+        "last_action_not_stop_ids": [],
+        "empty_action_ids": [],
+        "offtopic_spam_instruction_ids": [],
+        "offtopic_spam_instruction_count": 0
+      },
+      "val_seen": {
+        "invalid_action_episode_ids": [],
+        "invalid_action_occurrences": 0,
+        "stop_only_episode_ids": [],
+        "last_action_not_stop_ids": [],
+        "empty_action_ids": [],
+        "offtopic_spam_instruction_ids": [],
+        "offtopic_spam_instruction_count": 0
+      },
+      "val_unseen": {
+        "invalid_action_episode_ids": [],
+        "invalid_action_occurrences": 0,
+        "stop_only_episode_ids": [],
+        "last_action_not_stop_ids": [],
+        "empty_action_ids": [],
+        "offtopic_spam_instruction_ids": [],
+        "offtopic_spam_instruction_count": 0
+      }
+    }
+  },
+  "path_hypotheses": {
+    "AerialVLN": {
+      "train": {
+        "paper_table3": 5460,
+        "unique_start_goal": 6199,
+        "unique_reference_path": 6199,
+        "unique_trajectory_id": 7326,
+        "unique_scene_start_goal": 6199,
+        "unique_start": 726,
+        "paths_with_no_invalid_action": 6197,
+        "paths_with_len_ge_50": 5815,
+        "paths_with_len_ge_100": 4453,
+        "paths_with_three_instructions": 4725,
+        "paths_with_single_trajectory": 5072,
+        "start_goal_grid_10m": 5909,
+        "start_goal_grid_20m": 5239
+      },
+      "val_seen": {
+        "paper_table3": 606,
+        "unique_start_goal": 760,
+        "unique_reference_path": 760,
+        "unique_trajectory_id": 1154,
+        "unique_scene_start_goal": 760,
+        "unique_start": 356,
+        "paths_with_no_invalid_action": 760,
+        "paths_with_len_ge_50": 719,
+        "paths_with_len_ge_100": 544,
+        "paths_with_three_instructions": 522,
+        "paths_with_single_trajectory": 412,
+        "start_goal_grid_10m": 754,
+        "start_goal_grid_20m": 720
+      },
+      "val_unseen": {
+        "paper_table3": 770,
+        "unique_start_goal": 916,
+        "unique_reference_path": 916,
+        "unique_trajectory_id": 942,
+        "unique_scene_start_goal": 916,
+        "unique_start": 282,
+        "paths_with_no_invalid_action": 916,
+        "paths_with_len_ge_50": 878,
+        "paths_with_len_ge_100": 695,
+        "paths_with_three_instructions": 598,
+        "paths_with_single_trajectory": 890,
+        "start_goal_grid_10m": 912,
+        "start_goal_grid_20m": 880
+      }
+    },
+    "AerialVLN-S": {
+      "train": {
+        "paper_table3": 3371,
+        "unique_start_goal": 3840,
+        "unique_reference_path": 3840,
+        "unique_trajectory_id": 4406,
+        "unique_scene_start_goal": 3840,
+        "unique_start": 480,
+        "paths_with_no_invalid_action": 3840,
+        "paths_with_len_ge_50": 3454,
+        "paths_with_len_ge_100": 2063,
+        "paths_with_three_instructions": 2786,
+        "paths_with_single_trajectory": 3274,
+        "start_goal_grid_10m": 3601,
+        "start_goal_grid_20m": 2996
+      },
+      "val_seen": {
+        "paper_table3": 111,
+        "unique_start_goal": 319,
+        "unique_reference_path": 319,
+        "unique_trajectory_id": 320,
+        "unique_scene_start_goal": 319,
+        "unique_start": 198,
+        "paths_with_no_invalid_action": 319,
+        "paths_with_len_ge_50": 274,
+        "paths_with_len_ge_100": 130,
+        "paths_with_three_instructions": 0,
+        "paths_with_single_trajectory": 318,
+        "start_goal_grid_10m": 318,
+        "start_goal_grid_20m": 307
+      },
+      "val_unseen": {
+        "paper_table3": 177,
+        "unique_start_goal": 197,
+        "unique_reference_path": 197,
+        "unique_trajectory_id": 197,
+        "unique_scene_start_goal": 197,
+        "unique_start": 80,
+        "paths_with_no_invalid_action": 197,
+        "paths_with_len_ge_50": 197,
+        "paths_with_len_ge_100": 102,
+        "paths_with_three_instructions": 154,
+        "paths_with_single_trajectory": 197,
+        "start_goal_grid_10m": 195,
+        "start_goal_grid_20m": 185
+      }
+    }
+  },
+  "paper_path_identity": {
+    "AerialVLN": {
+      "train": {
+        "paper_paths": 5460,
+        "paper_paths_times_3": 16380,
+        "local_instructions": 16386,
+        "delta": 6,
+        "local_unique_start_goal": 6199,
+        "local_unique_trajectory_id": 7326
+      },
+      "val_seen": {
+        "paper_paths": 606,
+        "paper_paths_times_3": 1818,
+        "local_instructions": 1818,
+        "delta": 0,
+        "local_unique_start_goal": 760,
+        "local_unique_trajectory_id": 1154
+      },
+      "val_unseen": {
+        "paper_paths": 770,
+        "paper_paths_times_3": 2310,
+        "local_instructions": 2310,
+        "delta": 0,
+        "local_unique_start_goal": 916,
+        "local_unique_trajectory_id": 942
+      },
+      "test": {
+        "paper_paths": 1610,
+        "paper_paths_times_3": 4830,
+        "local_instructions": 4830,
+        "delta": 0,
+        "local_unique_start_goal": null,
+        "local_unique_trajectory_id": 2321
+      }
+    },
+    "AerialVLN-S": {
+      "train": {
+        "paper_paths": 3371,
+        "paper_paths_times_3": 10113,
+        "local_instructions": 10113,
+        "delta": 0,
+        "local_unique_start_goal": 3840,
+        "local_unique_trajectory_id": 4406
+      },
+      "val_seen": {
+        "paper_paths": 111,
+        "paper_paths_times_3": 333,
+        "local_instructions": 333,
+        "delta": 0,
+        "local_unique_start_goal": 319,
+        "local_unique_trajectory_id": 320
+      },
+      "val_unseen": {
+        "paper_paths": 177,
+        "paper_paths_times_3": 531,
+        "local_instructions": 531,
+        "delta": 0,
+        "local_unique_start_goal": 197,
+        "local_unique_trajectory_id": 197
+      },
+      "test": {
+        "paper_paths": 257,
+        "paper_paths_times_3": 771,
+        "local_instructions": 770,
+        "delta": -1,
+        "local_unique_start_goal": null,
+        "local_unique_trajectory_id": 336
+      }
+    }
+  },
+  "path_overlap": {
+    "AerialVLN": {
+      "unique_paths": {
+        "train": 6199,
+        "val_seen": 760,
+        "val_unseen": 916
+      },
+      "train_and_val_seen_shared_paths": 232,
+      "train_and_val_unseen_shared_paths": 0,
+      "val_seen_and_val_unseen_shared_paths": 0
+    },
+    "AerialVLN-S": {
+      "unique_paths": {
+        "train": 3840,
+        "val_seen": 319,
+        "val_unseen": 197
+      },
+      "train_and_val_seen_shared_paths": 308,
+      "train_and_val_unseen_shared_paths": 0,
+      "val_seen_and_val_unseen_shared_paths": 0
+    },
+    "AerialVLN-Verified": {
+      "unique_paths": {
+        "train": 6220,
+        "val_seen": 772,
+        "val_unseen": 916
+      },
+      "train_and_val_seen_shared_paths": 226,
+      "train_and_val_unseen_shared_paths": 0,
+      "val_seen_and_val_unseen_shared_paths": 0
+    },
+    "AerialVLN-S-Verified": {
+      "unique_paths": {
+        "train": 3863,
+        "val_seen": 319,
+        "val_unseen": 197
+      },
+      "train_and_val_seen_shared_paths": 306,
+      "train_and_val_unseen_shared_paths": 0,
+      "val_seen_and_val_unseen_shared_paths": 0
+    }
+  },
+  "episode_id_coverage": {
+    "union_sizes": {
+      "AerialVLN": 25344,
+      "AerialVLN-S": 11747,
+      "AerialVLN-Verified": 25188,
+      "AerialVLN-S-Verified": 11692
+    },
+    "pairs": {
+      "AerialVLN&AerialVLN-S": {
+        "shared": 11745,
+        "only_a": 13599,
+        "only_b": 2
+      },
+      "AerialVLN&AerialVLN-Verified": {
+        "shared": 25188,
+        "only_a": 156,
+        "only_b": 0
+      },
+      "AerialVLN-S&AerialVLN-S-Verified": {
+        "shared": 11692,
+        "only_a": 55,
+        "only_b": 0
+      },
+      "AerialVLN&AerialVLN-S-Verified": {
+        "shared": 11690,
+        "only_a": 13654,
+        "only_b": 2
+      },
+      "AerialVLN-Verified&AerialVLN-S-Verified": {
+        "shared": 11690,
+        "only_a": 13498,
+        "only_b": 2
+      }
+    }
+  },
+  "verified_deep_checks": {
+    "schema": "aerialvln.verified_deep_checks.v1",
+    "AerialVLN-Verified": {
+      "train": {
+        "base": 16386,
+        "verified": 16273,
+        "kept": 16273,
+        "removed": 113,
+        "added": 0,
+        "removed_episode_ids": [
+          "3180JW2OTDAQVE67WQ0FUSZ9BHB5JT",
+          "31LVTDXBLG8LVRS5WIPVD8HX6D4LR1",
+          "31LVTDXBLG8LVRS5WIPVD8HXY52LRB",
+          "31Q0U3WYDYDYN14MUU96OCHJO3Q17U",
+          "31T4R4OBO1EIA4EKARYQ580AAKBC7B",
+          "31UV0MXWNZAU03M1E8FFIRK9WJLI5P",
+          "320DUZ38GGKOBBVRDMJ6YPQY1WWGJ5",
+          "326O153BMRWDOBZ8XV77VOA9M6RED2",
+          "337RC3OW0E0DOY9M52U5E560TY3LVC",
+          "33LK57MYL23H1V9MQ8G9BXXRB52SZO",
+          "33LK57MYL23H1V9MQ8G9BXXROPHZSR",
+          "33PPUNGG3H350G99BJG4LNSVKDBRZ6",
+          "345LHZDED6QWVFUXU6G0MXA0GZI3UV",
+          "3483FV8BENHM8M8DUO4SNHRS10762O",
+          "34FNN24DCV7GQ316IQ1I4FEX2GG5YN",
+          "34MAJL3QPDLXEH0IF0PI9TC6IRU43K",
+          "35K3O9HUAKBAMVD4O12XJODUPR5FEJ",
+          "3634BBTX0XSM20FQKKSO43BMEDJFII",
+          "36NEMU28XOBA95RCVO0G0K43FV6MWH",
+          "36NEMU28XOBA95RCVO0G0K43XPTWMK"
+        ],
+        "removed_profile": {
+          "empty_actions": 0,
+          "stop_only": 9,
+          "invalid_action_8_or_9": 0,
+          "last_action_not_stop": 0
+        },
+        "goal_delta": {
+          "n": 16273,
+          "median": 2.2914314707516465e-13,
+          "max": 14.185419400425621,
+          "gt_1mm": 368,
+          "gt_10cm": 368,
+          "gt_1m": 364
+        },
+        "reference_path_episode_classification": {
+          "same": 0,
+          "gt_1e-6": 10302,
+          "gt_1e-3": 942,
+          "gt_1e-2": 942,
+          "gt_0.1": 942,
+          "length_changed": 5971
+        },
+        "reference_path_substantive_examples": [
+          {
+            "episode_id": "3018Q3ZVORO4Z811ZR054U1M3ODARH",
+            "max_abs_diff": 6.8029644365889395
+          },
+          {
+            "episode_id": "304SM51WAC2LJX66KU06PFQO9BPBSH",
+            "max_abs_diff": 4.789937809997154
+          },
+          {
+            "episode_id": "304SM51WAC2LJX66KU06PFQOBTWSB7",
+            "max_abs_diff": 6.021385919380435
+          },
+          {
+            "episode_id": "304SM51WAC2LJX66KU06PFQOHGGBSQ",
+            "max_abs_diff": 5.1733138382890695
+          },
+          {
+            "episode_id": "304SM51WAC2LJX66KU06PFQOHGVBS5",
+            "max_abs_diff": 6.021385919380438
+          }
+        ],
+        "instruction_changes": {
+          "changed": 13106,
+          "word_or_grammar_change": 11510,
+          "unchanged": 3167,
+          "cosmetic_punct_case_space": 1596
+        },
+        "instruction_examples": {
+          "substantive": [
+            [
+              "1ODRQ0HXHSLX7GZUR74MEW7UYHQNQV",
+              "lift off and direct your course towards the river's edge, maintaining a parallel path with the bridge spanning the water. execute a rightward turn and cross over the road, advancing steadily to the apex of the largest white building in sight. descend gracefully and make a leftward pivot, orienting towards the forthcoming intersection. propel forward along this street until the drone reaches the subsequent crossroads. take a rightward turn and glide past a building adorned with a brown exterior, ultimately landing atop an adjacent structure painted in a vibrant shade of orange.",
+              "lift off and direct your course towards the river's edge, maintaining a parallel path with the bridge spanning the water. execute a rightward turn and cross over the road, advancing steadily to the apex of the largest white building in sight. descend gracefully and make a leftward pivot, orienting towards the forthcoming intersection. propel forward along this street until the drone reaches the subsequent crossroads. take a leftward turn and glide past a building adorned with a brown exterior, ultimately landing atop an adjacent structure painted in a vibrant shade of orange."
+            ],
+            [
+              "3018Q3ZVORO4Z811ZR054U1M4N6AR9",
+              "go into air and turn left and cut through the garden and back onto the street to right. take first left with saloon and go across the bridge and take left at orange building. take right to dead end and then turn around once at white building. dart across water to yellow blinking sign and turn left. go across bridge and turn right and land at red building next to white one.",
+              "go into the air and turn left. cut through the garden and back onto the street to the right. take the first left at the saloon and go across the bridge. take a left at the orange building. take a right to the dead end and then turn around once at the white building. dart across the water to the yellow blinking sign and turn left. go across the bridge and turn right. land at the red building next to the white one."
+            ],
+            [
+              "3018Q3ZVORO4Z811ZR054U1M4Z1RA9",
+              "elevate the cam to the top and turn to your right side for about 180 degree... go straight. tilt to your left... and go straight.. turn to your right.. once you reach the round fountain... tilt it again to the left for about 90 degree... go straight over the three way path levitate the cam to the roof of the building and lay it on over there.",
+              "elevate the camera to the top and turn to your right side for about 180 degrees. go straight. tilt to your left. and go straight. turn to your right. once you reach the round fountain, tilt it again to the left for about 90 degrees. go straight over the three-way path. levitate the camera to the roof of the building and lay it over there."
+            ]
+          ],
+          "cosmetic": [
+            [
+              "3018Q3ZVORO4Z811ZR054U1M47WAR3",
+              "lift off above the tree line and turn right until facing the small building then head straight. veer left immediately about 45 degrees then head towards the road. at the road turn right 90 degrees facing the lake then head straight. veer left onto the baseball field and once on the field turn left until facing the basketball courts and land in the middle of the courts.",
+              "lift off above the tree line and turn right until facing the small building, then head straight. veer left immediately about 45 degrees, then head towards the road. at the road, turn right 90 degrees facing the lake, then head straight. veer left onto the baseball field, and once on the field, turn left until facing the basketball courts, and land in the middle of the courts."
+            ],
+            [
+              "3018Q3ZVORO4Z811ZR054U1M4MYRAG",
+              "take off and turn 45 degrees to the left. turn right when youre close to the stairs on the right side. fly forward and pass the river. turn left on the street and fly forward. turn right on the crossroad and fly forward. turn right on the curve and fly forward. turn 105 degrees back on the next intersection. fly up until above the building and fly forward. fly down when youre close to the tree. turn slightly left and fly up until above the buildings. fly forward and pass the river and bridge. fly forward and pass the river. pass the crossroad. land on the right side of the sidewalk. turn left on the curve and fly forward. turn right on the crossroad. fly forward and turn back on the intersection. fly forward and pass the crossroad and the bridge. turn left on the intersection and fly forward. turn back on the intersection and fly forward. pass the bridge on the right side.",
+              "take off and turn 45 degrees to the left. turn right when you're close to the stairs on the right side. fly forward and pass the river. turn left on the street and fly forward. turn right on the crossroad and fly forward. turn right on the curve and fly forward. turn 105 degrees back on the next intersection. fly up until above the building and fly forward. fly down when you're close to the tree. turn slightly left and fly up until above the buildings. fly forward and pass the river and bridge. fly forward and pass the river. pass the crossroad. land on the right side of the sidewalk. turn left on the curve and fly forward. turn right on the crossroad. fly forward and turn back on the intersection. fly forward and pass the crossroad and the bridge. turn left on the intersection and fly forward. turn back on the intersection and fly forward. pass the bridge on the right side."
+            ],
+            [
+              "3018Q3ZVORO4Z811ZR054U1M7BCARU",
+              "take off and take left keep going focusing the blue coloured building. take a little right and go straight look up and up then keep going. keep going straight focusing the tall building and take a complete left and keep going straight. keep going straight and take a complete right and go straight focusing the building and land on the road.",
+              "take off and take left. keep going focusing the blue coloured building. take a little right and go straight. look up and up then keep going. keep going straight focusing the tall building and take a complete left and keep going straight. keep going straight and take a complete right and go straight focusing the building and land on the road."
+            ]
+          ],
+          "patterns": [
+            [
+              "3018Q3ZVORO4Z811ZR054U1M4MYRAG",
+              "youre"
+            ],
+            [
+              "304SM51WAC2LJX66KU06PFQO8WIBSF",
+              "youre"
+            ],
+            [
+              "308Q0PEVBHBD1QODHYSWU7PBD65I9U",
+              "youre"
+            ],
+            [
+              "30IQTZXKAT4SVRPVGO9446BXXQEX0H",
+              "cant"
+            ],
+            [
+              "30LB5CDZNL8H0MPAH6XP1RR87XE0ZZ",
+              "youre"
+            ],
+            [
+              "30LSNF2393T2163EWPDHKKHX6IKI2Q",
+              "youre"
+            ],
+            [
+              "31LM9EDVOUQUL3CD0QW1O9ZV35IJNB",
+              "youre"
+            ],
+            [
+              "31QTRG6Q22BKJDJP25AW2LJEI1JYPZ",
+              "youre"
+            ],
+            [
+              "31T4R4OBO1EIA4EKARYQ580A33SC7N",
+              "youre"
+            ],
+            [
+              "31T4R4OBO1EIA4EKARYQ580A4TS7CZ",
+              "youre"
+            ]
+          ]
+        },
+        "action_changes": {
+          "changed": 6913,
+          "last_action_same": 6913,
+          "length_changed": 5971,
+          "base_had_invalid_8_or_9": 6,
+          "first_action_same": 6727,
+          "first_and_last_same": 6727,
+          "same_length": 942,
+          "unchanged": 9360
+        },
+        "action_examples": {
+          "changed": [
+            [
+              "1ODRQ0HXHSLX7GZUR74MEW7UYHQNQV",
+              [
+                6,
+                6,
+                6,
+                6,
+                6,
+                6,
+                6,
+                6,
+                6,
+                6,
+                6,
+                6,
+                6,
+                6,
+                6,
+                6,
+                6,
+                6,
+                6,
+                6
+              ],
+              [
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                4
+              ]
+            ],
+            [
+              "3018Q3ZVORO4Z811ZR054U1M3ODARH",
+              [
+                4,
+                4,
+                3,
+                3,
+                3,
+                3,
+                3,
+                3,
+                3,
+                3,
+                3,
+                3,
+                3,
+                1,
+                1,
+                1,
+                1,
+                1,
+                7,
+                1
+              ],
+              [
+                4,
+                4,
+                3,
+                3,
+                3,
+                3,
+                3,
+                3,
+                3,
+                3,
+                3,
+                3,
+                3,
+                1,
+                1,
+                1,
+                1,
+                1,
+                7,
+                1
+              ]
+            ],
+            [
+              "3018Q3ZVORO4Z811ZR054U1M4MYRAG",
+              [
+                2,
+                2,
+                2,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                2,
+                1,
+                1,
+                1,
+                2,
+                2,
+                1,
+                1,
+                1,
+                1
+              ],
+              [
+                2,
+                2,
+                2,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                2,
+                1,
+                1,
+                1,
+                2,
+                2,
+                1,
+                1,
+                1,
+                1
+              ]
+            ],
+            [
+              "3018Q3ZVORO4Z811ZR054U1M59LRAE",
+              [
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                1,
+                1,
+                1,
+                5,
+                2,
+                1,
+                1
+              ],
+              [
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                1,
+                1,
+                1,
+                5,
+                2,
+                1,
+                1
+              ]
+            ],
+            [
+              "3018Q3ZVORO4Z811ZR054U1M71DRAS",
+              [
+                3,
+                3,
+                3,
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                1,
+                1,
+                1,
+                1,
+                1,
+                2
+              ],
+              [
+                3,
+                3,
+                3,
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                1,
+                4,
+                1,
+                1,
+                5,
+                1
+              ]
+            ]
+          ]
+        }
+      },
+      "val_seen": {
+        "base": 1818,
+        "verified": 1802,
+        "kept": 1802,
+        "removed": 16,
+        "added": 0,
+        "removed_episode_ids": [
+          "32VNZTT0AG2PXJLKQQQERRFN9APR4N",
+          "33CUSNVVNWAKYFTQ3KARHM0MYRO88B",
+          "33LK57MYL23H1V9MQ8G9BXXSQFHZSB",
+          "33UKMF931IIMUJD29GWHZESWSY4TTK",
+          "35K3O9HUAKBAMVD4O12XJODVEEXFEC",
+          "36DSNE9QZEWC3OCP15WE3YZ1GKXOJ4",
+          "3E7TUJ2EGLKWTF8RPKRL3A9ZG1S9DB",
+          "3FTF2T8WL0GV2L8I6FWBVYYJD45W9C",
+          "3HWRJOOETE0JQ0IQUL2WQNWA2VNES7",
+          "3K9FOBBF2QH0GT0D3B8E4OCOOTHLNQ",
+          "3KMS4QQVKBOD8V5EKND0HJQ0X2RKFG",
+          "3KV0LJBBHBJ519AQWUQADLWNQ68RML",
+          "3LWJHTCVCLKZJY39XSXXD528CNGQFJ",
+          "3RXCAC0YI0NZRUZ8MIMF9ZHKZAP8GS",
+          "3SB5N7Y3OC2H95U5RE90GKB23J6G07",
+          "3TE3O857396FU56XMC7QYCIPK0A2RM"
+        ],
+        "removed_profile": {
+          "empty_actions": 0,
+          "stop_only": 0,
+          "invalid_action_8_or_9": 0,
+          "last_action_not_stop": 0
+        },
+        "goal_delta": {
+          "n": 1802,
+          "median": 2.5736952517654053e-13,
+          "max": 21.887942031912914,
+          "gt_1mm": 66,
+          "gt_10cm": 66,
+          "gt_1m": 66
+        },
+        "reference_path_episode_classification": {
+          "same": 0,
+          "gt_1e-6": 958,
+          "gt_1e-3": 110,
+          "gt_1e-2": 110,
+          "gt_0.1": 110,
+          "length_changed": 844
+        },
+        "reference_path_substantive_examples": [
+          {
+            "episode_id": "304SM51WAC2LJX66KU06PFQOMBASBW",
+            "max_abs_diff": 6.852516197073394
+          },
+          {
+            "episode_id": "304SM51WAC2LJX66KU06PFQP3CVBSL",
+            "max_abs_diff": 10.611943978877406
+          },
+          {
+            "episode_id": "308XBLVESR29II6T5501Z5LS06MRBW",
+            "max_abs_diff": 4.809195211354563
+          },
+          {
+            "episode_id": "308XBLVESR29II6T5501Z5LTE5DRB1",
+            "max_abs_diff": 5.930816110324993
+          },
+          {
+            "episode_id": "30IQTZXKAT4SVRPVGO9446BYRSQ0XW",
+            "max_abs_diff": 10.0
+          }
+        ],
+        "instruction_changes": {
+          "changed": 1534,
+          "word_or_grammar_change": 1448,
+          "unchanged": 268,
+          "cosmetic_punct_case_space": 86
+        },
+        "instruction_examples": {
+          "substantive": [
+            [
+              "3018Q3ZVORO4Z811ZR054U1NWOLARK",
+              "take off and turn right then move forward along the road. turn left and fly lower then turn right and move forward towards the road. turn left and move forward until it reaches the water turn right. move forward and turn right then fly forward towards the building. fly lower near the building towards the road for land on it.",
+              "take off and turn right, then move forward along the road. turn left and fly lower, then turn right and move forward towards the road. turn left and move forward until it reaches the water, then turn right. move forward and turn right, then fly forward towards the building. fly lower near the building towards the road and land on it."
+            ],
+            [
+              "3018Q3ZVORO4Z811ZR054U1NZ2HRAS",
+              "take off turn back go upwards take left go forward until the trees and turn back go forward until the tallest building. near the road opposite of lake and go to the top of the building and turn right go forward through the building. slightly left go downwards and go forward go to the white building near the road and slightly right. go forward until the brown building and go near white building and park here.",
+              "take off. turn back. go upwards. take left. go forward until the trees and turn back. go forward until the tallest building. near the road opposite of the lake, go to the top of the building and turn right. go forward through the building. slightly left, go downwards and go forward. go to the white building near the road and slightly right. go forward until the brown building and go near the white building and park here."
+            ],
+            [
+              "304SM51WAC2LJX66KU06PFQOHCSSBB",
+              "take off and turn so you are now facing opposite direction behind you and continue moving forward until you face the pole. continue passed the pole and make a right down the path and stop once you reach the coffee store that has a green sign on your right. slightly turn left and move forward towards the best soup in town sign. once you reach the small railing in front of the best soup in town sign turn right. continue forward and stop before you see the circle made of arrows painted on the street and turn left. when you see the light pole elevate fly higher then turn left facing the platform. move forward passed the train tracks towards the very last pillar that is at the edge of the platform in between two electronic signs. pass the pillar and move forward towards the middle light pole.",
+              "take off and turn so you are now facing the opposite direction behind you and continue moving forward until you face the pole. continue past the pole and make a right down the path and stop once you reach the coffee store that has a green sign on your right. slightly turn left and move forward towards the \"best soup in town\" sign. once you reach the small railing in front of the \"best soup in town\" sign, turn right. continue forward and stop before you see the circle made of arrows painted on the street and turn left. when you see the light pole, elevate, fly higher, then turn left facing the platform. move forward past the train tracks towards the very last pillar that is at the edge of the platform in between two electronic signs. pass the pillar and move forward towards the middle light pole."
+            ]
+          ],
+          "cosmetic": [
+            [
+              "308XBLVESR29II6T5501Z5LTE5YRBM",
+              "take off fly straight over the building tops, look down and set down by the sewerage pipes. turn right and take off fly to the corner of the grey building, go right and fly in between the buildings, take off over the roofs stop at the cream building in front and set down. turn right and fly over the small bridge, set down on the bridge and take off. turn slightly right and set down on the blue roofed building,",
+              "take off, fly straight over the building tops, look down and set down by the sewerage pipes. turn right and take off, fly to the corner of the grey building, go right and fly in between the buildings, take off over the roofs, stop at the cream building in front and set down. turn right and fly over the small bridge, set down on the bridge and take off. turn slightly right and set down on the blue roofed building."
+            ],
+            [
+              "30BUDKLTXMTIKYKFIPPOXCMISXQE5S",
+              "take off and turn right and cross the trees towards the pond. now turn right and move forward and go over the trees and get down towards the tree. now turn right and move forward and go over the buildings towards the white building. now turn right and move forward reach the top of the brown building and stay there.",
+              "take off and turn right and cross the trees towards the pond. now turn right and move forward and go over the trees and get down towards the tree. now turn right and move forward and go over the buildings towards the white building. now turn right and move forward, reach the top of the brown building and stay there."
+            ],
+            [
+              "30OG32W0S39MANQLMPLARTM3WQ9ENS",
+              "take off and next turn left towards a tall round edifice after that fly forward. swerve to the left of the tall round edifice and next turn right towards another tall round edifice. fly forward and next turn left towards a second roof of a hotel edifice after that fly forward. turn right towards a short building with all the floor lights on and next fly forward. turn left a little towards a crossroad and next fly forward. fly ahead and next pass by a crossroad. land on the street close by a light pole at the next intersection.",
+              "take off and next turn left towards a tall round edifice. after that, fly forward. swerve to the left of the tall round edifice and next turn right towards another tall round edifice. fly forward and next turn left towards a second roof of a hotel edifice. after that, fly forward. turn right towards a short building with all the floor lights on and next fly forward. turn left a little towards a crossroad and next fly forward. fly ahead and next pass by a crossroad. land on the street close by a light pole at the next intersection."
+            ]
+          ],
+          "patterns": [
+            [
+              "30BUDKLTXMTIKYKFIPPOXCMIPLOE5Z",
+              "dont"
+            ],
+            [
+              "32EYX73OY97OEHFZ5WHW4VDH3OSRUM",
+              "walk way"
+            ],
+            [
+              "3A7Y0R2P2XMZXXQH2WJAMBQUQWAXJ4",
+              "dont"
+            ],
+            [
+              "3S96KQ6I9V2FDUH5NQW2UAAB8NVTDN",
+              "walk way"
+            ],
+            [
+              "3X66WABAJ5GDQXT2A1RJII9979L3GD",
+              "youre"
+            ]
+          ]
+        },
+        "action_changes": {
+          "changed": 954,
+          "first_action_same": 945,
+          "last_action_same": 954,
+          "first_and_last_same": 945,
+          "length_changed": 844,
+          "same_length": 110,
+          "unchanged": 848
+        },
+        "action_examples": {
+          "changed": [
+            [
+              "3018Q3ZVORO4Z811ZR054U1NWOLARK",
+              [
+                4,
+                4,
+                4,
+                4,
+                3,
+                3,
+                3,
+                3,
+                3,
+                3,
+                3,
+                3,
+                1,
+                1,
+                1,
+                1,
+                1,
+                2,
+                1,
+                2
+              ],
+              [
+                4,
+                4,
+                4,
+                4,
+                3,
+                3,
+                3,
+                3,
+                3,
+                3,
+                3,
+                3,
+                1,
+                1,
+                1,
+                1,
+                1,
+                2,
+                1,
+                2
+              ]
+            ],
+            [
+              "3018Q3ZVORO4Z811ZR054U1NZ2HRAS",
+              [
+                4,
+                4,
+                4,
+                3,
+                3,
+                3,
+                3,
+                3,
+                3,
+                3,
+                3,
+                3,
+                3,
+                1,
+                3,
+                4,
+                4,
+                4,
+                4,
+                4
+              ],
+              [
+                4,
+                4,
+                4,
+                3,
+                3,
+                3,
+                3,
+                3,
+                3,
+                3,
+                3,
+                3,
+                3,
+                1,
+                3,
+                4,
+                4,
+                4,
+                4,
+                4
+              ]
+            ],
+            [
+              "304SM51WAC2LJX66KU06PFQOHCSSBB",
+              [
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                1,
+                2,
+                2,
+                2,
+                1,
+                3,
+                1,
+                3,
+                4,
+                3,
+                1
+              ],
+              [
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                1,
+                4,
+                2,
+                2,
+                2,
+                1,
+                3,
+                1,
+                3,
+                3,
+                1
+              ]
+            ],
+            [
+              "304SM51WAC2LJX66KU06PFQOMBASBW",
+              [
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                2,
+                2,
+                2,
+                1,
+                2,
+                1,
+                1,
+                6,
+                1,
+                6,
+                5,
+                5,
+                5
+              ],
+              [
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                2,
+                2,
+                2,
+                1,
+                2,
+                1,
+                6,
+                1,
+                1,
+                6,
+                5,
+                5,
+                5
+              ]
+            ],
+            [
+              "304SM51WAC2LJX66KU06PFQP3ABSBE",
+              [
+                4,
+                4,
+                4,
+                4,
+                2,
+                2,
+                2,
+                2,
+                1,
+                2,
+                1,
+                1,
+                1,
+                1,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2
+              ],
+              [
+                4,
+                4,
+                4,
+                4,
+                2,
+                2,
+                2,
+                2,
+                1,
+                2,
+                1,
+                1,
+                1,
+                1,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2
+              ]
+            ]
+          ]
+        }
+      },
+      "val_unseen": {
+        "base": 2310,
+        "verified": 2306,
+        "kept": 2306,
+        "removed": 4,
+        "added": 0,
+        "removed_episode_ids": [
+          "3KGTPGBS66J7AXYEQ62V3N58BM8U24",
+          "3KYQYYSHY45Z02CXR9A3004NO99DOH",
+          "3UWN2HHPU73NK6V3NK5FGAQI0ZCSN4",
+          "3W8CV64QJBXD5VDTBGABUVOWLL99H3"
+        ],
+        "removed_profile": {
+          "empty_actions": 0,
+          "stop_only": 0,
+          "invalid_action_8_or_9": 0,
+          "last_action_not_stop": 0
+        },
+        "goal_delta": {
+          "n": 2306,
+          "median": 3.06111178766429e-13,
+          "max": 9.914448613738033,
+          "gt_1mm": 54,
+          "gt_10cm": 54,
+          "gt_1m": 54
+        },
+        "reference_path_episode_classification": {
+          "same": 0,
+          "gt_1e-6": 1351,
+          "gt_1e-3": 118,
+          "gt_1e-2": 118,
+          "gt_0.1": 118,
+          "length_changed": 955
+        },
+        "reference_path_substantive_examples": [
+          {
+            "episode_id": "304SM51WAC2LJX66KU06PFQOIFCSB2",
+            "max_abs_diff": 4.999782597006202
+          },
+          {
+            "episode_id": "308XBLVESR29II6T5501Z5LSL7PRBM",
+            "max_abs_diff": 4.998700833267028
+          },
+          {
+            "episode_id": "30MVJZJNHVB9W18JZGDW684BNR89JK",
+            "max_abs_diff": 8.637704549490309
+          },
+          {
+            "episode_id": "31JLPPHS23S1IAA0YK4RNRIBS0G3O8",
+            "max_abs_diff": 4.385317290419437
+          },
+          {
+            "episode_id": "31LM9EDVOUQUL3CD0QW1O9ZV2GOJN2",
+            "max_abs_diff": 6.176035280320008
+          }
+        ],
+        "instruction_changes": {
+          "unchanged": 484,
+          "changed": 1822,
+          "word_or_grammar_change": 1599,
+          "cosmetic_punct_case_space": 223
+        },
+        "instruction_examples": {
+          "substantive": [
+            [
+              "304SM51WAC2LJX66KU06PFQOIFCSB2",
+              "ascend into the air then turn left towards the road, ascending over the roof of the building on the corner, crossing the road then coming to a stop atop the building with the brown roof then turn left towards the road, turn right then fly parallel along the roofs of the houses along the road, cross over the road then come to a stop above the large bushes that divide the yards, turn right towards the road, moving parallel down the road past the right turn, turning left at the right turn,",
+              "ascend into the air then turn left towards the road, ascend over the roof of the building on the corner, cross the road then come to a stop atop the building with the brown roof, turn left towards the road, turn right then fly parallel along the roofs of the houses along the road, cross over the road then come to a stop above the large bushes that divide the yards, turn right towards the road, move parallel down the road past the right turn, turn left at the right turn."
+            ],
+            [
+              "304SM51WAC2LJX66KU06PFQOIGDSB5",
+              "take off the drone at top of building. passing the city rotate slightly right side. go to open side of the city outer. sprightly building so turn left at go straight. take out the city center open place but done land at the place. then rotate right go straight. top of the building view of open place. straight at building so right and take out.",
+              "take off the drone at the top of the building. pass the city and rotate slightly to the right side. go to the open side of the city outer. sprightly building, so turn left and go straight. take out the city center open place but do not land at the place. then rotate right and go straight. top of the building view of the open place. straight at the building, so turn right and take out."
+            ],
+            [
+              "308Q0PEVBHBD1QODHYSWU7PBAB89IV",
+              "take off, rising to the height and turn around. proceed forward and cross the river and reach the next street. turn left to that red color building and proceed forward. slow down at the intersection and turn right. proceed forward and there is traffic signal post at right, turn around and proceed forward parallel to the road. turn right at the intersection and proceed forward. slow down near intersection and land in over there.",
+              "take off, rise to the height and turn around. proceed forward and cross the river to reach the next street. turn left towards the red-colored building and proceed forward. slow down at the intersection and turn right. proceed forward and there is a traffic signal post on the right, turn around and proceed forward parallel to the road. turn right at the intersection and proceed forward. slow down near the intersection and land over there."
+            ]
+          ],
+          "cosmetic": [
+            [
+              "304SM51WAC2LJX66KU06PFQOIKQSBQ",
+              "lift from the street and turn right. go forward and fly over the roof of the house ahead and over the next side street. go to the front of the home directly across from you with the three front windows.. turn left and fly over the narrow front yard. go past the next home and then turn right and go between it and the next home down. fly to the backyard near the swimming pool and turn right. fly forward between the trees in the yards. fly over the home nearest the next street and then fly over the street and into the yards on the other side. turn left when you reach the left side of the first home and fly to the house across the street, stop for a moment and then go to the front steps of the next home down and stop there.",
+              "lift from the street and turn right. go forward and fly over the roof of the house ahead and over the next side street. go to the front of the home directly across from you with the three front windows. turn left and fly over the narrow front yard. go past the next home and then turn right and go between it and the next home down. fly to the backyard near the swimming pool and turn right. fly forward between the trees in the yards. fly over the home nearest the next street and then fly over the street and into the yards on the other side. turn left when you reach the left side of the first home and fly to the house across the street, stop for a moment and then go to the front steps of the next home down and stop there."
+            ],
+            [
+              "30MVJZJNHVB9W18JZGDW684BPWXJ9V",
+              "take off and turn left then fly straight toward the two tall, cylindrical structures. continue straight and look down toward a parking lot. move straight and down toward what looks to be storage units. land to the left of a grey and tan garage building.",
+              "take off and turn left, then fly straight toward the two tall, cylindrical structures. continue straight and look down toward a parking lot. move straight and down toward what looks to be storage units. land to the left of a grey and tan garage building."
+            ],
+            [
+              "317HQ483IGQYQSS7I8B1C8KVQVOIN3",
+              "take off and next turn right towards blue edifices after that fly forward. look to the right towards a white edifice and next fly down. fly forward a little and next turn right towards blue edifices. fly forward and land close by the blue edifices. fly down when close by trees and next turn right towards a beige and green edifice. fly up until above the beige and green edifice and next fly forward. turn left when above the beige and green edifice and fly forward. fly down when above a short edifice and next turn left towards a beige edifice. fly forward and next fly down when above a street. turn right towards a brown and white edifice and next fly up until above it. fly forward and next fly up and down when above the brown and white edifice. fly forward a little and next turn back after that fly up.",
+              "take off and next turn right towards blue edifices. after that, fly forward. look to the right towards a white edifice and next fly down. fly forward a little and next turn right towards blue edifices. fly forward and land close by the blue edifices. fly down when close by trees and next turn right towards a beige and green edifice. fly up until above the beige and green edifice and next fly forward. turn left when above the beige and green edifice and fly forward. fly down when above a short edifice and next turn left towards a beige edifice. fly forward and next fly down when above a street. turn right towards a brown and white edifice and next fly up until above it. fly forward and next fly up and down when above the brown and white edifice. fly forward a little and next turn back after that fly up."
+            ]
+          ],
+          "patterns": [
+            [
+              "31HQ4X3T318XW6SIB7P03IMTUYSSL5",
+              "youre"
+            ],
+            [
+              "31QNSG6A50RGY1O7TFIL3M4RJQ987D",
+              "dont"
+            ],
+            [
+              "352YTHGRO4BC8P7HULEKDNDGRD24H5",
+              "youre"
+            ],
+            [
+              "37QW5D2ZRPK2HZ8ZHIGWYD0N2AK8S6",
+              "youre"
+            ],
+            [
+              "37UQDCYH66TE9DKK18TVV0OZD2A7VS",
+              "youre"
+            ],
+            [
+              "39ASUFLU665RMH4POV8JPVD2L6OXET",
+              "dont"
+            ],
+            [
+              "3B837J3LDXU8Z4NVGRMWPUVS1PCSRP",
+              "youre"
+            ],
+            [
+              "3DEL4X4ELFJPSMLGOWKDWY5HKKJYXI",
+              "youre"
+            ],
+            [
+              "3E4GGUZ1THPT71T2WSYTX0WA8A22K0",
+              "youre"
+            ],
+            [
+              "3I7DHKZYGWYAQCKBD09UFU7HKK35FL",
+              "youre"
+            ]
+          ]
+        },
+        "action_changes": {
+          "unchanged": 1233,
+          "changed": 1073,
+          "first_action_same": 1050,
+          "last_action_same": 1073,
+          "first_and_last_same": 1050,
+          "length_changed": 955,
+          "same_length": 118
+        },
+        "action_examples": {
+          "changed": [
+            [
+              "304SM51WAC2LJX66KU06PFQOHAWBSU",
+              [
+                4,
+                4,
+                4,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                1,
+                2,
+                2,
+                2,
+                2,
+                2,
+                5,
+                1
+              ],
+              [
+                4,
+                4,
+                4,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                1,
+                2,
+                2,
+                2,
+                2,
+                2,
+                5,
+                1
+              ]
+            ],
+            [
+              "304SM51WAC2LJX66KU06PFQOIFCSB2",
+              [
+                4,
+                4,
+                4,
+                4,
+                4,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                1,
+                4,
+                1,
+                1,
+                1,
+                4,
+                1,
+                1,
+                4
+              ],
+              [
+                4,
+                4,
+                4,
+                4,
+                4,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                1,
+                4,
+                1,
+                1,
+                1,
+                4,
+                1,
+                1,
+                4
+              ]
+            ],
+            [
+              "304SM51WAC2LJX66KU06PFQOIKQSBQ",
+              [
+                4,
+                4,
+                3,
+                3,
+                3,
+                3,
+                3,
+                3,
+                3,
+                3,
+                3,
+                3,
+                1,
+                1,
+                4,
+                1,
+                1,
+                1,
+                1,
+                1
+              ],
+              [
+                4,
+                4,
+                3,
+                3,
+                3,
+                3,
+                3,
+                3,
+                3,
+                3,
+                3,
+                3,
+                1,
+                1,
+                4,
+                1,
+                1,
+                1,
+                1,
+                1
+              ]
+            ],
+            [
+              "308Q0PEVBHBD1QODHYSWU7PBAB89IV",
+              [
+                3,
+                3,
+                3,
+                3,
+                3,
+                3,
+                3,
+                3,
+                3,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                7,
+                1,
+                2,
+                2
+              ],
+              [
+                3,
+                3,
+                3,
+                3,
+                3,
+                3,
+                3,
+                3,
+                3,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                7,
+                1,
+                2,
+                2
+              ]
+            ],
+            [
+              "308XBLVESR29II6T5501Z5LSL7PRBM",
+              [
+                1,
+                1,
+                1,
+                1,
+                1,
+                3,
+                3,
+                3,
+                3,
+                3,
+                1,
+                1,
+                3,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+              ],
+              [
+                1,
+                1,
+                1,
+                1,
+                1,
+                3,
+                3,
+                3,
+                3,
+                3,
+                1,
+                1,
+                3,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+              ]
+            ]
+          ]
+        }
+      }
+    },
+    "AerialVLN-S-Verified": {
+      "train": {
+        "base": 10113,
+        "verified": 10064,
+        "kept": 10064,
+        "removed": 49,
+        "added": 0,
+        "removed_episode_ids": [
+          "3180JW2OTDAQVE67WQ0FUSZ9BHB5JT",
+          "31LVTDXBLG8LVRS5WIPVD8HX6D4LR1",
+          "31T4R4OBO1EIA4EKARYQ580AAKBC7B",
+          "31UV0MXWNZAU03M1E8FFIRK9WJLI5P",
+          "320DUZ38GGKOBBVRDMJ6YPQY1WWGJ5",
+          "33PPUNGG3H350G99BJG4LNSVKDBRZ6",
+          "345LHZDED6QWVFUXU6G0MXA0GZI3UV",
+          "35K3O9HUAKBAMVD4O12XJODUPR5FEJ",
+          "36NEMU28XOBA95RCVO0G0K43XPTWMK",
+          "373ERPL3YX69E40A5RRMZZRE1NOTR5",
+          "373ERPL3YX69E40A5RRMZZREZIETRJ",
+          "37TD41K0AQ74T2YCYUW10ZW6XXLSC9",
+          "39JEC75373ZKLUFGSP16BMGDW1ACVT",
+          "39OWYR0EPTP8S0UVO2ERQR5A7J6YF9",
+          "3A0EX8ZRNHMIFJIFJ0SV71EPX6DYB1",
+          "3A4TN5196TGF3TKWN0K2WLP4L2YCHV",
+          "3AMW0RGHOM0Q7EFBV31LL5L7AQENPB",
+          "3AMYWKA6YKK0FTXIHM2PUUUV5VR6O1",
+          "3AZHRG4CUDIGFTIHWZ2GXQMT1AB03N",
+          "3B1NLC6UG8UKXMYP8ZOQVLCA850PGU"
+        ],
+        "removed_profile": {
+          "empty_actions": 0,
+          "stop_only": 6,
+          "invalid_action_8_or_9": 0,
+          "last_action_not_stop": 0
+        },
+        "goal_delta": {
+          "n": 10064,
+          "median": 1.6237883758700547e-13,
+          "max": 21.887942031912914,
+          "gt_1mm": 317,
+          "gt_10cm": 317,
+          "gt_1m": 314
+        },
+        "reference_path_episode_classification": {
+          "same": 0,
+          "gt_1e-6": 6350,
+          "gt_1e-3": 740,
+          "gt_1e-2": 740,
+          "gt_0.1": 740,
+          "length_changed": 3714
+        },
+        "reference_path_substantive_examples": [
+          {
+            "episode_id": "3018Q3ZVORO4Z811ZR054U1M3ODARH",
+            "max_abs_diff": 6.8029644365889395
+          },
+          {
+            "episode_id": "304SM51WAC2LJX66KU06PFQO9BPBSH",
+            "max_abs_diff": 4.789937809997154
+          },
+          {
+            "episode_id": "304SM51WAC2LJX66KU06PFQOBTWSB7",
+            "max_abs_diff": 6.021385919380435
+          },
+          {
+            "episode_id": "304SM51WAC2LJX66KU06PFQOHGGBSQ",
+            "max_abs_diff": 5.1733138382890695
+          },
+          {
+            "episode_id": "304SM51WAC2LJX66KU06PFQOHGVBS5",
+            "max_abs_diff": 6.021385919380438
+          }
+        ],
+        "instruction_changes": {
+          "unchanged": 2020,
+          "changed": 8044,
+          "cosmetic_punct_case_space": 1072,
+          "word_or_grammar_change": 6972
+        },
+        "instruction_examples": {
+          "cosmetic": [
+            [
+              "3018Q3ZVORO4Z811ZR054U1M4MYRAG",
+              "take off and turn 45 degrees to the left. turn right when youre close to the stairs on the right side. fly forward and pass the river. turn left on the street and fly forward. turn right on the crossroad and fly forward. turn right on the curve and fly forward. turn 105 degrees back on the next intersection. fly up until above the building and fly forward. fly down when youre close to the tree. turn slightly left and fly up until above the buildings. fly forward and pass the river and bridge. fly forward and pass the river. pass the crossroad. land on the right side of the sidewalk. turn left on the curve and fly forward. turn right on the crossroad. fly forward and turn back on the intersection. fly forward and pass the crossroad and the bridge. turn left on the intersection and fly forward. turn back on the intersection and fly forward. pass the bridge on the right side.",
+              "take off and turn 45 degrees to the left. turn right when you're close to the stairs on the right side. fly forward and pass the river. turn left on the street and fly forward. turn right on the crossroad and fly forward. turn right on the curve and fly forward. turn 105 degrees back on the next intersection. fly up until above the building and fly forward. fly down when you're close to the tree. turn slightly left and fly up until above the buildings. fly forward and pass the river and bridge. fly forward and pass the river. pass the crossroad. land on the right side of the sidewalk. turn left on the curve and fly forward. turn right on the crossroad. fly forward and turn back on the intersection. fly forward and pass the crossroad and the bridge. turn left on the intersection and fly forward. turn back on the intersection and fly forward. pass the bridge on the right side."
+            ],
+            [
+              "3018Q3ZVORO4Z811ZR054U1M7BCARU",
+              "take off and take left keep going focusing the blue coloured building. take a little right and go straight look up and up then keep going. keep going straight focusing the tall building and take a complete left and keep going straight. keep going straight and take a complete right and go straight focusing the building and land on the road.",
+              "take off and take left. keep going focusing the blue coloured building. take a little right and go straight. look up and up then keep going. keep going straight focusing the tall building and take a complete left and keep going straight. keep going straight and take a complete right and go straight focusing the building and land on the road."
+            ],
+            [
+              "304SM51WAC2LJX66KU06PFQOHGVBS5",
+              "lift off and turn left facing the stairs on the left and head straight. at the intersection veer right and continue straight on the road. stop on the road just before the sushi noodle bar.",
+              "lift off and turn left facing the stairs on the left and head straight. at the intersection, veer right and continue straight on the road. stop on the road just before the sushi noodle bar."
+            ]
+          ],
+          "patterns": [
+            [
+              "3018Q3ZVORO4Z811ZR054U1M4MYRAG",
+              "youre"
+            ],
+            [
+              "304SM51WAC2LJX66KU06PFQO8WIBSF",
+              "youre"
+            ],
+            [
+              "308Q0PEVBHBD1QODHYSWU7PBD65I9U",
+              "youre"
+            ],
+            [
+              "30IQTZXKAT4SVRPVGO9446BXXQEX0H",
+              "cant"
+            ],
+            [
+              "30LB5CDZNL8H0MPAH6XP1RR87XE0ZZ",
+              "youre"
+            ],
+            [
+              "30LSNF2393T2163EWPDHKKHX6IKI2Q",
+              "youre"
+            ],
+            [
+              "31T4R4OBO1EIA4EKARYQ580A33SC7N",
+              "youre"
+            ],
+            [
+              "31T4R4OBO1EIA4EKARYQ580A4TS7CZ",
+              "youre"
+            ],
+            [
+              "31T4R4OBO1EIA4EKARYQ580A6UC7CN",
+              "youre"
+            ],
+            [
+              "31T4R4OBO1EIA4EKARYQ580A6XCC7Y",
+              "youre"
+            ]
+          ],
+          "substantive": [
+            [
+              "3018Q3ZVORO4Z811ZR054U1M4N6AR9",
+              "go into air and turn left and cut through the garden and back onto the street to right. take first left with saloon and go across the bridge and take left at orange building. take right to dead end and then turn around once at white building. dart across water to yellow blinking sign and turn left. go across bridge and turn right and land at red building next to white one.",
+              "go into the air and turn left. cut through the garden and back onto the street to the right. take the first left at the saloon and go across the bridge. take a left at the orange building. take a right to the dead end and then turn around once at the white building. dart across the water to the yellow blinking sign and turn left. go across the bridge and turn right. land at the red building next to the white one."
+            ],
+            [
+              "3018Q3ZVORO4Z811ZR054U1M59LRAE",
+              "take off, turn 90 degrees left and go foreword. turn 90 degrees left and go over the rusted roof. turn around and go back. go left above the alley to the trees. turn left slightly and land in front of the small cement building.",
+              "take off, turn 90 degrees left and go forward. turn 90 degrees left and go over the rusted roof. turn around and go back. go left above the alley to the trees. turn left slightly and land in front of the small cement building."
+            ],
+            [
+              "3018Q3ZVORO4Z811ZR054U1M5ZVARN",
+              "elevate the cam a little high move diagonally towards the white building... turn to your left side... go straight towards the path... between the building... once you get closer to the building turn to your left for about 180 degree. go straight towards the path and then turn to your right go straight between the buildings path... pass over the bridge once you reach the building closer and turn to your left go straight... turn to your left for about 180 degree go straight towards the path... once you face the trees turn to your left go towards the red building. pause the cam once you get closer to the red building.",
+              "elevate the camera a little higher. move diagonally towards the white building. turn to your left. go straight towards the path. move between the buildings. once you get closer to the building, turn to your left for about 180 degrees. go straight towards the path and then turn to your right. go straight between the buildings' path. pass over the bridge. once you reach the building closer, turn to your left and go straight. turn to your left for about 180 degrees and go straight towards the path. once you face the trees, turn to your left and go towards the red building. pause the camera once you get closer to the red building."
+            ]
+          ]
+        },
+        "action_changes": {
+          "changed": 4454,
+          "first_action_same": 4310,
+          "last_action_same": 4454,
+          "first_and_last_same": 4310,
+          "same_length": 740,
+          "length_changed": 3714,
+          "unchanged": 5610
+        },
+        "action_examples": {
+          "changed": [
+            [
+              "3018Q3ZVORO4Z811ZR054U1M3ODARH",
+              [
+                4,
+                4,
+                3,
+                3,
+                3,
+                3,
+                3,
+                3,
+                3,
+                3,
+                3,
+                3,
+                3,
+                1,
+                1,
+                1,
+                1,
+                1,
+                7,
+                1
+              ],
+              [
+                4,
+                4,
+                3,
+                3,
+                3,
+                3,
+                3,
+                3,
+                3,
+                3,
+                3,
+                3,
+                3,
+                1,
+                1,
+                1,
+                1,
+                1,
+                7,
+                1
+              ]
+            ],
+            [
+              "3018Q3ZVORO4Z811ZR054U1M4MYRAG",
+              [
+                2,
+                2,
+                2,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                2,
+                1,
+                1,
+                1,
+                2,
+                2,
+                1,
+                1,
+                1,
+                1
+              ],
+              [
+                2,
+                2,
+                2,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                2,
+                1,
+                1,
+                1,
+                2,
+                2,
+                1,
+                1,
+                1,
+                1
+              ]
+            ],
+            [
+              "3018Q3ZVORO4Z811ZR054U1M59LRAE",
+              [
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                1,
+                1,
+                1,
+                5,
+                2,
+                1,
+                1
+              ],
+              [
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                1,
+                1,
+                1,
+                5,
+                2,
+                1,
+                1
+              ]
+            ],
+            [
+              "3018Q3ZVORO4Z811ZR054U1M71DRAS",
+              [
+                3,
+                3,
+                3,
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                1,
+                1,
+                1,
+                1,
+                1,
+                2
+              ],
+              [
+                3,
+                3,
+                3,
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                1,
+                4,
+                1,
+                1,
+                5,
+                1
+              ]
+            ],
+            [
+              "3018Q3ZVORO4Z811ZR054U1M7BCARU",
+              [
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2
+              ],
+              [
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2
+              ]
+            ]
+          ]
+        }
+      },
+      "val_seen": {
+        "base": 333,
+        "verified": 332,
+        "kept": 332,
+        "removed": 1,
+        "added": 0,
+        "removed_episode_ids": [
+          "3K9FOBBF2QH0GT0D3B8E4OCOOTHLNQ"
+        ],
+        "removed_profile": {
+          "empty_actions": 0,
+          "stop_only": 0,
+          "invalid_action_8_or_9": 0,
+          "last_action_not_stop": 0
+        },
+        "goal_delta": {
+          "n": 332,
+          "median": 1.276257262678901e-13,
+          "max": 5.385164807134511,
+          "gt_1mm": 13,
+          "gt_10cm": 13,
+          "gt_1m": 12
+        },
+        "reference_path_episode_classification": {
+          "same": 0,
+          "gt_1e-6": 211,
+          "gt_1e-3": 25,
+          "gt_1e-2": 25,
+          "gt_0.1": 25,
+          "length_changed": 121
+        },
+        "reference_path_substantive_examples": [
+          {
+            "episode_id": "30LB5CDZNL8H0MPAH6XP1RR8D6VZ03",
+            "max_abs_diff": 7.067183797233845
+          },
+          {
+            "episode_id": "33PPO7FEC4DP4G1UTEXYG381C61IDU",
+            "max_abs_diff": 6.015234342379941
+          },
+          {
+            "episode_id": "34Z02EIMI1BLEAGBBE87F3QRUS50TM",
+            "max_abs_diff": 7.067391639089692
+          },
+          {
+            "episode_id": "36WLNQG7888K9E1OJZG10YM99RSBE7",
+            "max_abs_diff": 6.194126572706502
+          },
+          {
+            "episode_id": "38BQUHLA95Y24WIA4296JQRHYNGMOO",
+            "max_abs_diff": 9.767532963647142
+          }
+        ],
+        "instruction_changes": {
+          "changed": 248,
+          "word_or_grammar_change": 214,
+          "cosmetic_punct_case_space": 34,
+          "unchanged": 84
+        },
+        "instruction_examples": {
+          "substantive": [
+            [
+              "308Q0PEVBHBD1QODHYSWU7PBK0L9IW",
+              "take off and turn right towards the buildings at your right. now move forward over the buildings till the small buildings with wooden top and turn little left towards the buildings at your front. now move forward towards the unfinished building with four pillars there and move forward to it and turn little right towards the wooden building. now move forward a little and turn back and look down towards the ground at back of you. now move forward a little and turn back towards the gate at your back and land before to that gate.",
+              "take off and turn right towards the buildings at your right. now move forward over the buildings till the small buildings with wooden top and turn slightly left towards the buildings at your front. now move forward towards the unfinished building with four pillars there and move forward to it and turn slightly right towards the wooden building. now move forward a little and turn back and look down towards the ground at your back. now move forward a little and turn back towards the gate at your back and land before that gate."
+            ],
+            [
+              "30BXRYBRPDVOHRQ14RK38FW7N11WHL",
+              "take off and turn right and cross the drainage and move towards the building and turn left and move over to it. now go forward and near to the building and turn right and get down to the bridge and move over to it. now go forward and turn left and cross the drainage and move towards the bridge and turn right and move over to it. now get up and top of the building and cross the buildings and get down to the building terrace and land in the building terrace.",
+              "take off and turn right and cross the drainage and move towards the building and turn left and move over to it. now go forward and near to the building and turn right and get down to the bridge and move over to it. now go forward and turn left and cross the drainage and move towards the bridge and turn right and move over to it. now get up to the top of the building and cross the buildings and get down to the building terrace and land on the building terrace."
+            ],
+            [
+              "30BXRYBRPDVOHRQ14RK38FW81T1WHL",
+              "take off from terrace turn left move forward between the two apartment. now turn left in front of building and slightly get up move forward the building. now turn left and get up the huge apartment terrace and move forward get down in the next apartment terrace and landed there.",
+              "take off from the terrace, turn left, move forward between the two apartments. now turn left in front of the building and slightly go up, move forward the building. now turn left and go up to the huge apartment terrace, move forward, get down to the next apartment terrace, and land there."
+            ]
+          ],
+          "cosmetic": [
+            [
+              "31Z0PCVWUTDZWLGVWDTGUI0ES46T7W",
+              "rise up and turn right flying over the building. when you get to a road keep going then turn left when it splits left. go left on the next road. turn right at an old shed. when you get to a large red brick building land in front of it.",
+              "rise up and turn right, flying over the building. when you get to a road, keep going, then turn left when it splits left. go left on the next road. turn right at an old shed. when you get to a large red brick building, land in front of it."
+            ],
+            [
+              "3300DTYQTBF7DK3D2HDRVNH8ZTWEQX",
+              "lift off and turn left facing the yellow truck and head straight. above the sidewalk lower to street level and turn left facing the red car and head straight. at the red car turn right facing the yellow truck and head straight. at the next building you come to climb above it then lower to the next ledge and turn left facing the next corner building you see and land in front of it.",
+              "lift off and turn left facing the yellow truck and head straight. above the sidewalk, lower to street level and turn left facing the red car and head straight. at the red car, turn right facing the yellow truck and head straight. at the next building you come to, climb above it then lower to the next ledge and turn left facing the next corner building you see and land in front of it."
+            ],
+            [
+              "33IZTU6J8AZSW097PQSOECHGSI6XSD",
+              "rise up and head forward across the street turn slightly to the right at the pipes and fly over the roof. look around and head above the road next to the roof. turn left and head down the road stopping at the junction.",
+              "rise up and head forward across the street. turn slightly to the right at the pipes and fly over the roof. look around and head above the road next to the roof. turn left and head down the road, stopping at the junction."
+            ]
+          ],
+          "patterns": [
+            [
+              "35GMH2SV3NF4S8QXN4LN6IM8R1UOE4",
+              "youre"
+            ],
+            [
+              "37C0GNLMHO19BW6TRDO9J0IWWMLD6H",
+              "youre"
+            ],
+            [
+              "37C0GNLMHO19BW6TRDO9J0IWWMLD6H",
+              "dont"
+            ],
+            [
+              "39JEC75373ZKLUFGSP16BMGDPQ1CVR",
+              "youre"
+            ],
+            [
+              "3H7Z272LXG50JECQJQL68DHI0XEPLA",
+              "youre"
+            ],
+            [
+              "3KIBXJ1WDES7E8I7JQWQ4DZD38MOKW",
+              "youre"
+            ],
+            [
+              "3M68NM076Q53C6PY9EJTOPZ0KFQ6RN",
+              "youre"
+            ],
+            [
+              "3NL0RFNU0OL3AF8P06HHQFT8T3F4KA",
+              "youre"
+            ],
+            [
+              "3QY5DC2MX0IRBRAQE1H2N6ZXBIQUFC",
+              "youre"
+            ],
+            [
+              "3T3IWE1XGFL923LASC2MU9H9WLDQTN",
+              "youre"
+            ]
+          ]
+        },
+        "action_changes": {
+          "changed": 146,
+          "first_action_same": 141,
+          "last_action_same": 146,
+          "first_and_last_same": 141,
+          "length_changed": 121,
+          "same_length": 25,
+          "unchanged": 186
+        },
+        "action_examples": {
+          "changed": [
+            [
+              "308Q0PEVBHBD1QODHYSWU7PBK0L9IW",
+              [
+                4,
+                4,
+                4,
+                4,
+                3,
+                3,
+                3,
+                3,
+                3,
+                3,
+                1,
+                1,
+                1,
+                7,
+                1,
+                1,
+                1,
+                1,
+                1,
+                7
+              ],
+              [
+                4,
+                4,
+                4,
+                4,
+                3,
+                3,
+                3,
+                3,
+                3,
+                3,
+                1,
+                1,
+                1,
+                7,
+                1,
+                1,
+                1,
+                1,
+                1,
+                7
+              ]
+            ],
+            [
+              "30BXRYBRPDVOHRQ14RK38FW7N11WHL",
+              [
+                4,
+                4,
+                4,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                1,
+                1,
+                6,
+                2,
+                2,
+                2,
+                2
+              ],
+              [
+                4,
+                4,
+                4,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                1,
+                1,
+                6,
+                2,
+                2,
+                2,
+                2
+              ]
+            ],
+            [
+              "30BXRYBRPDVOHRQ14RK38FW81T1WHL",
+              [
+                4,
+                4,
+                4,
+                1,
+                2,
+                1,
+                2,
+                2,
+                1,
+                2,
+                1,
+                1,
+                1,
+                2,
+                1,
+                5,
+                1,
+                1,
+                1,
+                1
+              ],
+              [
+                4,
+                4,
+                4,
+                1,
+                2,
+                1,
+                2,
+                2,
+                1,
+                2,
+                1,
+                1,
+                1,
+                2,
+                1,
+                5,
+                1,
+                6,
+                1,
+                1
+              ]
+            ],
+            [
+              "30H4UDGLTBGKPWUBJ2ML8QW75QLMP7",
+              [
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2
+              ],
+              [
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2
+              ]
+            ],
+            [
+              "30LB5CDZNL8H0MPAH6XP1RR8D6VZ03",
+              [
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                3,
+                1,
+                1,
+                3,
+                1,
+                3,
+                3,
+                1,
+                1
+              ],
+              [
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                4,
+                3,
+                1,
+                1,
+                3,
+                1,
+                3,
+                3,
+                1,
+                1
+              ]
+            ]
+          ]
+        }
+      },
+      "val_unseen": {
+        "base": 531,
+        "verified": 530,
+        "kept": 530,
+        "removed": 1,
+        "added": 0,
+        "removed_episode_ids": [
+          "3PEIJLRY62RL3HQG9V2PB1K1113WX7"
+        ],
+        "removed_profile": {
+          "empty_actions": 0,
+          "stop_only": 0,
+          "invalid_action_8_or_9": 0,
+          "last_action_not_stop": 0
+        },
+        "goal_delta": {
+          "n": 530,
+          "median": 2.1452743552630009e-13,
+          "max": 4.999999999999947,
+          "gt_1mm": 2,
+          "gt_10cm": 2,
+          "gt_1m": 2
+        },
+        "reference_path_episode_classification": {
+          "same": 0,
+          "gt_1e-6": 314,
+          "gt_1e-3": 9,
+          "gt_1e-2": 9,
+          "gt_0.1": 9,
+          "length_changed": 216
+        },
+        "reference_path_substantive_examples": [
+          {
+            "episode_id": "30H4UDGLTBGKPWUBJ2ML8QW8RJVMPR",
+            "max_abs_diff": 6.0
+          },
+          {
+            "episode_id": "39RP059MEQRIL2T10X4KD6RIOXJMBL",
+            "max_abs_diff": 4.272828651835594
+          },
+          {
+            "episode_id": "3D4CH1LGEJRZ5ZIIRAST9VCVYB89GO",
+            "max_abs_diff": 9.7561028635522
+          },
+          {
+            "episode_id": "3KAKFY4PG30RMOZX0PRM3UMPJXC3IN",
+            "max_abs_diff": 4.272828651835594
+          },
+          {
+            "episode_id": "3KV0LJBBHBJ519AQWUQADLWNPV8MRT",
+            "max_abs_diff": 4.99721166539522
+          }
+        ],
+        "instruction_changes": {
+          "changed": 421,
+          "word_or_grammar_change": 353,
+          "unchanged": 109,
+          "cosmetic_punct_case_space": 68
+        },
+        "instruction_examples": {
+          "substantive": [
+            [
+              "304SM51WAC2LJX66KU06PFQOAB6BSZ",
+              "elevate your drone to the top then turn 45 degree right and move froward to the green roof , once you reach the end of the roof then turn 90 degree of your right. move forward cross the road and move towards the buildings side then move forward to the bid tank. once you reach then move your drone in the left lateral side once you reach the gap in between the two tanks then turn 90 degree of your left. and move forward to the opposite big tank move forward in the lateral one certain point then turn 180 degree of your right. and drop your drone in front of the mini tanks and stop there.",
+              "elevate your drone to the top then turn 45 degrees right and move forward to the green roof. once you reach the end of the roof, turn 90 degrees to your right. move forward, cross the road, and move towards the building's side, then move forward to the big tank. once you reach it, move your drone to the left lateral side. once you reach the gap between the two tanks, turn 90 degrees to your left. move forward to the opposite big tank, move forward laterally to a certain point, then turn 180 degrees to your right. drop your drone in front of the mini tanks and stop there."
+            ],
+            [
+              "308XBLVESR29II6T5501Z5LSOW8BR6",
+              "take off, after rising to the height slightly higher. turn left by crossing the green roof building. turn left at the above mentioned building. fly forward and turn right front of the bridge and fly forward. fly forward and turn left at the brown building. fly forward and land front of the white building with five window where tower appears at the back of the building.",
+              "take off, after rising to the height slightly higher, turn left by crossing the green roof building. turn left at the above mentioned building. fly forward and turn right in front of the bridge and fly forward. fly forward and turn left at the brown building. fly forward and land in front of the white building with five windows where the tower appears at the back of the building."
+            ],
+            [
+              "30BUDKLTXMTIKYKFIPPOXCMH0VG5EB",
+              "take off and turn right and go passed the tanks to the red truck. go passed the red car and turn right and go over tanks. go to left and go between the two concrete items that are outside.",
+              "take off and turn right and go past the tanks to the red truck. go past the red car and turn right and go over the tanks. go to the left and go between the two concrete items that are outside."
+            ]
+          ],
+          "cosmetic": [
+            [
+              "30MVJZJNHVB9W18JZGDW684BXY79J7",
+              "rotate left and look down the road to your left. rotate right to view the top of the last building on the road, across the street. descend to see the 'fat seafood' shop. move down the road while gradually ascending. there is a building with an orange sign ahead -- stop ascending at a height just below the rooftops by the time you are perpendicular with that sign. when you are perpendicular with the sign, rotate left to view the left corner of the building on your left. descend so that the sign is in your view. rotate right so that the left corner of the building across the street is directly ahead of you and ascend. stop ascending when the ladder on the rooftop is in sight and approach it. turn left and move toward the end of the street, but stop at the end of the second building from the end of the street. rotate left to view the top of the building on your left.",
+              "rotate left and look down the road to your left. rotate right to view the top of the last building on the road, across the street. descend to see the 'fat seafood' shop. move down the road while gradually ascending. there is a building with an orange sign ahead, stop ascending at a height just below the rooftops by the time you are perpendicular with that sign. when you are perpendicular with the sign, rotate left to view the left corner of the building on your left. descend so that the sign is in your view. rotate right so that the left corner of the building across the street is directly ahead of you and ascend. stop ascending when the ladder on the rooftop is in sight and approach it. turn left and move toward the end of the street, but stop at the end of the second building from the end of the street. rotate left to view the top of the building on your left."
+            ],
+            [
+              "30X31N5D6COG0N1EEG0AU46IRX9SAG",
+              "turn left until facing the left natasha structure and head straight. at the gated area turn left facing the next natasha structure and fly above it. then fly above the other structure right next to it. then turn left facing the last structure you were on and head straight. fly straight and down to the top of the next structure in your path. turn right at the structure facing the chambers at the end of the map and head straight. go behind the chambers and turn facing them and land.",
+              "turn left until facing the left natasha structure and head straight. at the gated area, turn left facing the next natasha structure and fly above it. then fly above the other structure right next to it. then turn left facing the last structure you were on and head straight. fly straight and down to the top of the next structure in your path. turn right at the structure facing the chambers at the end of the map and head straight. go behind the chambers and turn facing them and land."
+            ],
+            [
+              "30ZX6P7VFHTYWHNKE7YHWLWXRMZJ2F",
+              "taking off going through the buildings and turning back. turning right and going toward the orange building. turning left and landing by the green building.",
+              "taking off, going through the buildings, and turning back. turning right and going toward the orange building. turning left and landing by the green building."
+            ]
+          ],
+          "patterns": [
+            [
+              "30X31N5D6COG0N1EEG0AU46ISBEASW",
+              "dont"
+            ],
+            [
+              "3BEFOD78WFRY038SLIUX5SLCGNI4MF",
+              "youre"
+            ],
+            [
+              "3FTYUGLFS3JDSS6FMUE4RU4W96ZD5T",
+              "youre"
+            ],
+            [
+              "3OE22WJIGRMO2G0ZSHSWZ53BHG5QUZ",
+              "dont"
+            ],
+            [
+              "3QIYRE09YCFNQMW9A1QVK9391J61NV",
+              "youre"
+            ],
+            [
+              "3STRJBFXO5PNR0NFF7IPYN50Z2JKTZ",
+              "youre"
+            ],
+            [
+              "3WI0P0II6AQ2XF4DJ1R7UV9SR8JDRW",
+              "youre"
+            ],
+            [
+              "3WMINLGALK10T6CIHUAAFZ20639CAB",
+              "youre"
+            ],
+            [
+              "3WS1NTTKE7ABV5YAGU3IYZBQUUJ0FD",
+              "youre"
+            ]
+          ]
+        },
+        "action_changes": {
+          "changed": 225,
+          "first_action_same": 216,
+          "last_action_same": 225,
+          "first_and_last_same": 216,
+          "length_changed": 216,
+          "unchanged": 305,
+          "same_length": 9
+        },
+        "action_examples": {
+          "changed": [
+            [
+              "304SM51WAC2LJX66KU06PFQOAB6BSZ",
+              [
+                4,
+                4,
+                4,
+                4,
+                4,
+                3,
+                3,
+                3,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                7,
+                1,
+                1,
+                1,
+                3
+              ],
+              [
+                4,
+                4,
+                4,
+                4,
+                4,
+                3,
+                3,
+                3,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                7,
+                1,
+                1,
+                1,
+                3
+              ]
+            ],
+            [
+              "30H4UDGLTBGKPWUBJ2ML8QW8RJVMPR",
+              [
+                4,
+                3,
+                3,
+                3,
+                3,
+                3,
+                3,
+                1,
+                1,
+                5,
+                1,
+                1,
+                5,
+                1,
+                5,
+                1,
+                1,
+                5,
+                2,
+                1
+              ],
+              [
+                4,
+                3,
+                3,
+                3,
+                3,
+                3,
+                3,
+                1,
+                1,
+                5,
+                1,
+                1,
+                5,
+                1,
+                5,
+                1,
+                1,
+                5,
+                2,
+                1
+              ]
+            ],
+            [
+              "30MVJZJNHVB9W18JZGDW684BXY79J7",
+              [
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                4,
+                4,
+                1,
+                4,
+                4,
+                1,
+                1,
+                4,
+                4,
+                4,
+                1,
+                1,
+                1,
+                3
+              ],
+              [
+                4,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                4,
+                1,
+                4,
+                4,
+                1,
+                1,
+                4,
+                4,
+                4,
+                1,
+                1,
+                1,
+                2
+              ]
+            ],
+            [
+              "30X31N5D6COG0N1EEG0AU46IRX9SAG",
+              [
+                4,
+                4,
+                4,
+                4,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                1,
+                1,
+                4,
+                1,
+                1
+              ],
+              [
+                4,
+                4,
+                4,
+                4,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                1,
+                1,
+                4,
+                1,
+                1
+              ]
+            ],
+            [
+              "30ZX6P7VFHTYWHNKE7YHWLWXK1E2J0",
+              [
+                4,
+                4,
+                4,
+                4,
+                4,
+                3,
+                3,
+                3,
+                3,
+                3,
+                3,
+                3,
+                3,
+                3,
+                3,
+                3,
+                1,
+                1,
+                1,
+                7
+              ],
+              [
+                4,
+                4,
+                4,
+                4,
+                4,
+                3,
+                3,
+                3,
+                3,
+                3,
+                3,
+                3,
+                3,
+                3,
+                3,
+                3,
+                1,
+                1,
+                1,
+                7
+              ]
+            ]
+          ]
+        }
+      }
+    }
+  },
+  "file_integrity": {
+    "expected_source": {
+      "AerialVLN": "/root/rivermind-data/scratch_audit/nextgen/tree_AerialVLN.json",
+      "AerialVLN-S": "/root/rivermind-data/scratch_audit/nextgen/tree_AerialVLN-S.json",
+      "AerialVLN-Verified": "/root/rivermind-data/scratch_audit/nextgen/tree_AerialVLN-Verified.json",
+      "AerialVLN-S-Verified": "/root/rivermind-data/scratch_audit/nextgen/tree_AerialVLN-S-Verified.json"
+    },
+    "original_manifest": {
+      "dataset": "AerialVLN",
+      "official_source": "https://github.com/AirVLN/AirVLN (README links Kaggle shuboliu/aerialvln)",
+      "official_kaggle": "https://www.kaggle.com/datasets/shuboliu/aerialvln",
+      "mirror_source": "https://hf-mirror.com/datasets/LeonMiao/AerialVLN",
+      "mirror_repo": "LeonMiao/AerialVLN",
+      "mirror_revision": "07e42576f569d8e58d006ce1384734c5f34c6103",
+      "mirror_license": "apache-2.0 (dataset card; original AerialVLN use requires academic terms per ICCV supplement)",
+      "files": {
+        ".gitattributes": {
+          "bytes": 2653,
+          "git_blob_oid": "447e9e8615c05427923f7d840f1f9ee7b3dbcb47",
+          "lfs_sha256": null
+        },
+        "README.md": {
+          "bytes": 3137,
+          "git_blob_oid": "3142c2278007be515f174a246bbaf2363bd101d2",
+          "lfs_sha256": null
+        },
+        "test.json": {
+          "bytes": 3548819,
+          "git_blob_oid": "454eb32e0669d291f131a7687918f2b4f2ecb33c",
+          "lfs_sha256": null
+        },
+        "train.json": {
+          "bytes": 303722815,
+          "git_blob_oid": "76232b9e2af4f2c9f6aa56b941ab9ed7dc1dcfc5",
+          "lfs_sha256": "1135f75e632a0b01da4de7baf3836cf6bf382887d223cfec92fbf6b164bb6482"
+        },
+        "train_vocab.txt": {
+          "bytes": 89101,
+          "git_blob_oid": "e081a38e6339573343ff8ddfad9700457f10046a",
+          "lfs_sha256": null
+        },
+        "val_seen.json": {
+          "bytes": 37588493,
+          "git_blob_oid": "affb93f60a65e3eb2f3cc627e8385b7f5e280063",
+          "lfs_sha256": "183f8ceadb0dc90188a95d2ddf1f4701e55e1b496be91a4539d8562582f107d6"
+        },
+        "val_unseen.json": {
+          "bytes": 48982587,
+          "git_blob_oid": "a077dd45143bbf67d39f55963552b439e7d93229",
+          "lfs_sha256": "717bc0c6f3ebef3086d95cb8ecd1c27102823b02ba889112c3bff7dd5887217f"
+        }
+      },
+      "notes": "Sizes for small files are approximate UI values where mirror API did not expose blob size; exact byte sizes and sha256 are recorded after download. No simulator assets downloaded; official README estimates those at ~35 GB and Kaggle currently returns HTTP 404.",
+      "mirror_usedStorage_bytes": 446579129,
+      "download_status": "in_progress"
+    },
+    "files": {
+      "AerialVLN": {
+        "train.json": {
+          "local_path": "/root/rivermind-data/uav_rgb/downloads/AerialVLN/train.json",
+          "bytes": 303722815,
+          "sha256": "1135f75e632a0b01da4de7baf3836cf6bf382887d223cfec92fbf6b164bb6482",
+          "git_blob_oid": "587224dd1d47d277b4b2e2c247872476a03973a8",
+          "hf_bytes": 303722815,
+          "hf_lfs_sha256": "1135f75e632a0b01da4de7baf3836cf6bf382887d223cfec92fbf6b164bb6482",
+          "hf_git_blob_oid": "76232b9e2af4f2c9f6aa56b941ab9ed7dc1dcfc5",
+          "bytes_match_hf": true,
+          "hash_kind": "sha256-lfs",
+          "hash_match_hf": true
+        },
+        "val_seen.json": {
+          "local_path": "/root/rivermind-data/uav_rgb/downloads/AerialVLN/val_seen.json",
+          "bytes": 37588493,
+          "sha256": "183f8ceadb0dc90188a95d2ddf1f4701e55e1b496be91a4539d8562582f107d6",
+          "git_blob_oid": "5033e2dcbde5b89cb64e22e077fc40dc3ba00fa2",
+          "hf_bytes": 37588493,
+          "hf_lfs_sha256": "183f8ceadb0dc90188a95d2ddf1f4701e55e1b496be91a4539d8562582f107d6",
+          "hf_git_blob_oid": "affb93f60a65e3eb2f3cc627e8385b7f5e280063",
+          "bytes_match_hf": true,
+          "hash_kind": "sha256-lfs",
+          "hash_match_hf": true
+        },
+        "val_unseen.json": {
+          "local_path": "/root/rivermind-data/uav_rgb/downloads/AerialVLN/val_unseen.json",
+          "bytes": 48982587,
+          "sha256": "717bc0c6f3ebef3086d95cb8ecd1c27102823b02ba889112c3bff7dd5887217f",
+          "git_blob_oid": "ba3b8103358bddb3e290b8694487d615de986821",
+          "hf_bytes": 48982587,
+          "hf_lfs_sha256": "717bc0c6f3ebef3086d95cb8ecd1c27102823b02ba889112c3bff7dd5887217f",
+          "hf_git_blob_oid": "a077dd45143bbf67d39f55963552b439e7d93229",
+          "bytes_match_hf": true,
+          "hash_kind": "sha256-lfs",
+          "hash_match_hf": true
+        },
+        "test.json": {
+          "local_path": "/root/rivermind-data/uav_rgb/downloads/AerialVLN/test.json",
+          "bytes": 3548819,
+          "sha256": "703916b1b75225fafcc1cae7a81f386e4f6e1b21c410df1b60bed46185c4f02a",
+          "git_blob_oid": "454eb32e0669d291f131a7687918f2b4f2ecb33c",
+          "hf_bytes": 3548819,
+          "hf_lfs_sha256": null,
+          "hf_git_blob_oid": "454eb32e0669d291f131a7687918f2b4f2ecb33c",
+          "bytes_match_hf": true,
+          "hash_kind": "git-blob-sha1",
+          "hash_match_hf": true
+        },
+        "train_vocab.txt": {
+          "local_path": "/root/rivermind-data/uav_rgb/downloads/AerialVLN/train_vocab.txt",
+          "bytes": 89101,
+          "sha256": "583a33a44f978c1d75437a54d5028ecc95ab3a7565c9352282a2c119c228ba17",
+          "git_blob_oid": "e081a38e6339573343ff8ddfad9700457f10046a",
+          "hf_bytes": 89101,
+          "hf_lfs_sha256": null,
+          "hf_git_blob_oid": "e081a38e6339573343ff8ddfad9700457f10046a",
+          "bytes_match_hf": true,
+          "hash_kind": "git-blob-sha1",
+          "hash_match_hf": true
+        }
+      },
+      "AerialVLN-S": {
+        "train.json": {
+          "local_path": "/root/rivermind-data/scratch_audit/nextgen/variants/AerialVLN-S_train.json",
+          "bytes": 115905924,
+          "sha256": "64a06ef2228579e6e19f688d1eaa3fd3a407d8913fad38ce74e133e0b9336dee",
+          "git_blob_oid": "bd5b19a97ecc7ec65af5f2eaaf7e5f912f9e4af7",
+          "hf_bytes": 115905924,
+          "hf_lfs_sha256": "64a06ef2228579e6e19f688d1eaa3fd3a407d8913fad38ce74e133e0b9336dee",
+          "hf_git_blob_oid": "022e729fe6843f8d637d13dc340f9b2984db91b2",
+          "bytes_match_hf": true,
+          "hash_kind": "sha256-lfs",
+          "hash_match_hf": true
+        },
+        "val_seen.json": {
+          "local_path": "/root/rivermind-data/scratch_audit/nextgen/variants/AerialVLN-S_val_seen.json",
+          "bytes": 3263489,
+          "sha256": "29b52c9b7a5554376410f5d1d0631f563b29df730c20fb1b7adc23f36c004ac3",
+          "git_blob_oid": "41e249d29aabe57175a9d34471ea2c2d3894e3cd",
+          "hf_bytes": 3263489,
+          "hf_lfs_sha256": null,
+          "hf_git_blob_oid": "41e249d29aabe57175a9d34471ea2c2d3894e3cd",
+          "bytes_match_hf": true,
+          "hash_kind": "git-blob-sha1",
+          "hash_match_hf": true
+        },
+        "val_unseen.json": {
+          "local_path": "/root/rivermind-data/scratch_audit/nextgen/variants/AerialVLN-S_val_unseen.json",
+          "bytes": 5666794,
+          "sha256": "e364ca423fa27422857e101ad3705f6b14dbdac5c7e49bbeafee3d5ab2ed7504",
+          "git_blob_oid": "5ecae8d5d2dc17a6200989e833c03df6e606fb0c",
+          "hf_bytes": 5666794,
+          "hf_lfs_sha256": null,
+          "hf_git_blob_oid": "5ecae8d5d2dc17a6200989e833c03df6e606fb0c",
+          "bytes_match_hf": true,
+          "hash_kind": "git-blob-sha1",
+          "hash_match_hf": true
+        },
+        "test.json": {
+          "local_path": "/root/rivermind-data/scratch_audit/nextgen/variants/AerialVLN-S_test.json",
+          "bytes": 560721,
+          "sha256": "a0658d366b67cebcf49b1e5a02cb6009491861edb3064fa721ce7e392994c3ca",
+          "git_blob_oid": "fcb67050af4a2d1e9df71a88009be2c6abbc960d",
+          "hf_bytes": 560721,
+          "hf_lfs_sha256": null,
+          "hf_git_blob_oid": "fcb67050af4a2d1e9df71a88009be2c6abbc960d",
+          "bytes_match_hf": true,
+          "hash_kind": "git-blob-sha1",
+          "hash_match_hf": true
+        }
+      },
+      "AerialVLN-Verified": {
+        "train.json": {
+          "local_path": "/root/rivermind-data/scratch_audit/nextgen/variants/AerialVLN-Verified_train.json",
+          "bytes": 289607828,
+          "sha256": "cde8ff42513dbd29ec94b6ad5524e94e189e969e8fd8f3c38708dc825091986d",
+          "git_blob_oid": "57f62cb909f6fca8939b218efb95dd38a08236a0",
+          "hf_bytes": 289607828,
+          "hf_lfs_sha256": "cde8ff42513dbd29ec94b6ad5524e94e189e969e8fd8f3c38708dc825091986d",
+          "hf_git_blob_oid": "e2e86b89398a39b46e9f86ce66202ad54bb969d9",
+          "bytes_match_hf": true,
+          "hash_kind": "sha256-lfs",
+          "hash_match_hf": true
+        },
+        "val_seen.json": {
+          "local_path": "/root/rivermind-data/scratch_audit/nextgen/variants/AerialVLN-Verified_val_seen.json",
+          "bytes": 35787687,
+          "sha256": "2aa463b30256674a7d54135702c57bfab09e9e152d48bed20da420c887441266",
+          "git_blob_oid": "af1efad9ddd9db330507145d274c8b35e6cbe8d5",
+          "hf_bytes": 35787687,
+          "hf_lfs_sha256": "2aa463b30256674a7d54135702c57bfab09e9e152d48bed20da420c887441266",
+          "hf_git_blob_oid": "982edd89c661f5c435cb585ff33b404d11df8ee7",
+          "bytes_match_hf": true,
+          "hash_kind": "sha256-lfs",
+          "hash_match_hf": true
+        },
+        "val_unseen.json": {
+          "local_path": "/root/rivermind-data/scratch_audit/nextgen/variants/AerialVLN-Verified_val_unseen.json",
+          "bytes": 47200057,
+          "sha256": "de1ac29d079ab5aba30c1b5056a82d259582c86bfa7f86d6b37b269900ae3db5",
+          "git_blob_oid": "01b9fa90f5f15caa99365cac67552c59d1e9eeeb",
+          "hf_bytes": 47200057,
+          "hf_lfs_sha256": "de1ac29d079ab5aba30c1b5056a82d259582c86bfa7f86d6b37b269900ae3db5",
+          "hf_git_blob_oid": "30e8f6f721d4946fc8c0e0c1405464b91fd6042c",
+          "bytes_match_hf": true,
+          "hash_kind": "sha256-lfs",
+          "hash_match_hf": true
+        },
+        "test.json": {
+          "local_path": "/root/rivermind-data/scratch_audit/nextgen/variants/AerialVLN-Verified_test.json",
+          "bytes": 3458984,
+          "sha256": "86ef98996e7bc0d8098b9631bbefec951e00b881b6fad8275cd00b3ee7c0e9c0",
+          "git_blob_oid": "a776f738e0bb6b07d38949bf938742a74bd1c36e",
+          "hf_bytes": 3458984,
+          "hf_lfs_sha256": null,
+          "hf_git_blob_oid": "a776f738e0bb6b07d38949bf938742a74bd1c36e",
+          "bytes_match_hf": true,
+          "hash_kind": "git-blob-sha1",
+          "hash_match_hf": true
+        }
+      },
+      "AerialVLN-S-Verified": {
+        "train.json": {
+          "local_path": "/root/rivermind-data/scratch_audit/nextgen/variants/AerialVLN-S-Verified_train.json",
+          "bytes": 110687685,
+          "sha256": "7cf45d186a03e8c9d56b6a8b89da29dc3514140cdad4f45e159015f3b35729fb",
+          "git_blob_oid": "ad357bc286bcfebfe69eb7a3491f81096d1a6faa",
+          "hf_bytes": 110687685,
+          "hf_lfs_sha256": "7cf45d186a03e8c9d56b6a8b89da29dc3514140cdad4f45e159015f3b35729fb",
+          "hf_git_blob_oid": "98d56a32c555d5eb666c4d0ead4e9c8b599acfb0",
+          "bytes_match_hf": true,
+          "hash_kind": "sha256-lfs",
+          "hash_match_hf": true
+        },
+        "val_seen.json": {
+          "local_path": "/root/rivermind-data/scratch_audit/nextgen/variants/AerialVLN-S-Verified_val_seen.json",
+          "bytes": 3135645,
+          "sha256": "d32d567c4ae650270e7afb7e842c8bc0a3a0d86da4750e17dcc775950d0181ef",
+          "git_blob_oid": "0c480cfae6f0ccf81bf10d1aef639ec5f45018be",
+          "hf_bytes": 3135645,
+          "hf_lfs_sha256": null,
+          "hf_git_blob_oid": "0c480cfae6f0ccf81bf10d1aef639ec5f45018be",
+          "bytes_match_hf": true,
+          "hash_kind": "git-blob-sha1",
+          "hash_match_hf": true
+        },
+        "val_unseen.json": {
+          "local_path": "/root/rivermind-data/scratch_audit/nextgen/variants/AerialVLN-S-Verified_val_unseen.json",
+          "bytes": 5430496,
+          "sha256": "4417e552bf764359a37b02dffdbadd38856326ff64ef8a6c6c5cbacd20d34b57",
+          "git_blob_oid": "0a0ec74250a06b369e5d82f26d2d0cb9463f7b20",
+          "hf_bytes": 5430496,
+          "hf_lfs_sha256": null,
+          "hf_git_blob_oid": "0a0ec74250a06b369e5d82f26d2d0cb9463f7b20",
+          "bytes_match_hf": true,
+          "hash_kind": "git-blob-sha1",
+          "hash_match_hf": true
+        },
+        "test.json": {
+          "local_path": "/root/rivermind-data/scratch_audit/nextgen/variants/AerialVLN-S-Verified_test.json",
+          "bytes": 545564,
+          "sha256": "30c3dd7f402d665f78b060e237a79bd4d1df3d5080e57bc2e42059b7c03aa9a8",
+          "git_blob_oid": "3c23537abdc355ba4eedb77b55fbe9efd619f7e9",
+          "hf_bytes": 545564,
+          "hf_lfs_sha256": null,
+          "hf_git_blob_oid": "3c23537abdc355ba4eedb77b55fbe9efd619f7e9",
+          "bytes_match_hf": true,
+          "hash_kind": "git-blob-sha1",
+          "hash_match_hf": true
+        }
+      }
+    },
+    "all_present_files_match_hf_tree": true
+  }
+}
