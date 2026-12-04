@@ -411,3 +411,11 @@ GPU 上 `/opt/conda/bin/python` 起的那些进程是别的项目的，不要动
 
 ### 未完成的待办
 - 独立路线上的多 episode 闭环评测仍未完成；memory reset16 汇总正确数净差1的来源仍待核查。
+
+## 更新 2026-12-04 23:10 · D1/D2 代码与 STOP-aware 选模实验
+
+- D1：Direct DINO adapter/policy 增加 `stop_prob` 诊断，后续 actions.jsonl 可直接记录；不改动作/阈值。
+- D2：`train_direct_vln.py` 增加 `--select-metric action_macro_f1|stop_auc|combined`；默认旧行为。
+- D2 单臂 `stop_auc`：best epoch=2，动作 529/1,019、macro-F1 0.3034；STOP TP=0/13、FP=5/1,006、AUC 0.7438；epoch4 action-only 对照 macro-F1 0.3674、AUC 0.7228。选模保留更高 AUC，但阈值 0.5 下召回仍为 0。
+- 34 项针对性 CPU 单测通过；完整门禁未完成；未改阈值/权重，未跑闭环/真机。
+- 详见 [worklog](docs/worklog/2026-12-04-2310-d1-d2-stop-diagnostics-selection.md)。
