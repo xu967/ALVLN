@@ -1,3 +1,4 @@
+- 每次发布到 GitHub 都更新 [GITHUB_RELEASE_NOTES.md](GITHUB_RELEASE_NOTES.md)，新条目置顶，保留历史，不按日期另建提交说明。
 # CLAUDE.md
 
 给在这个仓库里干活的 AI 助手看的规则。现状和操作步骤在 [docs/HANDOFF.md](docs/HANDOFF.md)，这里只写边界和约定。
