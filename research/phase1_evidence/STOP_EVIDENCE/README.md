@@ -19,7 +19,7 @@
 ## 最重要的数字
 
 - v1 0.5 阈值：TP=0/13、FP=2/1,006、AUC=0.7230；v2：TP=0/13、FP=5/1,006、AUC=0.7069。
-- D2：TP=0/13、FP=5/1,006、AUC=0.7438；0.4 阈值 TP=1/13、FP=14/1,006。
+- D2：TP=0/13、FP=5/1,006、AUC=0.7438（`val_metrics.json` 汇总口径）；逐帧重放 `d2_probe.json` 的 AUC=0.7436（差 0.00023，来自实现/数值路径）；0.4 阈值 TP=1/13、FP=14/1,006。
 - 72 正例：26/72（36.1%）最近目标 bbox 完全在 FOV 外；train 21/59、val 5/13。
 - 冻结 DINO 均值线性探针：band holdout AUC 0.609；group CV 0.549；paired holdout 0.592；paired CV 0.573。
 

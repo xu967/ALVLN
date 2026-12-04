@@ -9,4 +9,4 @@
 | `dino_encoder_50e899b6.py` | Git commit `1c9233a` 的 `proto/dino_encoder.py` | `50e899b6…` | 冻结 DINO 编码器 |
 | `run_vln_task73_pre_repair.py` | `$D/exp-direct-dino-task65-20261204/run_vln.pre-repair.bfeee1ca.py` | `bfeee1ca…` | task73 运行时的预修复版入口；当前 HEAD 已改，不能逐字复现 trace |
 
-v1 trainer SHA `1d961b13…` **没有保存在 Git**；见 `MISSING_EVIDENCE.md`，不能用 v2 文件替代 v1。
+v1 trainer SHA `1d961b13…` **没有保存在 Git**；D2 trainer SHA `e9ae5cb1…` 也没有单独快照（当前 Git 只有 v2 `f6bbf592…` 和 D2 后的 `a3e6364…`）。见 `MISSING_EVIDENCE.md`，不能用 v2 文件替代 v1/D2。

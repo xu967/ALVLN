@@ -3,7 +3,7 @@
   "created": "2026-12-05",
   "root": "research/phase1_evidence",
   "file_count": 101,
-  "total_bytes": 1449844,
+  "total_bytes": 1450272,
   "files": [
     {
       "path": "CLOSED_LOOP_EVIDENCE/task73/DONE",
@@ -43,7 +43,7 @@
       "sha256": "eb534b75aaeaa9b74703d4e1800a960c9c23c9b9d8eee69277263477ee0e3e15",
       "category": "CLOSED_LOOP_EVIDENCE",
       "experiment": "task73",
-      "source": "/root/rivermind-data/uav_rgb/task73-v1-cfsitl-Yqw7XH/actions.jsonl"
+      "source": "/root/rivermind-data/uav_rgb/task73-v1-cfsitl-Yqw7XH/episode/sage3d_839992/tr_1_0/actions.jsonl"
     },
     {
       "path": "CLOSED_LOOP_EVIDENCE/task73/direct_dino_trace.jsonl",
@@ -51,7 +51,7 @@
       "sha256": "461879e28593f973731b820ddbf3df93ec5285f9f8b711aabaf2a3e097f79fbf",
       "category": "CLOSED_LOOP_EVIDENCE",
       "experiment": "task73",
-      "source": "/root/rivermind-data/uav_rgb/task73-v1-cfsitl-Yqw7XH/direct_dino_trace.jsonl"
+      "source": "/root/rivermind-data/uav_rgb/task73-v1-cfsitl-Yqw7XH/episode/sage3d_839992/tr_1_0/direct_dino_trace.jsonl"
     },
     {
       "path": "CLOSED_LOOP_EVIDENCE/task73/episode_manifest.json",
@@ -59,7 +59,7 @@
       "sha256": "05ba03547e434ec9773a13364983f85b6f0915ae5c4cdacbffbf566dd437ac47",
       "category": "CLOSED_LOOP_EVIDENCE",
       "experiment": "task73",
-      "source": "/root/rivermind-data/uav_rgb/task73-v1-cfsitl-Yqw7XH/episode_manifest.json"
+      "source": "/root/rivermind-data/uav_rgb/task73-v1-cfsitl-Yqw7XH/episode/sage3d_839992/tr_1_0/episode_manifest.json"
     },
     {
       "path": "CLOSED_LOOP_EVIDENCE/task73/episodes.jsonl",
@@ -67,7 +67,7 @@
       "sha256": "7fa3e0016b4e30c1b262199ba7b51637dc8c378aaf9e2bc134613ea317eb526a",
       "category": "CLOSED_LOOP_EVIDENCE",
       "experiment": "task73",
-      "source": "/root/rivermind-data/uav_rgb/task73-v1-cfsitl-Yqw7XH/episodes.jsonl"
+      "source": "/root/rivermind-data/uav_rgb/task73-v1-cfsitl-Yqw7XH/episode/episodes.jsonl"
     },
     {
       "path": "CLOSED_LOOP_EVIDENCE/task73/oracle.jsonl",
@@ -75,7 +75,7 @@
       "sha256": "12ae4d3e22897a55c1c014d5deb39d412e1f69725b5f971b47a7bcee20294fa9",
       "category": "CLOSED_LOOP_EVIDENCE",
       "experiment": "task73",
-      "source": "/root/rivermind-data/uav_rgb/task73-v1-cfsitl-Yqw7XH/oracle.jsonl"
+      "source": "/root/rivermind-data/uav_rgb/task73-v1-cfsitl-Yqw7XH/episode/sage3d_839992/tr_1_0/oracle.jsonl"
     },
     {
       "path": "CLOSED_LOOP_EVIDENCE/task73/run.log",
@@ -91,7 +91,7 @@
       "sha256": "e015f74e2a8749dfa9b22e340dbf61d5da6bd9e93de5529fbcc70145702c07c6",
       "category": "CLOSED_LOOP_EVIDENCE",
       "experiment": "task73",
-      "source": "/root/rivermind-data/uav_rgb/task73-v1-cfsitl-Yqw7XH/scene.json"
+      "source": "/root/rivermind-data/uav_rgb/task73-v1-cfsitl-Yqw7XH/episode/sage3d_839992/tr_1_0/scene.json"
     },
     {
       "path": "CLOSED_LOOP_EVIDENCE/task73/task73_step_table.csv",
@@ -99,7 +99,7 @@
       "sha256": "17a3b29c1c47b56fc4a7c29a27b45f6b6fece3a003f7326e8c43095d2e72274e",
       "category": "CLOSED_LOOP_EVIDENCE",
       "experiment": "task73 (derived)",
-      "source": "/root/rivermind-data/uav_rgb/task73-v1-cfsitl-Yqw7XH/episode/sage3d_839992/tr_1_0/actions.jsonl"
+      "source": "generated from actions/trace/oracle + v1/d2 offline replay; see README"
     },
     {
       "path": "CLOSED_LOOP_EVIDENCE/task73/trace.jsonl",
@@ -107,7 +107,7 @@
       "sha256": "cac1ca9044c2ba6ff272d26990c353fd0d10622b8bbd4db3c9d503e6819d4f94",
       "category": "CLOSED_LOOP_EVIDENCE",
       "experiment": "task73",
-      "source": "/root/rivermind-data/uav_rgb/task73-v1-cfsitl-Yqw7XH/trace.jsonl"
+      "source": "/root/rivermind-data/uav_rgb/task73-v1-cfsitl-Yqw7XH/episode/sage3d_839992/tr_1_0/trace.jsonl"
     },
     {
       "path": "CLOSED_LOOP_EVIDENCE/task73/vln_eval.json",
@@ -115,7 +115,7 @@
       "sha256": "be096850fee69a8ab3896aa3a5fe0653d5719607ffc0bb41984f9fbd72e2d2fd",
       "category": "CLOSED_LOOP_EVIDENCE",
       "experiment": "task73",
-      "source": "/root/rivermind-data/uav_rgb/task73-v1-cfsitl-Yqw7XH/vln_eval.json"
+      "source": "/root/rivermind-data/uav_rgb/task73-v1-cfsitl-Yqw7XH/episode/vln_eval.json"
     },
     {
       "path": "DATASET_INVENTORY.json",
@@ -639,8 +639,8 @@
     },
     {
       "path": "SOURCE_SNAPSHOTS/README.md",
-      "bytes": 971,
-      "sha256": "b8eb28b9b4c0e6589d3426f3ceda8d6d46e25c5b7adfcd592e551c9ee403088d",
+      "bytes": 1094,
+      "sha256": "c381eed599473d448358b576b7c48f024bfee7cd0ae0dd42379a1458ee7b0a20",
       "category": "SOURCE_SNAPSHOTS",
       "experiment": "source_snapshot",
       "source": "Git/exp source snapshot; see SOURCE_REFERENCES.md"
@@ -651,7 +651,7 @@
       "sha256": "50e899b67b8d5b02f902e3efd547859f9e1ce6e9a0359a84fe54c79432c5cd50",
       "category": "SOURCE_SNAPSHOTS",
       "experiment": "source_snapshot",
-      "source": "Git/exp source snapshot; see SOURCE_REFERENCES.md"
+      "source": "Git/exp snapshot; see SOURCE_REFERENCES.md"
     },
     {
       "path": "SOURCE_SNAPSHOTS/direct_vln_688acc39.py",
@@ -659,7 +659,7 @@
       "sha256": "688acc39dea52a2439eb772f49e99a54ee08b29770e514a11fa3c5dfec7496fd",
       "category": "SOURCE_SNAPSHOTS",
       "experiment": "source_snapshot",
-      "source": "Git/exp source snapshot; see SOURCE_REFERENCES.md"
+      "source": "Git/exp snapshot; see SOURCE_REFERENCES.md"
     },
     {
       "path": "SOURCE_SNAPSHOTS/run_vln_task73_pre_repair.py",
@@ -667,7 +667,7 @@
       "sha256": "bfeee1ca27cf98739f41f4268b1290999d233576e5c47616ed07b57354e63705",
       "category": "SOURCE_SNAPSHOTS",
       "experiment": "source_snapshot",
-      "source": "Git/exp source snapshot; see SOURCE_REFERENCES.md"
+      "source": "Git/exp snapshot; see SOURCE_REFERENCES.md"
     },
     {
       "path": "SOURCE_SNAPSHOTS/train_direct_vln_v2_f6bbf592.py",
@@ -675,15 +675,15 @@
       "sha256": "f6bbf5926d5deb3b1337dac3b72ec162e40c259a68210df3a8e95d7a40afe186",
       "category": "SOURCE_SNAPSHOTS",
       "experiment": "source_snapshot",
-      "source": "Git/exp source snapshot; see SOURCE_REFERENCES.md"
+      "source": "Git/exp snapshot; see SOURCE_REFERENCES.md"
     },
     {
       "path": "STOP_EVIDENCE/README.md",
-      "bytes": 2199,
-      "sha256": "f5f856fa42f2899d9eef55300ab9d98b6e7dad9e278efbe5ff55bc8eab7066ce",
+      "bytes": 2327,
+      "sha256": "88ea753759fabe1941d1eb4f4642d114faa79123d6d7f8e1a82ed26997b3e92d",
       "category": "STOP_EVIDENCE",
       "experiment": "stop_audit",
-      "source": "/root/claude-code-backup-20261028/audit-2026-12-04-alvln/STATISTICS/README.md"
+      "source": "generated in evidence pack; see STOP_EVIDENCE/README.md"
     },
     {
       "path": "STOP_EVIDENCE/d2_probe.json",
@@ -763,7 +763,7 @@
       "sha256": "89675199e43f1b7d93ee56e79e39911fadbd0773852b8d2872a6d84dfe912d1e",
       "category": "TOOLS",
       "experiment": "audit_tool",
-      "source": "/root/claude-code-backup-20261028/audit-2026-12-04-alvln/scripts/README.md"
+      "source": "generated in evidence pack; see TOOLS/README.md"
     },
     {
       "path": "TOOLS/d2_stop_scores.py",
@@ -803,12 +803,12 @@
       "sha256": "624f7e64a2896e396673bbf84135d7545592517f880426fa6dca2f168792143e",
       "category": "TOOLS",
       "experiment": "audit_tool",
-      "source": "/root/claude-code-backup-20261028/audit-2026-12-04-alvln/scripts/verify_manifest.py"
+      "source": "generated in evidence pack; see TOOLS/README.md"
     },
     {
       "path": "VERIFICATION.md",
-      "bytes": 2723,
-      "sha256": "d5b5a7eddc8a58ec451e628ccc8156e8f2f5a146d8f9d6bb55fa796c9eb937aa",
+      "bytes": 2900,
+      "sha256": "7a5317266245bd4be78ed79e49123b46710c61a338a211d652e6d8a4605c9673",
       "category": "VERIFICATION.md",
       "experiment": "phase1_doc",
       "source": "generated for phase1 evidence"
