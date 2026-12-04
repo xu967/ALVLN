@@ -27,7 +27,7 @@
 | [TRAINING_HISTORY.md](TRAINING_HISTORY.md) | v1/v2/overfit/memory/task73/M3 训练史 |
 | [OPENFLY_V2_COMPARISON.md](OPENFLY_V2_COMPARISON.md) | OpenFlyV2 官方源码/PDF v3 对照 |
 | [GITHUB_HANDOFF.md](GITHUB_HANDOFF.md) | GitHub 发布边界、可上传/不可上传清单、可选代码改动 |
-| `PUBLISHABLE/`、`ALVLN_AUDIT_20261204_PUBLISHABLE.tar.gz` | 108 个可发布文件（约 2.7 MB）/ 492 KB 包；不含 work、原始图像/视频、逐步轨迹 |
+| `PUBLISHABLE/`、`ALVLN_AUDIT_20261204_PUBLISHABLE.tar.gz` | 117 个可发布文件（约 2.8 MB）/ 528 KB 包；不含 work、原始图像/视频、逐步轨迹 |
 | [scripts/](scripts/) | 只读审计/统计/重放脚本 |
 | [evidence/](evidence/) | 本地诊断拼图/图；默认不随 GitHub 上传 |
 

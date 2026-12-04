@@ -145,7 +145,7 @@ GPU 重放使用 `CUDA_VISIBLE_DEVICES` 默认卡；只加载 v1 checkpoint/DINO
 - 未读 t5-full images（不存在）；t5-full 图像对齐无法检查。
 - 未对 13 正例做逐句 VLM 语义评分；视觉结论来自人工 PNG/label。
 - 未证明 STOP 失败单一根因；未证明“目标可见”是充分条件；未证明“记忆不足”。
-- GitHub 未推送；远端 main 已是 `49393fb`，本审计包待用户确认后走新分支。
+- GitHub 审计包已推送：分支 `audit/2026-12-04-alvln`，commit `c6f331a`（基于 `main@49393fb`）；`main` 未改。
 
 ## 7. 最终产物
 
@@ -154,3 +154,27 @@ GPU 重放使用 `CUDA_VISIBLE_DEVICES` 默认卡；只加载 v1 checkpoint/DINO
 顶层文档：`PROJECT_CONTEXT.md`、`PROJECT_FILE_INDEX.md`、`DATASET_INVENTORY.md/.json`、`DATASET_VERSION_GRAPH.md`、`INSTRUCTION_ANALYSIS.md`、`DATA_ALIGNMENT_ANALYSIS.md`、`STOP_ANALYSIS.md`、`ACTION_ANALYSIS.md`、`MODEL_INPUT_ANALYSIS.md`、`MEMORY_ARCHITECTURE_ANALYSIS.md`、`TRAINING_HISTORY.md`、`OPENFLY_V2_COMPARISON.md`、`GITHUB_HANDOFF.md`。
 
 索引/证据：`DATASET_REPORTS/`（27 份）、`STATISTICS/`、`INSTRUCTION_SAMPLES/`、`scripts/`、`evidence/`、`DATA_ALIGNMENT_CALLCHAIN.md`、`STOP_CALLCHAIN.md`、`STOP_ANOMALY_INDEX.md`、`ACTION_CALLCHAIN.*`。
+
+## 8. D1/D2 代码与实验（用户 2026-12-04 追加授权）
+
+- D1（诊断，不改行为）：`proto/direct_dino_adapter.py` 的 `DirectDinoResult` 增加 `stop_prob`；`sim/3dgs/run_vln.py` 的 `DirectDinoEpisodePolicy.last_decision` 写 `stop_prob`，`collect_3dgs` 会带进 actions.jsonl。
+- D2（选模，不改 loss/阈值/结构）：`proto/train_direct_vln.py` 新增 `--select-metric action_macro_f1|stop_auc|combined`，默认 action_macro_f1。
+- 测试：`proto.test_direct_vln` 15 + `proto.test_direct_dino_adapter` 19 = **34 tests OK**（CPU）。
+- D2 实验：`/root/rivermind-data/uav_rgb/exp-direct-dino-stopselect-v1-20261204-225442`，`--select-metric stop_auc`，4 epochs early stop，825.65 s；best epoch=2，动作 529/1,019=0.5191364，macro-F1 0.3034313；STOP TP=0/13、FP=5/1,006、AUC 0.7438446。epoch4（动作最优）macro-F1 0.3673982、AUC 0.7228169；选模确实从 epoch4 移到 epoch2，但 0.5 阈值下 STOP recall 仍 0。
+- 对照：v1 action-only epoch4 macro-F1 0.3697665、STOP AUC 0.7230463、TP=0/13、FP=2/1,006。D2 epoch4 接近但不逐位相同，不能作严格单变量；val 参与过 v1 选模。
+- GitHub：审计分支 `audit/2026-12-04-alvln`（`c6f331a` + `8551976` + `e5f1c60` + `d593acf`）；代码分支 `feat/stop-aware-d1-d2`（`e2c1ed8` + `b309786`），均基于 `main@49393fb`。
+- 未做：完整 `tools/check.sh` 未完成；`--python-only` 门禁运行中/超时（rc=143）不是测试失败；未改阈值/权重，未跑闭环/真机，未读 sealed test。
+
+## 9. STOP 特征探针 / 72 正例可见性 / D2 逐帧复核（2026-12-05）
+
+- **冻结 DINO 线性探针**（`scripts/stop_feature_probe.py`）：train 59 正 + 113 个 1.0–1.2 m 负，val 13 正 + 24 负；均值 patch 特征 + 线性 logistic。
+  - band holdout：AUC **0.609**、AP 0.514、TP/FP/FN/TN=9/13/4/11（n=37，13 正）。
+  - band 按 episode 5 折 CV：AUC **0.549**、AP 0.386。
+  - paired（正例 vs 同集前一帧）holdout：AUC 0.592；paired CV：AUC 0.573。
+  - 结论：当前冻结均值特征没有显示稳定的 1 m 边界信号；不是“视觉绝不可能”，但支持“不是调阈值/选模能单独解决”。
+- **72 个 STOP 正例可见性**（`scripts/stop_visibility_72.py`）：train 59 + val 13；最近同类 bbox、60°×60°、pitch=0。
+  - 完全在 FOV 外 **26/72 = 36.1%**（train 21/59、val 5/13）；部分/全部在 FOV 43/72；3/72 无同类标签。
+  - 与 val 既有 5/13 一致；仍是“最近同类 bbox”筛查，不是实例身份。
+- **D2 逐帧复核**（`scripts/d2_stop_scores.py`）：val 1,019 帧，AUC **0.7436**；0.5 下 TP=0/13、FP=5/1,006；0.4 下 TP=1/13、FP=14/1,006；task73 75 帧重放 D2 为 LEFT60/RIGHT15/FWD0/STOP0，stop_max 0.0327（v1 38/37/0/0，0.0301）。
+  - 结论：D2 选模提高 STOP 排序 AUC，但没有把阈值决策从 0/13 救回；task73 仍不前进、不停。
+- GitHub 审计分支已更新到 `d593acf`；代码分支仍 `1165839`。
