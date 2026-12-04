@@ -1,0 +1,514 @@
+{
+  "source_per_step": "/root/rivermind-data/uav_rgb/exp-memory-ablation-v1-best-20261204-182700/per_step.csv",
+  "source_labels": "/root/rivermind-data/uav_rgb/pubdata/sage3d/interiorgs_labels/0107_839992/labels.json",
+  "n_positives": 13,
+  "positives": [
+    {
+      "episode_key": "sage3d_839992/tr_10_12",
+      "goal_object": "wall_design_1",
+      "label_type": "Wall design",
+      "stop_score_reset16": 0.010986941866576672,
+      "last_step": 118,
+      "last_action": 0,
+      "final_pose_nav": {
+        "x": 0.9130145326936594,
+        "y": 6.799401404481737,
+        "z": 1.193273749277573
+      },
+      "final_yaw_deg": 78.09955930916982,
+      "goal_waypoint_nav": {
+        "x": 0.775,
+        "y": 7.745,
+        "z": 1.2
+      },
+      "matched_label_ins_id": "139",
+      "waypoint_to_label_centre_m": 1.2417,
+      "label_z_range_nav": [
+        9.929382326845371e-08,
+        3.999999900706177
+      ],
+      "label_center_rel_bearing_deg": -37.27,
+      "label_center_elevation_deg": 28.94,
+      "label_bbox_rel_bearing_range_deg": [
+        -62.24,
+        57.33
+      ],
+      "label_bbox_elevation_range_deg": [
+        -52.65,
+        72.02
+      ],
+      "fov_sample_points_inside": 27,
+      "fov_sample_points_total": 343,
+      "any_bbox_point_in_fov": true,
+      "caveat": "nearest same-type label to waypoint; not verified identity; level 60° camera, mount offset ignored"
+    },
+    {
+      "episode_key": "sage3d_839992/tr_13_0",
+      "goal_object": "decorative_painting_10",
+      "label_type": "decorative painting",
+      "stop_score_reset16": 0.017442485317587852,
+      "last_step": 96,
+      "last_action": 0,
+      "final_pose_nav": {
+        "x": 3.228708650087679,
+        "y": 2.380431385394525,
+        "z": 1.19031875032235
+      },
+      "final_yaw_deg": 73.32819691882617,
+      "goal_waypoint_nav": {
+        "x": 3.825,
+        "y": 3.095,
+        "z": 1.2
+      },
+      "matched_label_ins_id": "158",
+      "waypoint_to_label_centre_m": 0.4092,
+      "label_z_range_nav": [
+        0.746325160625,
+        0.9170363468749999
+      ],
+      "label_center_rel_bearing_deg": -41.77,
+      "label_center_elevation_deg": -17.13,
+      "label_bbox_rel_bearing_range_deg": [
+        -48.13,
+        -35.81
+      ],
+      "label_bbox_elevation_range_deg": [
+        -22.47,
+        -12.22
+      ],
+      "fov_sample_points_inside": 0,
+      "fov_sample_points_total": 343,
+      "any_bbox_point_in_fov": false,
+      "caveat": "nearest same-type label to waypoint; not verified identity; level 60° camera, mount offset ignored"
+    },
+    {
+      "episode_key": "sage3d_839992/tr_14_15",
+      "goal_object": "decorative_painting_9",
+      "label_type": "decorative painting",
+      "stop_score_reset16": 0.016914913430809975,
+      "last_step": 33,
+      "last_action": 0,
+      "final_pose_nav": {
+        "x": 3.04951493222287,
+        "y": 2.9705989689451835,
+        "z": 1.1845890943715953
+      },
+      "final_yaw_deg": -50.738380917281305,
+      "goal_waypoint_nav": {
+        "x": 3.825,
+        "y": 2.545,
+        "z": 1.2
+      },
+      "matched_label_ins_id": "159",
+      "waypoint_to_label_centre_m": 0.3417,
+      "label_z_range_nav": [
+        0.75201939,
+        0.8496604584187499
+      ],
+      "label_center_rel_bearing_deg": 33.9,
+      "label_center_elevation_deg": -18.39,
+      "label_bbox_rel_bearing_range_deg": [
+        27.57,
+        40.34
+      ],
+      "label_bbox_elevation_range_deg": [
+        -21.53,
+        -15.31
+      ],
+      "fov_sample_points_inside": 77,
+      "fov_sample_points_total": 343,
+      "any_bbox_point_in_fov": true,
+      "caveat": "nearest same-type label to waypoint; not verified identity; level 60° camera, mount offset ignored"
+    },
+    {
+      "episode_key": "sage3d_839992/tr_15_8",
+      "goal_object": "decorative_painting_3",
+      "label_type": "decorative painting",
+      "stop_score_reset16": 0.4111108183860779,
+      "last_step": 13,
+      "last_action": 0,
+      "final_pose_nav": {
+        "x": 3.001811663098319,
+        "y": 2.834569257519173,
+        "z": 1.1819100824931033
+      },
+      "final_yaw_deg": -23.592168820636616,
+      "goal_waypoint_nav": {
+        "x": 3.825,
+        "y": 2.545,
+        "z": 1.2
+      },
+      "matched_label_ins_id": "159",
+      "waypoint_to_label_centre_m": 0.3417,
+      "label_z_range_nav": [
+        0.75201939,
+        0.8496604584187499
+      ],
+      "label_center_rel_bearing_deg": 13.83,
+      "label_center_elevation_deg": -18.05,
+      "label_bbox_rel_bearing_range_deg": [
+        7.48,
+        20.11
+      ],
+      "label_bbox_elevation_range_deg": [
+        -20.89,
+        -15.18
+      ],
+      "fov_sample_points_inside": 343,
+      "fov_sample_points_total": 343,
+      "any_bbox_point_in_fov": true,
+      "caveat": "nearest same-type label to waypoint; not verified identity; level 60° camera, mount offset ignored"
+    },
+    {
+      "episode_key": "sage3d_839992/tr_17_9",
+      "goal_object": "bulkhead_1",
+      "label_type": "bulkhead",
+      "stop_score_reset16": 0.010986941866576672,
+      "last_step": 34,
+      "last_action": 0,
+      "final_pose_nav": {
+        "x": 3.041518885805446,
+        "y": 3.0984845782179153,
+        "z": 1.198553578155321
+      },
+      "final_yaw_deg": -53.59714506756203,
+      "goal_waypoint_nav": {
+        "x": 3.825,
+        "y": 2.495,
+        "z": 1.2
+      },
+      "matched_label_ins_id": "155",
+      "waypoint_to_label_centre_m": 0.493,
+      "label_z_range_nav": [
+        0.6585083706249999,
+        1.23221363
+      ],
+      "label_center_rel_bearing_deg": 39.62,
+      "label_center_elevation_deg": -11.92,
+      "label_bbox_rel_bearing_range_deg": [
+        19.29,
+        61.1
+      ],
+      "label_bbox_elevation_range_deg": [
+        -27.16,
+        1.83
+      ],
+      "fov_sample_points_inside": 98,
+      "fov_sample_points_total": 343,
+      "any_bbox_point_in_fov": true,
+      "caveat": "nearest same-type label to waypoint; not verified identity; level 60° camera, mount offset ignored"
+    },
+    {
+      "episode_key": "sage3d_839992/tr_18_6",
+      "goal_object": "decorative_painting_5",
+      "label_type": "decorative painting",
+      "stop_score_reset16": 0.3557748794555664,
+      "last_step": 38,
+      "last_action": 0,
+      "final_pose_nav": {
+        "x": 2.916083427221746,
+        "y": 3.051616522280577,
+        "z": 1.1946947535134247
+      },
+      "final_yaw_deg": -14.993896662976605,
+      "goal_waypoint_nav": {
+        "x": 3.825,
+        "y": 2.895,
+        "z": 1.2
+      },
+      "matched_label_ins_id": "158",
+      "waypoint_to_label_centre_m": 0.4065,
+      "label_z_range_nav": [
+        0.746325160625,
+        0.9170363468749999
+      ],
+      "label_center_rel_bearing_deg": 12.27,
+      "label_center_elevation_deg": -15.54,
+      "label_bbox_rel_bearing_range_deg": [
+        6.53,
+        17.93
+      ],
+      "label_bbox_elevation_range_deg": [
+        -19.42,
+        -11.62
+      ],
+      "fov_sample_points_inside": 343,
+      "fov_sample_points_total": 343,
+      "any_bbox_point_in_fov": true,
+      "caveat": "nearest same-type label to waypoint; not verified identity; level 60° camera, mount offset ignored"
+    },
+    {
+      "episode_key": "sage3d_839992/tr_19_11",
+      "goal_object": "downlights_1",
+      "label_type": "downlights",
+      "stop_score_reset16": 0.037892427295446396,
+      "last_step": 20,
+      "last_action": 0,
+      "final_pose_nav": {
+        "x": 2.6457455466262125,
+        "y": 7.9737346269369,
+        "z": 1.1850256117433355
+      },
+      "final_yaw_deg": 54.203916026421794,
+      "goal_waypoint_nav": {
+        "x": 3.125,
+        "y": 8.695,
+        "z": 1.2
+      },
+      "matched_label_ins_id": "174",
+      "waypoint_to_label_centre_m": 0.0323,
+      "label_z_range_nav": [
+        4.195022100053788,
+        4.199999899946214
+      ],
+      "label_center_rel_bearing_deg": 3.52,
+      "label_center_elevation_deg": 74.41,
+      "label_bbox_rel_bearing_range_deg": [
+        -0.78,
+        7.68
+      ],
+      "label_bbox_elevation_range_deg": [
+        73.31,
+        75.52
+      ],
+      "fov_sample_points_inside": 0,
+      "fov_sample_points_total": 343,
+      "any_bbox_point_in_fov": false,
+      "caveat": "nearest same-type label to waypoint; not verified identity; level 60° camera, mount offset ignored"
+    },
+    {
+      "episode_key": "sage3d_839992/tr_1_1",
+      "goal_object": "track_light_8",
+      "label_type": "Track Light",
+      "stop_score_reset16": 0.007577241398394108,
+      "last_step": 74,
+      "last_action": 0,
+      "final_pose_nav": {
+        "x": 1.7150735666990433,
+        "y": 3.6974919539762356,
+        "z": 1.188194038757723
+      },
+      "final_yaw_deg": 103.58119126377322,
+      "goal_waypoint_nav": {
+        "x": 1.425,
+        "y": 4.645,
+        "z": 1.2
+      },
+      "matched_label_ins_id": "202",
+      "waypoint_to_label_centre_m": 0.6773,
+      "label_z_range_nav": [
+        4.289782297619628,
+        4.425190302380371
+      ],
+      "label_center_rel_bearing_deg": -35.84,
+      "label_center_elevation_deg": 72.12,
+      "label_bbox_rel_bearing_range_deg": [
+        -64.9,
+        8.25
+      ],
+      "label_bbox_elevation_range_deg": [
+        64.15,
+        74.14
+      ],
+      "fov_sample_points_inside": 0,
+      "fov_sample_points_total": 343,
+      "any_bbox_point_in_fov": false,
+      "caveat": "nearest same-type label to waypoint; not verified identity; level 60° camera, mount offset ignored"
+    },
+    {
+      "episode_key": "sage3d_839992/tr_2_2",
+      "goal_object": "track_light_4",
+      "label_type": "Track Light",
+      "stop_score_reset16": 0.017442485317587852,
+      "last_step": 28,
+      "last_action": 0,
+      "final_pose_nav": {
+        "x": -3.3722040737213765,
+        "y": 6.457727298197707,
+        "z": 1.1967338778603642
+      },
+      "final_yaw_deg": -27.375363296297845,
+      "goal_waypoint_nav": {
+        "x": -2.475,
+        "y": 6.345,
+        "z": 1.2
+      },
+      "matched_label_ins_id": "198",
+      "waypoint_to_label_centre_m": 0.5142,
+      "label_z_range_nav": [
+        4.289782297619628,
+        4.425190302380371
+      ],
+      "label_center_rel_bearing_deg": 21.46,
+      "label_center_elevation_deg": 65.84,
+      "label_bbox_rel_bearing_range_deg": [
+        12.11,
+        24.39
+      ],
+      "label_bbox_elevation_range_deg": [
+        54.94,
+        78.33
+      ],
+      "fov_sample_points_inside": 0,
+      "fov_sample_points_total": 343,
+      "any_bbox_point_in_fov": false,
+      "caveat": "nearest same-type label to waypoint; not verified identity; level 60° camera, mount offset ignored"
+    },
+    {
+      "episode_key": "sage3d_839992/tr_3_3",
+      "goal_object": "downlights_2",
+      "label_type": "downlights",
+      "stop_score_reset16": 0.04084571450948715,
+      "last_step": 21,
+      "last_action": 0,
+      "final_pose_nav": {
+        "x": 2.6798338257624694,
+        "y": 8.944319053138,
+        "z": 1.189261751537741
+      },
+      "final_yaw_deg": 54.53205800931094,
+      "goal_waypoint_nav": {
+        "x": 3.125,
+        "y": 9.695,
+        "z": 1.2
+      },
+      "matched_label_ins_id": "175",
+      "waypoint_to_label_centre_m": 0.0321,
+      "label_z_range_nav": [
+        4.195022100053788,
+        4.199999899946214
+      ],
+      "label_center_rel_bearing_deg": 6.88,
+      "label_center_elevation_deg": 73.93,
+      "label_bbox_rel_bearing_range_deg": [
+        2.76,
+        10.83
+      ],
+      "label_bbox_elevation_range_deg": [
+        72.85,
+        75.02
+      ],
+      "fov_sample_points_inside": 0,
+      "fov_sample_points_total": 343,
+      "any_bbox_point_in_fov": false,
+      "caveat": "nearest same-type label to waypoint; not verified identity; level 60° camera, mount offset ignored"
+    },
+    {
+      "episode_key": "sage3d_839992/tr_4_16",
+      "goal_object": "box_1",
+      "label_type": "box",
+      "stop_score_reset16": 0.13028541207313538,
+      "last_step": 23,
+      "last_action": 0,
+      "final_pose_nav": {
+        "x": 1.4861779521535703,
+        "y": 7.550300014165331,
+        "z": 1.1920032687320663
+      },
+      "final_yaw_deg": -141.34236797871893,
+      "goal_waypoint_nav": {
+        "x": 0.875,
+        "y": 6.945,
+        "z": 1.2
+      },
+      "matched_label_ins_id": "106",
+      "waypoint_to_label_centre_m": 0.5334,
+      "label_z_range_nav": [
+        0.648477,
+        0.9248160000000001
+      ],
+      "label_center_rel_bearing_deg": -10.53,
+      "label_center_elevation_deg": -17.35,
+      "label_bbox_rel_bearing_range_deg": [
+        -20.72,
+        0.85
+      ],
+      "label_bbox_elevation_range_deg": [
+        -27.27,
+        -9.81
+      ],
+      "fov_sample_points_inside": 343,
+      "fov_sample_points_total": 343,
+      "any_bbox_point_in_fov": true,
+      "caveat": "nearest same-type label to waypoint; not verified identity; level 60° camera, mount offset ignored"
+    },
+    {
+      "episode_key": "sage3d_839992/tr_8_18",
+      "goal_object": "decorative_painting_10",
+      "label_type": "decorative painting",
+      "stop_score_reset16": 0.028870904818177223,
+      "last_step": 162,
+      "last_action": 0,
+      "final_pose_nav": {
+        "x": 2.9145639059377912,
+        "y": 3.448287621127803,
+        "z": 1.1865976611492164
+      },
+      "final_yaw_deg": -33.76326267296985,
+      "goal_waypoint_nav": {
+        "x": 3.825,
+        "y": 3.095,
+        "z": 1.2
+      },
+      "matched_label_ins_id": "158",
+      "waypoint_to_label_centre_m": 0.4092,
+      "label_z_range_nav": [
+        0.746325160625,
+        0.9170363468749999
+      ],
+      "label_center_rel_bearing_deg": 14.41,
+      "label_center_elevation_deg": -14.38,
+      "label_bbox_rel_bearing_range_deg": [
+        9.05,
+        19.85
+      ],
+      "label_bbox_elevation_range_deg": [
+        -18.5,
+        -10.45
+      ],
+      "fov_sample_points_inside": 343,
+      "fov_sample_points_total": 343,
+      "any_bbox_point_in_fov": true,
+      "caveat": "nearest same-type label to waypoint; not verified identity; level 60° camera, mount offset ignored"
+    },
+    {
+      "episode_key": "sage3d_839992/tr_9_19",
+      "goal_object": "decorative_pendant_1",
+      "label_type": "Decorative pendant",
+      "stop_score_reset16": 0.028007520362734795,
+      "last_step": 42,
+      "last_action": 0,
+      "final_pose_nav": {
+        "x": 2.958085114505624,
+        "y": 1.2251477420494528,
+        "z": 1.1932019767773225
+      },
+      "final_yaw_deg": 45.84632988264117,
+      "goal_waypoint_nav": {
+        "x": 3.825,
+        "y": 1.695,
+        "z": 1.2
+      },
+      "matched_label_ins_id": "84",
+      "waypoint_to_label_centre_m": 0.6268,
+      "label_z_range_nav": [
+        0.9677937048828126,
+        2.3402836951171877
+      ],
+      "label_center_rel_bearing_deg": -10.22,
+      "label_center_elevation_deg": 16.13,
+      "label_bbox_rel_bearing_range_deg": [
+        -34.23,
+        7.85
+      ],
+      "label_bbox_elevation_range_deg": [
+        -10.79,
+        44.11
+      ],
+      "fov_sample_points_inside": 241,
+      "fov_sample_points_total": 343,
+      "any_bbox_point_in_fov": true,
+      "caveat": "nearest same-type label to waypoint; not verified identity; level 60° camera, mount offset ignored"
+    }
+  ]
+}

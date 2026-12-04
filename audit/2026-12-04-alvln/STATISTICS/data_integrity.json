@@ -1,0 +1,74 @@
+{
+ "source_root": "/root/rivermind-data/uav_rgb/exp-m3-retrain-20261202/s1_subgoal",
+ "out_root": "/root/rivermind-data/uav_rgb/t5-640-batch-20261204-0205",
+ "checks": {
+  "collect_train": {
+   "episodes": 75,
+   "rows": 7922,
+   "stop_positive_rows": 59,
+   "png_checked": 7922,
+   "missing_frames": [],
+   "missing_frame_count": 0,
+   "bad_size": [],
+   "bad_size_count": 0,
+   "source_row_mismatch": [],
+   "source_row_mismatch_count": 0,
+   "stop_not_final": [],
+   "stop_terminal_wrong": []
+  },
+  "collect_val": {
+   "episodes": 15,
+   "rows": 1019,
+   "stop_positive_rows": 13,
+   "png_checked": 1019,
+   "missing_frames": [],
+   "missing_frame_count": 0,
+   "bad_size": [],
+   "bad_size_count": 0,
+   "source_row_mismatch": [],
+   "source_row_mismatch_count": 0,
+   "stop_not_final": [],
+   "stop_terminal_wrong": []
+  }
+ },
+ "t5_full_1155": {
+  "counts": {
+   "train": 463,
+   "val": 70,
+   "test_metadata_only": 66
+  },
+  "stop_requested_fields": 0,
+  "waypoint_fields": 0,
+  "note": "train/val manifests have neither stop_requested nor waypoint; test was counted only, samples untouched"
+ },
+ "source_teacher_eval": {
+  "n": 15,
+  "n_requested": 15,
+  "n_failed": 0,
+  "error_rate": 0.0,
+  "denominators": {
+   "sr": 15,
+   "osr": 15,
+   "spl": 15,
+   "ndtw": 15,
+   "sdtw": 15,
+   "ps": 15,
+   "ne": 15,
+   "collision_rate": 15,
+   "stop_rate": 15
+  },
+  "ps": 0.9823126117876833,
+  "action_switches_per_m": 2.6254314396844958,
+  "sr": 0.8666666666666667,
+  "osr": 0.8666666666666667,
+  "spl": 0.7443583178370682,
+  "n_spl": 15,
+  "ndtw": 0.6470765532339002,
+  "sdtw": 0.6114093936000446,
+  "n_ndtw": 15,
+  "ne_mean_m": 0.9621851953227875,
+  "ne_median_m": 0.8593539434734093,
+  "collision_rate": 0.0,
+  "stop_rate": 0.8666666666666667
+ }
+}

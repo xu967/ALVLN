@@ -1,0 +1,517 @@
+{
+ "schema": "alvln.inventory_scan.v1",
+ "generated_at": "2026-12-04T21:48:27+0800",
+ "excludes": [
+  ".git",
+  ".mypy_cache",
+  ".pytest_cache",
+  "__pycache__",
+  "node_modules"
+ ],
+ "follow_symlinks": false,
+ "roots": [
+  {
+   "root": "/root/rivermind-data/uav_rgb/downloads",
+   "exists": true,
+   "is_symlink": false,
+   "is_dir": true,
+   "max_depth": 10,
+   "follow_symlinks": false,
+   "files": 339,
+   "dirs": 338,
+   "symlinks": 0,
+   "bytes": 44469729117,
+   "excluded_dirs": [
+    "/root/rivermind-data/uav_rgb/downloads/__pycache__"
+   ],
+   "symlink_list": [],
+   "errors": [],
+   "cycles": [],
+   "ext": {
+    ".so": 175,
+    ".sh": 30,
+    "<none>": 29,
+    ".txt": 27,
+    ".pak": 25,
+    ".json": 15,
+    ".log": 11,
+    ".bin": 6,
+    ".pid": 5,
+    ".ply": 4,
+    ".tsv": 3,
+    ".usdz": 2,
+    ".gz": 2,
+    ".md": 1,
+    ".part": 1,
+    ".csv": 1,
+    ".usda": 1,
+    ".py": 1
+   },
+   "top_children": [
+    {
+     "name": "train.json",
+     "files": 1,
+     "dirs": 0,
+     "bytes": 303722815,
+     "symlinks": 0
+    },
+    {
+     "name": "val_unseen.json",
+     "files": 1,
+     "dirs": 0,
+     "bytes": 48982587,
+     "symlinks": 0
+    },
+    {
+     "name": "val_seen.json",
+     "files": 1,
+     "dirs": 0,
+     "bytes": 37588493,
+     "symlinks": 0
+    },
+    {
+     "name": "simulator_launcher.log",
+     "files": 1,
+     "dirs": 0,
+     "bytes": 3934078,
+     "symlinks": 0
+    },
+    {
+     "name": "simulator_download.log",
+     "files": 1,
+     "dirs": 0,
+     "bytes": 3934078,
+     "symlinks": 0
+    },
+    {
+     "name": "test.json",
+     "files": 1,
+     "dirs": 0,
+     "bytes": 3548819,
+     "symlinks": 0
+    },
+    {
+     "name": "launcher.log",
+     "files": 1,
+     "dirs": 0,
+     "bytes": 226594,
+     "symlinks": 0
+    },
+    {
+     "name": "download.log",
+     "files": 1,
+     "dirs": 0,
+     "bytes": 222580,
+     "symlinks": 0
+    },
+    {
+     "name": "simulator_tree.json",
+     "files": 1,
+     "dirs": 0,
+     "bytes": 132809,
+     "symlinks": 0
+    },
+    {
+     "name": "train_vocab.txt",
+     "files": 1,
+     "dirs": 0,
+     "bytes": 89101,
+     "symlinks": 0
+    },
+    {
+     "name": ".gitattributes",
+     "files": 1,
+     "dirs": 0,
+     "bytes": 32148,
+     "symlinks": 0
+    },
+    {
+     "name": "simulator_downloaded.tsv",
+     "files": 1,
+     "dirs": 0,
+     "bytes": 26085,
+     "symlinks": 0
+    },
+    {
+     "name": "simulator_files.tsv",
+     "files": 1,
+     "dirs": 0,
+     "bytes": 25675,
+     "symlinks": 0
+    },
+    {
+     "name": "README.md",
+     "files": 1,
+     "dirs": 0,
+     "bytes": 3325,
+     "symlinks": 0
+    },
+    {
+     "name": "README.md.pinned.part",
+     "files": 1,
+     "dirs": 0,
+     "bytes": 3137,
+     "symlinks": 0
+    },
+    {
+     "name": "manifest.json",
+     "files": 1,
+     "dirs": 0,
+     "bytes": 2055,
+     "symlinks": 0
+    },
+    {
+     "name": "download_simulators.sh",
+     "files": 1,
+     "dirs": 0,
+     "bytes": 1688,
+     "symlinks": 0
+    },
+    {
+     "name": "download.sh",
+     "files": 1,
+     "dirs": 0,
+     "bytes": 922,
+     "symlinks": 0
+    },
+    {
+     "name": "train_resume.log",
+     "files": 1,
+     "dirs": 0,
+     "bytes": 287,
+     "symlinks": 0
+    },
+    {
+     "name": "simulator_meta_sha256.txt",
+     "files": 1,
+     "dirs": 0,
+     "bytes": 260,
+     "symlinks": 0
+    },
+    {
+     "name": "download_weight.log",
+     "files": 1,
+     "dirs": 0,
+     "bytes": 237,
+     "symlinks": 0
+    },
+    {
+     "name": "parallel_download.log",
+     "files": 1,
+     "dirs": 0,
+     "bytes": 188,
+     "symlinks": 0
+    },
+    {
+     "name": "SIMULATORS_DONE",
+     "files": 1,
+     "dirs": 0,
+     "bytes": 35,
+     "symlinks": 0
+    },
+    {
+     "name": "download.pid",
+     "files": 1,
+     "dirs": 0,
+     "bytes": 8,
+     "symlinks": 0
+    },
+    {
+     "name": "simulator_download.pid",
+     "files": 1,
+     "dirs": 0,
+     "bytes": 8,
+     "symlinks": 0
+    },
+    {
+     "name": "env_7",
+     "files": 0,
+     "dirs": 1,
+     "bytes": 0,
+     "symlinks": 0
+    },
+    {
+     "name": "env_8",
+     "files": 0,
+     "dirs": 1,
+     "bytes": 0,
+     "symlinks": 0
+    },
+    {
+     "name": "env_13",
+     "files": 0,
+     "dirs": 1,
+     "bytes": 0,
+     "symlinks": 0
+    },
+    {
+     "name": "env_9",
+     "files": 0,
+     "dirs": 1,
+     "bytes": 0,
+     "symlinks": 0
+    },
+    {
+     "name": "env_5",
+     "files": 0,
+     "dirs": 1,
+     "bytes": 0,
+     "symlinks": 0
+    },
+    {
+     "name": "env_24",
+     "files": 0,
+     "dirs": 1,
+     "bytes": 0,
+     "symlinks": 0
+    },
+    {
+     "name": "env_15",
+     "files": 0,
+     "dirs": 1,
+     "bytes": 0,
+     "symlinks": 0
+    },
+    {
+     "name": "env_18",
+     "files": 0,
+     "dirs": 1,
+     "bytes": 0,
+     "symlinks": 0
+    },
+    {
+     "name": "env_26",
+     "files": 0,
+     "dirs": 1,
+     "bytes": 0,
+     "symlinks": 0
+    },
+    {
+     "name": "env_20",
+     "files": 0,
+     "dirs": 1,
+     "bytes": 0,
+     "symlinks": 0
+    },
+    {
+     "name": "env_16",
+     "files": 0,
+     "dirs": 1,
+     "bytes": 0,
+     "symlinks": 0
+    },
+    {
+     "name": "env_10",
+     "files": 0,
+     "dirs": 1,
+     "bytes": 0,
+     "symlinks": 0
+    },
+    {
+     "name": "env_25",
+     "files": 0,
+     "dirs": 1,
+     "bytes": 0,
+     "symlinks": 0
+    },
+    {
+     "name": "env_4",
+     "files": 0,
+     "dirs": 1,
+     "bytes": 0,
+     "symlinks": 0
+    },
+    {
+     "name": "env_2",
+     "files": 0,
+     "dirs": 1,
+     "bytes": 0,
+     "symlinks": 0
+    },
+    {
+     "name": "env_12",
+     "files": 0,
+     "dirs": 1,
+     "bytes": 0,
+     "symlinks": 0
+    },
+    {
+     "name": "env_3",
+     "files": 0,
+     "dirs": 1,
+     "bytes": 0,
+     "symlinks": 0
+    },
+    {
+     "name": "env_17",
+     "files": 0,
+     "dirs": 1,
+     "bytes": 0,
+     "symlinks": 0
+    },
+    {
+     "name": "env_21",
+     "files": 0,
+     "dirs": 1,
+     "bytes": 0,
+     "symlinks": 0
+    },
+    {
+     "name": "env_6",
+     "files": 0,
+     "dirs": 1,
+     "bytes": 0,
+     "symlinks": 0
+    },
+    {
+     "name": "env_14",
+     "files": 0,
+     "dirs": 1,
+     "bytes": 0,
+     "symlinks": 0
+    },
+    {
+     "name": "env_1",
+     "files": 0,
+     "dirs": 1,
+     "bytes": 0,
+     "symlinks": 0
+    },
+    {
+     "name": "env_23",
+     "files": 0,
+     "dirs": 1,
+     "bytes": 0,
+     "symlinks": 0
+    },
+    {
+     "name": "env_22",
+     "files": 0,
+     "dirs": 1,
+     "bytes": 0,
+     "symlinks": 0
+    },
+    {
+     "name": "env_11",
+     "files": 0,
+     "dirs": 1,
+     "bytes": 0,
+     "symlinks": 0
+    },
+    {
+     "name": "_dl-20261114",
+     "files": 0,
+     "dirs": 1,
+     "bytes": 0,
+     "symlinks": 0
+    },
+    {
+     "name": "10nvbQnL3fUaY8zb5Orh_t3mk7wnal26i",
+     "files": 0,
+     "dirs": 1,
+     "bytes": 0,
+     "symlinks": 0
+    },
+    {
+     "name": "1MlUucugRAnrx86cpUuQt8fUtxFMddxju",
+     "files": 0,
+     "dirs": 1,
+     "bytes": 0,
+     "symlinks": 0
+    }
+   ],
+   "largest_files": [
+    {
+     "path": "/root/rivermind-data/uav_rgb/downloads/AerialVLN/env_2/LinuxNoEditor/AirVLN/Content/Paks/AirVLN-LinuxNoEditor.pak",
+     "bytes": 4208983936
+    },
+    {
+     "path": "/root/rivermind-data/uav_rgb/downloads/AerialVLN/env_22/LinuxNoEditor/AirVLN/Content/Paks/AirVLN-LinuxNoEditor.pak",
+     "bytes": 3691067333
+    },
+    {
+     "path": "/root/rivermind-data/uav_rgb/downloads/AerialVLN/env_10/LinuxNoEditor/AirVLN/Content/Paks/AirVLN-LinuxNoEditor.pak",
+     "bytes": 3571125353
+    },
+    {
+     "path": "/root/rivermind-data/uav_rgb/downloads/AerialVLN/env_15/LinuxNoEditor/AirVLN/Content/Paks/AirVLN-LinuxNoEditor.pak",
+     "bytes": 2639228402
+    },
+    {
+     "path": "/root/rivermind-data/uav_rgb/downloads/AerialVLN/env_5/LinuxNoEditor/AirVLN/Content/Paks/AirVLN-LinuxNoEditor.pak",
+     "bytes": 2266036853
+    },
+    {
+     "path": "/root/rivermind-data/uav_rgb/downloads/AerialVLN/env_17/LinuxNoEditor/AirVLN/Content/Paks/AirVLN-LinuxNoEditor.pak",
+     "bytes": 2186004147
+    },
+    {
+     "path": "/root/rivermind-data/uav_rgb/downloads/AerialVLN/env_1/LinuxNoEditor/AirVLN/Content/Paks/AirVLN-LinuxNoEditor.pak",
+     "bytes": 2180686083
+    },
+    {
+     "path": "/root/rivermind-data/uav_rgb/downloads/AerialVLN/env_7/LinuxNoEditor/AirVLN/Content/Paks/AirVLN-LinuxNoEditor.pak",
+     "bytes": 2045534703
+    },
+    {
+     "path": "/root/rivermind-data/uav_rgb/downloads/AerialVLN/env_16/LinuxNoEditor/AirVLN/Content/Paks/AirVLN-LinuxNoEditor.pak",
+     "bytes": 1912385127
+    },
+    {
+     "path": "/root/rivermind-data/uav_rgb/downloads/AerialVLN/env_20/LinuxNoEditor/AirVLN/Content/Paks/AirVLN-LinuxNoEditor.pak",
+     "bytes": 1889863670
+    },
+    {
+     "path": "/root/rivermind-data/uav_rgb/downloads/AerialVLN/env_26/LinuxNoEditor/AirVLN/Content/Paks/AirVLN-LinuxNoEditor.pak",
+     "bytes": 1479870161
+    },
+    {
+     "path": "/root/rivermind-data/uav_rgb/downloads/AerialVLN/env_12/LinuxNoEditor/AirVLN/Content/Paks/AirVLN-LinuxNoEditor.pak",
+     "bytes": 1195937863
+    },
+    {
+     "path": "/root/rivermind-data/uav_rgb/downloads/AerialVLN/env_6/LinuxNoEditor/AirVLN/Content/Paks/AirVLN-LinuxNoEditor.pak",
+     "bytes": 1102681198
+    },
+    {
+     "path": "/root/rivermind-data/uav_rgb/downloads/AerialVLN/env_23/LinuxNoEditor/AirVLN/Content/Paks/AirVLN-LinuxNoEditor.pak",
+     "bytes": 958627668
+    },
+    {
+     "path": "/root/rivermind-data/uav_rgb/downloads/AerialVLN/env_13/LinuxNoEditor/AirVLN/Content/Paks/AirVLN-LinuxNoEditor.pak",
+     "bytes": 942941155
+    },
+    {
+     "path": "/root/rivermind-data/uav_rgb/downloads/AerialVLN/env_4/LinuxNoEditor/AirVLN/Content/Paks/AirVLN-LinuxNoEditor.pak",
+     "bytes": 930316667
+    },
+    {
+     "path": "/root/rivermind-data/uav_rgb/downloads/wanderland/10nvbQnL3fUaY8zb5Orh_t3mk7wnal26i/raw_pcd.ply",
+     "bytes": 919533541
+    },
+    {
+     "path": "/root/rivermind-data/uav_rgb/downloads/wanderland/1MlUucugRAnrx86cpUuQt8fUtxFMddxju/raw_pcd.ply",
+     "bytes": 910918354
+    },
+    {
+     "path": "/root/rivermind-data/uav_rgb/downloads/AerialVLN/env_25/LinuxNoEditor/AirVLN/Content/Paks/AirVLN-LinuxNoEditor.pak",
+     "bytes": 900675735
+    },
+    {
+     "path": "/root/rivermind-data/uav_rgb/downloads/AerialVLN/env_14/LinuxNoEditor/AirVLN/Content/Paks/AirVLN-LinuxNoEditor.pak",
+     "bytes": 855113503
+    }
+   ],
+   "bytes_human": "41.4 GiB"
+  }
+ ],
+ "totals": {
+  "files": 339,
+  "dirs": 338,
+  "symlinks": 0,
+  "bytes": 44469729117,
+  "errors": 0,
+  "cycles": 0,
+  "bytes_human": "41.4 GiB"
+ }
+}

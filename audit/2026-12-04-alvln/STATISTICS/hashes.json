@@ -1,0 +1,88 @@
+{
+ "schema": "alvln.hash_sample.v1",
+ "generated_at": "2026-12-04T21:48:47+0800",
+ "note": "sample_bytes=0 in CLI means full-file hash; per-item sample_bytes records actual bytes hashed",
+ "items": [
+  {
+   "label": "aerialvln_val_seen",
+   "path": "/root/rivermind-data/uav_rgb/downloads/AerialVLN/val_seen.json",
+   "exists": true,
+   "bytes": 37588493,
+   "mtime": "2026-11-14T22:00:14",
+   "algorithm": "sha256",
+   "sample_bytes": 37588493,
+   "sha256": "183f8ceadb0dc90188a95d2ddf1f4701e55e1b496be91a4539d8562582f107d6",
+   "bytes_hashed": 37588493
+  },
+  {
+   "label": "compass_839992_v1_img000000",
+   "path": "/root/rivermind-data/uav_rgb/datasets/compass-v1/sage3d_839992/images/000000.jpg",
+   "exists": true,
+   "bytes": 18882,
+   "mtime": "2026-11-29T12:51:31",
+   "algorithm": "sha256",
+   "sample_bytes": 18882,
+   "sha256": "8849aea88e6505d04af0bb194ecd297943ec1a71c43dc1720b51fa03a1cef804",
+   "bytes_hashed": 18882
+  },
+  {
+   "label": "compass_839992_v2_img000000",
+   "path": "/root/rivermind-data/uav_rgb/datasets/compass-v2/sage3d_839992/images/000000.jpg",
+   "exists": true,
+   "bytes": 18882,
+   "mtime": "2026-11-29T13:37:01",
+   "algorithm": "sha256",
+   "sample_bytes": 18882,
+   "sha256": "8849aea88e6505d04af0bb194ecd297943ec1a71c43dc1720b51fa03a1cef804",
+   "bytes_hashed": 18882
+  },
+  {
+   "label": "compass_839992_v1_img004000",
+   "path": "/root/rivermind-data/uav_rgb/datasets/compass-v1/sage3d_839992/images/004000.jpg",
+   "exists": true,
+   "bytes": 23784,
+   "mtime": "2026-11-29T12:52:12",
+   "algorithm": "sha256",
+   "sample_bytes": 23784,
+   "sha256": "2b31205188594b2390a49f31a98eef27fb99409cab25bc35c3bfcaef177804c4",
+   "bytes_hashed": 23784
+  },
+  {
+   "label": "compass_839992_v2_img004000",
+   "path": "/root/rivermind-data/uav_rgb/datasets/compass-v2/sage3d_839992/images/004000.jpg",
+   "exists": true,
+   "bytes": 23784,
+   "mtime": "2026-11-29T13:37:48",
+   "algorithm": "sha256",
+   "sample_bytes": 23784,
+   "sha256": "2b31205188594b2390a49f31a98eef27fb99409cab25bc35c3bfcaef177804c4",
+   "bytes_hashed": 23784
+  },
+  {
+   "label": "t5_640_png",
+   "path": "/root/rivermind-data/uav_rgb/t5-640-batch-20261204-0205/collect_train/sage3d_840139/tr_10_13/rgb_00000.png",
+   "exists": true,
+   "bytes": 615626,
+   "mtime": "2026-12-04T02:08:52",
+   "algorithm": "sha256",
+   "sample_bytes": 615626,
+   "sha256": "47ea41ca056cf5c8bf88d0b25a55f7029cfc9bbe9c84e3bf89b5d91e3c0f944c",
+   "bytes_hashed": 615626,
+   "png": {
+    "width": 640,
+    "height": 640
+   }
+  },
+  {
+   "label": "drone_pur_img000001",
+   "path": "/root/rivermind-fs/data/Drone-PUR/benchmark/images/AnimalDrone/img_000001.jpg",
+   "exists": true,
+   "bytes": 203449,
+   "mtime": "2026-11-15T03:58:12",
+   "algorithm": "sha256",
+   "sample_bytes": 203449,
+   "sha256": "46391e930f93c2630262fed711b1a3212a25ce04f0e1c396c0118b797c48d4ac",
+   "bytes_hashed": 203449
+  }
+ ]
+}

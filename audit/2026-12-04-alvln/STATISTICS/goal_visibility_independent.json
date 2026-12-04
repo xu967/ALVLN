@@ -1,0 +1,3530 @@
+{
+ "method": "Independent re-check of goal-object visibility for the 13 val STOP positives.\n\nInputs are raw artifacts only:\n  - actions.jsonl (final action-time pose + yaw)\n  - episode_manifest.json (waypoint, goal_object)\n  - InteriorGS labels.json (bounding boxes, world frame)\n  - scene.json nav_to_world (180 deg z rotation in this scene)\n\nMethod: convert every bbox corner to nav frame, sample a 5x5x5 grid over the\naxis-aligned bbox, and test horizontal/vertical angle against the 60x60 deg\ncamera frustum. All same-type labels are reported (not only the nearest one),\nso identity ambiguity stays visible. Camera mount offset (4.5 cm forward,\n1.5 cm up) is computed as a sensitivity check, not as the primary result.\n\nRead-only; writes one JSON to --out.\n",
+ "n_positives": 13,
+ "positives": [
+  {
+   "key": "sage3d_839992/tr_10_12",
+   "goal_object": "wall_design_1",
+   "label_type": "wall design",
+   "final_pose_nav": {
+    "x": 0.913,
+    "y": 6.7994,
+    "z": 1.1933
+   },
+   "final_yaw_deg": 78.1,
+   "goal_waypoint_nav": {
+    "x": 0.775,
+    "y": 7.745,
+    "z": 1.2
+   },
+   "nearest_same_type": {
+    "ins_id": "139",
+    "center_nav": [
+     2.017,
+     7.753,
+     2.0
+    ],
+    "waypoint_to_center_m": 1.2417,
+    "frustum_body": {
+     "rel_bearing_min": -62.24,
+     "rel_bearing_max": 57.33,
+     "elev_min": -53.35,
+     "elev_max": 72.45,
+     "fraction_inside": 0.04,
+     "any_inside": true
+    },
+    "frustum_with_mount": {
+     "rel_bearing_min": -62.95,
+     "rel_bearing_max": 59.1,
+     "elev_min": -55.1,
+     "elev_max": 73.2,
+     "fraction_inside": 0.04,
+     "any_inside": true
+    }
+   },
+   "all_same_type_candidates": [
+    {
+     "ins_id": "139",
+     "center_nav": [
+      2.017,
+      7.753,
+      2.0
+     ],
+     "waypoint_to_center_m": 1.2417,
+     "frustum_body": {
+      "rel_bearing_min": -62.24,
+      "rel_bearing_max": 57.33,
+      "elev_min": -53.35,
+      "elev_max": 72.45,
+      "fraction_inside": 0.04,
+      "any_inside": true
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": -62.95,
+      "rel_bearing_max": 59.1,
+      "elev_min": -55.1,
+      "elev_max": 73.2,
+      "fraction_inside": 0.04,
+      "any_inside": true
+     }
+    },
+    {
+     "ins_id": "140",
+     "center_nav": [
+      2.019,
+      7.668,
+      2.0
+     ],
+     "waypoint_to_center_m": 1.2467,
+     "frustum_body": {
+      "rel_bearing_min": -64.33,
+      "rel_bearing_max": 61.44,
+      "elev_min": -57.22,
+      "elev_max": 74.69,
+      "fraction_inside": 0.04,
+      "any_inside": true
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": -65.06,
+      "rel_bearing_max": 63.41,
+      "elev_min": -59.08,
+      "elev_max": 75.47,
+      "fraction_inside": 0.04,
+      "any_inside": true
+     }
+    },
+    {
+     "ins_id": "141",
+     "center_nav": [
+      -5.396,
+      7.343,
+      2.0
+     ],
+     "waypoint_to_center_m": 6.1845,
+     "frustum_body": {
+      "rel_bearing_min": 79.73,
+      "rel_bearing_max": 115.03,
+      "elev_min": -10.8,
+      "elev_max": 24.17,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": 80.1,
+      "rel_bearing_max": 115.4,
+      "elev_min": -10.91,
+      "elev_max": 24.01,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     }
+    },
+    {
+     "ins_id": "142",
+     "center_nav": [
+      -5.481,
+      7.34,
+      2.0
+     ],
+     "waypoint_to_center_m": 6.2692,
+     "frustum_body": {
+      "rel_bearing_min": 79.9,
+      "rel_bearing_max": 114.96,
+      "elev_min": -10.72,
+      "elev_max": 24.0,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": 80.28,
+      "rel_bearing_max": 115.32,
+      "elev_min": -10.83,
+      "elev_max": 23.85,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     }
+    }
+   ],
+   "observation": {
+    "nearest_center_outside_both_fov": false,
+    "any_same_type_bbox_point_inside": true
+   },
+   "caveat": "nearest-to-waypoint identity not verified; labels world frame -> nav via scene.nav_to_world"
+  },
+  {
+   "key": "sage3d_839992/tr_13_0",
+   "goal_object": "decorative_painting_10",
+   "label_type": "decorative painting",
+   "final_pose_nav": {
+    "x": 3.2287,
+    "y": 2.3804,
+    "z": 1.1903
+   },
+   "final_yaw_deg": 73.33,
+   "goal_waypoint_nav": {
+    "x": 3.825,
+    "y": 3.095,
+    "z": 1.2
+   },
+   "nearest_same_type": {
+    "ins_id": "158",
+    "center_nav": [
+     4.22,
+     2.99,
+     0.832
+    ],
+    "waypoint_to_center_m": 0.4092,
+    "frustum_body": {
+     "rel_bearing_min": -48.13,
+     "rel_bearing_max": -35.81,
+     "elev_min": -22.47,
+     "elev_max": -12.22,
+     "fraction_inside": 0.0,
+     "any_inside": false
+    },
+    "frustum_with_mount": {
+     "rel_bearing_min": -49.87,
+     "rel_bearing_max": -37.1,
+     "elev_min": -23.75,
+     "elev_max": -13.23,
+     "fraction_inside": 0.0,
+     "any_inside": false
+    }
+   },
+   "all_same_type_candidates": [
+    {
+     "ins_id": "158",
+     "center_nav": [
+      4.22,
+      2.99,
+      0.832
+     ],
+     "waypoint_to_center_m": 0.4092,
+     "frustum_body": {
+      "rel_bearing_min": -48.13,
+      "rel_bearing_max": -35.81,
+      "elev_min": -22.47,
+      "elev_max": -12.22,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": -49.87,
+      "rel_bearing_max": -37.1,
+      "elev_min": -23.75,
+      "elev_max": -13.23,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     }
+    },
+    {
+     "ins_id": "157",
+     "center_nav": [
+      4.237,
+      2.937,
+      1.05
+     ],
+     "waypoint_to_center_m": 0.4416,
+     "frustum_body": {
+      "rel_bearing_min": -53.39,
+      "rel_bearing_max": -36.14,
+      "elev_min": -14.11,
+      "elev_max": -0.85,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": -55.28,
+      "rel_bearing_max": -37.43,
+      "elev_min": -15.27,
+      "elev_max": -1.57,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     }
+    },
+    {
+     "ins_id": "161",
+     "center_nav": [
+      4.294,
+      2.927,
+      1.05
+     ],
+     "waypoint_to_center_m": 0.4978,
+     "frustum_body": {
+      "rel_bearing_min": -54.78,
+      "rel_bearing_max": -38.06,
+      "elev_min": -13.49,
+      "elev_max": -0.83,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": -56.62,
+      "rel_bearing_max": -39.37,
+      "elev_min": -14.58,
+      "elev_max": -1.52,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     }
+    },
+    {
+     "ins_id": "163",
+     "center_nav": [
+      4.328,
+      2.971,
+      0.832
+     ],
+     "waypoint_to_center_m": 0.5178,
+     "frustum_body": {
+      "rel_bearing_min": -51.07,
+      "rel_bearing_max": -39.4,
+      "elev_min": -20.9,
+      "elev_max": -11.53,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": -52.75,
+      "rel_bearing_max": -40.71,
+      "elev_min": -22.03,
+      "elev_max": -12.45,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     }
+    },
+    {
+     "ins_id": "159",
+     "center_nav": [
+      4.154,
+      2.636,
+      0.801
+     ],
+     "waypoint_to_center_m": 0.5647,
+     "frustum_body": {
+      "rel_bearing_min": -65.6,
+      "rel_bearing_max": -50.25,
+      "elev_min": -25.8,
+      "elev_max": -18.34,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": -68.09,
+      "rel_bearing_max": -52.35,
+      "elev_min": -27.03,
+      "elev_max": -19.57,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     }
+    },
+    {
+     "ins_id": "156",
+     "center_nav": [
+      4.18,
+      2.631,
+      1.018
+     ],
+     "waypoint_to_center_m": 0.5836,
+     "frustum_body": {
+      "rel_bearing_min": -66.29,
+      "rel_bearing_max": -50.68,
+      "elev_min": -19.7,
+      "elev_max": -0.9,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": -68.7,
+      "rel_bearing_max": -52.77,
+      "elev_min": -20.89,
+      "elev_max": -1.75,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     }
+    },
+    {
+     "ins_id": "160",
+     "center_nav": [
+      4.244,
+      2.62,
+      1.018
+     ],
+     "waypoint_to_center_m": 0.633,
+     "frustum_body": {
+      "rel_bearing_min": -67.32,
+      "rel_bearing_max": -52.61,
+      "elev_min": -18.54,
+      "elev_max": -0.85,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": -69.6,
+      "rel_bearing_max": -54.63,
+      "elev_min": -19.64,
+      "elev_max": -1.66,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     }
+    },
+    {
+     "ins_id": "162",
+     "center_nav": [
+      4.269,
+      2.616,
+      0.801
+     ],
+     "waypoint_to_center_m": 0.653,
+     "frustum_body": {
+      "rel_bearing_min": -67.49,
+      "rel_bearing_max": -53.64,
+      "elev_min": -23.3,
+      "elev_max": -16.8,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": -69.74,
+      "rel_bearing_max": -55.62,
+      "elev_min": -24.36,
+      "elev_max": -17.88,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     }
+    },
+    {
+     "ins_id": "85",
+     "center_nav": [
+      4.181,
+      6.495,
+      1.674
+     ],
+     "waypoint_to_center_m": 3.4184,
+     "frustum_body": {
+      "rel_bearing_min": 0.55,
+      "rel_bearing_max": 6.26,
+      "elev_min": -1.75,
+      "elev_max": 15.85,
+      "fraction_inside": 1.0,
+      "any_inside": true
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": 0.56,
+      "rel_bearing_max": 6.32,
+      "elev_min": -1.99,
+      "elev_max": 15.82,
+      "fraction_inside": 1.0,
+      "any_inside": true
+     }
+    },
+    {
+     "ins_id": "83",
+     "center_nav": [
+      0.018,
+      6.413,
+      1.604
+     ],
+     "waypoint_to_center_m": 5.0499,
+     "frustum_body": {
+      "rel_bearing_min": 50.62,
+      "rel_bearing_max": 60.85,
+      "elev_min": -11.05,
+      "elev_max": 20.55,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": 50.97,
+      "rel_bearing_max": 61.34,
+      "elev_min": -11.28,
+      "elev_max": 20.48,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     }
+    }
+   ],
+   "observation": {
+    "nearest_center_outside_both_fov": true,
+    "any_same_type_bbox_point_inside": true
+   },
+   "caveat": "nearest-to-waypoint identity not verified; labels world frame -> nav via scene.nav_to_world"
+  },
+  {
+   "key": "sage3d_839992/tr_14_15",
+   "goal_object": "decorative_painting_9",
+   "label_type": "decorative painting",
+   "final_pose_nav": {
+    "x": 3.0495,
+    "y": 2.9706,
+    "z": 1.1846
+   },
+   "final_yaw_deg": -50.74,
+   "goal_waypoint_nav": {
+    "x": 3.825,
+    "y": 2.545,
+    "z": 1.2
+   },
+   "nearest_same_type": {
+    "ins_id": "159",
+    "center_nav": [
+     4.154,
+     2.636,
+     0.801
+    ],
+    "waypoint_to_center_m": 0.3417,
+    "frustum_body": {
+     "rel_bearing_min": 27.57,
+     "rel_bearing_max": 40.34,
+     "elev_min": -21.53,
+     "elev_max": -15.31,
+     "fraction_inside": 0.2,
+     "any_inside": true
+    },
+    "frustum_with_mount": {
+     "rel_bearing_min": 28.62,
+     "rel_bearing_max": 41.83,
+     "elev_min": -22.85,
+     "elev_max": -16.47,
+     "fraction_inside": 0.2,
+     "any_inside": true
+    }
+   },
+   "all_same_type_candidates": [
+    {
+     "ins_id": "159",
+     "center_nav": [
+      4.154,
+      2.636,
+      0.801
+     ],
+     "waypoint_to_center_m": 0.3417,
+     "frustum_body": {
+      "rel_bearing_min": 27.57,
+      "rel_bearing_max": 40.34,
+      "elev_min": -21.53,
+      "elev_max": -15.31,
+      "fraction_inside": 0.2,
+      "any_inside": true
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": 28.62,
+      "rel_bearing_max": 41.83,
+      "elev_min": -22.85,
+      "elev_max": -16.47,
+      "fraction_inside": 0.2,
+      "any_inside": true
+     }
+    },
+    {
+     "ins_id": "156",
+     "center_nav": [
+      4.18,
+      2.631,
+      1.018
+     ],
+     "waypoint_to_center_m": 0.3649,
+     "frustum_body": {
+      "rel_bearing_min": 27.5,
+      "rel_bearing_max": 40.54,
+      "elev_min": -16.24,
+      "elev_max": -0.5,
+      "fraction_inside": 0.2,
+      "any_inside": true
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": 28.54,
+      "rel_bearing_max": 41.99,
+      "elev_min": -17.45,
+      "elev_max": -1.21,
+      "fraction_inside": 0.2,
+      "any_inside": true
+     }
+    },
+    {
+     "ins_id": "160",
+     "center_nav": [
+      4.244,
+      2.62,
+      1.018
+     ],
+     "waypoint_to_center_m": 0.4252,
+     "frustum_body": {
+      "rel_bearing_min": 28.18,
+      "rel_bearing_max": 40.55,
+      "elev_min": -15.38,
+      "elev_max": -0.47,
+      "fraction_inside": 0.2,
+      "any_inside": true
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": 29.19,
+      "rel_bearing_max": 41.93,
+      "elev_min": -16.52,
+      "elev_max": -1.15,
+      "fraction_inside": 0.12,
+      "any_inside": true
+     }
+    },
+    {
+     "ins_id": "162",
+     "center_nav": [
+      4.269,
+      2.616,
+      0.801
+     ],
+     "waypoint_to_center_m": 0.4495,
+     "frustum_body": {
+      "rel_bearing_min": 28.75,
+      "rel_bearing_max": 40.38,
+      "elev_min": -19.63,
+      "elev_max": -14.06,
+      "fraction_inside": 0.2,
+      "any_inside": true
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": 29.75,
+      "rel_bearing_max": 41.73,
+      "elev_min": -20.79,
+      "elev_max": -15.09,
+      "fraction_inside": 0.08,
+      "any_inside": true
+     }
+    },
+    {
+     "ins_id": "157",
+     "center_nav": [
+      4.237,
+      2.937,
+      1.05
+     ],
+     "waypoint_to_center_m": 0.5691,
+     "frustum_body": {
+      "rel_bearing_min": 40.43,
+      "rel_bearing_max": 57.78,
+      "elev_min": -12.56,
+      "elev_max": -0.61,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": 41.91,
+      "rel_bearing_max": 59.71,
+      "elev_min": -13.61,
+      "elev_max": -1.34,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     }
+    },
+    {
+     "ins_id": "158",
+     "center_nav": [
+      4.22,
+      2.99,
+      0.832
+     ],
+     "waypoint_to_center_m": 0.5949,
+     "frustum_body": {
+      "rel_bearing_min": 45.31,
+      "rel_bearing_max": 58.05,
+      "elev_min": -21.05,
+      "elev_max": -12.45,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": 46.96,
+      "rel_bearing_max": 60.0,
+      "elev_min": -22.21,
+      "elev_max": -13.37,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     }
+    },
+    {
+     "ins_id": "161",
+     "center_nav": [
+      4.294,
+      2.927,
+      1.05
+     ],
+     "waypoint_to_center_m": 0.6048,
+     "frustum_body": {
+      "rel_bearing_min": 40.44,
+      "rel_bearing_max": 56.98,
+      "elev_min": -11.99,
+      "elev_max": -0.59,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": 41.86,
+      "rel_bearing_max": 58.81,
+      "elev_min": -12.98,
+      "elev_max": -1.28,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     }
+    },
+    {
+     "ins_id": "163",
+     "center_nav": [
+      4.328,
+      2.971,
+      0.832
+     ],
+     "waypoint_to_center_m": 0.6587,
+     "frustum_body": {
+      "rel_bearing_min": 44.91,
+      "rel_bearing_max": 56.57,
+      "elev_min": -19.38,
+      "elev_max": -11.48,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": 46.4,
+      "rel_bearing_max": 58.32,
+      "elev_min": -20.42,
+      "elev_max": -12.33,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     }
+    },
+    {
+     "ins_id": "85",
+     "center_nav": [
+      4.181,
+      6.495,
+      1.674
+     ],
+     "waypoint_to_center_m": 3.9658,
+     "frustum_body": {
+      "rel_bearing_min": 118.91,
+      "rel_bearing_max": 126.31,
+      "elev_min": -1.92,
+      "elev_max": 18.3,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": 119.57,
+      "rel_bearing_max": 126.82,
+      "elev_min": -2.17,
+      "elev_max": 17.94,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     }
+    },
+    {
+     "ins_id": "83",
+     "center_nav": [
+      0.018,
+      6.413,
+      1.604
+     ],
+     "waypoint_to_center_m": 5.4271,
+     "frustum_body": {
+      "rel_bearing_min": -178.09,
+      "rel_bearing_max": 179.56,
+      "elev_min": -12.4,
+      "elev_max": 23.08,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": -178.11,
+      "rel_bearing_max": 179.56,
+      "elev_min": -12.47,
+      "elev_max": 22.68,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     }
+    }
+   ],
+   "observation": {
+    "nearest_center_outside_both_fov": false,
+    "any_same_type_bbox_point_inside": true
+   },
+   "caveat": "nearest-to-waypoint identity not verified; labels world frame -> nav via scene.nav_to_world"
+  },
+  {
+   "key": "sage3d_839992/tr_15_8",
+   "goal_object": "decorative_painting_3",
+   "label_type": "decorative painting",
+   "final_pose_nav": {
+    "x": 3.0018,
+    "y": 2.8346,
+    "z": 1.1819
+   },
+   "final_yaw_deg": -23.59,
+   "goal_waypoint_nav": {
+    "x": 3.825,
+    "y": 2.545,
+    "z": 1.2
+   },
+   "nearest_same_type": {
+    "ins_id": "159",
+    "center_nav": [
+     4.154,
+     2.636,
+     0.801
+    ],
+    "waypoint_to_center_m": 0.3417,
+    "frustum_body": {
+     "rel_bearing_min": 7.48,
+     "rel_bearing_max": 20.11,
+     "elev_min": -20.89,
+     "elev_max": -15.18,
+     "fraction_inside": 1.0,
+     "any_inside": true
+    },
+    "frustum_with_mount": {
+     "rel_bearing_min": 7.78,
+     "rel_bearing_max": 20.89,
+     "elev_min": -22.31,
+     "elev_max": -16.4,
+     "fraction_inside": 1.0,
+     "any_inside": true
+    }
+   },
+   "all_same_type_candidates": [
+    {
+     "ins_id": "159",
+     "center_nav": [
+      4.154,
+      2.636,
+      0.801
+     ],
+     "waypoint_to_center_m": 0.3417,
+     "frustum_body": {
+      "rel_bearing_min": 7.48,
+      "rel_bearing_max": 20.11,
+      "elev_min": -20.89,
+      "elev_max": -15.18,
+      "fraction_inside": 1.0,
+      "any_inside": true
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": 7.78,
+      "rel_bearing_max": 20.89,
+      "elev_min": -22.31,
+      "elev_max": -16.4,
+      "fraction_inside": 1.0,
+      "any_inside": true
+     }
+    },
+    {
+     "ins_id": "156",
+     "center_nav": [
+      4.18,
+      2.631,
+      1.018
+     ],
+     "waypoint_to_center_m": 0.3649,
+     "frustum_body": {
+      "rel_bearing_min": 7.32,
+      "rel_bearing_max": 20.09,
+      "elev_min": -15.71,
+      "elev_max": -0.37,
+      "fraction_inside": 1.0,
+      "any_inside": true
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": 7.61,
+      "rel_bearing_max": 20.85,
+      "elev_min": -17.0,
+      "elev_max": -1.09,
+      "fraction_inside": 1.0,
+      "any_inside": true
+     }
+    },
+    {
+     "ins_id": "160",
+     "center_nav": [
+      4.244,
+      2.62,
+      1.018
+     ],
+     "waypoint_to_center_m": 0.4252,
+     "frustum_body": {
+      "rel_bearing_min": 7.65,
+      "rel_bearing_max": 19.77,
+      "elev_min": -14.9,
+      "elev_max": -0.35,
+      "fraction_inside": 1.0,
+      "any_inside": true
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": 7.94,
+      "rel_bearing_max": 20.47,
+      "elev_min": -16.1,
+      "elev_max": -1.04,
+      "fraction_inside": 1.0,
+      "any_inside": true
+     }
+    },
+    {
+     "ins_id": "162",
+     "center_nav": [
+      4.269,
+      2.616,
+      0.801
+     ],
+     "waypoint_to_center_m": 0.4495,
+     "frustum_body": {
+      "rel_bearing_min": 8.03,
+      "rel_bearing_max": 19.53,
+      "elev_min": -19.09,
+      "elev_max": -13.92,
+      "fraction_inside": 1.0,
+      "any_inside": true
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": 8.32,
+      "rel_bearing_max": 20.21,
+      "elev_min": -20.34,
+      "elev_max": -15.0,
+      "fraction_inside": 1.0,
+      "any_inside": true
+     }
+    },
+    {
+     "ins_id": "157",
+     "center_nav": [
+      4.237,
+      2.937,
+      1.05
+     ],
+     "waypoint_to_center_m": 0.5691,
+     "frustum_body": {
+      "rel_bearing_min": 20.14,
+      "rel_bearing_max": 36.7,
+      "elev_min": -11.95,
+      "elev_max": -0.47,
+      "fraction_inside": 0.6,
+      "any_inside": true
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": 20.91,
+      "rel_bearing_max": 37.99,
+      "elev_min": -13.08,
+      "elev_max": -1.16,
+      "fraction_inside": 0.6,
+      "any_inside": true
+     }
+    },
+    {
+     "ins_id": "158",
+     "center_nav": [
+      4.22,
+      2.99,
+      0.832
+     ],
+     "waypoint_to_center_m": 0.5949,
+     "frustum_body": {
+      "rel_bearing_min": 24.87,
+      "rel_bearing_max": 36.98,
+      "elev_min": -20.16,
+      "elev_max": -11.67,
+      "fraction_inside": 0.4,
+      "any_inside": true
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": 25.76,
+      "rel_bearing_max": 38.29,
+      "elev_min": -21.47,
+      "elev_max": -12.65,
+      "fraction_inside": 0.4,
+      "any_inside": true
+     }
+    },
+    {
+     "ins_id": "161",
+     "center_nav": [
+      4.294,
+      2.927,
+      1.05
+     ],
+     "waypoint_to_center_m": 0.6048,
+     "frustum_body": {
+      "rel_bearing_min": 19.84,
+      "rel_bearing_max": 35.69,
+      "elev_min": -11.43,
+      "elev_max": -0.45,
+      "fraction_inside": 0.6,
+      "any_inside": true
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": 20.56,
+      "rel_bearing_max": 36.9,
+      "elev_min": -12.49,
+      "elev_max": -1.11,
+      "fraction_inside": 0.6,
+      "any_inside": true
+     }
+    },
+    {
+     "ins_id": "163",
+     "center_nav": [
+      4.328,
+      2.971,
+      0.832
+     ],
+     "waypoint_to_center_m": 0.6587,
+     "frustum_body": {
+      "rel_bearing_min": 23.97,
+      "rel_bearing_max": 35.1,
+      "elev_min": -18.61,
+      "elev_max": -10.84,
+      "fraction_inside": 0.6,
+      "any_inside": true
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": 24.76,
+      "rel_bearing_max": 36.25,
+      "elev_min": -19.79,
+      "elev_max": -11.74,
+      "fraction_inside": 0.4,
+      "any_inside": true
+     }
+    },
+    {
+     "ins_id": "85",
+     "center_nav": [
+      4.181,
+      6.495,
+      1.674
+     ],
+     "waypoint_to_center_m": 3.9658,
+     "frustum_body": {
+      "rel_bearing_min": 91.86,
+      "rel_bearing_max": 98.99,
+      "elev_min": -1.8,
+      "elev_max": 17.63,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": 92.59,
+      "rel_bearing_max": 99.6,
+      "elev_min": -2.04,
+      "elev_max": 17.38,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     }
+    },
+    {
+     "ins_id": "83",
+     "center_nav": [
+      0.018,
+      6.413,
+      1.604
+     ],
+     "waypoint_to_center_m": 5.4271,
+     "frustum_body": {
+      "rel_bearing_min": 148.26,
+      "rel_bearing_max": 159.89,
+      "elev_min": -12.19,
+      "elev_max": 22.82,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": 148.52,
+      "rel_bearing_max": 160.1,
+      "elev_min": -12.27,
+      "elev_max": 22.44,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     }
+    }
+   ],
+   "observation": {
+    "nearest_center_outside_both_fov": false,
+    "any_same_type_bbox_point_inside": true
+   },
+   "caveat": "nearest-to-waypoint identity not verified; labels world frame -> nav via scene.nav_to_world"
+  },
+  {
+   "key": "sage3d_839992/tr_17_9",
+   "goal_object": "bulkhead_1",
+   "label_type": "bulkhead",
+   "final_pose_nav": {
+    "x": 3.0415,
+    "y": 3.0985,
+    "z": 1.1986
+   },
+   "final_yaw_deg": -53.6,
+   "goal_waypoint_nav": {
+    "x": 3.825,
+    "y": 2.495,
+    "z": 1.2
+   },
+   "nearest_same_type": {
+    "ins_id": "155",
+    "center_nav": [
+     4.205,
+     2.809,
+     0.945
+    ],
+    "waypoint_to_center_m": 0.493,
+    "frustum_body": {
+     "rel_bearing_min": 19.29,
+     "rel_bearing_max": 61.1,
+     "elev_min": -27.1,
+     "elev_max": 1.83,
+     "fraction_inside": 0.28,
+     "any_inside": true
+    },
+    "frustum_with_mount": {
+     "rel_bearing_min": 19.98,
+     "rel_bearing_max": 63.27,
+     "elev_min": -28.39,
+     "elev_max": 1.04,
+     "fraction_inside": 0.24,
+     "any_inside": true
+    }
+   },
+   "all_same_type_candidates": [
+    {
+     "ins_id": "155",
+     "center_nav": [
+      4.205,
+      2.809,
+      0.945
+     ],
+     "waypoint_to_center_m": 0.493,
+     "frustum_body": {
+      "rel_bearing_min": 19.29,
+      "rel_bearing_max": 61.1,
+      "elev_min": -27.1,
+      "elev_max": 1.83,
+      "fraction_inside": 0.28,
+      "any_inside": true
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": 19.98,
+      "rel_bearing_max": 63.27,
+      "elev_min": -28.39,
+      "elev_max": 1.04,
+      "fraction_inside": 0.24,
+      "any_inside": true
+     }
+    },
+    {
+     "ins_id": "154",
+     "center_nav": [
+      4.279,
+      2.796,
+      0.945
+     ],
+     "waypoint_to_center_m": 0.5444,
+     "frustum_body": {
+      "rel_bearing_min": 20.6,
+      "rel_bearing_max": 59.97,
+      "elev_min": -25.56,
+      "elev_max": 1.7,
+      "fraction_inside": 0.28,
+      "any_inside": true
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": 21.3,
+      "rel_bearing_max": 61.98,
+      "elev_min": -26.76,
+      "elev_max": 0.97,
+      "fraction_inside": 0.24,
+      "any_inside": true
+     }
+    }
+   ],
+   "observation": {
+    "nearest_center_outside_both_fov": false,
+    "any_same_type_bbox_point_inside": true
+   },
+   "caveat": "nearest-to-waypoint identity not verified; labels world frame -> nav via scene.nav_to_world"
+  },
+  {
+   "key": "sage3d_839992/tr_18_6",
+   "goal_object": "decorative_painting_5",
+   "label_type": "decorative painting",
+   "final_pose_nav": {
+    "x": 2.9161,
+    "y": 3.0516,
+    "z": 1.1947
+   },
+   "final_yaw_deg": -14.99,
+   "goal_waypoint_nav": {
+    "x": 3.825,
+    "y": 2.895,
+    "z": 1.2
+   },
+   "nearest_same_type": {
+    "ins_id": "158",
+    "center_nav": [
+     4.22,
+     2.99,
+     0.832
+    ],
+    "waypoint_to_center_m": 0.4065,
+    "frustum_body": {
+     "rel_bearing_min": 6.53,
+     "rel_bearing_max": 17.93,
+     "elev_min": -19.42,
+     "elev_max": -11.62,
+     "fraction_inside": 1.0,
+     "any_inside": true
+    },
+    "frustum_with_mount": {
+     "rel_bearing_min": 6.77,
+     "rel_bearing_max": 18.57,
+     "elev_min": -20.67,
+     "elev_max": -12.64,
+     "fraction_inside": 1.0,
+     "any_inside": true
+    }
+   },
+   "all_same_type_candidates": [
+    {
+     "ins_id": "158",
+     "center_nav": [
+      4.22,
+      2.99,
+      0.832
+     ],
+     "waypoint_to_center_m": 0.4065,
+     "frustum_body": {
+      "rel_bearing_min": 6.53,
+      "rel_bearing_max": 17.93,
+      "elev_min": -19.42,
+      "elev_max": -11.62,
+      "fraction_inside": 1.0,
+      "any_inside": true
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": 6.77,
+      "rel_bearing_max": 18.57,
+      "elev_min": -20.67,
+      "elev_max": -12.64,
+      "fraction_inside": 1.0,
+      "any_inside": true
+     }
+    },
+    {
+     "ins_id": "157",
+     "center_nav": [
+      4.237,
+      2.937,
+      1.05
+     ],
+     "waypoint_to_center_m": 0.4146,
+     "frustum_body": {
+      "rel_bearing_min": 2.24,
+      "rel_bearing_max": 17.69,
+      "elev_min": -11.72,
+      "elev_max": -0.96,
+      "fraction_inside": 1.0,
+      "any_inside": true
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": 2.32,
+      "rel_bearing_max": 18.33,
+      "elev_min": -12.79,
+      "elev_max": -1.63,
+      "fraction_inside": 1.0,
+      "any_inside": true
+     }
+    },
+    {
+     "ins_id": "159",
+     "center_nav": [
+      4.154,
+      2.636,
+      0.801
+     ],
+     "waypoint_to_center_m": 0.4188,
+     "frustum_body": {
+      "rel_bearing_min": -9.13,
+      "rel_bearing_max": 2.14,
+      "elev_min": -19.59,
+      "elev_max": -14.06,
+      "fraction_inside": 1.0,
+      "any_inside": true
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": -9.45,
+      "rel_bearing_max": 2.22,
+      "elev_min": -20.89,
+      "elev_max": -15.11,
+      "fraction_inside": 1.0,
+      "any_inside": true
+     }
+    },
+    {
+     "ins_id": "156",
+     "center_nav": [
+      4.18,
+      2.631,
+      1.018
+     ],
+     "waypoint_to_center_m": 0.4418,
+     "frustum_body": {
+      "rel_bearing_min": -9.18,
+      "rel_bearing_max": 2.39,
+      "elev_min": -14.85,
+      "elev_max": -0.85,
+      "fraction_inside": 1.0,
+      "any_inside": true
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": -9.5,
+      "rel_bearing_max": 2.48,
+      "elev_min": -16.03,
+      "elev_max": -1.5,
+      "fraction_inside": 1.0,
+      "any_inside": true
+     }
+    },
+    {
+     "ins_id": "161",
+     "center_nav": [
+      4.294,
+      2.927,
+      1.05
+     ],
+     "waypoint_to_center_m": 0.4698,
+     "frustum_body": {
+      "rel_bearing_min": 2.36,
+      "rel_bearing_max": 17.15,
+      "elev_min": -11.24,
+      "elev_max": -0.93,
+      "fraction_inside": 1.0,
+      "any_inside": true
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": 2.44,
+      "rel_bearing_max": 17.74,
+      "elev_min": -12.25,
+      "elev_max": -1.57,
+      "fraction_inside": 1.0,
+      "any_inside": true
+     }
+    },
+    {
+     "ins_id": "160",
+     "center_nav": [
+      4.244,
+      2.62,
+      1.018
+     ],
+     "waypoint_to_center_m": 0.5007,
+     "frustum_body": {
+      "rel_bearing_min": -8.53,
+      "rel_bearing_max": 2.51,
+      "elev_min": -14.15,
+      "elev_max": -0.81,
+      "fraction_inside": 1.0,
+      "any_inside": true
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": -8.81,
+      "rel_bearing_max": 2.6,
+      "elev_min": -15.25,
+      "elev_max": -1.44,
+      "fraction_inside": 1.0,
+      "any_inside": true
+     }
+    },
+    {
+     "ins_id": "163",
+     "center_nav": [
+      4.328,
+      2.971,
+      0.832
+     ],
+     "waypoint_to_center_m": 0.5083,
+     "frustum_body": {
+      "rel_bearing_min": 6.41,
+      "rel_bearing_max": 16.91,
+      "elev_min": -18.01,
+      "elev_max": -10.77,
+      "fraction_inside": 1.0,
+      "any_inside": true
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": 6.62,
+      "rel_bearing_max": 17.47,
+      "elev_min": -19.13,
+      "elev_max": -11.69,
+      "fraction_inside": 1.0,
+      "any_inside": true
+     }
+    },
+    {
+     "ins_id": "162",
+     "center_nav": [
+      4.269,
+      2.616,
+      0.801
+     ],
+     "waypoint_to_center_m": 0.5242,
+     "frustum_body": {
+      "rel_bearing_min": -8.0,
+      "rel_bearing_max": 2.38,
+      "elev_min": -18.03,
+      "elev_max": -13.03,
+      "fraction_inside": 1.0,
+      "any_inside": true
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": -8.25,
+      "rel_bearing_max": 2.46,
+      "elev_min": -19.19,
+      "elev_max": -13.98,
+      "fraction_inside": 1.0,
+      "any_inside": true
+     }
+    },
+    {
+     "ins_id": "85",
+     "center_nav": [
+      4.181,
+      6.495,
+      1.674
+     ],
+     "waypoint_to_center_m": 3.6174,
+     "frustum_body": {
+      "rel_bearing_min": 80.53,
+      "rel_bearing_max": 88.42,
+      "elev_min": -2.12,
+      "elev_max": 18.32,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": 81.29,
+      "rel_bearing_max": 89.07,
+      "elev_min": -2.39,
+      "elev_max": 18.1,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     }
+    },
+    {
+     "ins_id": "83",
+     "center_nav": [
+      0.018,
+      6.413,
+      1.604
+     ],
+     "waypoint_to_center_m": 5.1835,
+     "frustum_body": {
+      "rel_bearing_min": 140.27,
+      "rel_bearing_max": 152.71,
+      "elev_min": -13.01,
+      "elev_max": 23.76,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": 140.6,
+      "rel_bearing_max": 153.0,
+      "elev_min": -13.09,
+      "elev_max": 23.37,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     }
+    }
+   ],
+   "observation": {
+    "nearest_center_outside_both_fov": false,
+    "any_same_type_bbox_point_inside": true
+   },
+   "caveat": "nearest-to-waypoint identity not verified; labels world frame -> nav via scene.nav_to_world"
+  },
+  {
+   "key": "sage3d_839992/tr_19_11",
+   "goal_object": "downlights_1",
+   "label_type": "downlights",
+   "final_pose_nav": {
+    "x": 2.6457,
+    "y": 7.9737,
+    "z": 1.185
+   },
+   "final_yaw_deg": 54.2,
+   "goal_waypoint_nav": {
+    "x": 3.125,
+    "y": 8.695,
+    "z": 1.2
+   },
+   "nearest_same_type": {
+    "ins_id": "174",
+    "center_nav": [
+     3.095,
+     8.684,
+     4.198
+    ],
+    "waypoint_to_center_m": 0.0323,
+    "frustum_body": {
+     "rel_bearing_min": -0.78,
+     "rel_bearing_max": 7.68,
+     "elev_min": 73.31,
+     "elev_max": 75.52,
+     "fraction_inside": 0.0,
+     "any_inside": false
+    },
+    "frustum_with_mount": {
+     "rel_bearing_min": -0.82,
+     "rel_bearing_max": 8.1,
+     "elev_min": 74.02,
+     "elev_max": 76.26,
+     "fraction_inside": 0.0,
+     "any_inside": false
+    }
+   },
+   "all_same_type_candidates": [
+    {
+     "ins_id": "174",
+     "center_nav": [
+      3.095,
+      8.684,
+      4.198
+     ],
+     "waypoint_to_center_m": 0.0323,
+     "frustum_body": {
+      "rel_bearing_min": -0.78,
+      "rel_bearing_max": 7.68,
+      "elev_min": 73.31,
+      "elev_max": 75.52,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": -0.82,
+      "rel_bearing_max": 8.1,
+      "elev_min": 74.02,
+      "elev_max": 76.26,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     }
+    },
+    {
+     "ins_id": "175",
+     "center_nav": [
+      3.095,
+      9.705,
+      4.198
+     ],
+     "waypoint_to_center_m": 1.0107,
+     "frustum_body": {
+      "rel_bearing_min": 19.48,
+      "rel_bearing_max": 22.99,
+      "elev_min": 58.51,
+      "elev_max": 60.09,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": 19.98,
+      "rel_bearing_max": 23.56,
+      "elev_min": 58.97,
+      "elev_max": 60.57,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     }
+    },
+    {
+     "ins_id": "177",
+     "center_nav": [
+      2.037,
+      8.684,
+      4.198
+     ],
+     "waypoint_to_center_m": 1.0878,
+     "frustum_body": {
+      "rel_bearing_min": 72.51,
+      "rel_bearing_max": 80.27,
+      "elev_min": 71.64,
+      "elev_max": 73.87,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": 75.16,
+      "rel_bearing_max": 83.02,
+      "elev_min": 71.72,
+      "elev_max": 73.96,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     }
+    },
+    {
+     "ins_id": "178",
+     "center_nav": [
+      2.037,
+      9.705,
+      4.198
+     ],
+     "waypoint_to_center_m": 1.4845,
+     "frustum_body": {
+      "rel_bearing_min": 53.39,
+      "rel_bearing_max": 56.98,
+      "elev_min": 57.84,
+      "elev_max": 59.47,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": 54.52,
+      "rel_bearing_max": 58.19,
+      "elev_min": 58.05,
+      "elev_max": 59.71,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     }
+    },
+    {
+     "ins_id": "176",
+     "center_nav": [
+      3.095,
+      10.726,
+      4.198
+     ],
+     "waypoint_to_center_m": 2.0314,
+     "frustum_body": {
+      "rel_bearing_min": 25.46,
+      "rel_bearing_max": 27.58,
+      "elev_min": 46.66,
+      "elev_max": 47.76,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": 25.87,
+      "rel_bearing_max": 28.01,
+      "elev_min": 46.92,
+      "elev_max": 48.04,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     }
+    },
+    {
+     "ins_id": "180",
+     "center_nav": [
+      0.98,
+      8.684,
+      4.198
+     ],
+     "waypoint_to_center_m": 2.145,
+     "frustum_body": {
+      "rel_bearing_min": 100.8,
+      "rel_bearing_max": 104.54,
+      "elev_min": 58.15,
+      "elev_max": 59.84,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": 102.21,
+      "rel_bearing_max": 105.89,
+      "elev_min": 57.88,
+      "elev_max": 59.56,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     }
+    },
+    {
+     "ins_id": "179",
+     "center_nav": [
+      2.037,
+      10.726,
+      4.198
+     ],
+     "waypoint_to_center_m": 2.3041,
+     "frustum_body": {
+      "rel_bearing_min": 47.18,
+      "rel_bearing_max": 49.37,
+      "elev_min": 46.34,
+      "elev_max": 47.47,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": 47.85,
+      "rel_bearing_max": 50.08,
+      "elev_min": 46.49,
+      "elev_max": 47.64,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     }
+    },
+    {
+     "ins_id": "181",
+     "center_nav": [
+      0.98,
+      9.705,
+      4.198
+     ],
+     "waypoint_to_center_m": 2.371,
+     "frustum_body": {
+      "rel_bearing_min": 78.17,
+      "rel_bearing_max": 81.2,
+      "elev_min": 50.67,
+      "elev_max": 52.2,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": 79.22,
+      "rel_bearing_max": 82.27,
+      "elev_min": 50.62,
+      "elev_max": 52.15,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     }
+    },
+    {
+     "ins_id": "182",
+     "center_nav": [
+      0.98,
+      10.726,
+      4.198
+     ],
+     "waypoint_to_center_m": 2.9541,
+     "frustum_body": {
+      "rel_bearing_min": 65.88,
+      "rel_bearing_max": 68.08,
+      "elev_min": 42.55,
+      "elev_max": 43.7,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": 66.61,
+      "rel_bearing_max": 68.83,
+      "elev_min": 42.56,
+      "elev_max": 43.71,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     }
+    },
+    {
+     "ins_id": "183",
+     "center_nav": [
+      -1.165,
+      10.41,
+      4.298
+     ],
+     "waypoint_to_center_m": 4.62,
+     "frustum_body": {
+      "rel_bearing_min": 92.42,
+      "rel_bearing_max": 93.99,
+      "elev_min": 34.15,
+      "elev_max": 34.93,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": 92.99,
+      "rel_bearing_max": 94.56,
+      "elev_min": 34.01,
+      "elev_max": 34.78,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     }
+    },
+    {
+     "ins_id": "184",
+     "center_nav": [
+      -2.556,
+      10.41,
+      4.298
+     ],
+     "waypoint_to_center_m": 5.9341,
+     "frustum_body": {
+      "rel_bearing_min": 100.1,
+      "rel_bearing_max": 101.3,
+      "elev_min": 28.19,
+      "elev_max": 28.72,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": 100.55,
+      "rel_bearing_max": 101.73,
+      "elev_min": 28.04,
+      "elev_max": 28.57,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     }
+    },
+    {
+     "ins_id": "185",
+     "center_nav": [
+      -3.947,
+      10.41,
+      4.298
+     ],
+     "waypoint_to_center_m": 7.2769,
+     "frustum_body": {
+      "rel_bearing_min": 105.04,
+      "rel_bearing_max": 105.99,
+      "elev_min": 23.7,
+      "elev_max": 24.08,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": 105.4,
+      "rel_bearing_max": 106.34,
+      "elev_min": 23.56,
+      "elev_max": 23.94,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     }
+    },
+    {
+     "ins_id": "194",
+     "center_nav": [
+      -4.501,
+      7.754,
+      4.298
+     ],
+     "waypoint_to_center_m": 7.6842,
+     "frustum_body": {
+      "rel_bearing_min": 127.19,
+      "rel_bearing_max": 127.93,
+      "elev_min": 23.37,
+      "elev_max": 23.68,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": 127.47,
+      "rel_bearing_max": 128.22,
+      "elev_min": 23.19,
+      "elev_max": 23.49,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     }
+    },
+    {
+     "ins_id": "193",
+     "center_nav": [
+      -4.479,
+      5.297,
+      4.298
+     ],
+     "waypoint_to_center_m": 8.3286,
+     "frustum_body": {
+      "rel_bearing_min": 145.95,
+      "rel_bearing_max": 146.82,
+      "elev_min": 22.07,
+      "elev_max": 22.41,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": 146.14,
+      "rel_bearing_max": 147.01,
+      "elev_min": 21.88,
+      "elev_max": 22.22,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     }
+    },
+    {
+     "ins_id": "186",
+     "center_nav": [
+      -5.338,
+      10.41,
+      4.298
+     ],
+     "waypoint_to_center_m": 8.6349,
+     "frustum_body": {
+      "rel_bearing_min": 108.44,
+      "rel_bearing_max": 109.21,
+      "elev_min": 20.31,
+      "elev_max": 20.59,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": 108.73,
+      "rel_bearing_max": 109.5,
+      "elev_min": 20.19,
+      "elev_max": 20.47,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     }
+    },
+    {
+     "ins_id": "192",
+     "center_nav": [
+      -4.456,
+      2.84,
+      4.298
+     ],
+     "waypoint_to_center_m": 9.5789,
+     "frustum_body": {
+      "rel_bearing_min": 161.25,
+      "rel_bearing_max": 162.07,
+      "elev_min": 19.41,
+      "elev_max": 19.7,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": 161.34,
+      "rel_bearing_max": 162.16,
+      "elev_min": 19.24,
+      "elev_max": 19.52,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     }
+    },
+    {
+     "ins_id": "189",
+     "center_nav": [
+      -6.706,
+      8.09,
+      4.298
+     ],
+     "waypoint_to_center_m": 9.85,
+     "frustum_body": {
+      "rel_bearing_min": 124.8,
+      "rel_bearing_max": 125.36,
+      "elev_min": 18.31,
+      "elev_max": 18.5,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": 125.03,
+      "rel_bearing_max": 125.59,
+      "elev_min": 18.18,
+      "elev_max": 18.37,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     }
+    },
+    {
+     "ins_id": "188",
+     "center_nav": [
+      -6.718,
+      9.25,
+      4.298
+     ],
+     "waypoint_to_center_m": 9.8583,
+     "frustum_body": {
+      "rel_bearing_min": 117.73,
+      "rel_bearing_max": 118.34,
+      "elev_min": 18.13,
+      "elev_max": 18.34,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": 117.97,
+      "rel_bearing_max": 118.58,
+      "elev_min": 18.01,
+      "elev_max": 18.21,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     }
+    },
+    {
+     "ins_id": "190",
+     "center_nav": [
+      -6.695,
+      6.93,
+      4.298
+     ],
+     "waypoint_to_center_m": 9.9775,
+     "frustum_body": {
+      "rel_bearing_min": 131.87,
+      "rel_bearing_max": 132.48,
+      "elev_min": 18.22,
+      "elev_max": 18.43,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": 132.07,
+      "rel_bearing_max": 132.68,
+      "elev_min": 18.08,
+      "elev_max": 18.29,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     }
+    },
+    {
+     "ins_id": "187",
+     "center_nav": [
+      -6.729,
+      10.41,
+      4.298
+     ],
+     "waypoint_to_center_m": 10.002,
+     "frustum_body": {
+      "rel_bearing_min": 110.9,
+      "rel_bearing_max": 111.55,
+      "elev_min": 17.71,
+      "elev_max": 17.92,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": 111.15,
+      "rel_bearing_max": 111.8,
+      "elev_min": 17.6,
+      "elev_max": 17.81,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     }
+    },
+    {
+     "ins_id": "191",
+     "center_nav": [
+      -6.684,
+      5.77,
+      4.298
+     ],
+     "waypoint_to_center_m": 10.2358,
+     "frustum_body": {
+      "rel_bearing_min": 138.76,
+      "rel_bearing_max": 139.41,
+      "elev_min": 17.88,
+      "elev_max": 18.1,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": 138.94,
+      "rel_bearing_max": 139.59,
+      "elev_min": 17.74,
+      "elev_max": 17.96,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     }
+    }
+   ],
+   "observation": {
+    "nearest_center_outside_both_fov": true,
+    "any_same_type_bbox_point_inside": false
+   },
+   "caveat": "nearest-to-waypoint identity not verified; labels world frame -> nav via scene.nav_to_world"
+  },
+  {
+   "key": "sage3d_839992/tr_1_1",
+   "goal_object": "track_light_8",
+   "label_type": "track light",
+   "final_pose_nav": {
+    "x": 1.7151,
+    "y": 3.6975,
+    "z": 1.1882
+   },
+   "final_yaw_deg": 103.58,
+   "goal_waypoint_nav": {
+    "x": 1.425,
+    "y": 4.645,
+    "z": 1.2
+   },
+   "nearest_same_type": {
+    "ins_id": "202",
+    "center_nav": [
+     2.102,
+     4.644,
+     4.357
+    ],
+    "waypoint_to_center_m": 0.6773,
+    "frustum_body": {
+     "rel_bearing_min": -64.9,
+     "rel_bearing_max": 8.25,
+     "elev_min": 64.15,
+     "elev_max": 74.25,
+     "fraction_inside": 0.0,
+     "any_inside": false
+    },
+    "frustum_with_mount": {
+     "rel_bearing_min": -66.52,
+     "rel_bearing_max": 8.64,
+     "elev_min": 64.34,
+     "elev_max": 74.9,
+     "fraction_inside": 0.0,
+     "any_inside": false
+    }
+   },
+   "all_same_type_candidates": [
+    {
+     "ins_id": "202",
+     "center_nav": [
+      2.102,
+      4.644,
+      4.357
+     ],
+     "waypoint_to_center_m": 0.6773,
+     "frustum_body": {
+      "rel_bearing_min": -64.9,
+      "rel_bearing_max": 8.25,
+      "elev_min": 64.15,
+      "elev_max": 74.25,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": -66.52,
+      "rel_bearing_max": 8.64,
+      "elev_min": 64.34,
+      "elev_max": 74.9,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     }
+    },
+    {
+     "ins_id": "201",
+     "center_nav": [
+      2.266,
+      2.466,
+      4.357
+     ],
+     "waypoint_to_center_m": 2.3353,
+     "frustum_body": {
+      "rel_bearing_min": -170.06,
+      "rel_bearing_max": 174.69,
+      "elev_min": 59.65,
+      "elev_max": 69.5,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": -170.37,
+      "rel_bearing_max": 174.88,
+      "elev_min": 59.01,
+      "elev_max": 68.71,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     }
+    },
+    {
+     "ins_id": "197",
+     "center_nav": [
+      -2.188,
+      3.76,
+      4.357
+     ],
+     "waypoint_to_center_m": 3.7198,
+     "frustum_body": {
+      "rel_bearing_min": 74.67,
+      "rel_bearing_max": 76.06,
+      "elev_min": 33.66,
+      "elev_max": 45.78,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": 75.47,
+      "rel_bearing_max": 76.68,
+      "elev_min": 33.6,
+      "elev_max": 45.74,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     }
+    },
+    {
+     "ins_id": "198",
+     "center_nav": [
+      -1.962,
+      6.312,
+      4.357
+     ],
+     "waypoint_to_center_m": 3.7748,
+     "frustum_body": {
+      "rel_bearing_min": 34.26,
+      "rel_bearing_max": 46.19,
+      "elev_min": 31.01,
+      "elev_max": 39.69,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": 34.63,
+      "rel_bearing_max": 46.56,
+      "elev_min": 31.04,
+      "elev_max": 39.83,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     }
+    },
+    {
+     "ins_id": "200",
+     "center_nav": [
+      2.247,
+      0.525,
+      4.357
+     ],
+     "waypoint_to_center_m": 4.2015,
+     "frustum_body": {
+      "rel_bearing_min": -177.76,
+      "rel_bearing_max": 176.04,
+      "elev_min": 41.92,
+      "elev_max": 45.84,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": -177.79,
+      "rel_bearing_max": 176.1,
+      "elev_min": 41.42,
+      "elev_max": 45.31,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     }
+    },
+    {
+     "ins_id": "196",
+     "center_nav": [
+      -2.186,
+      1.161,
+      4.357
+     ],
+     "waypoint_to_center_m": 5.0176,
+     "frustum_body": {
+      "rel_bearing_min": 104.69,
+      "rel_bearing_max": 115.64,
+      "elev_min": 30.26,
+      "elev_max": 38.83,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": 105.16,
+      "rel_bearing_max": 116.21,
+      "elev_min": 30.08,
+      "elev_max": 38.57,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     }
+    },
+    {
+     "ins_id": "199",
+     "center_nav": [
+      2.32,
+      -1.573,
+      4.357
+     ],
+     "waypoint_to_center_m": 6.2822,
+     "frustum_body": {
+      "rel_bearing_min": -179.22,
+      "rel_bearing_max": 177.03,
+      "elev_min": 29.53,
+      "elev_max": 31.71,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": -179.23,
+      "rel_bearing_max": 177.06,
+      "elev_min": 29.21,
+      "elev_max": 31.38,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     }
+    },
+    {
+     "ins_id": "195",
+     "center_nav": [
+      -2.04,
+      -1.423,
+      4.357
+     ],
+     "waypoint_to_center_m": 6.9874,
+     "frustum_body": {
+      "rel_bearing_min": 124.87,
+      "rel_bearing_max": 136.2,
+      "elev_min": 24.37,
+      "elev_max": 28.72,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": 125.18,
+      "rel_bearing_max": 136.49,
+      "elev_min": 24.18,
+      "elev_max": 28.48,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     }
+    }
+   ],
+   "observation": {
+    "nearest_center_outside_both_fov": true,
+    "any_same_type_bbox_point_inside": false
+   },
+   "caveat": "nearest-to-waypoint identity not verified; labels world frame -> nav via scene.nav_to_world"
+  },
+  {
+   "key": "sage3d_839992/tr_2_2",
+   "goal_object": "track_light_4",
+   "label_type": "track light",
+   "final_pose_nav": {
+    "x": -3.3722,
+    "y": 6.4577,
+    "z": 1.1967
+   },
+   "final_yaw_deg": -27.38,
+   "goal_waypoint_nav": {
+    "x": -2.475,
+    "y": 6.345,
+    "z": 1.2
+   },
+   "nearest_same_type": {
+    "ins_id": "198",
+    "center_nav": [
+     -1.962,
+     6.312,
+     4.357
+    ],
+    "waypoint_to_center_m": 0.5142,
+    "frustum_body": {
+     "rel_bearing_min": 12.11,
+     "rel_bearing_max": 24.39,
+     "elev_min": 54.94,
+     "elev_max": 78.33,
+     "fraction_inside": 0.0,
+     "any_inside": false
+    },
+    "frustum_with_mount": {
+     "rel_bearing_min": 12.95,
+     "rel_bearing_max": 24.89,
+     "elev_min": 55.33,
+     "elev_max": 79.01,
+     "fraction_inside": 0.0,
+     "any_inside": false
+    }
+   },
+   "all_same_type_candidates": [
+    {
+     "ins_id": "198",
+     "center_nav": [
+      -1.962,
+      6.312,
+      4.357
+     ],
+     "waypoint_to_center_m": 0.5142,
+     "frustum_body": {
+      "rel_bearing_min": 12.11,
+      "rel_bearing_max": 24.39,
+      "elev_min": 54.94,
+      "elev_max": 78.33,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": 12.95,
+      "rel_bearing_max": 24.89,
+      "elev_min": 55.33,
+      "elev_max": 79.01,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     }
+    },
+    {
+     "ins_id": "197",
+     "center_nav": [
+      -2.188,
+      3.76,
+      4.357
+     ],
+     "waypoint_to_center_m": 2.6007,
+     "frustum_body": {
+      "rel_bearing_min": -53.65,
+      "rel_bearing_max": -26.61,
+      "elev_min": 42.73,
+      "elev_max": 50.11,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": -54.41,
+      "rel_bearing_max": -26.96,
+      "elev_min": 42.94,
+      "elev_max": 50.25,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     }
+    },
+    {
+     "ins_id": "202",
+     "center_nav": [
+      2.102,
+      4.644,
+      4.357
+     ],
+     "waypoint_to_center_m": 4.8833,
+     "frustum_body": {
+      "rel_bearing_min": 6.0,
+      "rel_bearing_max": 11.42,
+      "elev_min": 25.46,
+      "elev_max": 32.61,
+      "fraction_inside": 0.656,
+      "any_inside": true
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": 6.06,
+      "rel_bearing_max": 11.5,
+      "elev_min": 25.51,
+      "elev_max": 32.72,
+      "fraction_inside": 0.64,
+      "any_inside": true
+     }
+    },
+    {
+     "ins_id": "196",
+     "center_nav": [
+      -2.186,
+      1.161,
+      4.357
+     ],
+     "waypoint_to_center_m": 5.192,
+     "frustum_body": {
+      "rel_bearing_min": -57.97,
+      "rel_bearing_max": -42.4,
+      "elev_min": 28.61,
+      "elev_max": 31.44,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": -58.39,
+      "rel_bearing_max": -42.71,
+      "elev_min": 28.63,
+      "elev_max": 31.43,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     }
+    },
+    {
+     "ins_id": "201",
+     "center_nav": [
+      2.266,
+      2.466,
+      4.357
+     ],
+     "waypoint_to_center_m": 6.1252,
+     "frustum_body": {
+      "rel_bearing_min": -12.11,
+      "rel_bearing_max": -4.4,
+      "elev_min": 22.27,
+      "elev_max": 27.18,
+      "fraction_inside": 1.0,
+      "any_inside": true
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": -12.2,
+      "rel_bearing_max": -4.42,
+      "elev_min": 22.29,
+      "elev_max": 27.24,
+      "fraction_inside": 1.0,
+      "any_inside": true
+     }
+    },
+    {
+     "ins_id": "200",
+     "center_nav": [
+      2.247,
+      0.525,
+      4.357
+     ],
+     "waypoint_to_center_m": 7.4951,
+     "frustum_body": {
+      "rel_bearing_min": -23.42,
+      "rel_bearing_max": -15.42,
+      "elev_min": 19.51,
+      "elev_max": 22.89,
+      "fraction_inside": 1.0,
+      "any_inside": true
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": -23.55,
+      "rel_bearing_max": -15.5,
+      "elev_min": 19.51,
+      "elev_max": 22.9,
+      "fraction_inside": 1.0,
+      "any_inside": true
+     }
+    },
+    {
+     "ins_id": "195",
+     "center_nav": [
+      -2.04,
+      -1.423,
+      4.357
+     ],
+     "waypoint_to_center_m": 7.78,
+     "frustum_body": {
+      "rel_bearing_min": -58.44,
+      "rel_bearing_max": -47.74,
+      "elev_min": 20.7,
+      "elev_max": 22.31,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": -58.71,
+      "rel_bearing_max": -47.98,
+      "elev_min": 20.68,
+      "elev_max": 22.27,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     }
+    },
+    {
+     "ins_id": "199",
+     "center_nav": [
+      2.32,
+      -1.573,
+      4.357
+     ],
+     "waypoint_to_center_m": 9.2568,
+     "frustum_body": {
+      "rel_bearing_min": -31.14,
+      "rel_bearing_max": -23.76,
+      "elev_min": 16.68,
+      "elev_max": 18.96,
+      "fraction_inside": 0.8,
+      "any_inside": true
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": -31.28,
+      "rel_bearing_max": -23.86,
+      "elev_min": 16.67,
+      "elev_max": 18.95,
+      "fraction_inside": 0.8,
+      "any_inside": true
+     }
+    }
+   ],
+   "observation": {
+    "nearest_center_outside_both_fov": true,
+    "any_same_type_bbox_point_inside": true
+   },
+   "caveat": "nearest-to-waypoint identity not verified; labels world frame -> nav via scene.nav_to_world"
+  },
+  {
+   "key": "sage3d_839992/tr_3_3",
+   "goal_object": "downlights_2",
+   "label_type": "downlights",
+   "final_pose_nav": {
+    "x": 2.6798,
+    "y": 8.9443,
+    "z": 1.1893
+   },
+   "final_yaw_deg": 54.53,
+   "goal_waypoint_nav": {
+    "x": 3.125,
+    "y": 9.695,
+    "z": 1.2
+   },
+   "nearest_same_type": {
+    "ins_id": "175",
+    "center_nav": [
+     3.095,
+     9.705,
+     4.198
+    ],
+    "waypoint_to_center_m": 0.0321,
+    "frustum_body": {
+     "rel_bearing_min": 2.76,
+     "rel_bearing_max": 10.83,
+     "elev_min": 72.85,
+     "elev_max": 75.02,
+     "fraction_inside": 0.0,
+     "any_inside": false
+    },
+    "frustum_with_mount": {
+     "rel_bearing_min": 2.92,
+     "rel_bearing_max": 11.4,
+     "elev_min": 73.55,
+     "elev_max": 75.74,
+     "fraction_inside": 0.0,
+     "any_inside": false
+    }
+   },
+   "all_same_type_candidates": [
+    {
+     "ins_id": "175",
+     "center_nav": [
+      3.095,
+      9.705,
+      4.198
+     ],
+     "waypoint_to_center_m": 0.0321,
+     "frustum_body": {
+      "rel_bearing_min": 2.76,
+      "rel_bearing_max": 10.83,
+      "elev_min": 72.85,
+      "elev_max": 75.02,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": 2.92,
+      "rel_bearing_max": 11.4,
+      "elev_min": 73.55,
+      "elev_max": 75.74,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     }
+    },
+    {
+     "ins_id": "174",
+     "center_nav": [
+      3.095,
+      8.684,
+      4.198
+     ],
+     "waypoint_to_center_m": 1.0112,
+     "frustum_body": {
+      "rel_bearing_min": -94.06,
+      "rel_bearing_max": -79.6,
+      "elev_min": 79.6,
+      "elev_max": 81.92,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": -99.37,
+      "rel_bearing_max": -84.66,
+      "elev_min": 79.54,
+      "elev_max": 81.91,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     }
+    },
+    {
+     "ins_id": "176",
+     "center_nav": [
+      3.095,
+      10.726,
+      4.198
+     ],
+     "waypoint_to_center_m": 1.0316,
+     "frustum_body": {
+      "rel_bearing_min": 20.64,
+      "rel_bearing_max": 24.03,
+      "elev_min": 57.92,
+      "elev_max": 59.47,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": 21.16,
+      "rel_bearing_max": 24.6,
+      "elev_min": 58.37,
+      "elev_max": 59.93,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     }
+    },
+    {
+     "ins_id": "178",
+     "center_nav": [
+      2.037,
+      9.705,
+      4.198
+     ],
+     "waypoint_to_center_m": 1.0878,
+     "frustum_body": {
+      "rel_bearing_min": 72.02,
+      "rel_bearing_max": 79.31,
+      "elev_min": 70.59,
+      "elev_max": 72.79,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": 74.5,
+      "rel_bearing_max": 81.88,
+      "elev_min": 70.67,
+      "elev_max": 72.89,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     }
+    },
+    {
+     "ins_id": "177",
+     "center_nav": [
+      2.037,
+      8.684,
+      4.198
+     ],
+     "waypoint_to_center_m": 1.4848,
+     "frustum_body": {
+      "rel_bearing_min": 142.83,
+      "rel_bearing_max": 152.51,
+      "elev_min": 75.95,
+      "elev_max": 78.09,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": 144.89,
+      "rel_bearing_max": 154.18,
+      "elev_min": 75.18,
+      "elev_max": 77.35,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     }
+    },
+    {
+     "ins_id": "179",
+     "center_nav": [
+      2.037,
+      10.726,
+      4.198
+     ],
+     "waypoint_to_center_m": 1.4988,
+     "frustum_body": {
+      "rel_bearing_min": 53.58,
+      "rel_bearing_max": 57.06,
+      "elev_min": 57.0,
+      "elev_max": 58.61,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": 54.68,
+      "rel_bearing_max": 58.24,
+      "elev_min": 57.2,
+      "elev_max": 58.85,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     }
+    },
+    {
+     "ins_id": "181",
+     "center_nav": [
+      0.98,
+      9.705,
+      4.198
+     ],
+     "waypoint_to_center_m": 2.145,
+     "frustum_body": {
+      "rel_bearing_min": 99.5,
+      "rel_bearing_max": 103.16,
+      "elev_min": 57.4,
+      "elev_max": 59.08,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": 100.88,
+      "rel_bearing_max": 104.48,
+      "elev_min": 57.15,
+      "elev_max": 58.82,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     }
+    },
+    {
+     "ins_id": "180",
+     "center_nav": [
+      0.98,
+      8.684,
+      4.198
+     ],
+     "waypoint_to_center_m": 2.3712,
+     "frustum_body": {
+      "rel_bearing_min": 132.49,
+      "rel_bearing_max": 135.91,
+      "elev_min": 59.49,
+      "elev_max": 61.0,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": 133.56,
+      "rel_bearing_max": 136.96,
+      "elev_min": 58.91,
+      "elev_max": 60.43,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     }
+    },
+    {
+     "ins_id": "182",
+     "center_nav": [
+      0.98,
+      10.726,
+      4.198
+     ],
+     "waypoint_to_center_m": 2.38,
+     "frustum_body": {
+      "rel_bearing_min": 77.64,
+      "rel_bearing_max": 80.6,
+      "elev_min": 49.95,
+      "elev_max": 51.45,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": 78.66,
+      "rel_bearing_max": 81.64,
+      "elev_min": 49.9,
+      "elev_max": 51.41,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     }
+    },
+    {
+     "ins_id": "183",
+     "center_nav": [
+      -1.165,
+      10.41,
+      4.298
+     ],
+     "waypoint_to_center_m": 4.3491,
+     "frustum_body": {
+      "rel_bearing_min": 103.79,
+      "rel_bearing_max": 105.41,
+      "elev_min": 36.66,
+      "elev_max": 37.48,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": 104.4,
+      "rel_bearing_max": 106.0,
+      "elev_min": 36.45,
+      "elev_max": 37.27,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     }
+    },
+    {
+     "ins_id": "184",
+     "center_nav": [
+      -2.556,
+      10.41,
+      4.298
+     ],
+     "waypoint_to_center_m": 5.7257,
+     "frustum_body": {
+      "rel_bearing_min": 109.24,
+      "rel_bearing_max": 110.41,
+      "elev_min": 29.49,
+      "elev_max": 30.03,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": 109.69,
+      "rel_bearing_max": 110.85,
+      "elev_min": 29.3,
+      "elev_max": 29.84,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     }
+    },
+    {
+     "ins_id": "185",
+     "center_nav": [
+      -3.947,
+      10.41,
+      4.298
+     ],
+     "waypoint_to_center_m": 7.108,
+     "frustum_body": {
+      "rel_bearing_min": 112.54,
+      "rel_bearing_max": 113.45,
+      "elev_min": 24.42,
+      "elev_max": 24.8,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": 112.89,
+      "rel_bearing_max": 113.79,
+      "elev_min": 24.26,
+      "elev_max": 24.63,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     }
+    },
+    {
+     "ins_id": "194",
+     "center_nav": [
+      -4.501,
+      7.754,
+      4.298
+     ],
+     "waypoint_to_center_m": 7.8695,
+     "frustum_body": {
+      "rel_bearing_min": 134.47,
+      "rel_bearing_max": 135.29,
+      "elev_min": 22.96,
+      "elev_max": 23.29,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": 134.72,
+      "rel_bearing_max": 135.54,
+      "elev_min": 22.77,
+      "elev_max": 23.1,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     }
+    },
+    {
+     "ins_id": "186",
+     "center_nav": [
+      -5.338,
+      10.41,
+      4.298
+     ],
+     "waypoint_to_center_m": 8.4931,
+     "frustum_body": {
+      "rel_bearing_min": 114.74,
+      "rel_bearing_max": 115.48,
+      "elev_min": 20.74,
+      "elev_max": 21.01,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": 115.03,
+      "rel_bearing_max": 115.76,
+      "elev_min": 20.6,
+      "elev_max": 20.87,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     }
+    },
+    {
+     "ins_id": "193",
+     "center_nav": [
+      -4.479,
+      5.297,
+      4.298
+     ],
+     "waypoint_to_center_m": 8.7841,
+     "frustum_body": {
+      "rel_bearing_min": 152.04,
+      "rel_bearing_max": 152.9,
+      "elev_min": 20.99,
+      "elev_max": 21.31,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": 152.18,
+      "rel_bearing_max": 153.04,
+      "elev_min": 20.8,
+      "elev_max": 21.12,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     }
+    },
+    {
+     "ins_id": "188",
+     "center_nav": [
+      -6.718,
+      9.25,
+      4.298
+     ],
+     "waypoint_to_center_m": 9.8527,
+     "frustum_body": {
+      "rel_bearing_min": 123.32,
+      "rel_bearing_max": 123.89,
+      "elev_min": 18.19,
+      "elev_max": 18.39,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": 123.55,
+      "rel_bearing_max": 124.11,
+      "elev_min": 18.07,
+      "elev_max": 18.26,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     }
+    },
+    {
+     "ins_id": "187",
+     "center_nav": [
+      -6.729,
+      10.41,
+      4.298
+     ],
+     "waypoint_to_center_m": 9.8798,
+     "frustum_body": {
+      "rel_bearing_min": 116.3,
+      "rel_bearing_max": 116.92,
+      "elev_min": 17.97,
+      "elev_max": 18.18,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": 116.55,
+      "rel_bearing_max": 117.16,
+      "elev_min": 17.86,
+      "elev_max": 18.06,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     }
+    },
+    {
+     "ins_id": "189",
+     "center_nav": [
+      -6.706,
+      8.09,
+      4.298
+     ],
+     "waypoint_to_center_m": 9.9616,
+     "frustum_body": {
+      "rel_bearing_min": 130.37,
+      "rel_bearing_max": 130.97,
+      "elev_min": 18.15,
+      "elev_max": 18.35,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": 130.58,
+      "rel_bearing_max": 131.17,
+      "elev_min": 18.02,
+      "elev_max": 18.22,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     }
+    },
+    {
+     "ins_id": "190",
+     "center_nav": [
+      -6.695,
+      6.93,
+      4.298
+     ],
+     "waypoint_to_center_m": 10.202,
+     "frustum_body": {
+      "rel_bearing_min": 137.28,
+      "rel_bearing_max": 137.91,
+      "elev_min": 17.85,
+      "elev_max": 18.07,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": 137.46,
+      "rel_bearing_max": 138.1,
+      "elev_min": 17.72,
+      "elev_max": 17.93,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     }
+    },
+    {
+     "ins_id": "192",
+     "center_nav": [
+      -4.456,
+      2.84,
+      4.298
+     ],
+     "waypoint_to_center_m": 10.2208,
+     "frustum_body": {
+      "rel_bearing_min": 165.62,
+      "rel_bearing_max": 166.4,
+      "elev_min": 18.19,
+      "elev_max": 18.44,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": 165.69,
+      "rel_bearing_max": 166.46,
+      "elev_min": 18.03,
+      "elev_max": 18.28,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     }
+    },
+    {
+     "ins_id": "191",
+     "center_nav": [
+      -6.684,
+      5.77,
+      4.298
+     ],
+     "waypoint_to_center_m": 10.5651,
+     "frustum_body": {
+      "rel_bearing_min": 143.86,
+      "rel_bearing_max": 144.53,
+      "elev_min": 17.34,
+      "elev_max": 17.56,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": 144.02,
+      "rel_bearing_max": 144.68,
+      "elev_min": 17.21,
+      "elev_max": 17.42,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     }
+    }
+   ],
+   "observation": {
+    "nearest_center_outside_both_fov": true,
+    "any_same_type_bbox_point_inside": false
+   },
+   "caveat": "nearest-to-waypoint identity not verified; labels world frame -> nav via scene.nav_to_world"
+  },
+  {
+   "key": "sage3d_839992/tr_4_16",
+   "goal_object": "box_1",
+   "label_type": "box",
+   "final_pose_nav": {
+    "x": 1.4862,
+    "y": 7.5503,
+    "z": 1.192
+   },
+   "final_yaw_deg": -141.34,
+   "goal_waypoint_nav": {
+    "x": 0.875,
+    "y": 6.945,
+    "z": 1.2
+   },
+   "nearest_same_type": {
+    "ins_id": "106",
+    "center_nav": [
+     0.342,
+     6.939,
+     0.787
+    ],
+    "waypoint_to_center_m": 0.5334,
+    "frustum_body": {
+     "rel_bearing_min": -20.72,
+     "rel_bearing_max": 0.85,
+     "elev_min": -27.27,
+     "elev_max": -9.81,
+     "fraction_inside": 1.0,
+     "any_inside": true
+    },
+    "frustum_with_mount": {
+     "rel_bearing_min": -21.4,
+     "rel_bearing_max": 0.89,
+     "elev_min": -28.92,
+     "elev_max": -10.65,
+     "fraction_inside": 1.0,
+     "any_inside": true
+    }
+   },
+   "all_same_type_candidates": [
+    {
+     "ins_id": "106",
+     "center_nav": [
+      0.342,
+      6.939,
+      0.787
+     ],
+     "waypoint_to_center_m": 0.5334,
+     "frustum_body": {
+      "rel_bearing_min": -20.72,
+      "rel_bearing_max": 0.85,
+      "elev_min": -27.27,
+      "elev_max": -9.81,
+      "fraction_inside": 1.0,
+      "any_inside": true
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": -21.4,
+      "rel_bearing_max": 0.89,
+      "elev_min": -28.92,
+      "elev_max": -10.65,
+      "fraction_inside": 1.0,
+      "any_inside": true
+     }
+    }
+   ],
+   "observation": {
+    "nearest_center_outside_both_fov": false,
+    "any_same_type_bbox_point_inside": true
+   },
+   "caveat": "nearest-to-waypoint identity not verified; labels world frame -> nav via scene.nav_to_world"
+  },
+  {
+   "key": "sage3d_839992/tr_8_18",
+   "goal_object": "decorative_painting_10",
+   "label_type": "decorative painting",
+   "final_pose_nav": {
+    "x": 2.9146,
+    "y": 3.4483,
+    "z": 1.1866
+   },
+   "final_yaw_deg": -33.76,
+   "goal_waypoint_nav": {
+    "x": 3.825,
+    "y": 3.095,
+    "z": 1.2
+   },
+   "nearest_same_type": {
+    "ins_id": "158",
+    "center_nav": [
+     4.22,
+     2.99,
+     0.832
+    ],
+    "waypoint_to_center_m": 0.4092,
+    "frustum_body": {
+     "rel_bearing_min": 9.05,
+     "rel_bearing_max": 19.85,
+     "elev_min": -18.5,
+     "elev_max": -10.45,
+     "fraction_inside": 1.0,
+     "any_inside": true
+    },
+    "frustum_with_mount": {
+     "rel_bearing_min": 9.35,
+     "rel_bearing_max": 20.5,
+     "elev_min": -19.67,
+     "elev_max": -11.36,
+     "fraction_inside": 1.0,
+     "any_inside": true
+    }
+   },
+   "all_same_type_candidates": [
+    {
+     "ins_id": "158",
+     "center_nav": [
+      4.22,
+      2.99,
+      0.832
+     ],
+     "waypoint_to_center_m": 0.4092,
+     "frustum_body": {
+      "rel_bearing_min": 9.05,
+      "rel_bearing_max": 19.85,
+      "elev_min": -18.5,
+      "elev_max": -10.45,
+      "fraction_inside": 1.0,
+      "any_inside": true
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": 9.35,
+      "rel_bearing_max": 20.5,
+      "elev_min": -19.67,
+      "elev_max": -11.36,
+      "fraction_inside": 1.0,
+      "any_inside": true
+     }
+    },
+    {
+     "ins_id": "157",
+     "center_nav": [
+      4.237,
+      2.937,
+      1.05
+     ],
+     "waypoint_to_center_m": 0.4416,
+     "frustum_body": {
+      "rel_bearing_min": 5.55,
+      "rel_bearing_max": 19.94,
+      "elev_min": -11.0,
+      "elev_max": -0.58,
+      "fraction_inside": 1.0,
+      "any_inside": true
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": 5.73,
+      "rel_bearing_max": 20.58,
+      "elev_min": -12.0,
+      "elev_max": -1.17,
+      "fraction_inside": 1.0,
+      "any_inside": true
+     }
+    },
+    {
+     "ins_id": "161",
+     "center_nav": [
+      4.294,
+      2.927,
+      1.05
+     ],
+     "waypoint_to_center_m": 0.4978,
+     "frustum_body": {
+      "rel_bearing_min": 6.23,
+      "rel_bearing_max": 20.09,
+      "elev_min": -10.55,
+      "elev_max": -0.56,
+      "fraction_inside": 1.0,
+      "any_inside": true
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": 6.42,
+      "rel_bearing_max": 20.71,
+      "elev_min": -11.5,
+      "elev_max": -1.13,
+      "fraction_inside": 1.0,
+      "any_inside": true
+     }
+    },
+    {
+     "ins_id": "163",
+     "center_nav": [
+      4.328,
+      2.971,
+      0.832
+     ],
+     "waypoint_to_center_m": 0.5178,
+     "frustum_body": {
+      "rel_bearing_min": 10.11,
+      "rel_bearing_max": 20.14,
+      "elev_min": -17.18,
+      "elev_max": -9.76,
+      "fraction_inside": 1.0,
+      "any_inside": true
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": 10.41,
+      "rel_bearing_max": 20.75,
+      "elev_min": -18.23,
+      "elev_max": -10.58,
+      "fraction_inside": 1.0,
+      "any_inside": true
+     }
+    },
+    {
+     "ins_id": "159",
+     "center_nav": [
+      4.154,
+      2.636,
+      0.801
+     ],
+     "waypoint_to_center_m": 0.5647,
+     "frustum_body": {
+      "rel_bearing_min": -4.0,
+      "rel_bearing_max": 5.36,
+      "elev_min": -17.34,
+      "elev_max": -12.06,
+      "fraction_inside": 1.0,
+      "any_inside": true
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": -4.12,
+      "rel_bearing_max": 5.54,
+      "elev_min": -18.45,
+      "elev_max": -12.93,
+      "fraction_inside": 1.0,
+      "any_inside": true
+     }
+    },
+    {
+     "ins_id": "156",
+     "center_nav": [
+      4.18,
+      2.631,
+      1.018
+     ],
+     "waypoint_to_center_m": 0.5836,
+     "frustum_body": {
+      "rel_bearing_min": -3.92,
+      "rel_bearing_max": 5.97,
+      "elev_min": -13.03,
+      "elev_max": -0.46,
+      "fraction_inside": 1.0,
+      "any_inside": true
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": -4.03,
+      "rel_bearing_max": 6.16,
+      "elev_min": -14.04,
+      "elev_max": -1.02,
+      "fraction_inside": 1.0,
+      "any_inside": true
+     }
+    },
+    {
+     "ins_id": "160",
+     "center_nav": [
+      4.244,
+      2.62,
+      1.018
+     ],
+     "waypoint_to_center_m": 0.633,
+     "frustum_body": {
+      "rel_bearing_min": -2.84,
+      "rel_bearing_max": 6.71,
+      "elev_min": -12.5,
+      "elev_max": -0.44,
+      "fraction_inside": 1.0,
+      "any_inside": true
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": -2.92,
+      "rel_bearing_max": 6.91,
+      "elev_min": -13.46,
+      "elev_max": -0.98,
+      "fraction_inside": 1.0,
+      "any_inside": true
+     }
+    },
+    {
+     "ins_id": "162",
+     "center_nav": [
+      4.269,
+      2.616,
+      0.801
+     ],
+     "waypoint_to_center_m": 0.653,
+     "frustum_body": {
+      "rel_bearing_min": -2.1,
+      "rel_bearing_max": 6.72,
+      "elev_min": -16.13,
+      "elev_max": -11.32,
+      "fraction_inside": 1.0,
+      "any_inside": true
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": -2.16,
+      "rel_bearing_max": 6.92,
+      "elev_min": -17.14,
+      "elev_max": -12.13,
+      "fraction_inside": 1.0,
+      "any_inside": true
+     }
+    },
+    {
+     "ins_id": "85",
+     "center_nav": [
+      4.181,
+      6.495,
+      1.674
+     ],
+     "waypoint_to_center_m": 3.4184,
+     "frustum_body": {
+      "rel_bearing_min": 96.14,
+      "rel_bearing_max": 105.38,
+      "elev_min": -2.23,
+      "elev_max": 20.6,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": 96.99,
+      "rel_bearing_max": 106.06,
+      "elev_min": -2.52,
+      "elev_max": 20.29,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     }
+    },
+    {
+     "ins_id": "83",
+     "center_nav": [
+      0.018,
+      6.413,
+      1.604
+     ],
+     "waypoint_to_center_m": 5.0499,
+     "frustum_body": {
+      "rel_bearing_min": 161.84,
+      "rel_bearing_max": 176.02,
+      "elev_min": -13.77,
+      "elev_max": 25.34,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": 162.01,
+      "rel_bearing_max": 176.07,
+      "elev_min": -13.83,
+      "elev_max": 24.88,
+      "fraction_inside": 0.0,
+      "any_inside": false
+     }
+    }
+   ],
+   "observation": {
+    "nearest_center_outside_both_fov": false,
+    "any_same_type_bbox_point_inside": true
+   },
+   "caveat": "nearest-to-waypoint identity not verified; labels world frame -> nav via scene.nav_to_world"
+  },
+  {
+   "key": "sage3d_839992/tr_9_19",
+   "goal_object": "decorative_pendant_1",
+   "label_type": "decorative pendant",
+   "final_pose_nav": {
+    "x": 2.9581,
+    "y": 1.2251,
+    "z": 1.1932
+   },
+   "final_yaw_deg": 45.85,
+   "goal_waypoint_nav": {
+    "x": 3.825,
+    "y": 1.695,
+    "z": 1.2
+   },
+   "nearest_same_type": {
+    "ins_id": "84",
+    "center_nav": [
+     4.253,
+     2.153,
+     1.654
+    ],
+    "waypoint_to_center_m": 0.6268,
+    "frustum_body": {
+     "rel_bearing_min": -34.23,
+     "rel_bearing_max": 7.85,
+     "elev_min": -10.79,
+     "elev_max": 44.11,
+     "fraction_inside": 0.648,
+     "any_inside": true
+    },
+    "frustum_with_mount": {
+     "rel_bearing_min": -35.24,
+     "rel_bearing_max": 8.03,
+     "elev_min": -11.86,
+     "elev_max": 44.68,
+     "fraction_inside": 0.648,
+     "any_inside": true
+    }
+   },
+   "all_same_type_candidates": [
+    {
+     "ins_id": "84",
+     "center_nav": [
+      4.253,
+      2.153,
+      1.654
+     ],
+     "waypoint_to_center_m": 0.6268,
+     "frustum_body": {
+      "rel_bearing_min": -34.23,
+      "rel_bearing_max": 7.85,
+      "elev_min": -10.79,
+      "elev_max": 44.11,
+      "fraction_inside": 0.648,
+      "any_inside": true
+     },
+     "frustum_with_mount": {
+      "rel_bearing_min": -35.24,
+      "rel_bearing_max": 8.03,
+      "elev_min": -11.86,
+      "elev_max": 44.68,
+      "fraction_inside": 0.648,
+      "any_inside": true
+     }
+    }
+   ],
+   "observation": {
+    "nearest_center_outside_both_fov": false,
+    "any_same_type_bbox_point_inside": true
+   },
+   "caveat": "nearest-to-waypoint identity not verified; labels world frame -> nav via scene.nav_to_world"
+  }
+ ]
+}

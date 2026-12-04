@@ -1,0 +1,994 @@
+{
+  "meta": {
+    "audit_id": "openfly-v2-comparison-2026-12-04",
+    "created": "2026-12-04",
+    "scope": "Read-only comparison of OpenFlyV2 paper/source/config against the local ALVLN prior work. No project modification, no training, no weight download, no third-party code execution.",
+    "source_roots": {
+      "openflyv2_snapshot": "/root/claude-code-backup-20261028/audit-2026-12-04-alvln/work/openfly/source/OpenFlyV2-b9ebb073",
+      "openfly_platform_snapshot": "/root/claude-code-backup-20261028/audit-2026-12-04-alvln/work/openfly/source/OpenFly-Platform",
+      "aero_brain_project_snapshot": "/root/claude-code-backup-20261028/audit-2026-12-04-alvln/work/openfly/source/AeroBrain-project-9759d613",
+      "local_archive_extracts": "/root/claude-code-backup-20261028/audit-2026-12-04-alvln/work/openfly/local_archive",
+      "web_captures": "/root/claude-code-backup-20261028/audit-2026-12-04-alvln/work/openfly/web"
+    },
+    "search_paths": [
+      "/root/claude-code-backup-20261028/code/",
+      "/root/rivermind-data/uav_rgb/downloads",
+      "/root/rivermind-data/uav_rgb/pubdata",
+      "/root/rivermind-data/uav_rgb/baselines",
+      "/root/rivermind-data/uav_rgb/archive",
+      "/root/rivermind-data/geoecpt_vln",
+      "/root/rivermind-data/uav_datasets",
+      "/root/claude-code-backup-20261028/analysis-2026-12-03/",
+      "/root/claude-code-backup-20261028/docs/uav-vln-prior-art-2026-12.md"
+    ],
+    "search_results": {
+      "found_local_openfly_platform_zip": "/root/claude-code-backup-20261028/code/ALVLN/references/snapshots/OpenFly-Platform.zip",
+      "found_local_openfly_platform_commit": "c075075497a7122bad82f5b76b9be926ad5a81b3",
+      "found_local_old_openfly_docs_in_backup": [
+        "/root/rivermind-data/uav_rgb/archive/worktree-backup-20261129/uav_rgb_worktree.tar.gz",
+        "/root/rivermind-data/uav_rgb/archive/worktree-backup-20261129/worktree_vs_head.patch",
+        "/root/rivermind-data/uav_rgb/archive/worktree-backup-20261129/status_before.txt"
+      ],
+      "found_local_text_mentions": [
+        "/root/claude-code-backup-20261028/docs/uav-vln-prior-art-2026-12.md:90 (OpenFly 2502.18041 as infrastructure)",
+        "/root/claude-code-backup-20261028/code/ALVLN/references/reviews/INDEPENDENT_REVIEW_V1.md:87 (LightVLN reports OpenFly test numbers)",
+        "/root/rivermind-data/uav_rgb/downloads/after_download_runner.py:20,190-197 (deleted old OpenFly annotation audit pipeline)"
+      ],
+      "not_found": [
+        "No local OpenFlyV2 (arXiv 2610.39287) paper PDF or source tree under the searched paths.",
+        "No local AeroBrain/OpenFlyV2 checkpoint or weights under the searched paths.",
+        "No local OpenFlyV2-130K dataset under the searched paths.",
+        "No local config matching configs/train.json or configs/mam_msp.json.",
+        "No live OpenFly code in the ALVLN/uav_rgb working tree; old OpenFly line was deleted on 2026-11-29."
+      ],
+      "not_searched": [
+        "Full-disk find outside the listed paths was not performed.",
+        "/root/rivermind-data/uav_rgb/hf-cache was not traversed because it is outside the explicitly listed subdirectories."
+      ]
+    },
+    "network_access": {
+      "arxiv_abs": "reachable via curl",
+      "arxiv_pdf_v3": "reachable via curl; downloaded 23.5 MB; authoritative full text",
+      "arxiv_html_v3": "curl timed out",
+      "ar5iv_mirror": "reachable but stale/earlier version; not used for v3 claims",
+      "web_fetch_tool": "blocked by domain verification for arxiv.org, export.arxiv.org and github.io",
+      "huggingface_api": "timed out; checkpoint/dataset existence not independently verified",
+      "github_api_raw": "reachable"
+    },
+    "downloads": {
+      "OpenFlyV2-b9ebb073.tar.gz": "1.1 MB; sha256 c89a388b26531801c8cae2f0e8e5a724c43e2aef4b088410514e3337f2a30b2e",
+      "AeroBrain-project-9759d613.tar.gz": "41 KB; sha256 64943e5a3575d15d26ff56109b88ba8fb82fd3669941ac3c5ba646d6f227571c",
+      "openflyv2_v3.pdf": "23.5 MB; sha256 604a7a6407a88a54fd120b648faf9055ee3cd9a6d78583d1d21d7d7fc07b33c4",
+      "OpenFly-Platform.zip": "24 MB (local pre-existing); extracted 36 MB",
+      "weights_downloaded": "none",
+      "third_party_code_executed": "none"
+    }
+  },
+  "sources": [
+    {
+      "id": "S1",
+      "type": "paper-official-pdf",
+      "title": "OpenFlyV2: An onboard vision-language-action model for aerial perception and navigation (official arXiv PDF v3)",
+      "url": "https://arxiv.org/abs/2610.39287 ; https://arxiv.org/pdf/2610.39287v3",
+      "version": "arXiv:2610.39287v3; submitted 2026-10-29, revised 2026-12-01; cs.RO; 15 pages in downloaded PDF; local capture work/openfly/web/openflyv2_v3.pdf (23.5 MB, sha256 604a7a6407a88a54fd120b648faf9055ee3cd9a6d78583d1d21d7d7fc07b33c4); text capture work/openfly/web/openflyv2_v3_pdf.txt",
+      "accessed": "2026-12-04",
+      "confidence": "high",
+      "notes": "Authoritative paper text. Reports 53.33% real-world (160/300, 10 environments), sim SR 63.25 seen / 51.33 unseen, success = terminal distance <25 m and no collision, episodes end on stop or 250 steps, RL tasks from 8 of 10 training environments. The arXiv abs-page abstract still shows the earlier 48%/four-environment text, while the PDF says 53.33%/10 environments; the PDF is treated as authoritative for v3."
+    },
+    {
+      "id": "S2",
+      "type": "paper-full-text-mirror-stale",
+      "title": "OpenFlyV2 ar5iv HTML mirror (stale earlier version, not v3)",
+      "url": "https://ar5iv.labs.arxiv.org/html/2610.39287",
+      "version": "ar5iv mirror; local text capture work/openfly/web/openflyv2_ar5iv.txt; content differs from official PDF v3",
+      "accessed": "2026-12-04",
+      "confidence": "medium",
+      "notes": "The mirror reports 48%/100 trials/4 environments, 2+3 epochs, explicit-stop SR, 200 steps, 8 of 9 envs, and 62.88/52.67 sim SR. These are stale/earlier-version values and are NOT used for v3 claims. Retained only as a version-drift warning."
+    },
+    {
+      "id": "S3",
+      "type": "official-org-source-snapshot",
+      "title": "SHAILAB-IPEC/OpenFlyV2 source snapshot",
+      "url": "https://github.com/SHAILAB-IPEC/OpenFlyV2",
+      "version": "commit b9ebb0734e61e85ac73d9ba7b1291e5dc7e648ad (2026-12-02T07:02:56Z); Apache-2.0; 2.2 MB extracted; local snapshot at work/openfly/source/OpenFlyV2-b9ebb073",
+      "accessed": "2026-12-04",
+      "confidence": "high",
+      "notes": "Official-org source snapshot; README 53%/300/10 matches official PDF v3. README reports base 1 epoch + joint 5 epochs; official PDF v3 main text omits epoch counts."
+    },
+    {
+      "id": "S4",
+      "type": "official-project-page",
+      "title": "OpenFlyV2 project page",
+      "url": "https://shailab-ipec.github.io/OpenFlyV2/",
+      "version": "captured 2026-12-04; local text at work/openfly/web/openflyv2_project.txt",
+      "accessed": "2026-12-04",
+      "confidence": "high",
+      "notes": "Real-world 53%/300 trials/10 environments matches official PDF v3 (53.33%). Project page's simulated SR 62.88/52.67 differs from PDF v3 63.25/51.33."
+    },
+    {
+      "id": "S5",
+      "type": "official-old-repo-migration-notice",
+      "title": "Ideal-ljl/AeroBrain migration notice",
+      "url": "https://github.com/Ideal-ljl/AeroBrain",
+      "version": "commit b2b8613e48a3219c04583a9e818a0197d44c3dcd (2026-12-03T06:40:20Z); parent README at 5e4c3abe (2026-10-30)",
+      "accessed": "2026-12-04",
+      "confidence": "high",
+      "notes": "README says repository moved to SHAILAB-IPEC/OpenFlyV2. Repo size ~235 MB; not cloned."
+    },
+    {
+      "id": "S6",
+      "type": "earlier-model-definitions-snapshot",
+      "title": "Ideal-ljl/AeroBrain-project",
+      "url": "https://github.com/Ideal-ljl/AeroBrain-project",
+      "version": "commit 9759d61309c8ce9a0b969d063193bfbedbbe24c4 (2026-11-08T15:09:44Z); 256 KB extracted",
+      "accessed": "2026-12-04",
+      "confidence": "high",
+      "notes": "Model definitions and checkpoint loading only; used as a cross-check, not as the primary source."
+    },
+    {
+      "id": "S7",
+      "type": "local-original-openfly-snapshot",
+      "title": "OpenFly-Platform (original OpenFly, arXiv 2502.18041)",
+      "url": "https://github.com/SHAILAB-IPEC/OpenFly-Platform",
+      "version": "local zip at code/ALVLN/references/snapshots/OpenFly-Platform.zip; git commit c075075497a7122bad82f5b76b9be926ad5a81b3 (2026-01-13); shallow clone; extracted 36 MB",
+      "accessed": "2026-12-04",
+      "confidence": "high"
+    },
+    {
+      "id": "S8",
+      "type": "original-openfly-paper-reference",
+      "title": "OpenFly: A Comprehensive Platform for Aerial Vision-Language Navigation",
+      "url": "https://arxiv.org/abs/2502.18041",
+      "version": "reference from local README and prior-art table; full text not fetched in this audit",
+      "accessed": "2026-12-04",
+      "confidence": "medium",
+      "notes": "Used only to separate the original OpenFly lineage from OpenFlyV2."
+    },
+    {
+      "id": "S9",
+      "type": "local-prior-art-doc",
+      "title": "uav-vln-prior-art-2026-12.md",
+      "url": "file:///root/claude-code-backup-20261028/docs/uav-vln-prior-art-2026-12.md",
+      "version": "local document, 2026-12",
+      "accessed": "2026-12-04",
+      "confidence": "high",
+      "notes": "B3 lists OpenFly as arXiv 2502.18041 / ICLR 2026; no OpenFlyV2 mechanism detail."
+    },
+    {
+      "id": "S10",
+      "type": "local-old-openfly-eval-doc",
+      "title": "OPENFLY_LOCAL_EVAL.md (from 2026-11-29 worktree backup)",
+      "url": "file:///root/rivermind-data/uav_rgb/archive/worktree-backup-20261129/uav_rgb_worktree.tar.gz",
+      "version": "local doc dated 2026-11-16; extracted copy at work/openfly/local_archive/docs/OPENFLY_LOCAL_EVAL.md",
+      "accessed": "2026-12-04",
+      "confidence": "high",
+      "notes": "Historical local OpenFly work: 0-9 action tokens, 3/6/9 m forward steps, 20 m success radius, SR does not require STOP."
+    },
+    {
+      "id": "S11",
+      "type": "local-openfly-v2-naming-collision",
+      "title": "2026-11-16-s1-g2-openfly-v2-scenelong.md",
+      "url": "file:///root/rivermind-data/uav_rgb/archive/worktree-backup-20261129/uav_rgb_worktree.tar.gz",
+      "version": "local experiment dated 2026-11-16; extracted copy at work/openfly/local_archive/docs/experiments/2026-11-16-s1-g2-openfly-v2-scenelong.md",
+      "accessed": "2026-12-04",
+      "confidence": "high",
+      "notes": "Local 'OpenFly v2' is a CMA/Seq2Seq 6-scene 100-route experiment, not arXiv 2610.39287."
+    },
+    {
+      "id": "S12",
+      "type": "local-deleted-experiment-code",
+      "title": "Deleted experiments/2026-11-16-openfly-v2/run.py (recovered from patch)",
+      "url": "file:///root/rivermind-data/uav_rgb/archive/worktree-backup-20261129/worktree_vs_head.patch",
+      "version": "lines 40810-40990 of patch; status_before.txt line 176",
+      "accessed": "2026-12-04",
+      "confidence": "high",
+      "notes": "CMA/Seq2Seq + BERT, 6 scenes, 100 routes, 15 epochs, STOP weight 3.0, prev-action dropout 0.2; no MAM event memory or action chunk."
+    },
+    {
+      "id": "S13",
+      "type": "alvln-project-docs",
+      "title": "ALVLN CLAUDE.md, PLAN_2026-11-29_language_student.md and EVAL_STANDARD.md",
+      "url": "file:///root/claude-code-backup-20261028/code/ALVLN/uav_rgb/CLAUDE.md",
+      "version": "local project docs, 2026-11/12",
+      "accessed": "2026-12-04",
+      "confidence": "high",
+      "notes": "ALVLN: four high-level actions plus STOP, 0.5 s action window, 100 g micro quad, C++/CUDA onboard, separate reach/stop/task_success metrics."
+    },
+    {
+      "id": "S14",
+      "type": "huggingface-pointers",
+      "title": "IPEC-COMMUNITY/AeroBrain checkpoint and dataset",
+      "url": "https://huggingface.co/IPEC-COMMUNITY/AeroBrain ; https://huggingface.co/datasets/IPEC-COMMUNITY/AeroBrain",
+      "version": "URLs from official README; HF API timed out",
+      "accessed": "2026-12-04",
+      "confidence": "low",
+      "notes": "Existence, file list and contents not independently verified in this audit."
+    }
+  ],
+  "claims": [
+    {
+      "id": "C01",
+      "claim": "OpenFlyV2 is a separate 2026 paper (arXiv 2610.39287v3), distinct from the original OpenFly platform paper (arXiv 2502.18041).",
+      "sources": [
+        "S1",
+        "S7",
+        "S8",
+        "S9"
+      ],
+      "type": "paper-metadata + local-doc",
+      "confidence": "high",
+      "url_or_path": "https://arxiv.org/abs/2610.39287 ; https://arxiv.org/abs/2502.18041"
+    },
+    {
+      "id": "C02",
+      "claim": "OpenFlyV2 code is now maintained at SHAILAB-IPEC/OpenFlyV2; the older Ideal-ljl/AeroBrain repository contains a migration notice.",
+      "sources": [
+        "S3",
+        "S5"
+      ],
+      "type": "source-repository",
+      "confidence": "high",
+      "url_or_path": "https://github.com/SHAILAB-IPEC/OpenFlyV2/commit/b9ebb0734e61e85ac73d9ba7b1291e5dc7e648ad ; https://github.com/Ideal-ljl/AeroBrain/commit/b2b8613e48a3219c04583a9e818a0197d44c3dcd"
+    },
+    {
+      "id": "C03",
+      "claim": "The only OpenFly source found locally is the original OpenFly-Platform snapshot (commit c075075, shallow clone), not OpenFlyV2.",
+      "sources": [
+        "S7"
+      ],
+      "type": "local-source",
+      "confidence": "high",
+      "url_or_path": "/root/claude-code-backup-20261028/code/ALVLN/references/snapshots/OpenFly-Platform.zip"
+    },
+    {
+      "id": "C04",
+      "claim": "The local 'openfly-v2' experiment (2026-11-16) is a naming collision: it is a 6-scene, 100-route CMA/Seq2Seq + BERT experiment, not the arXiv OpenFlyV2 VLA model.",
+      "sources": [
+        "S11",
+        "S12"
+      ],
+      "type": "local-archive",
+      "confidence": "high",
+      "url_or_path": "/root/rivermind-data/uav_rgb/archive/worktree-backup-20261129/worktree_vs_head.patch:40810-40990"
+    },
+    {
+      "id": "C05",
+      "claim": "No local OpenFlyV2 paper, source, config, dataset or weights were found under the specified search paths.",
+      "sources": [
+        "local-search"
+      ],
+      "type": "negative-search",
+      "confidence": "high",
+      "url_or_path": "/root/claude-code-backup-20261028/audit-2026-12-04-alvln/work/openfly/OPENFLY_V2_COMPARISON.draft.md#local-search"
+    },
+    {
+      "id": "C06",
+      "claim": "Official paper PDF v3 describes a 0.8B Qwen3.5-VL backbone plus a 0.2B action expert, 12-waypoint action chunks, 10 Hz onboard generation on Jetson Orin NX, and 53.33% zero-shot real-world success (160/300) over 10 environments (2 seen, 8 unseen).",
+      "sources": [
+        "S1"
+      ],
+      "type": "paper",
+      "confidence": "high",
+      "url_or_path": "https://arxiv.org/pdf/2610.39287v3 ; PDF §1, §2.6, §4.3"
+    },
+    {
+      "id": "C07",
+      "claim": "The official repo README and project page's 53%/300 trials/10 environments matches the official PDF v3 (53.33%). However, the project page reports sim SR 62.88/52.67 (PDF v3: 63.25/51.33) and still says success requires an explicit stop within 25 m (PDF v3/code: terminal distance <25 m + no collision, stop not required).",
+      "sources": [
+        "S3",
+        "S4",
+        "S1"
+      ],
+      "type": "readme + project-page vs paper",
+      "confidence": "high",
+      "url_or_path": "work/openfly/source/OpenFlyV2-b9ebb073/README.md:18 ; work/openfly/web/openflyv2_project.txt:83-88,340-380 ; work/openfly/web/openflyv2_v3_pdf.txt:408-409,460-464"
+    },
+    {
+      "id": "C08",
+      "claim": "Official paper PDF v3 describes two supervised stages (Base, then MAM+MSP) but gives no epoch counts in the main text; supplementary sections S2-S4 are referenced but are not included in the downloaded 15-page PDF. The stale ar5iv mirror reports 2+3 epochs and 5-epoch ablations, so it must not be used for v3 training-schedule claims.",
+      "sources": [
+        "S1",
+        "S2"
+      ],
+      "type": "paper + version drift",
+      "confidence": "high",
+      "url_or_path": "work/openfly/web/openflyv2_v3_pdf.txt:1090-1106 ; work/openfly/web/openflyv2_ar5iv.txt (stale mirror)"
+    },
+    {
+      "id": "C09",
+      "claim": "Released configs use base stage 1 epoch and MAM+MSP joint stage 5 epochs. This is not contradicted by the official PDF v3 main text, which omits epoch counts; it does contradict the stale ar5iv mirror's 2+3 description.",
+      "sources": [
+        "S3",
+        "S1",
+        "S2"
+      ],
+      "type": "source-config + version drift",
+      "confidence": "high",
+      "url_or_path": "work/openfly/source/OpenFlyV2-b9ebb073/configs/train.json:24 ; configs/mam_msp.json:24 ; README.md:66-68"
+    },
+    {
+      "id": "C10",
+      "claim": "Actual released config: chunk_size 12; base history_size 4; MAM stage history_size 0; MAM history_steps 240, m_max 12, tokens_per_event 6, event_mode causal, tau_action 0.25, max_seg_steps 40, min_gap 4, live_tail true.",
+      "sources": [
+        "S3"
+      ],
+      "type": "source-config",
+      "confidence": "high",
+      "url_or_path": "work/openfly/source/OpenFlyV2-b9ebb073/configs/train.json:8,18,65-72 ; configs/mam_msp.json:8,18,65-72"
+    },
+    {
+      "id": "C11",
+      "claim": "Model-class defaults differ from the actual config: chunk_size 10, mam_history_steps 48, mam_m_max 16, mam_tokens_per_event 2, mam_event_mode window.",
+      "sources": [
+        "S3"
+      ],
+      "type": "source-code",
+      "confidence": "high",
+      "url_or_path": "work/openfly/source/OpenFlyV2-b9ebb073/model/configuration.py:111-144 ; model/mam/encoder.py:39-44"
+    },
+    {
+      "id": "C12",
+      "claim": "Causal event segmentation: the first valid step is committed; a new event is committed when normalized action novelty exceeds tau_action or the segment reaches max_seg_steps, subject to min_gap; the most recent m_max whole segments are kept; live_tail appends the last valid step.",
+      "sources": [
+        "S3"
+      ],
+      "type": "source-code",
+      "confidence": "high",
+      "url_or_path": "work/openfly/source/OpenFlyV2-b9ebb073/model/mam/saliency.py:433-532"
+    },
+    {
+      "id": "C13",
+      "claim": "Each event is paired with its predecessor to form a segment (start, end); eviction removes whole oldest segments rather than individual events; the event endpoints can therefore be cached without repartitioning.",
+      "sources": [
+        "S3"
+      ],
+      "type": "source-code",
+      "confidence": "high",
+      "url_or_path": "work/openfly/source/OpenFlyV2-b9ebb073/model/mam/saliency.py:505-525 ; model/mam/encoder.py:120-190"
+    },
+    {
+      "id": "C14",
+      "claim": "Event endpoint images: one start frame and one end frame per event; unique anchors are de-duplicated; the vision tower processes only those anchors (at most two per event), plus the current image separately.",
+      "sources": [
+        "S3"
+      ],
+      "type": "source-code",
+      "confidence": "high",
+      "url_or_path": "work/openfly/source/OpenFlyV2-b9ebb073/data/dataset.py:402-443 ; model/aerobrain.py:685-710"
+    },
+    {
+      "id": "C15",
+      "claim": "Action segment encoding: two 1-D convolutions (kernel 3), masked mean pooling, linear projection, plus learned per-token offsets to produce P distinct action queries.",
+      "sources": [
+        "S3"
+      ],
+      "type": "source-code",
+      "confidence": "high",
+      "url_or_path": "work/openfly/source/OpenFlyV2-b9ebb073/model/mam/segment_encoder.py:23-101"
+    },
+    {
+      "id": "C16",
+      "claim": "Event memory is formed by cross-attention from the P action queries to the concatenated start/end visual patches, followed by residual MLP and normalization; an age embedding is added after cross-attention so content can be cached independently of age.",
+      "sources": [
+        "S3"
+      ],
+      "type": "source-code",
+      "confidence": "high",
+      "url_or_path": "work/openfly/source/OpenFlyV2-b9ebb073/model/mam/segment_encoder.py:114-210 ; model/mam/encoder.py:334-374"
+    },
+    {
+      "id": "C17",
+      "claim": "Actual memory budget is at most m_max * tokens_per_event = 12 * 6 = 72 memory tokens; a textual prompt 'Recent flight memory:' can be prepended; the current image is outside this history budget.",
+      "sources": [
+        "S3"
+      ],
+      "type": "source-code + source-config",
+      "confidence": "high",
+      "url_or_path": "work/openfly/source/OpenFlyV2-b9ebb073/configs/train.json:65-72 ; model/configuration.py:126-138 ; model/aerobrain.py:990-1017"
+    },
+    {
+      "id": "C18",
+      "claim": "Paper v3 uses symbols M and P for event count and tokens per event but does not state numeric M/P values in the 12-page main text; it reports 446 input tokens for Base versus at most 218 with MAM, a reduction of at least 51.1%.",
+      "sources": [
+        "S1"
+      ],
+      "type": "paper",
+      "confidence": "high",
+      "url_or_path": "PDF §4.4, §2.5"
+    },
+    {
+      "id": "C19",
+      "claim": "MAM memory tokens are prepended to the VLM token embeddings and attention mask, so the VLM processes them as part of its causal prefix alongside current-image and language tokens.",
+      "sources": [
+        "S3"
+      ],
+      "type": "source-code",
+      "confidence": "high",
+      "url_or_path": "work/openfly/source/OpenFlyV2-b9ebb073/model/aerobrain.py:1022-1118 ; model/aerobrain.py:1671-1705"
+    },
+    {
+      "id": "C20",
+      "claim": "The action expert suffix attends to the full VLM prefix KV cache; in joint full-attention layers, prefix and expert K/V are concatenated and suffix queries attend to both; linear-attention state sharing is optional and is disabled in the released configs.",
+      "sources": [
+        "S3"
+      ],
+      "type": "source-code",
+      "confidence": "high",
+      "url_or_path": "work/openfly/source/OpenFlyV2-b9ebb073/model/backbone.py:110-175,291-330 ; configs/train.json:11 ; model/aerobrain.py:1381-1389"
+    },
+    {
+      "id": "C21",
+      "claim": "Action chunk is H=12 by 4: three body-frame motion increments plus a stop signal; the paper calls each entry a waypoint.",
+      "sources": [
+        "S1"
+      ],
+      "type": "paper",
+      "confidence": "high",
+      "url_or_path": "PDF §4.3"
+    },
+    {
+      "id": "C22",
+      "claim": "Dataset schema: 896x896x3 RGB video at 20 FPS; state is 4-D (x,y,z,yaw); action is 4-D (x,y,z,s).",
+      "sources": [
+        "S3"
+      ],
+      "type": "source-doc",
+      "confidence": "high",
+      "url_or_path": "work/openfly/source/OpenFlyV2-b9ebb073/docs/dataset.md:42-53"
+    },
+    {
+      "id": "C23",
+      "claim": "The navigation action chunk is built from the next 12 frames at the dataset frame rate (delta_timestamps i/meta.fps, 20 FPS), so a chunk spans 12 consecutive 20-FPS frames; no timestamp or velocity is attached to individual actions.",
+      "sources": [
+        "S3"
+      ],
+      "type": "source-code",
+      "confidence": "high",
+      "url_or_path": "work/openfly/source/OpenFlyV2-b9ebb073/data/lerobot_dataset.py:829-843 ; data/dataset.py:80-91"
+    },
+    {
+      "id": "C24",
+      "claim": "Training uses conditional flow matching: the target velocity is noise minus clean action, the loss is MSE on the predicted velocity, flow time is sampled from Beta(1.5, 1.0) scaled to (0.001, 1.0), and the stop channel weight is 1.0 by default.",
+      "sources": [
+        "S3"
+      ],
+      "type": "source-code",
+      "confidence": "high",
+      "url_or_path": "work/openfly/source/OpenFlyV2-b9ebb073/model/aerobrain.py:1348-1420,1245-1256 ; training/pipeline_config.py:80"
+    },
+    {
+      "id": "C25",
+      "claim": "MSP uses K=4 fixed motion prototypes obtained by K-means on path-length-normalized 3-D action chunks; a token+state head predicts 4-class logits and class-specific length/yaw coefficients; the source distribution is adjusted prototype mean plus 0.25 times a class covariance Cholesky residual, with an independent N(0,1) stop component.",
+      "sources": [
+        "S1",
+        "S3"
+      ],
+      "type": "paper + source-code",
+      "confidence": "high",
+      "url_or_path": "PDF §4.5 ; work/openfly/source/OpenFlyV2-b9ebb073/model/msp/template_motion_prior.py:1-130"
+    },
+    {
+      "id": "C26",
+      "claim": "MSP head warm-up uses 100,000 train / 10,000 validation / 20,000 test windows, 1,000 optimizer steps, learning rate 1e-4, seed 42, and classification-only training on frozen Base features.",
+      "sources": [
+        "S3"
+      ],
+      "type": "source-config",
+      "confidence": "high",
+      "url_or_path": "work/openfly/source/OpenFlyV2-b9ebb073/configs/msp_head.json:1-22 ; README.md:67"
+    },
+    {
+      "id": "C27",
+      "claim": "In the released inference policy, the default is open-loop chunk execution: one action is popped per act() call, and a new chunk is generated only when the 12-action queue is empty. RTC replanning is optional, requires 0 < rtc_execute_horizon < chunk_size and a model trained with action-prefix conditioning.",
+      "sources": [
+        "S3"
+      ],
+      "type": "source-code",
+      "confidence": "high",
+      "url_or_path": "work/openfly/source/OpenFlyV2-b9ebb073/inference/policy.py:50-55,529-568"
+    },
+    {
+      "id": "C28",
+      "claim": "Released configs set use_action_prefix_conditioning false, so the default released inference path cannot use RTC early replanning.",
+      "sources": [
+        "S3"
+      ],
+      "type": "source-config",
+      "confidence": "high",
+      "url_or_path": "work/openfly/source/OpenFlyV2-b9ebb073/configs/train.json:13 ; configs/mam_msp.json:13"
+    },
+    {
+      "id": "C29",
+      "claim": "Paper v3 says physical flight used asynchronous chunk execution with training-time action-prefix conditioning, generating the next chunk while the current chunk was still executing. The released inference policy is synchronous; optional RTC support exists but is disabled by config.",
+      "sources": [
+        "S1",
+        "S3"
+      ],
+      "type": "paper vs source discrepancy",
+      "confidence": "high",
+      "url_or_path": "PDF §4.8 ; work/openfly/source/OpenFlyV2-b9ebb073/inference/policy.py:50-55,529-568"
+    },
+    {
+      "id": "C30",
+      "claim": "Stop handling in inference: the fourth action channel is compared with 0.7; entries above threshold zero the first three coordinates; the policy reports stop=True only when all three delta coordinates are exactly zero.",
+      "sources": [
+        "S3"
+      ],
+      "type": "source-code",
+      "confidence": "high",
+      "url_or_path": "work/openfly/source/OpenFlyV2-b9ebb073/inference/policy.py:576-582,671-673"
+    },
+    {
+      "id": "C31",
+      "claim": "The simulator terminates on explicit stop, on an all-zero delta, or when max_steps (default 200) is exhausted; collision does not terminate the episode.",
+      "sources": [
+        "S3"
+      ],
+      "type": "source-code",
+      "confidence": "high",
+      "url_or_path": "work/openfly/source/OpenFlyV2-b9ebb073/evaluation/env.py:19-22,80-93,270-291 ; evaluation/__main__.py:20"
+    },
+    {
+      "id": "C32",
+      "claim": "In the released evaluation code, success = terminal-pose distance < 25.0 and no collision ever; the distance is the minimum of the goal-endpoint, annotated-building, and surface distances at the terminal pose (the variable is named _current_min_distance but is overwritten each step). An explicit stop is not required. stop_error is recorded but not used in the success condition.",
+      "sources": [
+        "S3"
+      ],
+      "type": "source-code",
+      "confidence": "high",
+      "url_or_path": "work/openfly/source/OpenFlyV2-b9ebb073/evaluation/env.py:400-408,313-320,363"
+    },
+    {
+      "id": "C33",
+      "claim": "Official paper PDF v3 defines simulated success as terminal goal distance below 25 m plus no detected collision; episodes end when the model issues a stop command or after 250 execution steps. Stop is a termination command, not an additional success condition. The released code's distance+no-collision success matches this; its default max_steps is 200, not the paper's 250.",
+      "sources": [
+        "S1",
+        "S3"
+      ],
+      "type": "paper + source-code",
+      "confidence": "high",
+      "url_or_path": "work/openfly/web/openflyv2_v3_pdf.txt:408-409,1153-1160 ; work/openfly/source/OpenFlyV2-b9ebb073/evaluation/env.py:313-320 ; evaluation/__main__.py:20"
+    },
+    {
+      "id": "C34",
+      "claim": "Paper Table 1 reports: Base 49.82 SR at 1 step and 56.36 at 2; MAM 53.45/59.45; MAM+MSP 57.09/57.73; MAM+MSP 1-step OSR 68.36 versus SR 57.09.",
+      "sources": [
+        "S1"
+      ],
+      "type": "paper",
+      "confidence": "high",
+      "url_or_path": "PDF Table 1, §2.5"
+    },
+    {
+      "id": "C35",
+      "claim": "Official paper PDF v3 main simulated comparison reports SR 63.25% (506/800) seen and 51.33% (154/300) unseen, with 2.8% collision (31/1,100). The project page instead reports 62.88/52.67.",
+      "sources": [
+        "S1",
+        "S4"
+      ],
+      "type": "paper + project-page",
+      "confidence": "high",
+      "url_or_path": "work/openfly/web/openflyv2_v3_pdf.txt:460-464 ; work/openfly/web/openflyv2_project.txt:340-380"
+    },
+    {
+      "id": "C36",
+      "claim": "Official paper PDF v3 and project page report 72,352 navigation trajectories and 60,006 VQA pairs across 13 environments and 254.81 km2. Three environments (AirSim 16, UE Big City, GS NWPU 01) are excluded from both VLN and VQA training; the public release also excludes two GS Ruins environments for privacy.",
+      "sources": [
+        "S1",
+        "S4",
+        "S3"
+      ],
+      "type": "paper + project-page",
+      "confidence": "high",
+      "url_or_path": "work/openfly/web/openflyv2_v3_pdf.txt:293-298,363-366 ; work/openfly/web/openflyv2_project.txt:108-190 ; README.md:32"
+    },
+    {
+      "id": "C37",
+      "claim": "The default released training config uses eight environments, not all 13; the eight listed environments sum to 54,730 trajectories on the project-page counts (derived, not a count of actually sampled training windows).",
+      "sources": [
+        "S3",
+        "S4"
+      ],
+      "type": "source-config + derived",
+      "confidence": "medium",
+      "url_or_path": "work/openfly/source/OpenFlyV2-b9ebb073/configs/data.yaml:1-30 ; docs/dataset.md:7-20 ; project page per-environment counts"
+    },
+    {
+      "id": "C38",
+      "claim": "Pretrained initialization: the VLM backbone is loaded from Qwen3.5-0.8B; the action expert is randomly initialized (source docstring: 'Expert 随机初始化'). No real-world flight data is used for policy training.",
+      "sources": [
+        "S3",
+        "S1"
+      ],
+      "type": "source-code + paper",
+      "confidence": "high",
+      "url_or_path": "work/openfly/source/OpenFlyV2-b9ebb073/model/aerobrain.py:2207-2239 ; README.md:50 ; PDF §3"
+    },
+    {
+      "id": "C39",
+      "claim": "Training config: per-device batch 8, gradient accumulation 2, 8 GPUs by default, BF16 and TF32, AdamW, weight decay 0.1, warmup ratio 0.001, cosine schedule, max grad norm 1.0; global LR fields are 5e-5 for the general group and 1e-5 for prior/expert/VLM groups.",
+      "sources": [
+        "S3"
+      ],
+      "type": "source-config",
+      "confidence": "high",
+      "url_or_path": "work/openfly/source/OpenFlyV2-b9ebb073/configs/train.json:26-40,74-76 ; training/trainer.py:244-268 ; scripts/train_base.sh:1-10"
+    },
+    {
+      "id": "C40",
+      "claim": "Joint training mixes VLN action batches and VQA autoregressive batches; action batches use the flow-matching loss, VQA batches use the VLM language-model loss, and full_joint adds the MSP prior NLL with weight 0.1.",
+      "sources": [
+        "S3"
+      ],
+      "type": "source-code",
+      "confidence": "high",
+      "url_or_path": "work/openfly/source/OpenFlyV2-b9ebb073/model/aerobrain.py:1228-1240,1418-1420,1760-1785 ; configs/train.json:16-17,77"
+    },
+    {
+      "id": "C41",
+      "claim": "Paper v3 says annotations were generated automatically and human-verified by 200 annotators; only 60% passed verification and entered the final dataset.",
+      "sources": [
+        "S1"
+      ],
+      "type": "paper",
+      "confidence": "high",
+      "url_or_path": "PDF §3, §4.2"
+    },
+    {
+      "id": "C42",
+      "claim": "RL post-training: 4,000 tasks from 8 of the 10 training environments (excluding the two post-disaster ruins), groups of four rollouts, two stochastic flow-integration steps, only the action expert updated; released rl.yaml matches group_size 4, sde.steps 2, horizon 12, goal_radius 25, stop_threshold 0.7.",
+      "sources": [
+        "S1",
+        "S3"
+      ],
+      "type": "paper + source-config",
+      "confidence": "high",
+      "url_or_path": "work/openfly/web/openflyv2_v3_pdf.txt:1107-1112 ; work/openfly/source/OpenFlyV2-b9ebb073/configs/rl.yaml:1-45"
+    },
+    {
+      "id": "C43",
+      "claim": "Action physical semantics: each action is a body-frame position delta in dataset units; advance_pose rotates (dx,dy) by current yaw and re-derives yaw from atan2(dy,dx) when there is horizontal motion; pos_ratio is applied only for GS rendering and is explicitly not to be known by the policy.",
+      "sources": [
+        "S3"
+      ],
+      "type": "source-code",
+      "confidence": "high",
+      "url_or_path": "work/openfly/source/OpenFlyV2-b9ebb073/evaluation/kinematics.py:1-70 ; evaluation/env.py:8-17"
+    },
+    {
+      "id": "C44",
+      "claim": "10 Hz onboard generation is an official-PDF/project-page claim. The paper says episodes end on a stop command or after 250 execution steps; the released evaluation default is max_steps=200 and there is no real-time clock or latency harness in the inference/evaluation path.",
+      "sources": [
+        "S1",
+        "S3"
+      ],
+      "type": "paper claim + source inspection",
+      "confidence": "medium",
+      "url_or_path": "work/openfly/web/openflyv2_v3_pdf.txt:1153-1156 ; work/openfly/source/OpenFlyV2-b9ebb073/evaluation/__main__.py:20"
+    },
+    {
+      "id": "C45",
+      "claim": "Original OpenFly (local snapshot) uses OpenVLA-7B full fine-tuning with a 256-bin per-dimension action tokenizer over an 8-D action vector; its eval code then maps the rounded 8-D vector to 10 discrete macro IDs (0-9), defaulting unmatched vectors to 0 (STOP). Local evaluation used a 20 m success radius and noted that the author's SR does not require STOP.",
+      "sources": [
+        "S7",
+        "S10"
+      ],
+      "type": "local-source + local-doc",
+      "confidence": "high",
+      "url_or_path": "work/openfly/source/OpenFly-Platform/train/model/action_tokenizer.py:13-72 ; train/eval.py:404-495 ; local_archive/docs/OPENFLY_LOCAL_EVAL.md:14,65,148"
+    },
+    {
+      "id": "C46",
+      "claim": "The local historical ALVLN action contract is four high-level actions plus a STOP intent, a 0.5 s action window, and separate reach_ever / stop_success / task_success metrics; these are not OpenFlyV2 values.",
+      "sources": [
+        "S13"
+      ],
+      "type": "local-doc",
+      "confidence": "high",
+      "url_or_path": "/root/claude-code-backup-20261028/code/ALVLN/uav_rgb/CLAUDE.md ; docs/EVAL_STANDARD.md:13,116,208-230,252-260"
+    },
+    {
+      "id": "C47",
+      "claim": "The released stop-channel supervision rule (how s is generated in the OpenFlyV2-130K action field) is not present in the released code/docs; inference only documents a 'dataset convention' threshold of 0.7.",
+      "sources": [
+        "S3"
+      ],
+      "type": "source inspection",
+      "confidence": "high",
+      "url_or_path": "work/openfly/source/OpenFlyV2-b9ebb073/inference/policy.py:671 ; docs/dataset.md:44-53"
+    },
+    {
+      "id": "C48",
+      "claim": "The HF checkpoint and dataset URLs are listed by the official README, but their existence/content could not be independently verified because Hugging Face API requests timed out.",
+      "sources": [
+        "S14",
+        "S3"
+      ],
+      "type": "unverified",
+      "confidence": "low",
+      "url_or_path": "https://huggingface.co/IPEC-COMMUNITY/AeroBrain ; https://huggingface.co/datasets/IPEC-COMMUNITY/AeroBrain"
+    },
+    {
+      "id": "C49",
+      "claim": "The ar5iv HTML mirror is a stale/earlier version relative to the official PDF v3: it reports 48%/100 trials/4 environments, 2+3 epochs, explicit-stop SR, 200 steps, 8 of 9 envs, and 62.88/52.67 sim SR. These values must not be attributed to v3.",
+      "sources": [
+        "S1",
+        "S2"
+      ],
+      "type": "version-drift",
+      "confidence": "high",
+      "url_or_path": "work/openfly/web/openflyv2_ar5iv.txt vs work/openfly/web/openflyv2_v3_pdf.txt"
+    },
+    {
+      "id": "C50",
+      "claim": "Official paper PDF v3 reports 53.33% real-world success (160/300; 95% CI 47.7-58.9), 54.51% at unseen sites (127/233), and 49.25% at sites represented in training (33/67); success was judged by instruction following and the destination landmark appearing in the final camera image.",
+      "sources": [
+        "S1"
+      ],
+      "type": "paper",
+      "confidence": "high",
+      "url_or_path": "work/openfly/web/openflyv2_v3_pdf.txt:648-666"
+    }
+  ],
+  "mechanisms": {
+    "motion_event_segmentation": {
+      "source_support": "yes",
+      "actual_config": {
+        "mode": "causal",
+        "history_steps": 240,
+        "m_max": 12,
+        "tau_action": 0.25,
+        "tau_units": "L2 distance between consecutive normalized 4-D actions",
+        "max_seg_steps": 40,
+        "min_gap": 4,
+        "live_tail": true
+      },
+      "paper_claim": "Causal event boundary when action change exceeds a threshold or segment reaches a maximum length, with minimum separation; no numeric threshold/window in v3 main text.",
+      "confidence": "high",
+      "locator": "model/mam/saliency.py:433-532 ; data/dataset.py:374-383 ; configs/train.json:65-72"
+    },
+    "event_endpoint_images": {
+      "source_support": "yes",
+      "actual_config": "one start frame and one end frame per event; unique anchors deduplicated; vision tower runs only on anchors; current image separate",
+      "paper_claim": "Each event contains the action segment and images anchored at its start and end.",
+      "confidence": "high",
+      "locator": "data/dataset.py:402-443 ; model/mam/encoder.py:300-374"
+    },
+    "action_encoding": {
+      "source_support": "yes",
+      "actual_config": "two Conv1d(kernel=3)+GELU layers, masked mean over valid steps, Linear to d_model, P learned token offsets; cross-attention to start/end patch features; age embedding added afterward",
+      "paper_claim": "Temporal convolutional encoder and masked pooling, projection and learned token offsets produce P action queries, cross-attention retrieves from visual features.",
+      "confidence": "high",
+      "locator": "model/mam/segment_encoder.py:23-210"
+    },
+    "memory_tokens": {
+      "source_support": "yes",
+      "actual_config": "up to M*P = 12*6 = 72 tokens; optional prompt 'Recent flight memory:'; token mask masks padding events",
+      "paper_claim": "Up to M events contribute at most M*P memory tokens; current image remains outside the history budget; 446 -> at most 218 total input tokens.",
+      "confidence": "high",
+      "locator": "configs/train.json:65-72 ; model/aerobrain.py:459-486,990-1017"
+    },
+    "fusion_attention": {
+      "source_support": "yes, but not a single module named 'fusion attention'",
+      "actual_config": "MAM cross-attention (action queries -> start/end patches) then memory tokens are prepended to VLM embeddings/attention mask; action expert suffix attends to full prefix KV; joint full-attention concatenates prefix and suffix K/V; linear-attention state sharing optional and false in configs",
+      "paper_claim": "A shared vision-language prefix comprises MAM tokens, current-image tokens, language tokens and a motion token; action expert converts the shared context into waypoints.",
+      "confidence": "high",
+      "locator": "model/backbone.py:110-175,291-330 ; model/aerobrain.py:1022-1118,1381-1389"
+    },
+    "motion_prior": {
+      "source_support": "yes",
+      "actual_config": "K=4 prototypes; path-length-normalized 3-D shapes; token+state head predicts 4-class logits and length/yaw coefficients; adjusted prototype mean; class covariance Cholesky; noise_scale 0.25; stop source independent N(0,1)",
+      "paper_claim": "K-means K=4; class prediction and class-specific length/yaw coefficients; context-adjusted prototype; covariance source; equation (2).",
+      "confidence": "high",
+      "locator": "model/msp/template_motion_prior.py:1-130 ; model/msp/motion_prior_config.py:1-40 ; PDF §4.5"
+    },
+    "action_chunk_prediction": {
+      "source_support": "yes",
+      "actual_config": "chunk_size=12; action_dim=4; conditional flow matching; 5 denoise steps by default in inference; paper/deployment use 1 step; each flow step updates all 12 entries",
+      "paper_claim": "H=12 action chunk; each action has three body-frame motion increments and a stop signal; one-step final generation.",
+      "confidence": "high",
+      "locator": "configs/train.json:18 ; inference/policy.py:46 ; model/aerobrain.py:1843-2050 ; PDF §4.3"
+    },
+    "replanning": {
+      "source_support": "partial",
+      "actual_config": "default open-loop: consume one action per act() call, generate a new chunk only when the 12-action queue is empty; optional RTC early replan requires rtc_execute_horizon and use_action_prefix_conditioning; released configs set APC false",
+      "paper_claim": "Physical flight used asynchronous chunk execution with action-prefix conditioning; next chunk generated while current chunk executes.",
+      "confidence": "high",
+      "locator": "inference/policy.py:50-55,529-568 ; configs/train.json:13 ; PDF §4.8"
+    },
+    "stop_condition": {
+      "source_support": "yes for model/env mechanics and paper-v3 success criterion",
+      "actual_config": "stop channel > 0.7 zeroes xyz; policy stop=True only when all xyz zero; env terminates on stop/all-zero/max_steps (default 200); success = terminal-pose distance <25 and no collision, stop not required",
+      "paper_claim": "Official PDF v3: episodes end when the model issues a stop command or after 250 execution steps; success requires terminal goal distance below 25 m and no detected collision. Stop is a termination command, not an extra success condition. Table 1 OSR 68.36 vs SR 57.09 still shows a goal-entry/termination gap.",
+      "confidence": "high",
+      "locator": "inference/policy.py:576-582,671-673 ; evaluation/env.py:270-320 ; evaluation/__main__.py:20 ; openflyv2_v3_pdf.txt:1153-1160"
+    },
+    "supervision_source": {
+      "source_support": "yes for data schema/loss; no for data generation and stop-label rule",
+      "actual_config": "LeRobot v2.1 navigation: 896x896 20 FPS RGB, 4-D state, 4-D action (x,y,z,s), 12 future frames; VQA in LLaVA conversation format; action batches use FM loss, VQA batches use AR loss; full_joint trains VLM+expert+MAM+MSP head",
+      "paper_claim": "72,352 trajectories and 60,006 VQA pairs from 13 environments; automatic annotation + 200 human annotators, 60% pass; no real-world flight training data.",
+      "confidence": "high for schema/loss; medium for data counts",
+      "locator": "docs/dataset.md:42-58 ; data/dataset.py:79-101 ; model/aerobrain.py:1760-1785 ; PDF §3,§4.6"
+    }
+  },
+  "config_matrix": {
+    "paper_v3": {
+      "base_epochs": "not stated in official PDF main text; supplementary S2-S4 referenced but not included",
+      "mam_msp_epochs": "not stated in official PDF main text",
+      "ablation_epochs": "not stated in official PDF main text",
+      "chunk_size": 12,
+      "history": "four historical images plus current in Base; MAM replaces history in joint stage",
+      "m_max": "symbol M, no numeric value in main text",
+      "tokens_per_event": "symbol P, no numeric value in main text",
+      "event_rule": "causal threshold + max segment + min separation, no numeric values",
+      "integration_steps_final": 1,
+      "real_world": "53.33% (160/300), 10 environments (2 seen, 8 unseen); 95% CI 47.7-58.9",
+      "sim_sr": "63.25 seen (506/800) / 51.33 unseen (154/300); 2.8% collision (31/1,100)",
+      "success_criterion": "terminal goal distance <25 m and no detected collision",
+      "episode_end": "stop command or 250 execution steps"
+    },
+    "repo_readme": {
+      "base_epochs": 1,
+      "mam_msp_epochs": 5,
+      "msp_warmup_steps": 1000,
+      "chunk_size": 12,
+      "history": "four history images in Base; MAM replaces them in joint stage",
+      "real_world": "53% / 300 trials / 10 environments"
+    },
+    "released_configs": {
+      "train_json": {
+        "use_mam": false,
+        "use_msp": false,
+        "history_size": 4,
+        "chunk_size": 12,
+        "num_train_epochs": 1.0,
+        "use_action_prefix_conditioning": false,
+        "mam_history_steps": 240,
+        "mam_m_max": 12,
+        "mam_tokens_per_event": 6,
+        "mam_event_mode": "causal",
+        "mam_tau_action": 0.25,
+        "mam_max_seg_steps": 40,
+        "mam_min_gap": 4,
+        "mam_live_tail": true
+      },
+      "mam_msp_json": {
+        "use_mam": true,
+        "use_msp": true,
+        "history_size": 0,
+        "chunk_size": 12,
+        "num_train_epochs": 5.0,
+        "use_action_prefix_conditioning": false,
+        "mam_history_steps": 240,
+        "mam_m_max": 12,
+        "mam_tokens_per_event": 6,
+        "mam_event_mode": "causal",
+        "mam_tau_action": 0.25,
+        "mam_max_seg_steps": 40,
+        "mam_min_gap": 4,
+        "mam_live_tail": true
+      },
+      "msp_head_json": {
+        "horizon": 12,
+        "history_steps": 12,
+        "sample_sizes": {
+          "train": 100000,
+          "validation": 10000,
+          "test": 20000
+        },
+        "steps": 1000,
+        "learning_rate": 0.0001,
+        "seed": 42,
+        "classification_only": true
+      }
+    },
+    "model_class_defaults": {
+      "chunk_size": 10,
+      "history_size": 0,
+      "mam_history_steps": 48,
+      "mam_m_max": 16,
+      "mam_tokens_per_event": 2,
+      "mam_event_mode": "window",
+      "mam_tau_action": 0.25,
+      "mam_max_seg_steps": 40,
+      "mam_min_gap": 4,
+      "mam_live_tail": true
+    },
+    "divergences": [
+      "ar5iv HTML mirror is stale/earlier than official PDF v3: 48%/100/4, 2+3 epochs, explicit stop, 200 steps, 8 of 9 envs, 62.88/52.67 vs PDF v3 53.33%/300/10, no epoch count, distance+no-collision success, 250 steps, 8 of 10 envs, 63.25/51.33.",
+      "Project page says success requires an explicit stop within 25 m, while official PDF v3 and released code use terminal distance <25 m + no collision.",
+      "Project page reports sim SR 62.88/52.67, while official PDF v3 reports 63.25/51.33.",
+      "Released code default max_steps=200, while official PDF v3 reports episodes ending after 250 steps.",
+      "Paper v3 asynchronous chunk execution with APC vs released inference synchronous default and APC=false.",
+      "Paper v3 symbolic M/P vs released config 12/6.",
+      "Model-class defaults (10/48/16/2/window) vs actual config (12/240/12/6/causal).",
+      "README/config 1+5 epochs vs official PDF v3 main text omitting epoch counts; no direct contradiction established, but the stale ar5iv mirror says 2+3."
+    ]
+  },
+  "historical_discussion_check": {
+    "local_old_openfly": {
+      "action_space": "0-9 discrete tokens: STOP, forward 3/6/9 m, left/right turn, up/down, strafe",
+      "success_radius": "20 m in local evaluator",
+      "stop_rule": "local note says author's SR does not require STOP",
+      "action_chunk": "none; one macro action per decision",
+      "video": "2 frames/s decision video; pose stepping, not real-time flight",
+      "source": "S10"
+    },
+    "local_openfly_v2_naming_collision": {
+      "what_it_is": "CMA/Seq2Seq + BERT local experiment on six AirSim scenes, 100 causal routes, 960 group-start PNGs, 80/20 split, 1,200 updates",
+      "action_space": "0..5 causal primitives including ±3 m vertical, STOP as token 0",
+      "stop_weight": 3.0,
+      "prev_action_dropout": 0.2,
+      "event_memory": "none",
+      "action_chunk": "none",
+      "source": "S11, S12"
+    },
+    "alvln": {
+      "action_space": "four high-level actions plus STOP intent",
+      "action_window": "0.5 s per step",
+      "hardware": "about 100 g micro quad, LicheeRV Nano + ESP32, monocular RGB",
+      "metrics": "reach_ever / stop_success / task_success are distinct; task_success requires reach + final radius + stop action + no collision + no timeout",
+      "source": "S13"
+    },
+    "conclusion": "The 0.5 s window and four-action contract are ALVLN values, not OpenFlyV2 values. The local 'OpenFly v2' is a CMA/Seq2Seq experiment with no event memory or action chunk. Paper OpenFlyV2 uses 12-waypoint chunks, 240-step action history, 12 events and 6 tokens/event in the released config. These numbers are configuration-dependent and must not be treated as fixed constants."
+  },
+  "unverified": [
+    "Project page is stale on at least two points: sim SR 62.88/52.67 vs PDF 63.25/51.33, and explicit-stop success vs PDF/code distance+no-collision.",
+    "10 Hz end-to-end onboard latency: paper/project-page claim; released code has no real-time clock or latency harness.",
+    "53.33% real-world success (160/300): paper reports it with 95% CI and per-site splits, but no raw flight logs or trial-level data were verified in this audit.",
+    "HF checkpoint and dataset existence/content: URLs only; Hugging Face API timed out.",
+    "Data counts 72,352 / 60,006 and 60% human-verification pass rate: paper/project-page claims; dataset not downloaded.",
+    "Stop-label generation rule for the 4th action channel: not in released code/docs.",
+    "Absolute action units in meters: code says 'dataset units'; pos_ratio is a GS rendering hack; no explicit unit conversion.",
+    "Whether the released checkpoint/config matches the paper v3 training schedule and protocol.",
+    "Whether paper v3's M and P are exactly 12 and 6; the main text does not state numeric values, and supplementary S2-S4 were not in the downloaded PDF.",
+    "Whether the released checkpoint's embedded MSP prior uses the code-default noise_scale 0.25 and the same four prototypes; prior.json/checkpoint were not downloaded.",
+    "Whether the released checkpoint's saved MAM config matches configs/train.json (12/240/12/6/causal); no weights/config.json were inspected.",
+    "Whether physical deployment actually used action-prefix conditioning/asynchronous execution; released configs disable APC.",
+    "Which sim SR is final: official PDF v3 63.25/51.33 vs project page 62.88/52.67.",
+    "Whether evaluation max_steps=200 (code default) is the paper's 250-step budget or a CLI override.",
+    "Original OpenFly ICLR 2026 proceedings version vs arXiv 2502.18041: not fetched in this audit."
+  ],
+  "alvln_candidates": [
+    {
+      "id": "A1",
+      "title": "Event-level memory for ALVLN's short-horizon discrete decisions",
+      "evidence": "OpenFlyV2 MAM segments normalized action history by novelty/max length, keeps at most 12 events, encodes 6 tokens per event from start/end anchors, and reports 446 -> 218 input tokens and +3.63 SR at one flow step (Table 1).",
+      "hypothesis": "At ALVLN's 0.5 s discrete cadence, an action-novelty event memory over recent decisions may retain turn/stop context with fewer tokens than frame stacking or a GRU, improving instruction-conditioned turn and stop decisions at matched memory budget.",
+      "validation": "Offline sequence-labeled ablation at matched token budget: 4-frame stack vs GRU vs event tokens; sweep window length, event cap and tokens/event on ALVLN's own cadence; closed-loop SITL on identical routes/seeds; report SR, task_success, stop F1/ECE, latency and memory. Do not import 240/12/6 as constants.",
+      "status": "research hypothesis only; not implemented"
+    },
+    {
+      "id": "A2",
+      "title": "Explicit stop channel versus STOP as one more discrete class",
+      "evidence": "OpenFlyV2 uses a 4-D action (x,y,z,s); s>0.7 zeroes xyz and stop terminates the episode. Official PDF v3 and the released code both define success as terminal distance <25 m + no collision, not as an extra stop condition. The reported OSR 68.36 vs SR 57.09 for MAM+MSP at one step exposes a goal-entry versus final-success gap, so termination and success metrics must be reported separately.",
+      "hypothesis": "A dedicated stop channel trained with chunk-level supervision can reduce late/false stops compared with treating STOP as a fifth class or a rule-based radius trigger.",
+      "validation": "Re-score identical ALVLN rollouts under reach_ever, stop_success and task_success; compare stop precision/recall/F1 and calibration (ECE/Brier) at fixed reach performance; calibrate threshold on held-out routes; report stop-inclusive and reach-only results separately.",
+      "status": "research hypothesis only; not implemented"
+    },
+    {
+      "id": "A3",
+      "title": "Small motion-prototype prior for discrete action selection",
+      "evidence": "OpenFlyV2 MSP uses K=4 path-length-normalized prototypes, predicts class plus length/yaw coefficients, samples around a class covariance, and improves one-step SR 53.45 -> 57.09 while giving no gain at two steps.",
+      "hypothesis": "A small set of motion primitives (straight, turn, climb/descend, stop) can regularize ALVLN's discrete policy or serve as a proposal prior, reducing action switches and jitter under a 0.5 s window, especially at a tight compute budget.",
+      "validation": "Add the prior only as an auxiliary classification/regularizer or proposal re-ranker; matched-compute ablation; measure SR/SPL, collision, action switches per meter, jerk and latency; test whether any gain disappears when more refinement/compute is allowed, as in OpenFlyV2's two-step result.",
+      "status": "research hypothesis only; not implemented"
+    },
+    {
+      "id": "A4",
+      "title": "Shared multimodal prefix versus a separate ground-language vector",
+      "evidence": "OpenFlyV2 puts MAM tokens, current-image tokens and language tokens into one VLM prefix; the action expert attends to the full prefix KV. ALVLN currently plans a ground-station sentence vector plus onboard FiLM, with a 100 g compute budget.",
+      "hypothesis": "A compact shared multimodal prefix, or a distilled version of its features, may improve instruction grounding over a frozen sentence vector, but only if onboard latency and memory remain acceptable.",
+      "validation": "Distill prefix features into ALVLN's small model; compare against the frozen sentence-vector + FiLM baseline; use the existing instruction swap/zero counterfactual tests; measure action divergence, SR, stop behavior, latency and memory on the target stack. Do not assume a 1B model is deployable.",
+      "status": "research hypothesis only; not implemented"
+    },
+    {
+      "id": "A5",
+      "title": "Protocol audit: reach-only versus stop-inclusive success",
+      "evidence": "Official OpenFlyV2 PDF v3 defines success as terminal distance <25 m and no collision, and the released code matches. The project page still says success requires an explicit stop, and an earlier ar5iv mirror also said explicit stop. The original local OpenFly evaluator used 20 m and noted that author SR does not require STOP. ALVLN already separates reach_ever, stop_success and task_success.",
+      "hypothesis": "Metric definition (stop-inclusive vs reach-only, 20 m vs 25 m, collision handling, max steps) can change method rankings and the apparent size of gains; every comparison should report both views.",
+      "validation": "Re-score identical rollouts under reach-only, stop-inclusive, collision-excluded and 20/25 m radii; report paired deltas and confidence intervals; no new model training required.",
+      "status": "research hypothesis only; not implemented"
+    }
+  ]
+}

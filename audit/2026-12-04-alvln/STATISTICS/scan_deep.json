@@ -1,0 +1,1154 @@
+{
+ "schema": "alvln.inventory_scan.v1",
+ "generated_at": "2026-12-04T21:48:20+0800",
+ "excludes": [
+  ".git",
+  ".mypy_cache",
+  ".pytest_cache",
+  "__pycache__",
+  "node_modules"
+ ],
+ "follow_symlinks": false,
+ "roots": [
+  {
+   "root": "/root/rivermind-data/uav_rgb/downloads",
+   "exists": true,
+   "is_symlink": false,
+   "is_dir": true,
+   "max_depth": 6,
+   "follow_symlinks": false,
+   "files": 164,
+   "dirs": 288,
+   "symlinks": 0,
+   "bytes": 44106961517,
+   "excluded_dirs": [
+    "/root/rivermind-data/uav_rgb/downloads/__pycache__"
+   ],
+   "symlink_list": [],
+   "errors": [],
+   "cycles": [],
+   "ext": {
+    ".sh": 30,
+    "<none>": 29,
+    ".txt": 27,
+    ".pak": 25,
+    ".json": 15,
+    ".log": 11,
+    ".bin": 6,
+    ".pid": 5,
+    ".ply": 4,
+    ".tsv": 3,
+    ".usdz": 2,
+    ".gz": 2,
+    ".md": 1,
+    ".part": 1,
+    ".csv": 1,
+    ".usda": 1,
+    ".py": 1
+   },
+   "top_children": [
+    {
+     "name": "train.json",
+     "files": 1,
+     "dirs": 0,
+     "bytes": 303722815,
+     "symlinks": 0
+    },
+    {
+     "name": "val_unseen.json",
+     "files": 1,
+     "dirs": 0,
+     "bytes": 48982587,
+     "symlinks": 0
+    },
+    {
+     "name": "val_seen.json",
+     "files": 1,
+     "dirs": 0,
+     "bytes": 37588493,
+     "symlinks": 0
+    },
+    {
+     "name": "simulator_launcher.log",
+     "files": 1,
+     "dirs": 0,
+     "bytes": 3934078,
+     "symlinks": 0
+    },
+    {
+     "name": "simulator_download.log",
+     "files": 1,
+     "dirs": 0,
+     "bytes": 3934078,
+     "symlinks": 0
+    },
+    {
+     "name": "test.json",
+     "files": 1,
+     "dirs": 0,
+     "bytes": 3548819,
+     "symlinks": 0
+    },
+    {
+     "name": "launcher.log",
+     "files": 1,
+     "dirs": 0,
+     "bytes": 226594,
+     "symlinks": 0
+    },
+    {
+     "name": "download.log",
+     "files": 1,
+     "dirs": 0,
+     "bytes": 222580,
+     "symlinks": 0
+    },
+    {
+     "name": "simulator_tree.json",
+     "files": 1,
+     "dirs": 0,
+     "bytes": 132809,
+     "symlinks": 0
+    },
+    {
+     "name": "train_vocab.txt",
+     "files": 1,
+     "dirs": 0,
+     "bytes": 89101,
+     "symlinks": 0
+    },
+    {
+     "name": ".gitattributes",
+     "files": 1,
+     "dirs": 0,
+     "bytes": 32148,
+     "symlinks": 0
+    },
+    {
+     "name": "simulator_downloaded.tsv",
+     "files": 1,
+     "dirs": 0,
+     "bytes": 26085,
+     "symlinks": 0
+    },
+    {
+     "name": "simulator_files.tsv",
+     "files": 1,
+     "dirs": 0,
+     "bytes": 25675,
+     "symlinks": 0
+    },
+    {
+     "name": "README.md",
+     "files": 1,
+     "dirs": 0,
+     "bytes": 3325,
+     "symlinks": 0
+    },
+    {
+     "name": "README.md.pinned.part",
+     "files": 1,
+     "dirs": 0,
+     "bytes": 3137,
+     "symlinks": 0
+    },
+    {
+     "name": "manifest.json",
+     "files": 1,
+     "dirs": 0,
+     "bytes": 2055,
+     "symlinks": 0
+    },
+    {
+     "name": "download_simulators.sh",
+     "files": 1,
+     "dirs": 0,
+     "bytes": 1688,
+     "symlinks": 0
+    },
+    {
+     "name": "download.sh",
+     "files": 1,
+     "dirs": 0,
+     "bytes": 922,
+     "symlinks": 0
+    },
+    {
+     "name": "train_resume.log",
+     "files": 1,
+     "dirs": 0,
+     "bytes": 287,
+     "symlinks": 0
+    },
+    {
+     "name": "simulator_meta_sha256.txt",
+     "files": 1,
+     "dirs": 0,
+     "bytes": 260,
+     "symlinks": 0
+    },
+    {
+     "name": "download_weight.log",
+     "files": 1,
+     "dirs": 0,
+     "bytes": 237,
+     "symlinks": 0
+    },
+    {
+     "name": "parallel_download.log",
+     "files": 1,
+     "dirs": 0,
+     "bytes": 188,
+     "symlinks": 0
+    },
+    {
+     "name": "SIMULATORS_DONE",
+     "files": 1,
+     "dirs": 0,
+     "bytes": 35,
+     "symlinks": 0
+    },
+    {
+     "name": "download.pid",
+     "files": 1,
+     "dirs": 0,
+     "bytes": 8,
+     "symlinks": 0
+    },
+    {
+     "name": "simulator_download.pid",
+     "files": 1,
+     "dirs": 0,
+     "bytes": 8,
+     "symlinks": 0
+    },
+    {
+     "name": "env_7",
+     "files": 0,
+     "dirs": 1,
+     "bytes": 0,
+     "symlinks": 0
+    },
+    {
+     "name": "env_8",
+     "files": 0,
+     "dirs": 1,
+     "bytes": 0,
+     "symlinks": 0
+    },
+    {
+     "name": "env_13",
+     "files": 0,
+     "dirs": 1,
+     "bytes": 0,
+     "symlinks": 0
+    },
+    {
+     "name": "env_9",
+     "files": 0,
+     "dirs": 1,
+     "bytes": 0,
+     "symlinks": 0
+    },
+    {
+     "name": "env_5",
+     "files": 0,
+     "dirs": 1,
+     "bytes": 0,
+     "symlinks": 0
+    },
+    {
+     "name": "env_24",
+     "files": 0,
+     "dirs": 1,
+     "bytes": 0,
+     "symlinks": 0
+    },
+    {
+     "name": "env_15",
+     "files": 0,
+     "dirs": 1,
+     "bytes": 0,
+     "symlinks": 0
+    },
+    {
+     "name": "env_18",
+     "files": 0,
+     "dirs": 1,
+     "bytes": 0,
+     "symlinks": 0
+    },
+    {
+     "name": "env_26",
+     "files": 0,
+     "dirs": 1,
+     "bytes": 0,
+     "symlinks": 0
+    },
+    {
+     "name": "env_20",
+     "files": 0,
+     "dirs": 1,
+     "bytes": 0,
+     "symlinks": 0
+    },
+    {
+     "name": "env_16",
+     "files": 0,
+     "dirs": 1,
+     "bytes": 0,
+     "symlinks": 0
+    },
+    {
+     "name": "env_10",
+     "files": 0,
+     "dirs": 1,
+     "bytes": 0,
+     "symlinks": 0
+    },
+    {
+     "name": "env_25",
+     "files": 0,
+     "dirs": 1,
+     "bytes": 0,
+     "symlinks": 0
+    },
+    {
+     "name": "env_4",
+     "files": 0,
+     "dirs": 1,
+     "bytes": 0,
+     "symlinks": 0
+    },
+    {
+     "name": "env_2",
+     "files": 0,
+     "dirs": 1,
+     "bytes": 0,
+     "symlinks": 0
+    },
+    {
+     "name": "env_12",
+     "files": 0,
+     "dirs": 1,
+     "bytes": 0,
+     "symlinks": 0
+    },
+    {
+     "name": "env_3",
+     "files": 0,
+     "dirs": 1,
+     "bytes": 0,
+     "symlinks": 0
+    },
+    {
+     "name": "env_17",
+     "files": 0,
+     "dirs": 1,
+     "bytes": 0,
+     "symlinks": 0
+    },
+    {
+     "name": "env_21",
+     "files": 0,
+     "dirs": 1,
+     "bytes": 0,
+     "symlinks": 0
+    },
+    {
+     "name": "env_6",
+     "files": 0,
+     "dirs": 1,
+     "bytes": 0,
+     "symlinks": 0
+    },
+    {
+     "name": "env_14",
+     "files": 0,
+     "dirs": 1,
+     "bytes": 0,
+     "symlinks": 0
+    },
+    {
+     "name": "env_1",
+     "files": 0,
+     "dirs": 1,
+     "bytes": 0,
+     "symlinks": 0
+    },
+    {
+     "name": "env_23",
+     "files": 0,
+     "dirs": 1,
+     "bytes": 0,
+     "symlinks": 0
+    },
+    {
+     "name": "env_22",
+     "files": 0,
+     "dirs": 1,
+     "bytes": 0,
+     "symlinks": 0
+    },
+    {
+     "name": "env_11",
+     "files": 0,
+     "dirs": 1,
+     "bytes": 0,
+     "symlinks": 0
+    },
+    {
+     "name": "_dl-20261114",
+     "files": 0,
+     "dirs": 1,
+     "bytes": 0,
+     "symlinks": 0
+    },
+    {
+     "name": "10nvbQnL3fUaY8zb5Orh_t3mk7wnal26i",
+     "files": 0,
+     "dirs": 1,
+     "bytes": 0,
+     "symlinks": 0
+    },
+    {
+     "name": "1MlUucugRAnrx86cpUuQt8fUtxFMddxju",
+     "files": 0,
+     "dirs": 1,
+     "bytes": 0,
+     "symlinks": 0
+    }
+   ],
+   "largest_files": [
+    {
+     "path": "/root/rivermind-data/uav_rgb/downloads/AerialVLN/env_2/LinuxNoEditor/AirVLN/Content/Paks/AirVLN-LinuxNoEditor.pak",
+     "bytes": 4208983936
+    },
+    {
+     "path": "/root/rivermind-data/uav_rgb/downloads/AerialVLN/env_22/LinuxNoEditor/AirVLN/Content/Paks/AirVLN-LinuxNoEditor.pak",
+     "bytes": 3691067333
+    },
+    {
+     "path": "/root/rivermind-data/uav_rgb/downloads/AerialVLN/env_10/LinuxNoEditor/AirVLN/Content/Paks/AirVLN-LinuxNoEditor.pak",
+     "bytes": 3571125353
+    },
+    {
+     "path": "/root/rivermind-data/uav_rgb/downloads/AerialVLN/env_15/LinuxNoEditor/AirVLN/Content/Paks/AirVLN-LinuxNoEditor.pak",
+     "bytes": 2639228402
+    },
+    {
+     "path": "/root/rivermind-data/uav_rgb/downloads/AerialVLN/env_5/LinuxNoEditor/AirVLN/Content/Paks/AirVLN-LinuxNoEditor.pak",
+     "bytes": 2266036853
+    },
+    {
+     "path": "/root/rivermind-data/uav_rgb/downloads/AerialVLN/env_17/LinuxNoEditor/AirVLN/Content/Paks/AirVLN-LinuxNoEditor.pak",
+     "bytes": 2186004147
+    },
+    {
+     "path": "/root/rivermind-data/uav_rgb/downloads/AerialVLN/env_1/LinuxNoEditor/AirVLN/Content/Paks/AirVLN-LinuxNoEditor.pak",
+     "bytes": 2180686083
+    },
+    {
+     "path": "/root/rivermind-data/uav_rgb/downloads/AerialVLN/env_7/LinuxNoEditor/AirVLN/Content/Paks/AirVLN-LinuxNoEditor.pak",
+     "bytes": 2045534703
+    },
+    {
+     "path": "/root/rivermind-data/uav_rgb/downloads/AerialVLN/env_16/LinuxNoEditor/AirVLN/Content/Paks/AirVLN-LinuxNoEditor.pak",
+     "bytes": 1912385127
+    },
+    {
+     "path": "/root/rivermind-data/uav_rgb/downloads/AerialVLN/env_20/LinuxNoEditor/AirVLN/Content/Paks/AirVLN-LinuxNoEditor.pak",
+     "bytes": 1889863670
+    },
+    {
+     "path": "/root/rivermind-data/uav_rgb/downloads/AerialVLN/env_26/LinuxNoEditor/AirVLN/Content/Paks/AirVLN-LinuxNoEditor.pak",
+     "bytes": 1479870161
+    },
+    {
+     "path": "/root/rivermind-data/uav_rgb/downloads/AerialVLN/env_12/LinuxNoEditor/AirVLN/Content/Paks/AirVLN-LinuxNoEditor.pak",
+     "bytes": 1195937863
+    },
+    {
+     "path": "/root/rivermind-data/uav_rgb/downloads/AerialVLN/env_6/LinuxNoEditor/AirVLN/Content/Paks/AirVLN-LinuxNoEditor.pak",
+     "bytes": 1102681198
+    },
+    {
+     "path": "/root/rivermind-data/uav_rgb/downloads/AerialVLN/env_23/LinuxNoEditor/AirVLN/Content/Paks/AirVLN-LinuxNoEditor.pak",
+     "bytes": 958627668
+    },
+    {
+     "path": "/root/rivermind-data/uav_rgb/downloads/AerialVLN/env_13/LinuxNoEditor/AirVLN/Content/Paks/AirVLN-LinuxNoEditor.pak",
+     "bytes": 942941155
+    },
+    {
+     "path": "/root/rivermind-data/uav_rgb/downloads/AerialVLN/env_4/LinuxNoEditor/AirVLN/Content/Paks/AirVLN-LinuxNoEditor.pak",
+     "bytes": 930316667
+    },
+    {
+     "path": "/root/rivermind-data/uav_rgb/downloads/wanderland/10nvbQnL3fUaY8zb5Orh_t3mk7wnal26i/raw_pcd.ply",
+     "bytes": 919533541
+    },
+    {
+     "path": "/root/rivermind-data/uav_rgb/downloads/wanderland/1MlUucugRAnrx86cpUuQt8fUtxFMddxju/raw_pcd.ply",
+     "bytes": 910918354
+    },
+    {
+     "path": "/root/rivermind-data/uav_rgb/downloads/AerialVLN/env_25/LinuxNoEditor/AirVLN/Content/Paks/AirVLN-LinuxNoEditor.pak",
+     "bytes": 900675735
+    },
+    {
+     "path": "/root/rivermind-data/uav_rgb/downloads/AerialVLN/env_14/LinuxNoEditor/AirVLN/Content/Paks/AirVLN-LinuxNoEditor.pak",
+     "bytes": 855113503
+    }
+   ],
+   "bytes_human": "41.1 GiB"
+  },
+  {
+   "root": "/root/rivermind-data/uav_rgb/pubdata",
+   "exists": true,
+   "is_symlink": false,
+   "is_dir": true,
+   "max_depth": 6,
+   "follow_symlinks": false,
+   "files": 41,
+   "dirs": 29,
+   "symlinks": 0,
+   "bytes": 532284374,
+   "excluded_dirs": [],
+   "symlink_list": [],
+   "errors": [],
+   "cycles": [],
+   "ext": {
+    ".json": 25,
+    ".usd": 7,
+    ".png": 6,
+    ".done": 1,
+    ".usdz": 1,
+    ".ply": 1
+   },
+   "top_children": [
+    {
+     "name": "sample",
+     "files": 0,
+     "dirs": 1,
+     "bytes": 0,
+     "symlinks": 0
+    },
+    {
+     "name": "interiorgs_labels",
+     "files": 0,
+     "dirs": 1,
+     "bytes": 0,
+     "symlinks": 0
+    },
+    {
+     "name": "vln",
+     "files": 0,
+     "dirs": 1,
+     "bytes": 0,
+     "symlinks": 0
+    },
+    {
+     "name": "usdz",
+     "files": 0,
+     "dirs": 1,
+     "bytes": 0,
+     "symlinks": 0
+    },
+    {
+     "name": "collision",
+     "files": 0,
+     "dirs": 1,
+     "bytes": 0,
+     "symlinks": 0
+    }
+   ],
+   "largest_files": [
+    {
+     "path": "/root/rivermind-data/uav_rgb/pubdata/sage3d/sample/converted/841150.ply",
+     "bytes": 97687491
+    },
+    {
+     "path": "/root/rivermind-data/uav_rgb/pubdata/sage3d/sample/841150_collision.usd",
+     "bytes": 57107977
+    },
+    {
+     "path": "/root/rivermind-data/uav_rgb/pubdata/sage3d/collision/841150_collision.usd",
+     "bytes": 57107977
+    },
+    {
+     "path": "/root/rivermind-data/uav_rgb/pubdata/sage3d/collision/840865_collision.usd",
+     "bytes": 52143041
+    },
+    {
+     "path": "/root/rivermind-data/uav_rgb/pubdata/sage3d/collision/841012_collision.usd",
+     "bytes": 51066094
+    },
+    {
+     "path": "/root/rivermind-data/uav_rgb/pubdata/sage3d/sample/841150.usdz",
+     "bytes": 46488397
+    },
+    {
+     "path": "/root/rivermind-data/uav_rgb/pubdata/sage3d/collision/840139_collision.usd",
+     "bytes": 34826623
+    },
+    {
+     "path": "/root/rivermind-data/uav_rgb/pubdata/sage3d/collision/841980_collision.usd",
+     "bytes": 31345447
+    },
+    {
+     "path": "/root/rivermind-data/uav_rgb/pubdata/sage3d/vln/840139/train/train_trajectories_overall_0199_840139.json",
+     "bytes": 26199647
+    },
+    {
+     "path": "/root/rivermind-data/uav_rgb/pubdata/sage3d/vln/839992/train/train_trajectories_overall_0107_839992.json",
+     "bytes": 20574576
+    },
+    {
+     "path": "/root/rivermind-data/uav_rgb/pubdata/sage3d/vln/841150/train/train_trajectories_overall_0590_841150.json",
+     "bytes": 13054819
+    },
+    {
+     "path": "/root/rivermind-data/uav_rgb/pubdata/sage3d/sample/train_trajectories_overall_0590_841150.json",
+     "bytes": 13054819
+    },
+    {
+     "path": "/root/rivermind-data/uav_rgb/pubdata/sage3d/vln/841012/train/train_trajectories_overall_0247_841012.json",
+     "bytes": 11009168
+    },
+    {
+     "path": "/root/rivermind-data/uav_rgb/pubdata/sage3d/vln/840865/train/train_trajectories_overall_0762_840865.json",
+     "bytes": 8330263
+    },
+    {
+     "path": "/root/rivermind-data/uav_rgb/pubdata/sage3d/collision/839992_collision.usd",
+     "bytes": 7990942
+    },
+    {
+     "path": "/root/rivermind-data/uav_rgb/pubdata/sage3d/vln/840139/test_Trajectory_Unseen/test_trajectories_overall_0199_840139_simplify.json",
+     "bytes": 780393
+    },
+    {
+     "path": "/root/rivermind-data/uav_rgb/pubdata/sage3d/vln/841980/test_Scene_Unseen/test_trajectories_overall_0993_841980_simplify.json",
+     "bytes": 676871
+    },
+    {
+     "path": "/root/rivermind-data/uav_rgb/pubdata/sage3d/vln/839992/test_Instruction_Unseen/test_trajectories_overall_0107_839992_simplify.json",
+     "bytes": 604430
+    },
+    {
+     "path": "/root/rivermind-data/uav_rgb/pubdata/sage3d/vln/841012/test_Instruction_Unseen/test_trajectories_overall_0247_841012_simplify.json",
+     "bytes": 509457
+    },
+    {
+     "path": "/root/rivermind-data/uav_rgb/pubdata/sage3d/interiorgs_labels/0590_841150/labels.json",
+     "bytes": 408246
+    }
+   ],
+   "bytes_human": "507.6 MiB"
+  },
+  {
+   "root": "/root/rivermind-data/uav_rgb/release-v1-20261204-task54",
+   "exists": true,
+   "is_symlink": false,
+   "is_dir": true,
+   "max_depth": 6,
+   "follow_symlinks": false,
+   "files": 721,
+   "dirs": 214,
+   "symlinks": 0,
+   "bytes": 99966235,
+   "excluded_dirs": [
+    "/root/rivermind-data/uav_rgb/release-v1-20261204-task54/mirror/.git"
+   ],
+   "symlink_list": [],
+   "errors": [],
+   "cycles": [],
+   "ext": {
+    ".py": 177,
+    ".cpp": 96,
+    ".md": 93,
+    ".o": 81,
+    "<none>": 78,
+    ".hpp": 36,
+    ".cmake": 16,
+    ".txt": 15,
+    ".h": 14,
+    ".png": 13,
+    ".sh": 11,
+    ".cu": 10,
+    ".log": 8,
+    ".json": 8,
+    ".c": 7,
+    ".zip": 6,
+    ".sdf": 5,
+    ".bin": 4,
+    ".out": 4,
+    ".ninja": 4
+   },
+   "top_children": [
+    {
+     "name": "PACKAGE_MANIFEST.json",
+     "files": 1,
+     "dirs": 0,
+     "bytes": 25907,
+     "symlinks": 0
+    },
+    {
+     "name": "full.log",
+     "files": 1,
+     "dirs": 0,
+     "bytes": 18627,
+     "symlinks": 0
+    },
+    {
+     "name": "SHA256SUMS.txt",
+     "files": 1,
+     "dirs": 0,
+     "bytes": 12362,
+     "symlinks": 0
+    },
+    {
+     "name": "START_HERE.md",
+     "files": 1,
+     "dirs": 0,
+     "bytes": 6582,
+     "symlinks": 0
+    },
+    {
+     "name": "test_camera_native.py.log",
+     "files": 1,
+     "dirs": 0,
+     "bytes": 3440,
+     "symlinks": 0
+    },
+    {
+     "name": "README.md",
+     "files": 1,
+     "dirs": 0,
+     "bytes": 1886,
+     "symlinks": 0
+    },
+    {
+     "name": "LICENSE",
+     "files": 1,
+     "dirs": 0,
+     "bytes": 1802,
+     "symlinks": 0
+    },
+    {
+     "name": "run.sh",
+     "files": 1,
+     "dirs": 0,
+     "bytes": 1755,
+     "symlinks": 0
+    },
+    {
+     "name": "test_direct_integration.py.log",
+     "files": 1,
+     "dirs": 0,
+     "bytes": 1560,
+     "symlinks": 0
+    },
+    {
+     "name": "test_direct_vln.py.log",
+     "files": 1,
+     "dirs": 0,
+     "bytes": 1404,
+     "symlinks": 0
+    },
+    {
+     "name": "test_dino_encoder.py.log",
+     "files": 1,
+     "dirs": 0,
+     "bytes": 473,
+     "symlinks": 0
+    },
+    {
+     "name": "test_direct_policy.py.log",
+     "files": 1,
+     "dirs": 0,
+     "bytes": 258,
+     "symlinks": 0
+    },
+    {
+     "name": ".env.example",
+     "files": 1,
+     "dirs": 0,
+     "bytes": 202,
+     "symlinks": 0
+    },
+    {
+     "name": "SERVER_LITE_README.txt",
+     "files": 1,
+     "dirs": 0,
+     "bytes": 199,
+     "symlinks": 0
+    },
+    {
+     "name": "test_rerender_640.py.log",
+     "files": 1,
+     "dirs": 0,
+     "bytes": 131,
+     "symlinks": 0
+    },
+    {
+     "name": ".gitignore",
+     "files": 1,
+     "dirs": 0,
+     "bytes": 131,
+     "symlinks": 0
+    },
+    {
+     "name": "build",
+     "files": 0,
+     "dirs": 1,
+     "bytes": 0,
+     "symlinks": 0
+    },
+    {
+     "name": "build-cf-sitl",
+     "files": 0,
+     "dirs": 1,
+     "bytes": 0,
+     "symlinks": 0
+    },
+    {
+     "name": "docs",
+     "files": 0,
+     "dirs": 1,
+     "bytes": 0,
+     "symlinks": 0
+    },
+    {
+     "name": "server",
+     "files": 0,
+     "dirs": 1,
+     "bytes": 0,
+     "symlinks": 0
+    },
+    {
+     "name": "scripts",
+     "files": 0,
+     "dirs": 1,
+     "bytes": 0,
+     "symlinks": 0
+    },
+    {
+     "name": "tests",
+     "files": 0,
+     "dirs": 1,
+     "bytes": 0,
+     "symlinks": 0
+    },
+    {
+     "name": "uav_rgb",
+     "files": 0,
+     "dirs": 1,
+     "bytes": 0,
+     "symlinks": 0
+    },
+    {
+     "name": "cpp",
+     "files": 0,
+     "dirs": 1,
+     "bytes": 0,
+     "symlinks": 0
+    },
+    {
+     "name": "references",
+     "files": 0,
+     "dirs": 1,
+     "bytes": 0,
+     "symlinks": 0
+    },
+    {
+     "name": "tools",
+     "files": 0,
+     "dirs": 1,
+     "bytes": 0,
+     "symlinks": 0
+    },
+    {
+     "name": "legacy",
+     "files": 0,
+     "dirs": 1,
+     "bytes": 0,
+     "symlinks": 0
+    },
+    {
+     "name": "frontend",
+     "files": 0,
+     "dirs": 1,
+     "bytes": 0,
+     "symlinks": 0
+    },
+    {
+     "name": "config",
+     "files": 0,
+     "dirs": 1,
+     "bytes": 0,
+     "symlinks": 0
+    }
+   ],
+   "largest_files": [
+    {
+     "path": "/root/rivermind-data/uav_rgb/release-v1-20261204-task54/mirror/references/snapshots/OpenFly-Platform.zip",
+     "bytes": 24499402
+    },
+    {
+     "path": "/root/rivermind-data/uav_rgb/release-v1-20261204-task54/tests.ttukWQ/build/test_trainer",
+     "bytes": 2031408
+    },
+    {
+     "path": "/root/rivermind-data/uav_rgb/release-v1-20261204-task54/tests.ttukWQ/build/test_overfit",
+     "bytes": 2020424
+    },
+    {
+     "path": "/root/rivermind-data/uav_rgb/release-v1-20261204-task54/tests.ttukWQ/build/test_vln_cond_stop",
+     "bytes": 2007888
+    },
+    {
+     "path": "/root/rivermind-data/uav_rgb/release-v1-20261204-task54/tests.ttukWQ/build/uavrgb_train",
+     "bytes": 2006408
+    },
+    {
+     "path": "/root/rivermind-data/uav_rgb/release-v1-20261204-task54/tests.ttukWQ/build/test_two_frame_prev_index",
+     "bytes": 2005408
+    },
+    {
+     "path": "/root/rivermind-data/uav_rgb/release-v1-20261204-task54/tests.ttukWQ/build/test_flip_augment",
+     "bytes": 2001080
+    },
+    {
+     "path": "/root/rivermind-data/uav_rgb/release-v1-20261204-task54/tests.ttukWQ/build/test_augment_seed",
+     "bytes": 1998320
+    },
+    {
+     "path": "/root/rivermind-data/uav_rgb/release-v1-20261204-task54/tests.ttukWQ/build/test_class_weights_train",
+     "bytes": 1996488
+    },
+    {
+     "path": "/root/rivermind-data/uav_rgb/release-v1-20261204-task54/tests.ttukWQ/build/test_soft_targets_train",
+     "bytes": 1994864
+    },
+    {
+     "path": "/root/rivermind-data/uav_rgb/release-v1-20261204-task54/tests.ttukWQ/build/test_save_every_epoch",
+     "bytes": 1990336
+    },
+    {
+     "path": "/root/rivermind-data/uav_rgb/release-v1-20261204-task54/tests.ttukWQ/build/test_sha_once",
+     "bytes": 1985392
+    },
+    {
+     "path": "/root/rivermind-data/uav_rgb/release-v1-20261204-task54/tests.ttukWQ/build/test_eval_only",
+     "bytes": 1982144
+    },
+    {
+     "path": "/root/rivermind-data/uav_rgb/release-v1-20261204-task54/tests.ttukWQ/build/test_resume_best_warn",
+     "bytes": 1981736
+    },
+    {
+     "path": "/root/rivermind-data/uav_rgb/release-v1-20261204-task54/tests.ttukWQ/build/libuavrgb_core.a",
+     "bytes": 1926706
+    },
+    {
+     "path": "/root/rivermind-data/uav_rgb/release-v1-20261204-task54/tests.ttukWQ/build/test_log_grad_norm",
+     "bytes": 1784672
+    },
+    {
+     "path": "/root/rivermind-data/uav_rgb/release-v1-20261204-task54/mirror/references/snapshots/NavLab_Studio_UI_v3_original.zip",
+     "bytes": 1782164
+    },
+    {
+     "path": "/root/rivermind-data/uav_rgb/release-v1-20261204-task54/tests.ttukWQ/build/test_weighted_loss",
+     "bytes": 1723832
+    },
+    {
+     "path": "/root/rivermind-data/uav_rgb/release-v1-20261204-task54/tests.ttukWQ/build/test_device_train_step",
+     "bytes": 1621192
+    },
+    {
+     "path": "/root/rivermind-data/uav_rgb/release-v1-20261204-task54/tests.ttukWQ/build/uavrgb_infer",
+     "bytes": 1527000
+    }
+   ],
+   "bytes_human": "95.3 MiB"
+  },
+  {
+   "root": "/root/rivermind-fs/data",
+   "exists": true,
+   "is_symlink": false,
+   "is_dir": true,
+   "max_depth": 6,
+   "follow_symlinks": false,
+   "files": 25075,
+   "dirs": 62,
+   "symlinks": 0,
+   "bytes": 75526887561,
+   "excluded_dirs": [],
+   "symlink_list": [],
+   "errors": [],
+   "cycles": [],
+   "ext": {
+    ".jpg": 24886,
+    ".pt": 48,
+    ".lock": 39,
+    ".json": 36,
+    ".partial": 30,
+    "<none>": 10,
+    ".metadata": 9,
+    ".parquet": 3,
+    ".md": 3,
+    ".txt": 3,
+    ".safetensors": 3,
+    ".py": 2,
+    ".jinja": 2,
+    ".npz": 1
+   },
+   "top_children": [
+    {
+     "name": "mnist_uint8.npz",
+     "files": 1,
+     "dirs": 0,
+     "bytes": 55441002,
+     "symlinks": 0
+    },
+    {
+     "name": "train.parquet",
+     "files": 1,
+     "dirs": 0,
+     "bytes": 15561616,
+     "symlinks": 0
+    },
+    {
+     "name": "test.parquet",
+     "files": 2,
+     "dirs": 0,
+     "bytes": 7771507,
+     "symlinks": 0
+    },
+    {
+     "name": "ckpt",
+     "files": 0,
+     "dirs": 1,
+     "bytes": 0,
+     "symlinks": 0
+    },
+    {
+     "name": "benchmark",
+     "files": 0,
+     "dirs": 1,
+     "bytes": 0,
+     "symlinks": 0
+    },
+    {
+     "name": "training-source",
+     "files": 0,
+     "dirs": 1,
+     "bytes": 0,
+     "symlinks": 0
+    },
+    {
+     "name": "models",
+     "files": 0,
+     "dirs": 1,
+     "bytes": 0,
+     "symlinks": 0
+    }
+   ],
+   "largest_files": [
+    {
+     "path": "/root/rivermind-fs/data/Drone-PUR/models/UAV-PUR-4B/model-00002-of-00003.safetensors",
+     "bytes": 3987453808
+    },
+    {
+     "path": "/root/rivermind-fs/data/Drone-PUR/models/UAV-PUR-4B/model-00001-of-00003.safetensors",
+     "bytes": 3981182536
+    },
+    {
+     "path": "/root/rivermind-fs/data/Drone-PUR/models/UAV-PUR-8B/model-00001-of-00005.safetensors.partial",
+     "bytes": 2399141888
+    },
+    {
+     "path": "/root/rivermind-fs/data/Drone-PUR/models/UAV-PUR-8B/model-00002-of-00005.safetensors.partial",
+     "bytes": 1529872384
+    },
+    {
+     "path": "/root/rivermind-fs/data/Drone-PUR/models/UAV-PUR-4B/model-00003-of-00003.safetensors",
+     "bytes": 907082904
+    },
+    {
+     "path": "/root/rivermind-fs/data/mnist/mnist_uint8.npz",
+     "bytes": 55441002
+    },
+    {
+     "path": "/root/rivermind-fs/data/Drone-PUR/benchmark/images/Dronemillion/img_015068.jpg",
+     "bytes": 31298575
+    },
+    {
+     "path": "/root/rivermind-fs/data/Drone-PUR/benchmark/images/Dronemillion/img_015086.jpg",
+     "bytes": 29152273
+    },
+    {
+     "path": "/root/rivermind-fs/data/Drone-PUR/benchmark/images/Dronemillion/img_015066.jpg",
+     "bytes": 28935182
+    },
+    {
+     "path": "/root/rivermind-fs/data/Drone-PUR/benchmark/images/Dronemillion/img_015069.jpg",
+     "bytes": 28353551
+    },
+    {
+     "path": "/root/rivermind-fs/data/Drone-PUR/benchmark/images/Dronemillion/img_015062.jpg",
+     "bytes": 27116558
+    },
+    {
+     "path": "/root/rivermind-fs/data/Drone-PUR/benchmark/images/Dronemillion/img_015065.jpg",
+     "bytes": 27034634
+    },
+    {
+     "path": "/root/rivermind-fs/data/Drone-PUR/benchmark/images/Dronemillion/img_015061.jpg",
+     "bytes": 26948622
+    },
+    {
+     "path": "/root/rivermind-fs/data/Drone-PUR/benchmark/images/Dronemillion/img_015060.jpg",
+     "bytes": 26633233
+    },
+    {
+     "path": "/root/rivermind-fs/data/Drone-PUR/benchmark/images/Dronemillion/img_015059.jpg",
+     "bytes": 26506255
+    },
+    {
+     "path": "/root/rivermind-fs/data/Drone-PUR/benchmark/images/Dronemillion/img_015058.jpg",
+     "bytes": 26473490
+    },
+    {
+     "path": "/root/rivermind-fs/data/Drone-PUR/benchmark/images/Dronemillion/img_014974.jpg",
+     "bytes": 26252306
+    },
+    {
+     "path": "/root/rivermind-fs/data/Drone-PUR/benchmark/images/Dronemillion/img_014973.jpg",
+     "bytes": 26207249
+    },
+    {
+     "path": "/root/rivermind-fs/data/Drone-PUR/benchmark/images/Dronemillion/img_014819.jpg",
+     "bytes": 25723920
+    },
+    {
+     "path": "/root/rivermind-fs/data/Drone-PUR/benchmark/images/Dronemillion/img_014805.jpg",
+     "bytes": 25383954
+    }
+   ],
+   "bytes_human": "70.3 GiB"
+  }
+ ],
+ "totals": {
+  "files": 26001,
+  "dirs": 593,
+  "symlinks": 0,
+  "bytes": 120266099687,
+  "errors": 0,
+  "cycles": 0,
+  "bytes_human": "112.0 GiB"
+ }
+}

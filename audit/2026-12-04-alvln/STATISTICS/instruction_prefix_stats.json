@@ -1,0 +1,333 @@
+{
+  "method": "prefix of tokenized text (project _TOKEN_RE); rows sharing a prefix with >=1 other row",
+  "datasets": {
+    "sage3d_raw_train": {
+      "denominator": 12089,
+      "first_4_tokens": {
+        "distinct": 6200,
+        "rows_in_repeated_prefix": 7432,
+        "rate": 0.614774,
+        "top": [
+          {
+            "prefix": "move the body pillow",
+            "count": 59
+          },
+          {
+            "prefix": "take the body pillow",
+            "count": 59
+          },
+          {
+            "prefix": "bring the body pillow",
+            "count": 54
+          },
+          {
+            "prefix": "go to the ornament",
+            "count": 50
+          },
+          {
+            "prefix": "move the blanket to",
+            "count": 48
+          }
+        ]
+      },
+      "first_6_tokens": {
+        "distinct": 10141,
+        "rows_in_repeated_prefix": 2884,
+        "rate": 0.238564,
+        "top": [
+          {
+            "prefix": "move the body pillow to the",
+            "count": 29
+          },
+          {
+            "prefix": "take the apple from the kitchen",
+            "count": 29
+          },
+          {
+            "prefix": "move the apple from the kitchen",
+            "count": 29
+          },
+          {
+            "prefix": "bring the apple from the kitchen",
+            "count": 26
+          },
+          {
+            "prefix": "take the body pillow to the",
+            "count": 22
+          }
+        ]
+      },
+      "first_8_tokens": {
+        "distinct": 11652,
+        "rows_in_repeated_prefix": 737,
+        "rate": 0.060965,
+        "top": [
+          {
+            "prefix": "please take the apple from the kitchen and",
+            "count": 12
+          },
+          {
+            "prefix": "bring the apple from the kitchen to the",
+            "count": 11
+          },
+          {
+            "prefix": "go from the painting on the wall to",
+            "count": 8
+          },
+          {
+            "prefix": "move the apple from the kitchen to the",
+            "count": 8
+          },
+          {
+            "prefix": "carry the apple from the kitchen to the",
+            "count": 7
+          }
+        ]
+      }
+    },
+    "collect_90": {
+      "denominator": 90,
+      "first_4_tokens": {
+        "distinct": 90,
+        "rows_in_repeated_prefix": 0,
+        "rate": 0.0,
+        "top": [
+          {
+            "prefix": "find the most supportive",
+            "count": 1
+          },
+          {
+            "prefix": "please bring over the",
+            "count": 1
+          },
+          {
+            "prefix": "navigate to the tea",
+            "count": 1
+          },
+          {
+            "prefix": "go to the partition",
+            "count": 1
+          },
+          {
+            "prefix": "please get ice cubes",
+            "count": 1
+          }
+        ]
+      },
+      "first_6_tokens": {
+        "distinct": 90,
+        "rows_in_repeated_prefix": 0,
+        "rate": 0.0,
+        "top": [
+          {
+            "prefix": "find the most supportive pillow among",
+            "count": 1
+          },
+          {
+            "prefix": "please bring over the wine that",
+            "count": 1
+          },
+          {
+            "prefix": "navigate to the tea table featuring",
+            "count": 1
+          },
+          {
+            "prefix": "go to the partition closest to",
+            "count": 1
+          },
+          {
+            "prefix": "please get ice cubes from the",
+            "count": 1
+          }
+        ]
+      },
+      "first_8_tokens": {
+        "distinct": 90,
+        "rows_in_repeated_prefix": 0,
+        "rate": 0.0,
+        "top": [
+          {
+            "prefix": "find the most supportive pillow among the pillows",
+            "count": 1
+          },
+          {
+            "prefix": "please bring over the wine that is stored",
+            "count": 1
+          },
+          {
+            "prefix": "navigate to the tea table featuring both wine",
+            "count": 1
+          },
+          {
+            "prefix": "go to the partition closest to the multi",
+            "count": 1
+          },
+          {
+            "prefix": "please get ice cubes from the seating zone",
+            "count": 1
+          }
+        ]
+      }
+    },
+    "aerialvln_all": {
+      "denominator": 20514,
+      "first_4_tokens": {
+        "distinct": 3117,
+        "rows_in_repeated_prefix": 18268,
+        "rate": 0.890514,
+        "top": [
+          {
+            "prefix": "take off and turn",
+            "count": 4108
+          },
+          {
+            "prefix": "lift off and turn",
+            "count": 1522
+          },
+          {
+            "prefix": "take off and fly",
+            "count": 525
+          },
+          {
+            "prefix": "take off after rising",
+            "count": 525
+          },
+          {
+            "prefix": "take off and move",
+            "count": 483
+          }
+        ]
+      },
+      "first_6_tokens": {
+        "distinct": 7389,
+        "rows_in_repeated_prefix": 14557,
+        "rate": 0.709613,
+        "top": [
+          {
+            "prefix": "take off and turn left and",
+            "count": 884
+          },
+          {
+            "prefix": "take off and turn right and",
+            "count": 833
+          },
+          {
+            "prefix": "lift off and turn left facing",
+            "count": 674
+          },
+          {
+            "prefix": "lift off and turn right facing",
+            "count": 618
+          },
+          {
+            "prefix": "take off after rising to the",
+            "count": 508
+          }
+        ]
+      },
+      "first_8_tokens": {
+        "distinct": 12185,
+        "rows_in_repeated_prefix": 9907,
+        "rate": 0.482938,
+        "top": [
+          {
+            "prefix": "take off after rising to the height slightly",
+            "count": 499
+          },
+          {
+            "prefix": "take off and turn right and move forward",
+            "count": 245
+          },
+          {
+            "prefix": "take off and turn left and move forward",
+            "count": 243
+          },
+          {
+            "prefix": "take off and turn left and go over",
+            "count": 209
+          },
+          {
+            "prefix": "elevate the cam a little and then turn",
+            "count": 156
+          }
+        ]
+      }
+    },
+    "wanderland_36": {
+      "denominator": 36,
+      "first_4_tokens": {
+        "distinct": 3,
+        "rows_in_repeated_prefix": 36,
+        "rate": 1.0,
+        "top": [
+          {
+            "prefix": "at start face the",
+            "count": 23
+          },
+          {
+            "prefix": "at the start face",
+            "count": 8
+          },
+          {
+            "prefix": "at start face down",
+            "count": 5
+          }
+        ]
+      },
+      "first_6_tokens": {
+        "distinct": 15,
+        "rows_in_repeated_prefix": 28,
+        "rate": 0.777778,
+        "top": [
+          {
+            "prefix": "at start face the paved path",
+            "count": 8
+          },
+          {
+            "prefix": "at start face the sidewalk with",
+            "count": 6
+          },
+          {
+            "prefix": "at start face down the sidewalk",
+            "count": 5
+          },
+          {
+            "prefix": "at the start face the paved",
+            "count": 3
+          },
+          {
+            "prefix": "at start face the paved walkway",
+            "count": 2
+          }
+        ]
+      },
+      "first_8_tokens": {
+        "distinct": 22,
+        "rows_in_repeated_prefix": 22,
+        "rate": 0.611111,
+        "top": [
+          {
+            "prefix": "at start face down the sidewalk with the",
+            "count": 5
+          },
+          {
+            "prefix": "at start face the paved path with the",
+            "count": 3
+          },
+          {
+            "prefix": "at start face the paved path with a",
+            "count": 3
+          },
+          {
+            "prefix": "at the start face the paved path with",
+            "count": 3
+          },
+          {
+            "prefix": "at start face the paved walkway with the",
+            "count": 2
+          }
+        ]
+      }
+    }
+  }
+}

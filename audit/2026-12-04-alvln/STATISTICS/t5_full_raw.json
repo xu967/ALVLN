@@ -1,0 +1,484 @@
+{
+  "schema": "alvln.alignment.t5_full_raw.v1",
+  "created_utc": "2026-12-04T14:18:30+00:00",
+  "code": {
+    "repo_head": {
+      "head": "7073ea161aa9090db6eb5a5e4ca5e11674902772",
+      "dirty_worktree": false
+    },
+    "files": {
+      "sim/3dgs/collect_3dgs.py": "d4b4818f060e1e44e12b35377f4b66484f853a0235ec1cfdc62252af17003a31",
+      "sim/tools/collect.py": "b99fc43a9cc63d2cd1c0f09af4ffec8d7dad2b624647e6014d33e2280be5f36c",
+      "sim/tools/collect_parallel.py": "a022e26e9ceac6ced7bbe458d487e10751af5c0bff1cb4daa7bf78c1f73e161a",
+      "tools/preprocess.py": "0f1820ccf890d2ed9f9c7910739c5dbbf4e6215d8dc3dbd049b037068fd03f6c",
+      "proto/train_direct_vln.py": "f6bbf5926d5deb3b1337dac3b72ec162e40c259a68210df3a8e95d7a40afe186"
+    },
+    "historical_teacher": {
+      "blob": "e0cea490e6c3e89b20baeaf1c9872604ad794224",
+      "source_commit": "d8fe092",
+      "vendor_path": "/root/claude-code-backup-20261028/audit-2026-12-04-alvln/work/alignment/vendor/teacher_v3_d8fe092.py",
+      "sha256": "d60b066af99eaa9faf0d9b013dd96684ca1590b7c985ad245cfafba1e0f40549",
+      "version": "uavrgb.teacher.v3"
+    }
+  },
+  "scope": {
+    "train_val_only": true,
+    "test_samples_read": 0,
+    "test_dirs_present": 66,
+    "note": "test/ contents were not opened; only directory existence counted."
+  },
+  "counts": {
+    "episodes": 533,
+    "episodes_train": 463,
+    "episodes_val": 70,
+    "steps": 21320,
+    "train_episodes": 463,
+    "val_episodes": 70,
+    "train_steps": 18520,
+    "val_steps": 2800,
+    "test_dirs_present_not_read": 66,
+    "missing_frame_rows": 21320,
+    "missing_frame_episodes": 533
+  },
+  "class_counts": {
+    "train": {
+      "SAFE_NEUTRAL": 3760,
+      "FORWARD_SLOW": 11446,
+      "YAW_LEFT": 1577,
+      "YAW_RIGHT": 1737
+    },
+    "val": {
+      "SAFE_NEUTRAL": 600,
+      "FORWARD_SLOW": 1715,
+      "YAW_LEFT": 263,
+      "YAW_RIGHT": 222
+    }
+  },
+  "class_counts_total_non_test": {
+    "SAFE_NEUTRAL": 4360,
+    "FORWARD_SLOW": 13161,
+    "YAW_LEFT": 1840,
+    "YAW_RIGHT": 1959
+  },
+  "episode_lengths": {
+    "n": 533,
+    "min": 40,
+    "p05": 40,
+    "median": 40,
+    "p95": 40,
+    "max": 40,
+    "mean": 40.0
+  },
+  "planners": {
+    "plan_action": 109,
+    "astar": 424
+  },
+  "camera_sizes": {
+    "320x240": 533
+  },
+  "geometry_gids": {
+    "train": 326,
+    "val": 45
+  },
+  "scene_ids": {
+    "train": 463,
+    "val": 70
+  },
+  "vln_text_episodes": 0,
+  "waypoint_episodes": 0,
+  "stop_field_rows": 0,
+  "collisions": {},
+  "frame_integrity": {
+    "frame_field_mismatch": 0,
+    "step_mismatch": 0,
+    "rgb_ok_false": 0,
+    "missing_frame_rows": 21320,
+    "missing_frame_episodes": 533,
+    "missing_frame_episodes_examples": [
+      "/root/rivermind-data/uav_rgb/t5-full-1155/train/200000",
+      "/root/rivermind-data/uav_rgb/t5-full-1155/train/200001",
+      "/root/rivermind-data/uav_rgb/t5-full-1155/train/200002",
+      "/root/rivermind-data/uav_rgb/t5-full-1155/train/200004",
+      "/root/rivermind-data/uav_rgb/t5-full-1155/train/200006",
+      "/root/rivermind-data/uav_rgb/t5-full-1155/train/200009",
+      "/root/rivermind-data/uav_rgb/t5-full-1155/train/200012",
+      "/root/rivermind-data/uav_rgb/t5-full-1155/train/200013",
+      "/root/rivermind-data/uav_rgb/t5-full-1155/train/200015",
+      "/root/rivermind-data/uav_rgb/t5-full-1155/train/200016"
+    ]
+  },
+  "timing": {
+    "pose_minus_rgb_ns": {
+      "n": 21320,
+      "min": 4000000,
+      "p05": 4000000,
+      "median": 12000000.0,
+      "p95": 20000000,
+      "max": 20000000,
+      "mean": 12064915.572233
+    },
+    "depth_rgb_gap_ns": {
+      "n": 21320,
+      "min": 0,
+      "p05": 0,
+      "median": 0.0,
+      "p95": 0,
+      "max": 36000000,
+      "mean": 1371294.559099
+    },
+    "pose_rgb_gap_ns": {
+      "n": 21320,
+      "min": 4000000,
+      "p05": 4000000,
+      "median": 12000000.0,
+      "p95": 20000000,
+      "max": 20000000,
+      "mean": 12064915.572233
+    },
+    "adjacent_rgb_dt_s": {
+      "n": 20787,
+      "min": 0.964,
+      "p05": 0.964,
+      "median": 0.968,
+      "p95": 0.968,
+      "max": 1.068,
+      "mean": 0.966946
+    },
+    "oracle_action_dt_s": {
+      "n": 21320,
+      "min": 1.0,
+      "p05": 1.0,
+      "median": 1.0,
+      "p95": 1.0,
+      "max": 1.02,
+      "mean": 1.000545
+    },
+    "cross_step_action_edge_s": {
+      "n": 20787,
+      "min": -0.06,
+      "p05": -0.04,
+      "median": -0.04,
+      "p95": -0.02,
+      "max": 0.08,
+      "mean": -0.033591
+    },
+    "cross_step_overlap_negative": 20618,
+    "cross_step_overlap_positive": 3,
+    "pose_continuity_xy_m": {
+      "n": 20787,
+      "min": 0.0,
+      "p05": 0.0,
+      "median": 0.005503,
+      "p95": 0.011016,
+      "max": 0.021948,
+      "mean": 0.00583
+    },
+    "pose_continuity_3d_m": {
+      "n": 20787,
+      "min": 0.0,
+      "p05": 0.0,
+      "median": 0.005505,
+      "p95": 0.011026,
+      "max": 0.02218,
+      "mean": 0.005892
+    },
+    "timestamp_anomalies": [],
+    "timestamp_anomaly_count": 0,
+    "cross_step_anomaly_count": 20621
+  },
+  "motion_by_action": {
+    "SAFE_NEUTRAL": {
+      "horizontal": {
+        "n": 4360,
+        "min": 0.0,
+        "p05": 0.0,
+        "median": 0.0,
+        "p95": 4e-06,
+        "max": 6e-06,
+        "mean": 1e-06
+      },
+      "forward": {
+        "n": 4360,
+        "min": -4e-06,
+        "p05": -0.0,
+        "median": 0.0,
+        "p95": 0.0,
+        "max": 1e-06,
+        "mean": -0.0
+      },
+      "lateral_abs": {
+        "n": 4360,
+        "min": 0.0,
+        "p05": 0.0,
+        "median": 0.0,
+        "p95": 4e-06,
+        "max": 6e-06,
+        "mean": 1e-06
+      },
+      "dz_abs": {
+        "n": 4360,
+        "min": 0.0,
+        "p05": 0.0,
+        "median": 2e-06,
+        "p95": 0.023476,
+        "max": 0.159892,
+        "mean": 0.004669
+      },
+      "dyaw": {
+        "n": 4360,
+        "min": -3e-06,
+        "p05": -0.0,
+        "median": 0.0,
+        "p95": 0.0,
+        "max": 2e-06,
+        "mean": -0.0
+      }
+    },
+    "FORWARD_SLOW": {
+      "horizontal": {
+        "n": 13161,
+        "min": 0.112131,
+        "p05": 0.124723,
+        "median": 0.271456,
+        "p95": 0.275559,
+        "max": 0.281235,
+        "mean": 0.248064
+      },
+      "forward": {
+        "n": 13161,
+        "min": 0.11191,
+        "p05": 0.124577,
+        "median": 0.271447,
+        "p95": 0.275554,
+        "max": 0.281229,
+        "mean": 0.247978
+      },
+      "lateral_abs": {
+        "n": 13161,
+        "min": 0.000143,
+        "p05": 0.000986,
+        "median": 0.00182,
+        "p95": 0.011928,
+        "max": 0.026049,
+        "mean": 0.003318
+      },
+      "dz_abs": {
+        "n": 13161,
+        "min": 0.0,
+        "p05": 0.000417,
+        "median": 0.002979,
+        "p95": 0.02765,
+        "max": 0.158901,
+        "mean": 0.012444
+      },
+      "dyaw": {
+        "n": 13161,
+        "min": -15.654494,
+        "p05": -12.6973,
+        "median": 0.00041,
+        "p95": 12.686709,
+        "max": 15.659976,
+        "mean": 0.016243
+      }
+    },
+    "YAW_LEFT": {
+      "horizontal": {
+        "n": 1840,
+        "min": 3e-06,
+        "p05": 0.00015,
+        "median": 0.14368,
+        "p95": 0.152312,
+        "max": 0.153811,
+        "mean": 0.085646
+      },
+      "forward": {
+        "n": 1840,
+        "min": -0.032703,
+        "p05": 0.000145,
+        "median": 0.143601,
+        "p95": 0.152274,
+        "max": 0.153741,
+        "mean": 0.085207
+      },
+      "lateral_abs": {
+        "n": 1840,
+        "min": 0.0,
+        "p05": 6e-06,
+        "median": 0.002073,
+        "p95": 0.005553,
+        "max": 0.071847,
+        "mean": 0.002289
+      },
+      "dz_abs": {
+        "n": 1840,
+        "min": 2.1e-05,
+        "p05": 0.005658,
+        "median": 0.013565,
+        "p95": 0.018817,
+        "max": 0.151128,
+        "mean": 0.013322
+      },
+      "dyaw": {
+        "n": 1840,
+        "min": 1.442901,
+        "p05": 16.052512,
+        "median": 16.941577,
+        "p95": 31.862213,
+        "max": 32.672694,
+        "mean": 22.541814
+      }
+    },
+    "YAW_RIGHT": {
+      "horizontal": {
+        "n": 1959,
+        "min": 2e-06,
+        "p05": 0.00015,
+        "median": 0.142442,
+        "p95": 0.152322,
+        "max": 0.15372,
+        "mean": 0.081177
+      },
+      "forward": {
+        "n": 1959,
+        "min": -0.069782,
+        "p05": 0.000146,
+        "median": 0.142264,
+        "p95": 0.152322,
+        "max": 0.153714,
+        "mean": 0.080512
+      },
+      "lateral_abs": {
+        "n": 1959,
+        "min": 0.0,
+        "p05": 7e-06,
+        "median": 0.000585,
+        "p95": 0.002483,
+        "max": 0.125581,
+        "mean": 0.001305
+      },
+      "dz_abs": {
+        "n": 1959,
+        "min": 0.000254,
+        "p05": 0.005683,
+        "median": 0.013673,
+        "p95": 0.0192,
+        "max": 0.218267,
+        "mean": 0.013526
+      },
+      "dyaw": {
+        "n": 1959,
+        "min": -32.643757,
+        "p05": -31.858856,
+        "median": -17.158284,
+        "p95": -16.053101,
+        "max": 0.256734,
+        "mean": -22.985279
+      }
+    }
+  },
+  "yaw_raw_anomalies": [],
+  "audit_claims": {
+    "schema": "uavrgb.audit.v1",
+    "dataset": "/root/rivermind-data/uav_rgb/t5-full-1155",
+    "episodes_found": 599,
+    "episodes": 599,
+    "steps": 23960,
+    "passed": true,
+    "excluded_collision_episodes": 0,
+    "excluded_dirs": [],
+    "checks": [
+      {
+        "name": "manifest_validity",
+        "status": "PASS",
+        "detail": "0/599 集 validity 不全 true（含已排除 0 集）",
+        "samples": []
+      },
+      {
+        "name": "time_pairing",
+        "status": "PASS",
+        "detail": "max_gap=36.0 ms，超 50 ms 的步 0/23960"
+      },
+      {
+        "name": "action_window",
+        "status": "PASS",
+        "detail": "sim_dt mean=1.001s min=1.000 max=1.020 cv=0.3%",
+        "mean_s": 1.0005,
+        "min_s": 1.0,
+        "max_s": 1.02,
+        "cv": 0.0032
+      },
+      {
+        "name": "forward_motion",
+        "status": "PASS",
+        "detail": "0/12491 个稳态前进步位移不足 0.12×dt（0.0%，阈值 1%）"
+      },
+      {
+        "name": "transition_lag",
+        "status": "PASS",
+        "detail": "偏航接前进的 1905 步，位移中位数为标称的 44%（阈值 20%）",
+        "median_ratio": 0.441,
+        "n": 1905
+      },
+      {
+        "name": "yaw_direction",
+        "status": "PASS",
+        "detail": "0/4269 个偏航步转向与标签相反或过小（跳过 16 个反向接续步；另有 0 步 dyaw=null 未验）"
+      },
+      {
+        "name": "class_share",
+        "status": "PASS",
+        "detail": "每类占比低于 5%：无；split 内整类缺席：无",
+        "distribution": {
+          "SAFE_NEUTRAL": 4800,
+          "FORWARD_SLOW": 14875,
+          "YAW_LEFT": 2053,
+          "YAW_RIGHT": 2232
+        },
+        "per_split": {
+          "test": {
+            "SAFE_NEUTRAL": 440,
+            "FORWARD_SLOW": 1714,
+            "YAW_LEFT": 213,
+            "YAW_RIGHT": 273
+          },
+          "train": {
+            "SAFE_NEUTRAL": 3760,
+            "FORWARD_SLOW": 11446,
+            "YAW_LEFT": 1577,
+            "YAW_RIGHT": 1737
+          },
+          "val": {
+            "SAFE_NEUTRAL": 600,
+            "FORWARD_SLOW": 1715,
+            "YAW_LEFT": 263,
+            "YAW_RIGHT": 222
+          }
+        }
+      },
+      {
+        "name": "safe_collision",
+        "status": "PASS",
+        "detail": "0/4800 个 SAFE 步带 collision"
+      },
+      {
+        "name": "geometry_version",
+        "status": "PASS",
+        "detail": "uavrgb.geom.v3"
+      },
+      {
+        "name": "split_geometry",
+        "status": "PASS",
+        "detail": "交集为 0（test=49, train=326, val=45）"
+      },
+      {
+        "name": "label_recompute",
+        "status": "PASS",
+        "detail": "0/23960 步复算标签与原标签不一致（0.0%，阈值 0%；跳过 0 步（缺位姿 0、缺真值 0、旧几何版本 0）；另有 0 步来自非 plan_action 的集未参与）",
+        "samples": [],
+        "mismatch": 0.0,
+        "covered_steps": 23960,
+        "skipped": 0
+      }
+    ]
+  }
+}

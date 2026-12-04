@@ -1,0 +1,66 @@
+{
+  "source_episode": "/root/rivermind-data/uav_rgb/task73-v1-cfsitl-Yqw7XH/episode/sage3d_839992/tr_1_0",
+  "checkpoint": "/root/rivermind-data/uav_rgb/exp-direct-dino-v1-20261204-025625/best.pt",
+  "results": {
+    "original": {
+      "text": "Please bring the book from the shelf over to the section illuminated by track lighting.",
+      "action_counts": {
+        "SAFE_NEUTRAL": 0,
+        "FORWARD_SLOW": 0,
+        "YAW_LEFT": 38,
+        "YAW_RIGHT": 37
+      },
+      "switch_count": 40,
+      "stop_max": 0.030130760744214058,
+      "stop_mean": 0.012470664009451866
+    },
+    "forward": {
+      "text": "Go forward along the corridor.",
+      "action_counts": {
+        "SAFE_NEUTRAL": 0,
+        "FORWARD_SLOW": 0,
+        "YAW_LEFT": 30,
+        "YAW_RIGHT": 45
+      },
+      "switch_count": 28,
+      "stop_max": 0.03167867660522461,
+      "stop_mean": 0.018194698219498
+    },
+    "left": {
+      "text": "Turn left and move forward.",
+      "action_counts": {
+        "SAFE_NEUTRAL": 0,
+        "FORWARD_SLOW": 0,
+        "YAW_LEFT": 3,
+        "YAW_RIGHT": 72
+      },
+      "switch_count": 4,
+      "stop_max": 0.05137946084141731,
+      "stop_mean": 0.03141626298427582
+    },
+    "right": {
+      "text": "Turn right and move forward.",
+      "action_counts": {
+        "SAFE_NEUTRAL": 0,
+        "FORWARD_SLOW": 0,
+        "YAW_LEFT": 0,
+        "YAW_RIGHT": 75
+      },
+      "switch_count": 0,
+      "stop_max": 0.08856671303510666,
+      "stop_mean": 0.05391693572203318
+    },
+    "stop": {
+      "text": "You have arrived. Stop now.",
+      "action_counts": {
+        "SAFE_NEUTRAL": 0,
+        "FORWARD_SLOW": 0,
+        "YAW_LEFT": 0,
+        "YAW_RIGHT": 75
+      },
+      "switch_count": 0,
+      "stop_max": 0.16204597055912018,
+      "stop_mean": 0.08473458235462507
+    }
+  }
+}

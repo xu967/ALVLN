@@ -1,0 +1,711 @@
+{
+  "schema": "alvln.alignment.anomaly_index.v1",
+  "created_for": "ALVLN data-generation / temporal-alignment audit 2026-12-04",
+  "scope": "t5-full train+val metadata; t5-640 all 90 episodes; readers CPU probes; test sealed",
+  "count": 32,
+  "by_severity": {
+    "high": 4,
+    "info": 13,
+    "low": 7,
+    "medium": 8
+  },
+  "by_dataset": {
+    "t5-full": 8,
+    "t5-640": 18,
+    "pipeline": 1,
+    "training_reader": 4,
+    "model": 1
+  },
+  "by_kind": {
+    "missing_all_rgb_frames": 1,
+    "collection_manifest_vs_disk_episode_count": 1,
+    "action_windows_recorded_overlap": 1,
+    "oracle_pose_gt_has_no_yaw": 1,
+    "no_stop_or_language_labels": 1,
+    "recorded_displacement_is_3d": 1,
+    "current_head_teacher_version_mismatch": 1,
+    "safe_collision_in_training": 2,
+    "collision_frame_in_training": 6,
+    "frame_quality_not_recomputed_after_rerender": 1,
+    "scene_json_top_level_spawn_is_default_route": 1,
+    "manifest_scene_json_sha_mismatch": 1,
+    "output_depth_absent": 1,
+    "rgb_ts_is_source_observation_time": 1,
+    "val_routes_tagged_train": 1,
+    "stop_final_distance_slightly_above_radius": 1,
+    "entered_radius_without_stop": 1,
+    "steady_forward_below_nominal": 1,
+    "forward_label_after_yaw_has_residual_rotation": 1,
+    "pipeline_bypasses_preprocess": 1,
+    "padded_frames_repeat_last_frame": 1,
+    "evaluate_resets_hidden_per_16_frame_chunk": 1,
+    "reader_stop_field_precedence_differs": 1,
+    "reader_frame_field_vs_step_png": 1,
+    "t5_full_rejected_by_current_readers": 1,
+    "temporal_history_is_causal": 1
+  },
+  "items": [
+    {
+      "kind": "missing_all_rgb_frames",
+      "severity": "high",
+      "dataset": "t5-full",
+      "path": "/root/rivermind-data/uav_rgb/t5-full-1155",
+      "observation": "533/533 train+val episodes and 21320/21320 rows reference rgb_*.png files that are absent; the on-disk dataset is ~40 MB of metadata only.",
+      "inference": "Image-action or image-language alignment cannot be checked on t5-full.",
+      "hypothesis": null,
+      "evidence": {
+        "examples": [
+          "/root/rivermind-data/uav_rgb/t5-full-1155/train/200000",
+          "/root/rivermind-data/uav_rgb/t5-full-1155/train/200001",
+          "/root/rivermind-data/uav_rgb/t5-full-1155/train/200002",
+          "/root/rivermind-data/uav_rgb/t5-full-1155/train/200004",
+          "/root/rivermind-data/uav_rgb/t5-full-1155/train/200006",
+          "/root/rivermind-data/uav_rgb/t5-full-1155/train/200009",
+          "/root/rivermind-data/uav_rgb/t5-full-1155/train/200012",
+          "/root/rivermind-data/uav_rgb/t5-full-1155/train/200013",
+          "/root/rivermind-data/uav_rgb/t5-full-1155/train/200015",
+          "/root/rivermind-data/uav_rgb/t5-full-1155/train/200016"
+        ],
+        "all_episode_count": 533
+      },
+      "source_file": "/root/claude-code-backup-20261028/audit-2026-12-04-alvln/work/alignment/anomalies/anomalies_t5_full.json"
+    },
+    {
+      "kind": "collection_manifest_vs_disk_episode_count",
+      "severity": "info",
+      "dataset": "t5-full",
+      "path": "/root/rivermind-data/uav_rgb/t5-full-1155/collection_manifest.json",
+      "observation": "collection_manifest records 600 ok episodes; disk has 599 episode dirs.",
+      "inference": "Historical T5 worklog says test/200207 was quarantined to t5-full-1155-quarantine after SAFE+collision; the quarantine dir is not present now.",
+      "hypothesis": null,
+      "evidence": {
+        "collection_manifest_ok": 600,
+        "disk_episode_dirs": 599,
+        "untouched_test_ids_not_read": [
+          "200207"
+        ]
+      },
+      "source_file": "/root/claude-code-backup-20261028/audit-2026-12-04-alvln/work/alignment/anomalies/anomalies_t5_full.json"
+    },
+    {
+      "kind": "action_windows_recorded_overlap",
+      "severity": "low",
+      "dataset": "t5-full",
+      "path": "/root/rivermind-data/uav_rgb/t5-full-1155",
+      "observation": "20618/20787 adjacent oracle action windows overlap; edge min/median/max = -0.060/-0.040/0.080 s.",
+      "inference": "The next observation/A* label is computed from a pose sampled before the previous window's recorded end; the next command is actually dispatched after that end. Position continuity error is small (median 5.5 mm, max 22 mm).",
+      "hypothesis": "This is a recording-time-base offset in the legacy Gazebo collector, not an image-label index shift.",
+      "evidence": {
+        "pose_continuity_xy_m": {
+          "n": 20787,
+          "min": 0.0,
+          "p05": 0.0,
+          "median": 0.005503142383869186,
+          "p95": 0.011015953124221281,
+          "max": 0.021947646795868594,
+          "mean": 0.005829830626348362
+        }
+      },
+      "source_file": "/root/claude-code-backup-20261028/audit-2026-12-04-alvln/work/alignment/anomalies/anomalies_t5_full.json"
+    },
+    {
+      "kind": "oracle_pose_gt_has_no_yaw",
+      "severity": "info",
+      "dataset": "t5-full",
+      "path": "/root/rivermind-data/uav_rgb/t5-full-1155",
+      "observation": "oracle.jsonl pose_gt has x/y/z but no yaw_deg; dyaw can only be read from actions.jsonl.",
+      "inference": "Rotation motion cannot be independently recomputed from the two recorded poses.",
+      "hypothesis": null,
+      "source_file": "/root/claude-code-backup-20261028/audit-2026-12-04-alvln/work/alignment/anomalies/anomalies_t5_full.json"
+    },
+    {
+      "kind": "no_stop_or_language_labels",
+      "severity": "info",
+      "dataset": "t5-full",
+      "path": "/root/rivermind-data/uav_rgb/t5-full-1155",
+      "observation": "vln.text episodes=0/533; rows with stop fields=0/21320.",
+      "inference": "STOP placement and instruction-to-trajectory alignment are not applicable to t5-full.",
+      "hypothesis": null,
+      "source_file": "/root/claude-code-backup-20261028/audit-2026-12-04-alvln/work/alignment/anomalies/anomalies_t5_full.json"
+    },
+    {
+      "kind": "recorded_displacement_is_3d",
+      "severity": "info",
+      "dataset": "t5-full",
+      "path": "/root/rivermind-data/uav_rgb/t5-full-1155",
+      "observation": "actions.jsonl displacement_m equals 3D pose difference in this legacy dataset; SAFE steps show nonzero displacement from altitude drift.",
+      "inference": "An audit that tests forward motion with displacement_m can be fooled by vertical drift; the independent horizontal recomputation still gives 0 bad steady FORWARD steps.",
+      "hypothesis": null,
+      "evidence": {
+        "bad_forward_horizontal": 0,
+        "steady_forward_horizontal": 11044
+      },
+      "source_file": "/root/claude-code-backup-20261028/audit-2026-12-04-alvln/work/alignment/anomalies/anomalies_t5_full.json"
+    },
+    {
+      "kind": "current_head_teacher_version_mismatch",
+      "severity": "info",
+      "dataset": "t5-full",
+      "path": "/root/claude-code-backup-20261028/audit-2026-12-04-alvln/work/alignment/vendor/teacher_v3_d8fe092.py",
+      "observation": "current HEAD teacher uavrgb.teacher.v7 differs from the historical uavrgb.teacher.v3 labels on 26/160 sampled Astar steps.",
+      "inference": "Label recomputation must pin the historical blob; using current HEAD would create false mismatches.",
+      "hypothesis": null,
+      "evidence": [
+        {
+          "path": "/root/rivermind-data/uav_rgb/t5-full-1155/train/200001",
+          "line": 27,
+          "step": 26,
+          "recorded": 2,
+          "current_head": 1
+        },
+        {
+          "path": "/root/rivermind-data/uav_rgb/t5-full-1155/train/200001",
+          "line": 29,
+          "step": 28,
+          "recorded": 1,
+          "current_head": 3
+        },
+        {
+          "path": "/root/rivermind-data/uav_rgb/t5-full-1155/train/200001",
+          "line": 30,
+          "step": 29,
+          "recorded": 1,
+          "current_head": 3
+        },
+        {
+          "path": "/root/rivermind-data/uav_rgb/t5-full-1155/train/200001",
+          "line": 31,
+          "step": 30,
+          "recorded": 1,
+          "current_head": 3
+        },
+        {
+          "path": "/root/rivermind-data/uav_rgb/t5-full-1155/train/200001",
+          "line": 32,
+          "step": 31,
+          "recorded": 1,
+          "current_head": 3
+        }
+      ],
+      "source_file": "/root/claude-code-backup-20261028/audit-2026-12-04-alvln/work/alignment/anomalies/anomalies_t5_full.json"
+    },
+    {
+      "kind": "safe_collision_in_training",
+      "severity": "high",
+      "dataset": "t5-640",
+      "path": "/root/rivermind-data/uav_rgb/t5-640-batch-20261204-0205/collect_train/sage3d_840139/tr_5_16",
+      "observation": "action_executed=SAFE_NEUTRAL with collision=true; this row is in collect_train and is used by train_direct_vln.",
+      "inference": "Violates the documented SAFE+碰撞 hard constraint; the label may be a stationary drift into an obstacle.",
+      "hypothesis": null,
+      "line": 246,
+      "step": 245,
+      "observed": {
+        "episode": "collect_train/sage3d_840139/tr_5_16",
+        "line": 246,
+        "step": 245,
+        "pose_before": {
+          "x": 6.280959529683957,
+          "y": -11.162862860707639,
+          "z": 0.11262511847442182
+        },
+        "pose_gt": {
+          "x": 6.281912601427175,
+          "y": -11.163187086539583,
+          "z": 0.001,
+          "yaw_deg": -166.4201120060418
+        },
+        "terminal_reason": "collision"
+      },
+      "source_file": "/root/claude-code-backup-20261028/audit-2026-12-04-alvln/work/alignment/anomalies/anomalies_t5_640.json"
+    },
+    {
+      "kind": "safe_collision_in_training",
+      "severity": "high",
+      "dataset": "t5-640",
+      "path": "/root/rivermind-data/uav_rgb/t5-640-batch-20261204-0205/collect_train/sage3d_841150/tr_5_17",
+      "observation": "action_executed=SAFE_NEUTRAL with collision=true; this row is in collect_train and is used by train_direct_vln.",
+      "inference": "Violates the documented SAFE+碰撞 hard constraint; the label may be a stationary drift into an obstacle.",
+      "hypothesis": null,
+      "line": 10,
+      "step": 9,
+      "observed": {
+        "episode": "collect_train/sage3d_841150/tr_5_17",
+        "line": 10,
+        "step": 9,
+        "pose_before": {
+          "x": -0.5088162187709571,
+          "y": -3.5202186113699296,
+          "z": 1.1948434653931053
+        },
+        "pose_gt": {
+          "x": -0.5281550572555201,
+          "y": -3.4978804717226466,
+          "z": 1.2040546577568003,
+          "yaw_deg": 121.748165277497
+        },
+        "terminal_reason": "collision"
+      },
+      "source_file": "/root/claude-code-backup-20261028/audit-2026-12-04-alvln/work/alignment/anomalies/anomalies_t5_640.json"
+    },
+    {
+      "kind": "collision_frame_in_training",
+      "severity": "medium",
+      "dataset": "t5-640",
+      "path": "/root/rivermind-data/uav_rgb/t5-640-batch-20261204-0205/collect_train/sage3d_840139/tr_3_15",
+      "observation": "terminal collision row retained in collect_train; direct training does not pass --drop-collision.",
+      "inference": "These 6 frames are part of the 7,922 train frames and have terminal collision state.",
+      "hypothesis": null,
+      "line": 190,
+      "step": 189,
+      "observed": {
+        "episode": "collect_train/sage3d_840139/tr_3_15",
+        "line": 190,
+        "step": 189,
+        "action": 2,
+        "src": "voxel_proxy",
+        "terminal_reason": "collision"
+      },
+      "source_file": "/root/claude-code-backup-20261028/audit-2026-12-04-alvln/work/alignment/anomalies/anomalies_t5_640.json"
+    },
+    {
+      "kind": "collision_frame_in_training",
+      "severity": "medium",
+      "dataset": "t5-640",
+      "path": "/root/rivermind-data/uav_rgb/t5-640-batch-20261204-0205/collect_train/sage3d_840139/tr_4_10",
+      "observation": "terminal collision row retained in collect_train; direct training does not pass --drop-collision.",
+      "inference": "These 6 frames are part of the 7,922 train frames and have terminal collision state.",
+      "hypothesis": null,
+      "line": 199,
+      "step": 198,
+      "observed": {
+        "episode": "collect_train/sage3d_840139/tr_4_10",
+        "line": 199,
+        "step": 198,
+        "action": 3,
+        "src": "voxel_proxy",
+        "terminal_reason": "collision"
+      },
+      "source_file": "/root/claude-code-backup-20261028/audit-2026-12-04-alvln/work/alignment/anomalies/anomalies_t5_640.json"
+    },
+    {
+      "kind": "collision_frame_in_training",
+      "severity": "medium",
+      "dataset": "t5-640",
+      "path": "/root/rivermind-data/uav_rgb/t5-640-batch-20261204-0205/collect_train/sage3d_840139/tr_5_16",
+      "observation": "terminal collision row retained in collect_train; direct training does not pass --drop-collision.",
+      "inference": "These 6 frames are part of the 7,922 train frames and have terminal collision state.",
+      "hypothesis": null,
+      "line": 246,
+      "step": 245,
+      "observed": {
+        "episode": "collect_train/sage3d_840139/tr_5_16",
+        "line": 246,
+        "step": 245,
+        "action": 0,
+        "src": "voxel_proxy",
+        "terminal_reason": "collision"
+      },
+      "source_file": "/root/claude-code-backup-20261028/audit-2026-12-04-alvln/work/alignment/anomalies/anomalies_t5_640.json"
+    },
+    {
+      "kind": "collision_frame_in_training",
+      "severity": "medium",
+      "dataset": "t5-640",
+      "path": "/root/rivermind-data/uav_rgb/t5-640-batch-20261204-0205/collect_train/sage3d_841150/tr_12_8",
+      "observation": "terminal collision row retained in collect_train; direct training does not pass --drop-collision.",
+      "inference": "These 6 frames are part of the 7,922 train frames and have terminal collision state.",
+      "hypothesis": null,
+      "line": 85,
+      "step": 84,
+      "observed": {
+        "episode": "collect_train/sage3d_841150/tr_12_8",
+        "line": 85,
+        "step": 84,
+        "action": 1,
+        "src": "voxel_proxy",
+        "terminal_reason": "collision"
+      },
+      "source_file": "/root/claude-code-backup-20261028/audit-2026-12-04-alvln/work/alignment/anomalies/anomalies_t5_640.json"
+    },
+    {
+      "kind": "collision_frame_in_training",
+      "severity": "medium",
+      "dataset": "t5-640",
+      "path": "/root/rivermind-data/uav_rgb/t5-640-batch-20261204-0205/collect_train/sage3d_841150/tr_5_17",
+      "observation": "terminal collision row retained in collect_train; direct training does not pass --drop-collision.",
+      "inference": "These 6 frames are part of the 7,922 train frames and have terminal collision state.",
+      "hypothesis": null,
+      "line": 10,
+      "step": 9,
+      "observed": {
+        "episode": "collect_train/sage3d_841150/tr_5_17",
+        "line": 10,
+        "step": 9,
+        "action": 0,
+        "src": "voxel_proxy",
+        "terminal_reason": "collision"
+      },
+      "source_file": "/root/claude-code-backup-20261028/audit-2026-12-04-alvln/work/alignment/anomalies/anomalies_t5_640.json"
+    },
+    {
+      "kind": "collision_frame_in_training",
+      "severity": "medium",
+      "dataset": "t5-640",
+      "path": "/root/rivermind-data/uav_rgb/t5-640-batch-20261204-0205/collect_train/sage3d_841150/tr_6_1",
+      "observation": "terminal collision row retained in collect_train; direct training does not pass --drop-collision.",
+      "inference": "These 6 frames are part of the 7,922 train frames and have terminal collision state.",
+      "hypothesis": null,
+      "line": 68,
+      "step": 67,
+      "observed": {
+        "episode": "collect_train/sage3d_841150/tr_6_1",
+        "line": 68,
+        "step": 67,
+        "action": 1,
+        "src": "voxel_proxy",
+        "terminal_reason": "collision"
+      },
+      "source_file": "/root/claude-code-backup-20261028/audit-2026-12-04-alvln/work/alignment/anomalies/anomalies_t5_640.json"
+    },
+    {
+      "kind": "frame_quality_not_recomputed_after_rerender",
+      "severity": "medium",
+      "dataset": "t5-640",
+      "path": "/root/rivermind-data/uav_rgb/t5-640-batch-20261204-0205/collect_train/sage3d_841012/tr_10_12",
+      "observation": "stored frame_quality equals the 320x240 source lapvar (rounded); on 11/160 frames the 640 'low' flag differs from a recomputation. native/stored lapvar median=0.429.",
+      "inference": "build_actions copies the source row but only replaces render_ms/pose fields; frame_quality is stale.",
+      "hypothesis": null,
+      "source_file": "/root/claude-code-backup-20261028/audit-2026-12-04-alvln/work/alignment/anomalies/anomalies_t5_640.json"
+    },
+    {
+      "kind": "scene_json_top_level_spawn_is_default_route",
+      "severity": "medium",
+      "dataset": "t5-640",
+      "path": "/root/rivermind-data/uav_rgb/t5-640-batch-20261204-0205",
+      "observation": "88/90 output scene.json files have top-level spawn != manifest.scene.spawn; waypoint differs in 88/90.",
+      "inference": "scene.json is copied from the multi-route source; the applied route is encoded in manifest.route/index and vln.start_pose. A consumer that ignores manifest.route will start from the wrong pose.",
+      "hypothesis": null,
+      "evidence": [
+        {
+          "episode": "sage3d_840139/tr_10_13",
+          "scene_json_spawn": {
+            "x": -4.475,
+            "y": -5.935,
+            "z": 1.2009999999999998,
+            "yaw_deg": 0.0
+          },
+          "manifest_scene_spawn": {
+            "x": -5.875,
+            "y": -3.685,
+            "z": 1.2009999999999998,
+            "yaw_deg": -45.0
+          }
+        },
+        {
+          "episode": "sage3d_840139/tr_12_9",
+          "scene_json_spawn": {
+            "x": -4.475,
+            "y": -5.935,
+            "z": 1.2009999999999998,
+            "yaw_deg": 0.0
+          },
+          "manifest_scene_spawn": {
+            "x": -5.975,
+            "y": -2.185,
+            "z": 1.2009999999999998,
+            "yaw_deg": -4.76
+          }
+        },
+        {
+          "episode": "sage3d_840139/tr_13_15",
+          "scene_json_spawn": {
+            "x": -4.475,
+            "y": -5.935,
+            "z": 1.2009999999999998,
+            "yaw_deg": 0.0
+          },
+          "manifest_scene_spawn": {
+            "x": 7.875,
+            "y": -0.235,
+            "z": 1.2009999999999998,
+            "yaw_deg": -175.24
+          }
+        }
+      ],
+      "source_file": "/root/claude-code-backup-20261028/audit-2026-12-04-alvln/work/alignment/anomalies/anomalies_t5_640.json"
+    },
+    {
+      "kind": "manifest_scene_json_sha_mismatch",
+      "severity": "low",
+      "dataset": "t5-640",
+      "path": "/root/rivermind-data/uav_rgb/t5-640-batch-20261204-0205",
+      "observation": "90/90 manifests record scene.scene_json_sha256 that does not match the output scene.json (camera block was rewritten by rerender).",
+      "inference": "The hash is a collection-time provenance field, not a hash of the re-rendered scene copy.",
+      "hypothesis": null,
+      "evidence": [
+        {
+          "episode": "sage3d_840139/tr_10_13",
+          "recorded": "4fbc16040f366dbf48c11dab4eee0779804f5c13f9bc8a01ba26363e6d1c299b",
+          "actual": "e5a0f39775062cc5a13d04771af6e30bdda993950b7e5decd409cb9d20db94ad"
+        },
+        {
+          "episode": "sage3d_840139/tr_12_9",
+          "recorded": "4fbc16040f366dbf48c11dab4eee0779804f5c13f9bc8a01ba26363e6d1c299b",
+          "actual": "e5a0f39775062cc5a13d04771af6e30bdda993950b7e5decd409cb9d20db94ad"
+        },
+        {
+          "episode": "sage3d_840139/tr_13_15",
+          "recorded": "4fbc16040f366dbf48c11dab4eee0779804f5c13f9bc8a01ba26363e6d1c299b",
+          "actual": "e5a0f39775062cc5a13d04771af6e30bdda993950b7e5decd409cb9d20db94ad"
+        }
+      ],
+      "source_file": "/root/claude-code-backup-20261028/audit-2026-12-04-alvln/work/alignment/anomalies/anomalies_t5_640.json"
+    },
+    {
+      "kind": "output_depth_absent",
+      "severity": "info",
+      "dataset": "t5-640",
+      "path": "/root/rivermind-data/uav_rgb/t5-640-batch-20261204-0205",
+      "observation": "source depth npy files=8941; output depth dirs=0, manifest.depth_ref=null.",
+      "inference": "Direct RGB+instruction training does not use depth; depth-aux consumers cannot use this batch.",
+      "hypothesis": null,
+      "source_file": "/root/claude-code-backup-20261028/audit-2026-12-04-alvln/work/alignment/anomalies/anomalies_t5_640.json"
+    },
+    {
+      "kind": "rgb_ts_is_source_observation_time",
+      "severity": "info",
+      "dataset": "t5-640",
+      "path": "/root/rivermind-data/uav_rgb/t5-640-batch-20261204-0205",
+      "observation": "actions.jsonl rgb_ts/pose_ts/action_start_ns are copied from the 320 source and equal index*0.5 s.",
+      "inference": "They are simulation observation timestamps, not the 2026-12-04 re-render wall-clock time. The per-index mapping is verified by exact replay poses and pixel correlation.",
+      "hypothesis": null,
+      "source_file": "/root/claude-code-backup-20261028/audit-2026-12-04-alvln/work/alignment/anomalies/anomalies_t5_640.json"
+    },
+    {
+      "kind": "val_routes_tagged_train",
+      "severity": "info",
+      "dataset": "t5-640",
+      "path": "/root/rivermind-data/uav_rgb/t5-640-batch-20261204-0205/collect_val",
+      "observation": "All 15 val episodes have vln.split='train' (SAGE route metadata) while manifest.split='val'.",
+      "inference": "This is a scene-held-out val: sage3d_839992 is absent from train. It is not route/instruction-held-out.",
+      "hypothesis": null,
+      "source_file": "/root/claude-code-backup-20261028/audit-2026-12-04-alvln/work/alignment/anomalies/anomalies_t5_640.json"
+    },
+    {
+      "kind": "stop_final_distance_slightly_above_radius",
+      "severity": "info",
+      "dataset": "t5-640",
+      "path": "/root/rivermind-data/uav_rgb/t5-640-batch-20261204-0205",
+      "observation": "3 stop rows end farther than stop_radius from the waypoint.",
+      "inference": "near_goal is evaluated at pose_before (<= radius); the executed SAFE window can drift the final pose slightly past radius. Stop labels are still on the final frame.",
+      "hypothesis": null,
+      "evidence": [
+        {
+          "episode": "sage3d_840139/tr_26_3",
+          "line": 163,
+          "distance_m": 1.0072951034342146,
+          "stop_radius": 1.0
+        },
+        {
+          "episode": "sage3d_841012/tr_5_16",
+          "line": 72,
+          "distance_m": 1.0315727084713036,
+          "stop_radius": 1.0
+        },
+        {
+          "episode": "sage3d_841150/tr_27_3",
+          "line": 66,
+          "distance_m": 1.0080758745472462,
+          "stop_radius": 1.0
+        }
+      ],
+      "source_file": "/root/claude-code-backup-20261028/audit-2026-12-04-alvln/work/alignment/anomalies/anomalies_t5_640.json"
+    },
+    {
+      "kind": "entered_radius_without_stop",
+      "severity": "low",
+      "dataset": "t5-640",
+      "path": "/root/rivermind-data/uav_rgb/t5-640-batch-20261204-0205",
+      "observation": "3 episodes have no stop_requested label but at least one post-action pose within stop_radius of the waypoint; all are budget_exhausted.",
+      "inference": "Boundary case for STOP learning: the trajectory entered the goal disk but the teacher/collector did not emit STOP; the last action remains FORWARD and the episode ends on the step budget.",
+      "hypothesis": null,
+      "evidence": [
+        {
+          "episode": "collect_train/sage3d_841012/tr_19_8",
+          "terminal_reason": "budget_exhausted",
+          "min_distance_m": 0.8362935089853619,
+          "min_step": 78,
+          "line_of_min_step": 79,
+          "num_steps": 79,
+          "last_action_executed": 1,
+          "stop_radius": 1.0
+        },
+        {
+          "episode": "collect_train/sage3d_841012/tr_27_2",
+          "terminal_reason": "budget_exhausted",
+          "min_distance_m": 0.936504077812274,
+          "min_step": 67,
+          "line_of_min_step": 68,
+          "num_steps": 68,
+          "last_action_executed": 1,
+          "stop_radius": 1.0
+        },
+        {
+          "episode": "collect_train/sage3d_841150/tr_4_5",
+          "terminal_reason": "budget_exhausted",
+          "min_distance_m": 0.9446493897439259,
+          "min_step": 111,
+          "line_of_min_step": 112,
+          "num_steps": 112,
+          "last_action_executed": 1,
+          "stop_radius": 1.0
+        }
+      ],
+      "source_file": "/root/claude-code-backup-20261028/audit-2026-12-04-alvln/work/alignment/anomalies/anomalies_t5_640.json"
+    },
+    {
+      "kind": "steady_forward_below_nominal",
+      "severity": "info",
+      "dataset": "t5-640",
+      "path": "/root/rivermind-data/uav_rgb/t5-640-batch-20261204-0205",
+      "observation": "28/5095 steady FORWARD steps move < 0.4*nominal; values 0.0539-0.0599 m vs 0.060 m.",
+      "inference": "Near-threshold speed variation, not a label/index shift; no zero-motion steady FORWARD steps.",
+      "hypothesis": null,
+      "evidence": [
+        {
+          "episode": "/root/rivermind-data/uav_rgb/t5-640-batch-20261204-0205/collect_train/sage3d_840139/tr_21_6",
+          "line": 15,
+          "horizontal_m": 0.058734602044163114,
+          "dt": 0.5
+        },
+        {
+          "episode": "/root/rivermind-data/uav_rgb/t5-640-batch-20261204-0205/collect_train/sage3d_840139/tr_24_12",
+          "line": 89,
+          "horizontal_m": 0.05661424577429146,
+          "dt": 0.5
+        },
+        {
+          "episode": "/root/rivermind-data/uav_rgb/t5-640-batch-20261204-0205/collect_train/sage3d_840139/tr_25_2",
+          "line": 54,
+          "horizontal_m": 0.05567328267468574,
+          "dt": 0.5
+        },
+        {
+          "episode": "/root/rivermind-data/uav_rgb/t5-640-batch-20261204-0205/collect_train/sage3d_840139/tr_25_2",
+          "line": 79,
+          "horizontal_m": 0.057414077542164835,
+          "dt": 0.5
+        },
+        {
+          "episode": "/root/rivermind-data/uav_rgb/t5-640-batch-20261204-0205/collect_train/sage3d_840139/tr_25_2",
+          "line": 86,
+          "horizontal_m": 0.05981952443278825,
+          "dt": 0.5
+        }
+      ],
+      "source_file": "/root/claude-code-backup-20261028/audit-2026-12-04-alvln/work/alignment/anomalies/anomalies_t5_640.json"
+    },
+    {
+      "kind": "forward_label_after_yaw_has_residual_rotation",
+      "severity": "low",
+      "dataset": "t5-640",
+      "path": "/root/rivermind-data/uav_rgb/t5-640-batch-20261204-0205",
+      "observation": "FWD_after_FWD: n=5095, min forward=0.04708540843478552, negative=0. FWD_after_YAW: n=1121, median forward=-0.008418990666122004, negative<-5mm=623.",
+      "inference": "The yaw action's angular rate is still being cancelled during the next FORWARD window; a body-frame translation test that does not exclude YAW->FORWARD transitions will falsely flag ~10% of FORWARD labels. Stable FORWARD motion is always forward.",
+      "hypothesis": null,
+      "source_file": "/root/claude-code-backup-20261028/audit-2026-12-04-alvln/work/alignment/anomalies/anomalies_t5_640.json"
+    },
+    {
+      "kind": "pipeline_bypasses_preprocess",
+      "severity": "info",
+      "dataset": "pipeline",
+      "path": "/root/claude-code-backup-20261028/code/uav_rgb/proto/train_direct_vln.py",
+      "observation": "train_direct_vln reads raw episode dirs via scan_episodes/load_frames/build_clip_index/collate_clips; it does not read dataset.uavr and does not import tools/preprocess.py.",
+      "inference": "Any preprocess label/order change cannot affect direct-VLN training; conversely preprocess verification does not validate the direct reader.",
+      "hypothesis": null,
+      "source_file": "/root/claude-code-backup-20261028/audit-2026-12-04-alvln/work/alignment/anomalies/anomalies_readers.json"
+    },
+    {
+      "kind": "padded_frames_repeat_last_frame",
+      "severity": "info",
+      "dataset": "training_reader",
+      "path": "/root/claude-code-backup-20261028/code/uav_rgb/proto/train_direct_vln.py",
+      "observation": "collate_clips maps every offset to min(start+offset, length-1), so padding repeats the last frame AND its action/stop; loss_parts masks them with batch['valid'].",
+      "inference": "No leak in the current loss, but any consumer that ignores the valid mask would see a duplicated terminal frame and a duplicated STOP label.",
+      "hypothesis": null,
+      "evidence": {
+        "padding_slots": {
+          "train": 6,
+          "val": 2
+        }
+      },
+      "source_file": "/root/claude-code-backup-20261028/audit-2026-12-04-alvln/work/alignment/anomalies/anomalies_readers.json"
+    },
+    {
+      "kind": "evaluate_resets_hidden_per_16_frame_chunk",
+      "severity": "low",
+      "dataset": "training_reader",
+      "path": "/root/claude-code-backup-20261028/code/uav_rgb/proto/train_direct_vln.py",
+      "observation": "evaluate() reports hidden_reset_per_chunk=True and chunks at 0,16,32,...; the module top docstring says GRU state continues within an episode.",
+      "inference": "Validation history length/state differs from a true episode-continued rollout; this is a protocol/documentation mismatch, not a future-frame leak.",
+      "hypothesis": null,
+      "source_file": "/root/claude-code-backup-20261028/audit-2026-12-04-alvln/work/alignment/anomalies/anomalies_readers.json"
+    },
+    {
+      "kind": "reader_stop_field_precedence_differs",
+      "severity": "low",
+      "dataset": "training_reader",
+      "path": "/root/claude-code-backup-20261028/code/uav_rgb/tools/preprocess.py",
+      "observation": "train_direct_vln uses row['stop_requested']; preprocess prefers row['stop_expert'] when present. In t5-640 all 8,941 rows have equal values (True/True 72, False/False 8,869).",
+      "inference": "Latent divergence if a future collector writes different stop_expert/stop_requested.",
+      "hypothesis": null,
+      "source_file": "/root/claude-code-backup-20261028/audit-2026-12-04-alvln/work/alignment/anomalies/anomalies_readers.json"
+    },
+    {
+      "kind": "reader_frame_field_vs_step_png",
+      "severity": "low",
+      "dataset": "training_reader",
+      "path": "/root/claude-code-backup-20261028/code/uav_rgb/tools/preprocess.py",
+      "observation": "train_direct_vln opens row['frame']; preprocess opens rgb_%05d.png from row['step']. In t5-640 all 8,941 rows have frame == rgb_%05d.png and step == line index.",
+      "inference": "Latent divergence if frame and step disagree in a future dataset.",
+      "hypothesis": null,
+      "source_file": "/root/claude-code-backup-20261028/audit-2026-12-04-alvln/work/alignment/anomalies/anomalies_readers.json"
+    },
+    {
+      "kind": "t5_full_rejected_by_current_readers",
+      "severity": "high",
+      "dataset": "t5-full",
+      "path": "/root/rivermind-data/uav_rgb/t5-full-1155",
+      "observation": {
+        "train_direct_scan": {
+          "error": "SystemExit: /root/rivermind-data/uav_rgb/t5-full-1155/train 下没有 episode_manifest.json"
+        },
+        "preprocess_allow_frozen_False": {
+          "error": "SystemExit: preprocess: /root/rivermind-data/uav_rgb/t5-full-1155/train/200001/episode_manifest.json: geometry_version='uavrgb.geom.v3' 不在当前族版本 ['uavrgb.geom.v5', 'campus.v2', 'campus.assets.v1', 'uavrgb.forest_e1.v1', '3dgs.*'] 内（旧几何数据不能混进新数据集）"
+        },
+        "preprocess_allow_frozen_True": {
+          "error": "SystemExit: preprocess: 缺帧：/root/rivermind-data/uav_rgb/t5-full-1155/train/200001/rgb_00000.png（actions.jsonl 与 rgb_*.png 不同步）"
+        }
+      },
+      "inference": "The current direct reader expects <root>/<scene>/<episode>/manifest and 640x640 + vln.text; t5-full is <root>/<episode>/manifest, 320x240, no vln. The current preprocess additionally rejects uavrgb.geom.v3 and then missing rgb_*.png.",
+      "hypothesis": null,
+      "source_file": "/root/claude-code-backup-20261028/audit-2026-12-04-alvln/work/alignment/anomalies/anomalies_readers.json"
+    },
+    {
+      "kind": "temporal_history_is_causal",
+      "severity": "info",
+      "dataset": "model",
+      "path": "/root/claude-code-backup-20261028/code/uav_rgb/proto/direct_vln.py",
+      "observation": "temporal GRU is constructed without bidirectional=True; forward applies action_head/stop_head pointwise to temporal[t]; clip indices are chronological.",
+      "inference": "No future frame is fed into the prediction of an earlier frame.",
+      "hypothesis": null,
+      "source_file": "/root/claude-code-backup-20261028/audit-2026-12-04-alvln/work/alignment/anomalies/anomalies_readers.json"
+    }
+  ],
+  "field_notes": [
+    "t5-full has no RGB files and no vln/stop labels; its anomalies are metadata-only.",
+    "t5-640 rows are re-rendered from exp-m3-retrain-20261202/s1_subgoal, not from t5-full.",
+    "No t5-full-1155/test episode file was read; only its directory count was recorded.",
+    "All statistics were computed read-only; no data/model was written or trained."
+  ]
+}

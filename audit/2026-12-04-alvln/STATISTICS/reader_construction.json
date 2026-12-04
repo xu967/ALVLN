@@ -1,0 +1,757 @@
+{
+  "schema": "alvln.alignment.reader_construction.v1",
+  "code": {
+    "repo_head": {
+      "head": "7073ea161aa9090db6eb5a5e4ca5e11674902772",
+      "dirty_worktree": false
+    },
+    "python": "3.12.3 (main, Mar 23 2026, 19:04:32) [GCC 13.3.0]",
+    "torch": "2.7.1+cu128",
+    "files": {
+      "proto/train_direct_vln.py": "f6bbf5926d5deb3b1337dac3b72ec162e40c259a68210df3a8e95d7a40afe186",
+      "proto/direct_vln.py": "688acc39dea52a2439eb772f49e99a54ee08b29770e514a11fa3c5dfec7496fd",
+      "tools/preprocess.py": "0f1820ccf890d2ed9f9c7910739c5dbbf4e6215d8dc3dbd049b037068fd03f6c"
+    }
+  },
+  "train_direct_reader": {
+    "train": {
+      "episodes": 75,
+      "frames": 7922,
+      "action_counts": {
+        "SAFE_NEUTRAL": 156,
+        "FORWARD_SLOW": 5541,
+        "YAW_LEFT": 1065,
+        "YAW_RIGHT": 1160
+      },
+      "action_rates": {
+        "SAFE_NEUTRAL": 0.019692,
+        "FORWARD_SLOW": 0.699445,
+        "YAW_LEFT": 0.134436,
+        "YAW_RIGHT": 0.146428
+      },
+      "stop_positive": 59,
+      "stop_negative": 7863,
+      "stop_positive_rate": 0.007448,
+      "episode_length_min": 10,
+      "episode_length_max": 246
+    },
+    "val": {
+      "episodes": 15,
+      "frames": 1019,
+      "action_counts": {
+        "SAFE_NEUTRAL": 13,
+        "FORWARD_SLOW": 700,
+        "YAW_LEFT": 159,
+        "YAW_RIGHT": 147
+      },
+      "action_rates": {
+        "SAFE_NEUTRAL": 0.012758,
+        "FORWARD_SLOW": 0.686948,
+        "YAW_LEFT": 0.156035,
+        "YAW_RIGHT": 0.144259
+      },
+      "stop_positive": 13,
+      "stop_negative": 1006,
+      "stop_positive_rate": 0.012758,
+      "episode_length_min": 14,
+      "episode_length_max": 178
+    },
+    "clip_coverage": {
+      "train": {
+        "episodes": 75,
+        "frames": 7922,
+        "clips": 947,
+        "valid_target_slots": 15146,
+        "padding_slots": 6,
+        "never_target_frames": 0,
+        "label_or_stop_copy_mismatch": 0,
+        "stop_target_occurrences": 59,
+        "clips_containing_stop": 59,
+        "duplication_factor": 1.911891,
+        "first_clips": [
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            1,
+            0
+          ]
+        ],
+        "last_clips": [
+          [
+            74,
+            48
+          ],
+          [
+            74,
+            56
+          ],
+          [
+            74,
+            63
+          ]
+        ]
+      },
+      "val": {
+        "episodes": 15,
+        "frames": 1019,
+        "clips": 119,
+        "valid_target_slots": 1902,
+        "padding_slots": 2,
+        "never_target_frames": 0,
+        "label_or_stop_copy_mismatch": 0,
+        "stop_target_occurrences": 13,
+        "clips_containing_stop": 13,
+        "duplication_factor": 1.866536,
+        "first_clips": [
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            8
+          ],
+          [
+            0,
+            16
+          ]
+        ],
+        "last_clips": [
+          [
+            14,
+            16
+          ],
+          [
+            14,
+            24
+          ],
+          [
+            14,
+            27
+          ]
+        ]
+      }
+    }
+  },
+  "tensor_probes": {
+    "short_train": {
+      "episode": "/root/rivermind-data/uav_rgb/t5-640-batch-20261204-0205/collect_train/sage3d_841150/tr_5_17",
+      "episode_length": 10,
+      "frame_tensor_shape": [
+        2,
+        16,
+        3,
+        640,
+        640
+      ],
+      "frame_tensor_dtype": "torch.uint8",
+      "token_tensor_shape": [
+        2,
+        32
+      ],
+      "token_tensor_dtype": "torch.int64",
+      "action_tensor_shape": [
+        2,
+        16
+      ],
+      "stop_tensor_shape": [
+        2,
+        16
+      ],
+      "valid_tensor_shape": [
+        2,
+        16
+      ],
+      "selected_clips": [
+        {
+          "start": 0,
+          "source_indices": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            9,
+            9,
+            9,
+            9,
+            9,
+            9
+          ],
+          "valid": [
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false
+          ],
+          "actions": [
+            1,
+            3,
+            1,
+            1,
+            1,
+            3,
+            3,
+            1,
+            3,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "stops": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "valid_actions": [
+            1,
+            3,
+            1,
+            1,
+            1,
+            3,
+            3,
+            1,
+            3,
+            0
+          ],
+          "valid_stops": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "padding_duplicates_last_index": true
+        },
+        {
+          "start": 0,
+          "source_indices": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            9,
+            9,
+            9,
+            9,
+            9,
+            9
+          ],
+          "valid": [
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false
+          ],
+          "actions": [
+            1,
+            3,
+            1,
+            1,
+            1,
+            3,
+            3,
+            1,
+            3,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "stops": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "valid_actions": [
+            1,
+            3,
+            1,
+            1,
+            1,
+            3,
+            3,
+            1,
+            3,
+            0
+          ],
+          "valid_stops": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "padding_duplicates_last_index": true
+        }
+      ]
+    },
+    "stop_val": {
+      "episode": "/root/rivermind-data/uav_rgb/t5-640-batch-20261204-0205/collect_val/sage3d_839992/tr_15_8",
+      "episode_length": 14,
+      "frame_tensor_shape": [
+        2,
+        16,
+        3,
+        640,
+        640
+      ],
+      "frame_tensor_dtype": "torch.uint8",
+      "token_tensor_shape": [
+        2,
+        32
+      ],
+      "token_tensor_dtype": "torch.int64",
+      "action_tensor_shape": [
+        2,
+        16
+      ],
+      "stop_tensor_shape": [
+        2,
+        16
+      ],
+      "valid_tensor_shape": [
+        2,
+        16
+      ],
+      "selected_clips": [
+        {
+          "start": 0,
+          "source_indices": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            13,
+            13
+          ],
+          "valid": [
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            false,
+            false
+          ],
+          "actions": [
+            3,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            3,
+            1,
+            1,
+            1,
+            1,
+            0,
+            0,
+            0
+          ],
+          "stops": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "valid_actions": [
+            3,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            3,
+            1,
+            1,
+            1,
+            1,
+            0
+          ],
+          "valid_stops": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "padding_duplicates_last_index": true
+        },
+        {
+          "start": 0,
+          "source_indices": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            13,
+            13
+          ],
+          "valid": [
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            false,
+            false
+          ],
+          "actions": [
+            3,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            3,
+            1,
+            1,
+            1,
+            1,
+            0,
+            0,
+            0
+          ],
+          "stops": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "valid_actions": [
+            3,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            3,
+            1,
+            1,
+            1,
+            1,
+            0
+          ],
+          "valid_stops": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "padding_duplicates_last_index": true
+        }
+      ]
+    }
+  },
+  "preprocess_reader": {
+    "episodes_loaded": 90,
+    "episodes_bad": 0,
+    "samples": 8941,
+    "stop_targets": 72,
+    "label_step_stop_frame_mismatches": [],
+    "examples": [
+      {
+        "episode": "collect_train/sage3d_840139/tr_10_13",
+        "samples": 17,
+        "split": "train",
+        "camera": [
+          640,
+          640
+        ],
+        "teacher": "plan_action",
+        "geometry_version": "3dgs.v1",
+        "sample0": {
+          "label": 1,
+          "step": 0,
+          "collision": false,
+          "prev_action": 0,
+          "heading_code": 0,
+          "stop_target": 0,
+          "bearing_bin": 0,
+          "dropout_bearing_bin": null,
+          "near_goal": 0,
+          "depth_format": null,
+          "pose_before": {
+            "x": -5.88416,
+            "y": -3.723783,
+            "z": 1.253589
+          },
+          "yaw_before": -44.650294
+        },
+        "sample_last": {
+          "label": 0,
+          "step": 16,
+          "collision": false,
+          "prev_action": 1,
+          "heading_code": 0,
+          "stop_target": 1,
+          "bearing_bin": 0,
+          "dropout_bearing_bin": null,
+          "near_goal": 1,
+          "depth_format": null,
+          "pose_before": {
+            "x": -4.591744,
+            "y": -5.415517,
+            "z": 1.184808
+          },
+          "yaw_before": -54.869199
+        }
+      },
+      {
+        "episode": "collect_train/sage3d_840139/tr_12_9",
+        "samples": 184,
+        "split": "train",
+        "camera": [
+          640,
+          640
+        ],
+        "teacher": "plan_action",
+        "geometry_version": "3dgs.v1",
+        "sample0": {
+          "label": 3,
+          "step": 0,
+          "collision": false,
+          "prev_action": 0,
+          "heading_code": 0,
+          "stop_target": 0,
+          "bearing_bin": 7,
+          "dropout_bearing_bin": null,
+          "near_goal": 0,
+          "depth_format": null,
+          "pose_before": {
+            "x": -5.97302,
+            "y": -2.152833,
+            "z": 1.213312
+          },
+          "yaw_before": -5.313863
+        },
+        "sample_last": {
+          "label": 0,
+          "step": 183,
+          "collision": false,
+          "prev_action": 1,
+          "heading_code": 2,
+          "stop_target": 1,
+          "bearing_bin": 0,
+          "dropout_bearing_bin": null,
+          "near_goal": 1,
+          "depth_format": null,
+          "pose_before": {
+            "x": -1.182122,
+            "y": 2.437506,
+            "z": 1.183955
+          },
+          "yaw_before": 23.858956
+        }
+      }
+    ]
+  },
+  "t5_full_rejections": {
+    "train_direct_scan": {
+      "error": "SystemExit: /root/rivermind-data/uav_rgb/t5-full-1155/train 下没有 episode_manifest.json"
+    },
+    "preprocess_allow_frozen_False": {
+      "error": "SystemExit: preprocess: /root/rivermind-data/uav_rgb/t5-full-1155/train/200001/episode_manifest.json: geometry_version='uavrgb.geom.v3' 不在当前族版本 ['uavrgb.geom.v5', 'campus.v2', 'campus.assets.v1', 'uavrgb.forest_e1.v1', '3dgs.*'] 内（旧几何数据不能混进新数据集）"
+    },
+    "preprocess_allow_frozen_True": {
+      "error": "SystemExit: preprocess: 缺帧：/root/rivermind-data/uav_rgb/t5-full-1155/train/200001/rgb_00000.png（actions.jsonl 与 rgb_*.png 不同步）"
+    }
+  },
+  "causality": {
+    "temporal_gru_constructed_bidirectional": false,
+    "temporal_gru_is_default_unidirectional": true,
+    "forward_uses_temporal_output_pointwise": true,
+    "collate_indices_are_monotone_target_frames": true,
+    "collate_valid_mask_present": true,
+    "evaluate_resets_hidden_per_chunk": true,
+    "top_docstring_claims_episode_continuation": true,
+    "evaluate_docstring_says_per_clip_reset": true,
+    "trainer_imports_preprocess_or_uavr": false
+  },
+  "causality_source_excerpts": {
+    "DirectVLN.__init__": "    def __init__(self, vocab: Sequence[str], config: DirectVLNConfig | None = None, *,\n                 encoder=None, device=\"cuda\", dino_weights: str | None = None,\n                 dino_dtype=\"bfloat16\"):\n        super().__init__()\n        self.config = config if config is not None else DirectVLNConfig()\n        self.vocab = list(vocab)\n        if len(self.vocab) < 2 or self.vocab[PAD_ID] != PAD_TOKEN or self.vocab[UNK_ID] != UNK_TOKEN:\n            raise ValueError(f\"词表前两位必须是 {PAD_TOKEN}/{UNK_TOKEN}\")\n        if len(set(self.vocab)) != len(self.vocab):\n            raise ValueError(\"词表里有重复词\")\n        self.token_to_id = {word: i for i, word in enumerate(self.vocab)}\n        self.device = torch.device(device)\n\n        if encoder is None:\n            # 延迟导入：只有真的要用 DINO 时才需要 transformers 和 343 MB 权重。\n            from proto.dino_encoder import DEFAULT_WEIGHTS, DinoV3Encoder\n            encoder = DinoV3Encoder(weights_path=dino_weights or DEFAULT_WEIGHTS,\n                                    device=self.device, dtype=dino_dtype)\n        self.encoder = encoder\n        backbone = getattr(encoder, \"model\", None)\n        if isinstance(backbone, nn.Module):\n            backbone.requires_grad_(False)\n            backbone.eval()\n            trainable = [name for name, param in backbone.named_parameters() if param.requires_grad]\n            if trainable:\n                raise RuntimeError(f\"DINO 主干没有完全冻结，仍有可训练参数：{trainable[:5]}\")\n        self._visual_dtype = getattr(encoder, \"dtype\", torch.float32)\n        if not isinstance(self._visual_dtype, torch.dtype):\n            self._visual_dtype = torch.float32\n\n        cfg = self.config\n        self.text_encoder = InstructionEncoder(len(self.vocab), cfg.text_embed_dim, cfg.text_hidden,\n                                               cfg.text_layers, cfg.text_dropout)\n        self.fusion = LanguageConditionedAttention(cfg.visual_dim, cfg.model_dim, cfg.attn_heads,\n                                                   cfg.attn_dropout)\n        self.temporal = nn.GRU(cfg.model_dim, cfg.temporal_hidden, batch_first=True)\n        self.head_dropout = nn.Dropout(cfg.dropout)\n        self.action_head = nn.Linear(cfg.temporal_hidden, cfg.num_actions)\n        self.stop_head = nn.Linear(cfg.temporal_hidden, 1)\n        # 只移动 student 自己的参数；encoder 是普通属性，已由 DinoV3Encoder 放到 device 上。\n        self.to(self.device)\n",
+    "DirectVLN.forward": "    def forward(self, frames, instruction_tokens, hidden=None) -> dict:\n        \"\"\"frames [B,T,3,640,640]（uint8 或 [0,1] 浮点）+ token [B,L] + hidden [1,B,256]|None。\n\n        返回 dict：action_logits [B,T,4]、stop_logit [B,T]、hidden [1,B,256]、\n        fused [B,T,256]（语言融合向量，进 GRU 前）、temporal [B,T,256]（GRU 输出）、grid（DINO patch 网格）。\n        hidden=None 表示每个 clip / episode 重置。\n        \"\"\"\n        frames = self._normalize_frames(frames)\n        batch, steps = frames.shape[0], frames.shape[1]\n        token_ids = self._normalize_tokens(instruction_tokens, batch)\n        token_mask = token_ids.ne(PAD_ID)\n\n        with self._autocast():\n            flat = frames.reshape(batch * steps, *frames.shape[2:])\n            visual_tokens, grid = self.encoder.encode(flat)          # [N,1600,768]，冻结\n            lang_tokens, sentence = self.text_encoder(token_ids, token_mask)\n            if steps > 1:\n                lang_tokens = lang_tokens.unsqueeze(1).expand(batch, steps, -1, -1).reshape(\n                    batch * steps, lang_tokens.shape[1], lang_tokens.shape[2])\n                sentence = sentence.unsqueeze(1).expand(batch, steps, -1).reshape(batch * steps, -1)\n            fused = self.fusion(visual_tokens, lang_tokens, sentence)  # [N,256]\n            fused = fused.view(batch, steps, -1).float()\n\n        hidden_in = self._normalize_hidden(hidden, batch, fused.device)\n        temporal, hidden_out = self.temporal(fused, hidden_in)\n        temporal = self.head_dropout(temporal)\n        action_logits = self.action_head(temporal)                     # [B,T,4]\n        stop_logit = self.stop_head(temporal).squeeze(-1)              # [B,T]\n        return {\n            \"action_logits\": action_logits,\n            \"stop_logit\": stop_logit,\n            \"hidden\": hidden_out,\n            \"fused\": fused,\n            \"temporal\": temporal,\n            \"grid\": grid,\n        }\n",
+    "collate_clips": "def collate_clips(store: list, episodes: list, samples: list, clip_len: int) -> dict:\n    frames, tokens, actions, stops, valid = [], [], [], [], []\n    for episode_index, start in samples:\n        episode = episodes[episode_index]\n        length = len(episode)\n        indices = [min(start + offset, length - 1) for offset in range(clip_len)]\n        frames.append(store[episode_index][indices])\n        tokens.append(torch.tensor(episode.token_ids, dtype=torch.long))\n        actions.append(torch.from_numpy(episode.actions[indices]))\n        stops.append(torch.from_numpy(episode.stops[indices]))\n        valid.append(torch.tensor([start + offset < length for offset in range(clip_len)],\n                                  dtype=torch.bool))\n    return {\n        \"frames\": torch.stack(frames),\n        \"tokens\": torch.stack(tokens),\n        \"actions\": torch.stack(actions),\n        \"stops\": torch.stack(stops).float(),\n        \"valid\": torch.stack(valid),\n    }\n",
+    "evaluate": "@torch.no_grad()\ndef evaluate(model, episodes: list, store: list, class_weights: torch.Tensor,\n             pos_weight: torch.Tensor, stop_loss_weight: float, device,\n             clip_len: int = CLIP_LEN, batch_clips: int = BATCH_CLIPS) -> dict:\n    \"\"\"验证：按 episode 分组、切成不重叠的 clip（长度=训练 clip_len），每个 clip 的 GRU 清零。\n\n    这样验证分布与训练一致（训练也是 clip 内从零状态开始），每帧只算一次，指标分母=全部帧。\n    这是离线单步诊断口径；没有闭环、没有 final、没有跨 episode 长程状态的结论。\n    \"\"\"\n    model.eval()\n    chunks = []\n    for episode_index, episode in enumerate(episodes):\n        for start in range(0, len(episode), clip_len):\n            chunks.append((episode_index, start, min(clip_len, len(episode) - start)))\n    action_logits, stop_logits, actions, stops = [], [], [], []\n    for offset in range(0, len(chunks), batch_clips):\n        batch = chunks[offset:offset + batch_clips]\n        frames = torch.zeros(len(batch), clip_len, 3, IMAGE_SIZE, IMAGE_SIZE, dtype=torch.uint8)\n        valid = torch.zeros(len(batch), clip_len, dtype=torch.bool)\n        tokens = []\n        for position, (episode_index, start, valid_len) in enumerate(batch):\n            episode = episodes[episode_index]\n            length = len(episode)\n            indices = [min(start + step, length - 1) for step in range(clip_len)]\n            frames[position] = store[episode_index][indices]\n            valid[position, :valid_len] = True\n            tokens.append(torch.tensor(episode.token_ids, dtype=torch.long))\n        out = model(frames, torch.stack(tokens))\n        mask = valid.reshape(-1)\n        action_logits.append(out[\"action_logits\"].float().reshape(-1, len(dv.ACTION_NAMES))[mask].cpu())\n        stop_logits.append(out[\"stop_logit\"].float().reshape(-1)[mask].cpu())\n        for episode_index, start, valid_len in batch:\n            episode = episodes[episode_index]\n            actions.append(torch.from_numpy(episode.actions[start:start + valid_len]))\n            stops.append(torch.from_numpy(episode.stops[start:start + valid_len]))\n    metrics = compute_metrics(\n        torch.cat(action_logits), torch.cat(stop_logits),\n        torch.cat(actions), torch.cat(stops),\n        class_weights, pos_weight, stop_loss_weight)\n    metrics[\"episodes\"] = len(episodes)\n    metrics[\"episode_lengths\"] = [len(episode) for episode in episodes]\n    metrics[\"evaluation\"] = {\n        \"protocol\": \"non_overlapping_clip_chunks\",\n        \"clip_len\": clip_len,\n        \"chunks\": len(chunks),\n        \"hidden_reset_per_chunk\": True,\n        \"frames_counted_once\": True,\n    }\n    return metrics\n"
+  },
+  "pipeline_discontinuity": {
+    "preprocess_output_used_by_train_direct_vln": false,
+    "note": "proto/train_direct_vln.py scans raw episode dirs directly; it never opens dataset.uavr or imports tools/preprocess.py. tools/preprocess.py is the C++/uavr branch, not the direct-VLN branch."
+  }
+}

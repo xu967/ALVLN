@@ -1,0 +1,51 @@
+{
+ "schema": "alvln.hash_sample.v1",
+ "generated_at": "2026-12-04T21:48:59+0800",
+ "note": "sample_bytes=0 in CLI means full-file hash; per-item sample_bytes records actual bytes hashed",
+ "items": [
+  {
+   "label": "compass_839934_v1_img000000",
+   "path": "/root/rivermind-data/uav_rgb/datasets/compass-v1/sage3d_839934/images/000000.jpg",
+   "exists": true,
+   "bytes": 16118,
+   "mtime": "2026-11-29T12:56:52",
+   "algorithm": "sha256",
+   "sample_bytes": 16118,
+   "sha256": "d7d117525e8760f6ed61f8515c457410c2c16c6b1ea8bf825488e23bb08d9f99",
+   "bytes_hashed": 16118
+  },
+  {
+   "label": "compass_839934_v3_img000000",
+   "path": "/root/rivermind-data/uav_rgb/datasets/compass-v3/sage3d_839934/images/000000.jpg",
+   "exists": true,
+   "bytes": 16118,
+   "mtime": "2026-11-29T15:46:33",
+   "algorithm": "sha256",
+   "sample_bytes": 16118,
+   "sha256": "d7d117525e8760f6ed61f8515c457410c2c16c6b1ea8bf825488e23bb08d9f99",
+   "bytes_hashed": 16118
+  },
+  {
+   "label": "compass_840139_v2_img000000",
+   "path": "/root/rivermind-data/uav_rgb/datasets/compass-v2/sage3d_840139/images/000000.jpg",
+   "exists": true,
+   "bytes": 35342,
+   "mtime": "2026-11-29T13:36:44",
+   "algorithm": "sha256",
+   "sample_bytes": 35342,
+   "sha256": "05d3cac46868a224f73d204261ede180ec7c819085f25e6341f597d0f62c24c7",
+   "bytes_hashed": 35342
+  },
+  {
+   "label": "compass_840139_v4_img000000",
+   "path": "/root/rivermind-data/uav_rgb/datasets/compass-v4/sage3d_840139/images/000000.jpg",
+   "exists": true,
+   "bytes": 35342,
+   "mtime": "2026-11-29T23:46:13",
+   "algorithm": "sha256",
+   "sample_bytes": 35342,
+   "sha256": "05d3cac46868a224f73d204261ede180ec7c819085f25e6341f597d0f62c24c7",
+   "bytes_hashed": 35342
+  }
+ ]
+}

@@ -1,0 +1,21 @@
+{
+  "schema": "alvln.alignment.terminal_reasons.v1",
+  "dataset": "/root/rivermind-data/uav_rgb/t5-640-batch-20261204-0205",
+  "counts": {
+    "collect_train": {
+      "agent_stop": 59,
+      "budget_exhausted": 10,
+      "collision": 6
+    },
+    "collect_val": {
+      "agent_stop": 13,
+      "budget_exhausted": 2
+    },
+    "total": {
+      "agent_stop": 72,
+      "budget_exhausted": 12,
+      "collision": 6
+    }
+  },
+  "source": "episode_manifest.json terminal_reason, 90 episodes"
+}

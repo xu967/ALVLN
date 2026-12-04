@@ -1,0 +1,44 @@
+{
+  "t5_640_train": {
+    "episodes": 75,
+    "frames": 7922,
+    "stop_positive": 59,
+    "terminal": {
+      "agent_stop": 59,
+      "budget_exhausted": 10,
+      "collision": 6
+    }
+  },
+  "t5_640_val": {
+    "episodes": 15,
+    "frames": 1019,
+    "stop_positive": 13,
+    "terminal": {
+      "agent_stop": 13,
+      "budget_exhausted": 2,
+      "collision": 0
+    }
+  },
+  "t5_full_train": {
+    "episodes": 463,
+    "steps": 18520,
+    "images": 0,
+    "stop_field": false
+  },
+  "t5_full_val": {
+    "episodes": 70,
+    "steps": 2800,
+    "images": 0,
+    "stop_field": false
+  },
+  "v1_v2": {
+    "train_episodes": 75,
+    "train_frames": 7922,
+    "val_episodes": 15,
+    "val_frames": 1019,
+    "train_instructions": 75,
+    "val_instructions": 15,
+    "sage_raw_instructions": 12089,
+    "fraction_sage_raw_used": 0.00620399
+  }
+}

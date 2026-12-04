@@ -1,0 +1,123 @@
+{
+ "datasets": {
+  "t5_640_val": {
+   "episodes": 15,
+   "labeled_episodes": 15,
+   "labeled_rows": 1019,
+   "label_stop_positive": 13,
+   "recomputed_stop_positive": 13,
+   "true_positive": 13,
+   "false_negative": 0,
+   "false_positive": 0,
+   "true_negative": 1006,
+   "mismatch_rows": 0,
+   "agreement": 1.0,
+   "stop_positive_rate": 0.012757605495583905,
+   "near_goal_negative_rate_among_nonstop": 0.0,
+   "stop_is_final_rate": 1.0,
+   "terminal_reason_counts": {
+    "agent_stop": 13,
+    "budget_exhausted": 2
+   },
+   "stop_radius_counts": {
+    "1.0": 15
+   },
+   "teacher_version_counts": {
+    "uavrgb.teacher_occ.v5": 15
+   },
+   "labeled_terminal_reason_counts": {
+    "agent_stop": 13,
+    "budget_exhausted": 2
+   },
+   "root": "/root/rivermind-data/uav_rgb/t5-640-batch-20261204-0205/collect_val"
+  },
+  "t5_640_train": {
+   "episodes": 75,
+   "labeled_episodes": 75,
+   "labeled_rows": 7922,
+   "label_stop_positive": 59,
+   "recomputed_stop_positive": 59,
+   "true_positive": 59,
+   "false_negative": 0,
+   "false_positive": 0,
+   "true_negative": 7863,
+   "mismatch_rows": 0,
+   "agreement": 1.0,
+   "stop_positive_rate": 0.007447614238828578,
+   "near_goal_negative_rate_among_nonstop": 0.0,
+   "stop_is_final_rate": 1.0,
+   "terminal_reason_counts": {
+    "agent_stop": 59,
+    "budget_exhausted": 10,
+    "collision": 6
+   },
+   "stop_radius_counts": {
+    "1.0": 75
+   },
+   "teacher_version_counts": {
+    "uavrgb.teacher_occ.v5": 75
+   },
+   "labeled_terminal_reason_counts": {
+    "agent_stop": 59,
+    "budget_exhausted": 10,
+    "collision": 6
+   },
+   "root": "/root/rivermind-data/uav_rgb/t5-640-batch-20261204-0205/collect_train"
+  },
+  "t5_full_val": {
+   "episodes": 70,
+   "labeled_episodes": 0,
+   "labeled_rows": 0,
+   "label_stop_positive": 0,
+   "recomputed_stop_positive": 0,
+   "true_positive": 0,
+   "false_negative": 0,
+   "false_positive": 0,
+   "true_negative": 0,
+   "mismatch_rows": 0,
+   "agreement": null,
+   "stop_positive_rate": null,
+   "near_goal_negative_rate_among_nonstop": null,
+   "stop_is_final_rate": null,
+   "terminal_reason_counts": {
+    "null": 70
+   },
+   "stop_radius_counts": {
+    "None": 70
+   },
+   "teacher_version_counts": {
+    "uavrgb.teacher.v3": 70
+   },
+   "labeled_terminal_reason_counts": {},
+   "root": "/root/rivermind-data/uav_rgb/t5-full-1155/val"
+  },
+  "t5_full_train": {
+   "episodes": 463,
+   "labeled_episodes": 0,
+   "labeled_rows": 0,
+   "label_stop_positive": 0,
+   "recomputed_stop_positive": 0,
+   "true_positive": 0,
+   "false_negative": 0,
+   "false_positive": 0,
+   "true_negative": 0,
+   "mismatch_rows": 0,
+   "agreement": null,
+   "stop_positive_rate": null,
+   "near_goal_negative_rate_among_nonstop": null,
+   "stop_is_final_rate": null,
+   "terminal_reason_counts": {
+    "null": 463
+   },
+   "stop_radius_counts": {
+    "None": 463
+   },
+   "teacher_version_counts": {
+    "uavrgb.teacher.v3": 463
+   },
+   "labeled_terminal_reason_counts": {},
+   "root": "/root/rivermind-data/uav_rgb/t5-full-1155/train"
+  }
+ },
+ "generated_by": "/root/claude-code-backup-20261028/audit-2026-12-04-alvln/work/stop/scripts/scan_stop_labels.py"
+}

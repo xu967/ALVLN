@@ -1,0 +1,160 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1680" height="985" viewBox="0 0 1680 985">
+<defs><marker id="arrow" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto">
+<path d="M0,0 L9,3.5 L0,7 z" fill="#4a5568"/></marker></defs>
+<rect width="1680" height="985" fill="white"/>
+<text x="20" y="30" font-family="DejaVu Sans Mono, monospace" font-size="17" font-weight="bold" fill="#1a202c">ALVLN 动作链路：采集/训练标签 → 闭环推理/选择 → cf_sitl 执行/确认 → 记录（含 UART 旁路）</text>
+<text x="20" y="52" font-family="DejaVu Sans Mono, monospace" font-size="11.5" fill="#4a5568">行号对应 /root/claude-code-backup-20261028/code/uav_rgb；动作枚举均为 0=SAFE_NEUTRAL 1=FORWARD_SLOW 2=YAW_LEFT 3=YAW_RIGHT</text>
+<rect x="10" y="60" width="1660" height="126" rx="10" fill="#f7fafc" stroke="#cbd5e0"/>
+<text x="18" y="72" font-family="DejaVu Sans Mono, monospace" font-size="13" font-weight="bold" fill="#2b6cb0">A. 采集 / 训练标签</text>
+<rect x="10" y="280" width="1660" height="140" rx="10" fill="#f7fafc" stroke="#cbd5e0"/>
+<text x="18" y="292" font-family="DejaVu Sans Mono, monospace" font-size="13" font-weight="bold" fill="#2f855a">B. 闭环推理 / 预测 / 选择</text>
+<rect x="10" y="518" width="1660" height="146" rx="10" fill="#f7fafc" stroke="#cbd5e0"/>
+<text x="18" y="530" font-family="DejaVu Sans Mono, monospace" font-size="13" font-weight="bold" fill="#b7791f">C. 执行 / 飞控确认 / 记录</text>
+<rect x="10" y="734" width="1660" height="130" rx="10" fill="#f7fafc" stroke="#cbd5e0"/>
+<text x="18" y="746" font-family="DejaVu Sans Mono, monospace" font-size="13" font-weight="bold" fill="#6b46c1">D. UART 旁路（本次未接入）</text>
+<rect x="20" y="74" width="250" height="100" rx="7" fill="#e8f1fb" stroke="#2b6cb0" stroke-width="2"/>
+<text x="30" y="95" font-family="DejaVu Sans Mono, monospace" font-size="14" font-weight="bold" fill="#2b6cb0">专家 / 教师枚举</text>
+<text x="30" y="114" font-family="DejaVu Sans Mono, monospace" font-size="11.5" fill="#1a202c">planner.py:20</text>
+<text x="30" y="129" font-family="DejaVu Sans Mono, monospace" font-size="11.5" fill="#1a202c">0 SAFE_NEUTRAL, 1 FORWARD_SLOW</text>
+<text x="30" y="144" font-family="DejaVu Sans Mono, monospace" font-size="11.5" fill="#1a202c">2 YAW_LEFT, 3 YAW_RIGHT</text>
+<text x="30" y="159" font-family="DejaVu Sans Mono, monospace" font-size="11.5" fill="#1a202c">OccAstarTeacher.__call__ L419-468</text>
+<rect x="310" y="74" width="290" height="100" rx="7" fill="#e8f1fb" stroke="#2b6cb0" stroke-width="2"/>
+<text x="320" y="95" font-family="DejaVu Sans Mono, monospace" font-size="14" font-weight="bold" fill="#2b6cb0">collect_3dgs.run_episode</text>
+<text x="320" y="114" font-family="DejaVu Sans Mono, monospace" font-size="11.5" fill="#1a202c">L530 action, infer_ms = policy(...)</text>
+<text x="320" y="129" font-family="DejaVu Sans Mono, monospace" font-size="11.5" fill="#1a202c">L541-542 expert = policy.last_expert</text>
+<text x="320" y="144" font-family="DejaVu Sans Mono, monospace" font-size="11.5" fill="#1a202c">  (Dagger) / action (teacher, direct_dino)</text>
+<text x="320" y="159" font-family="DejaVu Sans Mono, monospace" font-size="11.5" fill="#1a202c">L546 dyn.step(action, hold_s)</text>
+<rect x="640" y="74" width="300" height="100" rx="7" fill="#e8f1fb" stroke="#2b6cb0" stroke-width="2"/>
+<text x="650" y="95" font-family="DejaVu Sans Mono, monospace" font-size="14" font-weight="bold" fill="#2b6cb0">actions.jsonl 每步</text>
+<text x="650" y="114" font-family="DejaVu Sans Mono, monospace" font-size="11.5" fill="#1a202c">L577 action_expert  (训练标签)</text>
+<text x="650" y="129" font-family="DejaVu Sans Mono, monospace" font-size="11.5" fill="#1a202c">L578 action_executed (实际执行)</text>
+<text x="650" y="144" font-family="DejaVu Sans Mono, monospace" font-size="11.5" fill="#1a202c">L590 frame / L598 sim_dt=hold</text>
+<text x="650" y="159" font-family="DejaVu Sans Mono, monospace" font-size="11.5" fill="#1a202c">L657 finally 落盘</text>
+<rect x="980" y="74" width="310" height="100" rx="7" fill="#e8f1fb" stroke="#2b6cb0" stroke-width="2"/>
+<text x="990" y="95" font-family="DejaVu Sans Mono, monospace" font-size="14" font-weight="bold" fill="#2b6cb0">train_direct_vln.py</text>
+<text x="990" y="114" font-family="DejaVu Sans Mono, monospace" font-size="11.5" fill="#1a202c">L207-225 scan_episodes</text>
+<text x="990" y="129" font-family="DejaVu Sans Mono, monospace" font-size="11.5" fill="#1a202c">L216 label = row['action_expert']</text>
+<text x="990" y="144" font-family="DejaVu Sans Mono, monospace" font-size="11.5" fill="#1a202c">L225 stop = row['stop_requested']</text>
+<text x="990" y="159" font-family="DejaVu Sans Mono, monospace" font-size="11.5" fill="#1a202c">L314-347 clip 16 / stride 8</text>
+<rect x="1330" y="74" width="300" height="100" rx="7" fill="#e8f1fb" stroke="#2b6cb0" stroke-width="2"/>
+<text x="1340" y="95" font-family="DejaVu Sans Mono, monospace" font-size="14" font-weight="bold" fill="#2b6cb0">DirectVLN 监督输出</text>
+<text x="1340" y="114" font-family="DejaVu Sans Mono, monospace" font-size="11.5" fill="#1a202c">direct_vln.py:37 四类动作名</text>
+<text x="1340" y="129" font-family="DejaVu Sans Mono, monospace" font-size="11.5" fill="#1a202c">L301-302 action_logits[4], stop_logit[1]</text>
+<text x="1340" y="144" font-family="DejaVu Sans Mono, monospace" font-size="11.5" fill="#1a202c">L350-371 CE(4类) + BCE(stop)</text>
+<text x="1340" y="159" font-family="DejaVu Sans Mono, monospace" font-size="11.5" fill="#1a202c">L312-330 act(): softmax argmax</text>
+<rect x="20" y="294" width="250" height="110" rx="7" fill="#eaf7ec" stroke="#2f855a" stroke-width="2"/>
+<text x="30" y="315" font-family="DejaVu Sans Mono, monospace" font-size="14" font-weight="bold" fill="#2f855a">机载 RGB 当前帧</text>
+<text x="30" y="334" font-family="DejaVu Sans Mono, monospace" font-size="11.5" fill="#1a202c">g splat 640x640 HFOV 60°</text>
+<text x="30" y="349" font-family="DejaVu Sans Mono, monospace" font-size="11.5" fill="#1a202c">collect_3dgs L510-521</text>
+<text x="30" y="364" font-family="DejaVu Sans Mono, monospace" font-size="11.5" fill="#1a202c">渲染后立即 policy(rgb,...)</text>
+<text x="30" y="379" font-family="DejaVu Sans Mono, monospace" font-size="11.5" fill="#1a202c">rgb_%05d.png / frame_quality</text>
+<rect x="310" y="294" width="300" height="110" rx="7" fill="#eaf7ec" stroke="#2f855a" stroke-width="2"/>
+<text x="320" y="315" font-family="DejaVu Sans Mono, monospace" font-size="14" font-weight="bold" fill="#2f855a">DirectDinoAdapter.step</text>
+<text x="320" y="334" font-family="DejaVu Sans Mono, monospace" font-size="11.5" fill="#1a202c">direct_dino_adapter.py L57-94</text>
+<text x="320" y="349" font-family="DejaVu Sans Mono, monospace" font-size="11.5" fill="#1a202c">单帧 RGB + instruction + hidden</text>
+<text x="320" y="364" font-family="DejaVu Sans Mono, monospace" font-size="11.5" fill="#1a202c">L73 model.act(...)；无深度/位姿/目标</text>
+<text x="320" y="379" font-family="DejaVu Sans Mono, monospace" font-size="11.5" fill="#1a202c">L80-83 trace 记录（当前版本）</text>
+<rect x="650" y="294" width="250" height="110" rx="7" fill="#eaf7ec" stroke="#2f855a" stroke-width="2"/>
+<text x="660" y="315" font-family="DejaVu Sans Mono, monospace" font-size="14" font-weight="bold" fill="#2f855a">predicted action</text>
+<text x="660" y="334" font-family="DejaVu Sans Mono, monospace" font-size="11.5" fill="#1a202c">4 类 argmax：L90-94</text>
+<text x="660" y="349" font-family="DejaVu Sans Mono, monospace" font-size="11.5" fill="#1a202c">action_code = ACTION_TO_CODE[name]</text>
+<text x="660" y="364" font-family="DejaVu Sans Mono, monospace" font-size="11.5" fill="#1a202c">stop: sigmoid&gt;=0.5 → SAFE 0 L86-89</text>
+<text x="660" y="379" font-family="DejaVu Sans Mono, monospace" font-size="11.5" fill="#1a202c">trace: action_name/action_code</text>
+<rect x="940" y="294" width="270" height="110" rx="7" fill="#eaf7ec" stroke="#2f855a" stroke-width="2"/>
+<text x="950" y="315" font-family="DejaVu Sans Mono, monospace" font-size="14" font-weight="bold" fill="#2f855a">selected action</text>
+<text x="950" y="334" font-family="DejaVu Sans Mono, monospace" font-size="11.5" fill="#1a202c">run_vln.py L112-126</text>
+<text x="950" y="349" font-family="DejaVu Sans Mono, monospace" font-size="11.5" fill="#1a202c">DirectDinoEpisodePolicy.__call__</text>
+<text x="950" y="364" font-family="DejaVu Sans Mono, monospace" font-size="11.5" fill="#1a202c">return result.action_code</text>
+<text x="950" y="379" font-family="DejaVu Sans Mono, monospace" font-size="11.5" fill="#1a202c">无深度避障 / 无 yaw 滞回</text>
+<rect x="1250" y="294" width="240" height="110" rx="7" fill="#eaf7ec" stroke="#2f855a" stroke-width="2"/>
+<text x="1260" y="315" font-family="DejaVu Sans Mono, monospace" font-size="14" font-weight="bold" fill="#2f855a">STOP 门</text>
+<text x="1260" y="334" font-family="DejaVu Sans Mono, monospace" font-size="11.5" fill="#1a202c">stop_requested?</text>
+<text x="1260" y="349" font-family="DejaVu Sans Mono, monospace" font-size="11.5" fill="#1a202c">否 → selected code (0..3)</text>
+<text x="1260" y="364" font-family="DejaVu Sans Mono, monospace" font-size="11.5" fill="#1a202c">是 → collect_3dgs L532-537</text>
+<text x="1260" y="379" font-family="DejaVu Sans Mono, monospace" font-size="11.5" fill="#1a202c">   action = SAFE_NEUTRAL(0)</text>
+<rect x="20" y="532" width="250" height="120" rx="7" fill="#fff4e5" stroke="#b7791f" stroke-width="2"/>
+<text x="30" y="553" font-family="DejaVu Sans Mono, monospace" font-size="14" font-weight="bold" fill="#b7791f">executed action</text>
+<text x="30" y="572" font-family="DejaVu Sans Mono, monospace" font-size="11.5" fill="#1a202c">传给 dyn.step 的整数</text>
+<text x="30" y="587" font-family="DejaVu Sans Mono, monospace" font-size="11.5" fill="#1a202c">actions.jsonl L578</text>
+<text x="30" y="602" font-family="DejaVu Sans Mono, monospace" font-size="11.5" fill="#1a202c">本 run: action_expert ==</text>
+<text x="30" y="617" font-family="DejaVu Sans Mono, monospace" font-size="11.5" fill="#1a202c">  action_executed（见红框）</text>
+<rect x="310" y="532" width="300" height="120" rx="7" fill="#fff4e5" stroke="#b7791f" stroke-width="2"/>
+<text x="320" y="553" font-family="DejaVu Sans Mono, monospace" font-size="14" font-weight="bold" fill="#b7791f">CfSitlDynamics.step</text>
+<text x="320" y="572" font-family="DejaVu Sans Mono, monospace" font-size="11.5" fill="#1a202c">dynamics.py L254-290</text>
+<text x="320" y="587" font-family="DejaVu Sans Mono, monospace" font-size="11.5" fill="#1a202c">L269 act(until_s = t+dt+0.5ms)</text>
+<text x="320" y="602" font-family="DejaVu Sans Mono, monospace" font-size="11.5" fill="#1a202c">每 1 ms tick；L278-285 trace</text>
+<text x="320" y="617" font-family="DejaVu Sans Mono, monospace" font-size="11.5" fill="#1a202c">L288 yaw_rate = Δyaw/dt</text>
+<rect x="650" y="532" width="330" height="120" rx="7" fill="#fff4e5" stroke="#b7791f" stroke-width="2"/>
+<text x="660" y="553" font-family="DejaVu Sans Mono, monospace" font-size="14" font-weight="bold" fill="#b7791f">cf_sitl_proc 执行器</text>
+<text x="660" y="572" font-family="DejaVu Sans Mono, monospace" font-size="11.5" fill="#1a202c">executor.c L191-199; cf_sitl.h L9-11</text>
+<text x="660" y="587" font-family="DejaVu Sans Mono, monospace" font-size="11.5" fill="#1a202c">0 SAFE: 原地位置保持</text>
+<text x="660" y="602" font-family="DejaVu Sans Mono, monospace" font-size="11.5" fill="#1a202c">1 FORWARD: 机体系 +x 0.3 m/s</text>
+<text x="660" y="617" font-family="DejaVu Sans Mono, monospace" font-size="11.5" fill="#1a202c">2 YAW_LEFT: +0.6 rad/s（绕 +z）</text>
+<text x="660" y="632" font-family="DejaVu Sans Mono, monospace" font-size="11.5" fill="#1a202c">3 YAW_RIGHT: −0.6 rad/s</text>
+<rect x="1020" y="532" width="270" height="120" rx="7" fill="#fff4e5" stroke="#b7791f" stroke-width="2"/>
+<text x="1030" y="553" font-family="DejaVu Sans Mono, monospace" font-size="14" font-weight="bold" fill="#b7791f">飞控确认（仿真）</text>
+<text x="1030" y="572" font-family="DejaVu Sans Mono, monospace" font-size="11.5" fill="#1a202c">trace.jsonl：75 窗口 × 5 样本</text>
+<text x="1030" y="587" font-family="DejaVu Sans Mono, monospace" font-size="11.5" fill="#1a202c">每窗口 action == executed</text>
+<text x="1030" y="602" font-family="DejaVu Sans Mono, monospace" font-size="11.5" fill="#1a202c">exec_state=3 (ACTING) 375/375</text>
+<text x="1030" y="617" font-family="DejaVu Sans Mono, monospace" font-size="11.5" fill="#1a202c">action=-1 样本 0/375</text>
+<rect x="1330" y="532" width="300" height="120" rx="7" fill="#fff4e5" stroke="#b7791f" stroke-width="2"/>
+<text x="1340" y="553" font-family="DejaVu Sans Mono, monospace" font-size="14" font-weight="bold" fill="#b7791f">评估 / 记录</text>
+<text x="1340" y="572" font-family="DejaVu Sans Mono, monospace" font-size="11.5" fill="#1a202c">vln_eval.json + episodes.jsonl</text>
+<text x="1340" y="587" font-family="DejaVu Sans Mono, monospace" font-size="11.5" fill="#1a202c">switches 40 / reversals 40</text>
+<text x="1340" y="602" font-family="DejaVu Sans Mono, monospace" font-size="11.5" fill="#1a202c">SR 0/1, NE 4.5769 m</text>
+<text x="1340" y="617" font-family="DejaVu Sans Mono, monospace" font-size="11.5" fill="#1a202c">vln.py L355-380 指标定义</text>
+<rect x="20" y="748" width="320" height="105" rx="7" fill="#f3ecfa" stroke="#6b46c1" stroke-width="2"/>
+<text x="30" y="769" font-family="DejaVu Sans Mono, monospace" font-size="14" font-weight="bold" fill="#6b46c1">UART 发送（占位）</text>
+<text x="30" y="788" font-family="DejaVu Sans Mono, monospace" font-size="11.5" fill="#1a202c">uart_action.py L220-258</text>
+<text x="30" y="803" font-family="DejaVu Sans Mono, monospace" font-size="11.5" fill="#1a202c">wire = action_encoding[action] L224-225</text>
+<text x="30" y="818" font-family="DejaVu Sans Mono, monospace" font-size="11.5" fill="#1a202c">config: [0,1,2,3]（identity）</text>
+<text x="30" y="833" font-family="DejaVu Sans Mono, monospace" font-size="11.5" fill="#1a202c">ttl 300 ms / duration 950 ms</text>
+<rect x="380" y="748" width="300" height="105" rx="7" fill="#f3ecfa" stroke="#6b46c1" stroke-width="2"/>
+<text x="390" y="769" font-family="DejaVu Sans Mono, monospace" font-size="14" font-weight="bold" fill="#6b46c1">帧编码 / 串口</text>
+<text x="390" y="788" font-family="DejaVu Sans Mono, monospace" font-size="11.5" fill="#1a202c">magic aa55 + seq + action + hb</text>
+<text x="390" y="803" font-family="DejaVu Sans Mono, monospace" font-size="11.5" fill="#1a202c">+ ttl + duration + crc16</text>
+<text x="390" y="818" font-family="DejaVu Sans Mono, monospace" font-size="11.5" fill="#1a202c">placeholder=true；未在固件验证</text>
+<text x="390" y="833" font-family="DejaVu Sans Mono, monospace" font-size="11.5" fill="#1a202c">L369-440 流循环；L421-426 超时 SAFE</text>
+<rect x="720" y="748" width="330" height="105" rx="7" fill="#f3ecfa" stroke="#6b46c1" stroke-width="2"/>
+<text x="730" y="769" font-family="DejaVu Sans Mono, monospace" font-size="14" font-weight="bold" fill="#6b46c1">UART 接收参考状态机</text>
+<text x="730" y="788" font-family="DejaVu Sans Mono, monospace" font-size="11.5" fill="#1a202c">uart_codec.py L193-198 decode wire→id</text>
+<text x="730" y="803" font-family="DejaVu Sans Mono, monospace" font-size="11.5" fill="#1a202c">L269-302 校验/判新/更新动作</text>
+<text x="730" y="818" font-family="DejaVu Sans Mono, monospace" font-size="11.5" fill="#1a202c">L200-219 ttl/duration 到期回 SAFE</text>
+<text x="730" y="833" font-family="DejaVu Sans Mono, monospace" font-size="11.5" fill="#1a202c">心跳只续链路，不改动作</text>
+<rect x="1090" y="748" width="540" height="105" rx="7" fill="#fff5f5" stroke="#c53030" stroke-width="2"/>
+<text x="1100" y="769" font-family="DejaVu Sans Mono, monospace" font-size="14" font-weight="bold" fill="#c53030">与本次闭环的关系（重要）</text>
+<text x="1100" y="788" font-family="DejaVu Sans Mono, monospace" font-size="11.5" fill="#1a202c">本次 75 步实验走 cf_sitl_proc 管道，不经过 UART；UART 只是上真机的占位协议。</text>
+<text x="1100" y="803" font-family="DejaVu Sans Mono, monospace" font-size="11.5" fill="#1a202c">UART 的 hold 语义（duration 950 ms）与仿真 hold_s=0.5 s 不同，不能混用。</text>
+<text x="1100" y="818" font-family="DejaVu Sans Mono, monospace" font-size="11.5" fill="#1a202c">真机确认：当前没有；trace.jsonl 只是仿真执行器回报。</text>
+<path d="M 270 124 L 310 124" fill="none" stroke="#4a5568" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M 600 124 L 640 124" fill="none" stroke="#4a5568" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M 940 124 L 980 124" fill="none" stroke="#4a5568" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M 1290 124 L 1330 124" fill="none" stroke="#4a5568" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M 270 349 L 310 349" fill="none" stroke="#4a5568" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M 610 349 L 650 349" fill="none" stroke="#4a5568" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M 900 349 L 940 349" fill="none" stroke="#4a5568" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M 1210 349 L 1250 349" fill="none" stroke="#4a5568" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M 270 592 L 310 592" fill="none" stroke="#4a5568" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M 610 592 L 650 592" fill="none" stroke="#4a5568" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M 980 592 L 1020 592" fill="none" stroke="#4a5568" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M 1290 592 L 1330 592" fill="none" stroke="#4a5568" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M 490 652 L 490 687 L 285 687 L 285 349 L 270 349" fill="none" stroke="#2f855a" stroke-width="2" stroke-dasharray="7 5" marker-end="url(#arrow)"/>
+<text x="291" y="680" font-family="DejaVu Sans Mono, monospace" font-size="11" fill="#2f855a">下一帧（同步：渲染→决策→step）</text>
+<path d="M 1370 404 L 1370 505 L 145 505 L 145 532" fill="none" stroke="#b7791f" stroke-width="2" marker-end="url(#arrow)"/>
+<text x="151" y="498" font-family="DejaVu Sans Mono, monospace" font-size="11" fill="#b7791f">STOP→SAFE 0 / 否则 code</text>
+<path d="M 340 800 L 380 800" fill="none" stroke="#4a5568" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M 680 800 L 720 800" fill="none" stroke="#4a5568" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M 1050 800 L 1090 800" fill="none" stroke="#4a5568" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="20" y="878" width="820" height="86" rx="7" fill="#fff5f5" stroke="#c53030" stroke-width="2"/>
+<text x="30" y="899" font-family="DejaVu Sans Mono, monospace" font-size="14" font-weight="bold" fill="#c53030">风险 1：direct_dino 的 action_expert 是执行动作的别名</text>
+<text x="30" y="918" font-family="DejaVu Sans Mono, monospace" font-size="11.5" fill="#1a202c">collect_3dgs.py L541-542：只有 DaggerPolicy 取 last_expert；policy.name=='student' 写 None；</text>
+<text x="30" y="933" font-family="DejaVu Sans Mono, monospace" font-size="11.5" fill="#1a202c">其余（包括 direct_dino / teacher / forward）把 action 写进 action_expert。</text>
+<text x="30" y="948" font-family="DejaVu Sans Mono, monospace" font-size="11.5" fill="#1a202c">因此本次 actions.jsonl 的 action_expert 不能当作教师标签；训练脚本 L216 只对采集数据成立。</text>
+<rect x="860" y="878" width="820" height="86" rx="7" fill="#fff5f5" stroke="#c53030" stroke-width="2"/>
+<text x="870" y="899" font-family="DejaVu Sans Mono, monospace" font-size="14" font-weight="bold" fill="#c53030">风险 2：运行时 key 与源 episode 不一致</text>
+<text x="870" y="918" font-family="DejaVu Sans Mono, monospace" font-size="11.5" fill="#1a202c">episodes.jsonl / episode_manifest.json：sage3d_839992/tr_1/0（instruction_index 0）</text>
+<text x="870" y="933" font-family="DejaVu Sans Mono, monospace" font-size="11.5" fill="#1a202c">fixture proof：episode_key=sage3d_839992/tr_1/1，source_instruction_index=1；WORKLOG 说 1→0 重映射</text>
+<text x="870" y="948" font-family="DejaVu Sans Mono, monospace" font-size="11.5" fill="#1a202c">对照专家轨迹要用 fixture proof 的 tr_1_1，不能用运行时显示 key。</text>
+<text x="760" y="490" font-family="DejaVu Sans Mono, monospace" font-size="11.5" font-weight="bold" fill="#6b46c1">UART 未接入本次闭环（仅上真机占位旁路）</text>
+</svg>

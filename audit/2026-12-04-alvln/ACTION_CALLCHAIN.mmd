@@ -1,0 +1,39 @@
+flowchart TB
+  subgraph A["A. 采集 / 训练标签"]
+    A1["planner.OccAstarTeacher<br/>0 SAFE 1 FWD 2 LEFT 3 RIGHT<br/>planner.py:20, L419-468"]
+    A2["collect_3dgs.run_episode<br/>L530 policy(); L541-542 expert; L546 dyn.step"]
+    A3["actions.jsonl<br/>L577 action_expert / L578 action_executed"]
+    A4["train_direct_vln.scan_episodes<br/>L216 label=action_expert; L225 stop"]
+    A5["DirectVLN<br/>4 action logits + stop sigmoid<br/>direct_vln.py L301-302"]
+    A1 -->|action| A2 -->|expert & executed| A3 -->|action_expert| A4 -->|frames+tokens| A5
+  end
+  subgraph B["B. 闭环推理 / 预测 / 选择"]
+    B1["RGB 640x640 当前帧<br/>collect_3dgs L510-521"]
+    B2["DirectDinoAdapter.step<br/>单帧+hidden; L57-94"]
+    B3["predicted action<br/>argmax 4 类 L90-94"]
+    B4["selected action<br/>DirectDinoEpisodePolicy L112-126"]
+    B5{"STOP?"}
+    B1 -->|rgb| B2 -->|logits| B3 -->|argmax| B4 -->|code| B5
+  end
+  subgraph C["C. 执行 / 飞控确认 / 记录"]
+    C1["executed action<br/>actions.jsonl L578"]
+    C2["CfSitlDynamics.step<br/>hold=0.5s; dynamics.py L254-290"]
+    C3["cf_sitl_proc executor<br/>0 hold; 1 FWD 0.3m/s; 2 +0.6rad/s; 3 -0.6rad/s<br/>executor.c L191-199"]
+    C4["trace.jsonl 飞控确认<br/>75窗口×5样本; action==executed"]
+    C5["vln_eval / episodes.jsonl<br/>switches 40; reversals 40; SR 0/1"]
+    C1 --> C2 --> C3 --> C4 --> C5
+  end
+  B5 -->|否: code| C1
+  B5 -->|是: SAFE=0| C2
+  C3 -.->|下一帧同步| B1
+  subgraph D["D. UART 旁路（未接入本次闭环）"]
+    D1["uart_action.encode_frame<br/>action_encoding[action]; L220-258"]
+    D2["wire 0..3 + ttl 300ms + duration 950ms"]
+    D3["uart_codec.UartReceiver<br/>decode L193-198; L269-302"]
+    D1 --> D2 --> D3
+  end
+  D3 -.->|未接入| C2
+  A5 -->|best.pt| B2
+  R1["风险: direct_dino 的 action_expert 是 action_executed 的别名<br/>collect_3dgs L541-542"]:::warn
+  R2["风险: 运行时 key tr_1/0 vs fixture 源 tr_1/1"]:::warn
+  classDef warn fill:#fff5f5,stroke:#c53030,stroke-width:2px,color:#742a2a

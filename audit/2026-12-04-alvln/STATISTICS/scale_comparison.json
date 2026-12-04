@@ -1,0 +1,99 @@
+{
+  "schema": "alvln.alignment.scale_comparison.v1",
+  "warning": "t5-full-1155 and t5-640-batch-20261204-0205 are different data sources. t5-640 is a re-render of exp-m3-retrain-20261202/s1_subgoal (SAGE-3D), not a re-render of t5-full (Gazebo pillar worlds).",
+  "t5_full_metadata": {
+    "path": "/root/rivermind-data/uav_rgb/t5-full-1155",
+    "episode_dirs_total": 599,
+    "non_test_episode_dirs": 533,
+    "train_episodes": 463,
+    "val_episodes": 70,
+    "test_dirs_present_sealed": 66,
+    "non_test_steps": 21320,
+    "train_steps": 18520,
+    "val_steps": 2800,
+    "collection_manifest_ok_episodes": 600,
+    "collection_manifest_requested_steps": 24000,
+    "collection_vs_disk_note": "Historical T5 worklog says test/200207 was quarantined after SAFE+collision; disk now has 599 episode dirs and no quarantine dir.",
+    "rgb_files_present": 0,
+    "missing_frame_rows": 21320,
+    "vln_text_episodes": 0,
+    "stop_field_rows": 0,
+    "camera": {
+      "320x240": 533
+    },
+    "label_recompute_non_test": {
+      "covered": 21320,
+      "mismatch": 0,
+      "audit_claim": "0/23960; 599 episodes",
+      "independent_scope": "train+val only (21,320 steps); test sealed"
+    }
+  },
+  "sage3d_source_collection": {
+    "path": "/root/rivermind-data/uav_rgb/exp-m3-retrain-20261202/s1_subgoal",
+    "episodes": 90,
+    "train_episodes": 75,
+    "val_episodes": 15,
+    "frames": 8941,
+    "camera": "320x240, fx=fy=277.128, depth npy present",
+    "depth_files": 8941,
+    "source_collection_code_commit": "577795dd1031dd942d3d7b9c23f59b33b6ad363f"
+  },
+  "t5_640_rerender": {
+    "path": "/root/rivermind-data/uav_rgb/t5-640-batch-20261204-0205",
+    "episodes": 90,
+    "frames": 8941,
+    "train_frames": 7922,
+    "val_frames": 1019,
+    "camera": "640x640, fx=fy=554.256, depth absent (SAVE_DEPTH=0)",
+    "stop_positive_rows": 72,
+    "collision_rows": 6,
+    "safe_collision_rows": 2,
+    "identity": {
+      "action_field_diffs": {},
+      "pose_before_max_abs_dev_m": 0.0,
+      "pose_gt_max_abs_dev_m_or_deg": 0.0,
+      "oracle_timestamp_max_abs_dev_ns": 0
+    }
+  },
+  "training_sampling": {
+    "config_used_by": [
+      "/root/rivermind-data/uav_rgb/exp-direct-dino-v1-20261204-025625/train_config.json",
+      "/root/rivermind-data/uav_rgb/exp-direct-dino-sqrtinv-v2-20261204-155000/train_config.json"
+    ],
+    "train": {
+      "episodes": 75,
+      "frames": 7922,
+      "stop_positive": 59,
+      "clips": 947,
+      "valid_target_slots": 15146,
+      "duplication_factor": 1.911891,
+      "padding_slots": 6
+    },
+    "val": {
+      "episodes": 15,
+      "frames": 1019,
+      "stop_positive": 13,
+      "clips": 119,
+      "valid_target_slots": 1902,
+      "duplication_factor": 1.866536,
+      "padding_slots": 2
+    },
+    "preprocess_branch": {
+      "episodes_loaded": 90,
+      "samples": 8941,
+      "stop_targets": 72,
+      "used_by_train_direct_vln": false
+    }
+  },
+  "t5_full_trainability": {
+    "images": 0,
+    "current_train_direct_reader": "rejects (layout expects <root>/<scene>/<episode>; 320x240; no vln.text)",
+    "current_preprocess": "rejects uavrgb.geom.v3; with --allow-frozen-geometry then fails missing rgb_00000.png",
+    "usable_alignment_evidence": "actions/oracle/scene/label metadata only"
+  },
+  "test_sealing": {
+    "t5_full_test_samples_read": 0,
+    "t5_full_test_dirs_present": 66,
+    "note": "No test action/oracle/RGB content was read; only directory existence and collection metadata were used."
+  }
+}

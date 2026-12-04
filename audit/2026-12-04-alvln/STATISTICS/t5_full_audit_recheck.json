@@ -1,0 +1,294 @@
+{
+  "schema": "alvln.alignment.t5_full_audit_recheck.v1",
+  "dataset": "/root/rivermind-data/uav_rgb/t5-full-1155",
+  "scope": "train+val only; test sealed (0 samples read)",
+  "audit_json_claims": {
+    "schema": "uavrgb.audit.v1",
+    "dataset": "/root/rivermind-data/uav_rgb/t5-full-1155",
+    "episodes_found": 599,
+    "episodes": 599,
+    "steps": 23960,
+    "passed": true,
+    "excluded_collision_episodes": 0,
+    "excluded_dirs": [],
+    "checks": [
+      {
+        "name": "manifest_validity",
+        "status": "PASS",
+        "detail": "0/599 集 validity 不全 true（含已排除 0 集）",
+        "samples": []
+      },
+      {
+        "name": "time_pairing",
+        "status": "PASS",
+        "detail": "max_gap=36.0 ms，超 50 ms 的步 0/23960"
+      },
+      {
+        "name": "action_window",
+        "status": "PASS",
+        "detail": "sim_dt mean=1.001s min=1.000 max=1.020 cv=0.3%",
+        "mean_s": 1.0005,
+        "min_s": 1.0,
+        "max_s": 1.02,
+        "cv": 0.0032
+      },
+      {
+        "name": "forward_motion",
+        "status": "PASS",
+        "detail": "0/12491 个稳态前进步位移不足 0.12×dt（0.0%，阈值 1%）"
+      },
+      {
+        "name": "transition_lag",
+        "status": "PASS",
+        "detail": "偏航接前进的 1905 步，位移中位数为标称的 44%（阈值 20%）",
+        "median_ratio": 0.441,
+        "n": 1905
+      },
+      {
+        "name": "yaw_direction",
+        "status": "PASS",
+        "detail": "0/4269 个偏航步转向与标签相反或过小（跳过 16 个反向接续步；另有 0 步 dyaw=null 未验）"
+      },
+      {
+        "name": "class_share",
+        "status": "PASS",
+        "detail": "每类占比低于 5%：无；split 内整类缺席：无",
+        "distribution": {
+          "SAFE_NEUTRAL": 4800,
+          "FORWARD_SLOW": 14875,
+          "YAW_LEFT": 2053,
+          "YAW_RIGHT": 2232
+        },
+        "per_split": {
+          "test": {
+            "SAFE_NEUTRAL": 440,
+            "FORWARD_SLOW": 1714,
+            "YAW_LEFT": 213,
+            "YAW_RIGHT": 273
+          },
+          "train": {
+            "SAFE_NEUTRAL": 3760,
+            "FORWARD_SLOW": 11446,
+            "YAW_LEFT": 1577,
+            "YAW_RIGHT": 1737
+          },
+          "val": {
+            "SAFE_NEUTRAL": 600,
+            "FORWARD_SLOW": 1715,
+            "YAW_LEFT": 263,
+            "YAW_RIGHT": 222
+          }
+        }
+      },
+      {
+        "name": "safe_collision",
+        "status": "PASS",
+        "detail": "0/4800 个 SAFE 步带 collision"
+      },
+      {
+        "name": "geometry_version",
+        "status": "PASS",
+        "detail": "uavrgb.geom.v3"
+      },
+      {
+        "name": "split_geometry",
+        "status": "PASS",
+        "detail": "交集为 0（test=49, train=326, val=45）"
+      },
+      {
+        "name": "label_recompute",
+        "status": "PASS",
+        "detail": "0/23960 步复算标签与原标签不一致（0.0%，阈值 0%；跳过 0 步（缺位姿 0、缺真值 0、旧几何版本 0）；另有 0 步来自非 plan_action 的集未参与）",
+        "samples": [],
+        "mismatch": 0.0,
+        "covered_steps": 23960,
+        "skipped": 0
+      }
+    ]
+  },
+  "independent_recheck": [
+    {
+      "name": "manifest_validity",
+      "status": "PASS",
+      "detail": "0/533 non-test episodes have validity not all true",
+      "samples": []
+    },
+    {
+      "name": "time_pairing",
+      "status": "PASS",
+      "detail": "max_gap=36.0 ms, steps over 50 ms: 0/21320",
+      "max_gap_ns": 36000000,
+      "denominator": 21320
+    },
+    {
+      "name": "action_window",
+      "status": "PASS",
+      "detail": "sim_dt mean=1.0005s min=1.0000 max=1.0200 cv=0.3255%",
+      "mean_s": 1.0005450281425892,
+      "min_s": 1.0,
+      "max_s": 1.02,
+      "cv": 0.003254528875053999
+    },
+    {
+      "name": "forward_motion",
+      "status": "PASS",
+      "detail": "3D displacement_m: 0/11044 steady FORWARD steps < 0.120xdt; horizontal recomputation: 0/11044",
+      "bad_3d": 0,
+      "steady_3d": 11044,
+      "bad_horizontal": 0,
+      "steady_horizontal": 11044
+    },
+    {
+      "name": "transition_lag",
+      "status": "PASS",
+      "detail": "yaw->forward steps 1693, median horizontal displacement ratio 0.4384",
+      "median_ratio": 0.43840006259534753,
+      "n": 1693
+    },
+    {
+      "name": "yaw_direction",
+      "status": "PASS",
+      "detail": "raw yaw steps 3799, reverse-continuation skipped 15, non-reverse checked 3784, failures 0",
+      "yaw_steps": 3799,
+      "reverse_skipped": 15,
+      "checked": 3784,
+      "failures": 0
+    },
+    {
+      "name": "class_share",
+      "status": "PASS",
+      "detail": "per-class share in train+val",
+      "distribution": {
+        "SAFE_NEUTRAL": 4360,
+        "FORWARD_SLOW": 13161,
+        "YAW_LEFT": 1840,
+        "YAW_RIGHT": 1959
+      },
+      "by_split": {
+        "train": {
+          "SAFE_NEUTRAL": 3760,
+          "FORWARD_SLOW": 11446,
+          "YAW_LEFT": 1577,
+          "YAW_RIGHT": 1737
+        },
+        "val": {
+          "SAFE_NEUTRAL": 600,
+          "FORWARD_SLOW": 1715,
+          "YAW_LEFT": 263,
+          "YAW_RIGHT": 222
+        }
+      },
+      "shares": {
+        "SAFE_NEUTRAL": 0.2045028142589118,
+        "FORWARD_SLOW": 0.6173076923076923,
+        "YAW_LEFT": 0.08630393996247655,
+        "YAW_RIGHT": 0.09188555347091933
+      }
+    },
+    {
+      "name": "safe_collision",
+      "status": "PASS",
+      "detail": "SAFE steps in non-test data: 4360; collision rows in non-test data: 0"
+    },
+    {
+      "name": "geometry_version",
+      "status": "PASS",
+      "detail": "versions={'uavrgb.geom.v3': 533}"
+    },
+    {
+      "name": "split_geometry",
+      "status": "PASS",
+      "detail": "train_gids=326, val_gids=45, intersection=0; test not read"
+    },
+    {
+      "name": "label_recompute",
+      "status": "PASS",
+      "detail": "0/21320 non-test steps mismatch (threshold 0%); skipped 0; teacher=d60b066af99eaa9faf0d9b013dd96684ca1590b7c985ad245cfafba1e0f40549; max_recompute=all",
+      "covered_steps": 21320,
+      "mismatch": 0,
+      "skipped": 0,
+      "by_planner": {
+        "plan_action": {
+          "covered": 4360,
+          "mismatch": 0
+        },
+        "astar": {
+          "covered": 16960,
+          "mismatch": 0
+        }
+      },
+      "samples": []
+    },
+    {
+      "name": "frame_files",
+      "status": "FAIL",
+      "detail": "RGB files missing for 21320/21320 non-test rows; episodes with no rgb_00000.png: 533/533",
+      "missing_rows": 21320,
+      "missing_episodes": 533
+    },
+    {
+      "name": "language_fields",
+      "status": "NOT_APPLICABLE",
+      "detail": "episodes with vln.text: 0/533"
+    },
+    {
+      "name": "stop_fields",
+      "status": "NOT_APPLICABLE",
+      "detail": "rows with stop_requested/stop_expert: 0/21320"
+    }
+  ],
+  "current_head_teacher_drift": {
+    "checked_episodes": [
+      "/root/rivermind-data/uav_rgb/t5-full-1155/train/200001",
+      "/root/rivermind-data/uav_rgb/t5-full-1155/train/200002",
+      "/root/rivermind-data/uav_rgb/t5-full-1155/train/200004",
+      "/root/rivermind-data/uav_rgb/t5-full-1155/train/200006"
+    ],
+    "steps": 160,
+    "mismatches": 26,
+    "examples": [
+      {
+        "path": "/root/rivermind-data/uav_rgb/t5-full-1155/train/200001",
+        "line": 27,
+        "step": 26,
+        "recorded": 2,
+        "current_head": 1
+      },
+      {
+        "path": "/root/rivermind-data/uav_rgb/t5-full-1155/train/200001",
+        "line": 29,
+        "step": 28,
+        "recorded": 1,
+        "current_head": 3
+      },
+      {
+        "path": "/root/rivermind-data/uav_rgb/t5-full-1155/train/200001",
+        "line": 30,
+        "step": 29,
+        "recorded": 1,
+        "current_head": 3
+      },
+      {
+        "path": "/root/rivermind-data/uav_rgb/t5-full-1155/train/200001",
+        "line": 31,
+        "step": 30,
+        "recorded": 1,
+        "current_head": 3
+      },
+      {
+        "path": "/root/rivermind-data/uav_rgb/t5-full-1155/train/200001",
+        "line": 32,
+        "step": 31,
+        "recorded": 1,
+        "current_head": 3
+      }
+    ],
+    "current_teacher_version": "uavrgb.teacher.v7",
+    "current_teacher_sha": "042afe99298dea6607eac8b5608e698432ea5e2a7e9800f230750e101b5d3049"
+  },
+  "notes": [
+    "This recheck is not a copy of t5-full-1155/audit.json.",
+    "label_recompute uses the historical teacher blob e0cea490 (uavrgb.teacher.v3); current HEAD teacher is uavrgb.teacher.v7 and differs.",
+    "forward_motion is recomputed with horizontal pose displacement; the recorded displacement_m field is a 3D distance that includes altitude drift."
+  ]
+}

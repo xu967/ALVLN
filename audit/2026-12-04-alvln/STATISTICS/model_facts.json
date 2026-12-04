@@ -1,0 +1,1069 @@
+{
+  "schema": "alvln.model_audit.v1",
+  "audit": {
+    "date": "2026-12-04",
+    "repo": "/root/claude-code-backup-20261028/code/uav_rgb",
+    "git_head": "7073ea161aa9090db6eb5a5e4ca5e11674902772",
+    "git_branch": "main",
+    "worktree_dirty_at_audit": false,
+    "constraints": [
+      "read-only",
+      "no training",
+      "no weight changes",
+      "no shared GPU",
+      "sealed test not read"
+    ],
+    "sealed_test_read": false,
+    "methods": [
+      "static source/config/artifact inspection",
+      "CPU 3-frame forward check",
+      "CPU 75-frame replay (completed)"
+    ]
+  },
+  "direct_vln_model": {
+    "source": "proto/direct_vln.py",
+    "class": "DirectVLN",
+    "action_names": [
+      "SAFE_NEUTRAL",
+      "FORWARD_SLOW",
+      "YAW_LEFT",
+      "YAW_RIGHT"
+    ],
+    "action_head": {
+      "type": "Linear(256,4)",
+      "output": "action_logits [B,T,4]",
+      "selection": "argmax within 4-class softmax"
+    },
+    "stop_head": {
+      "type": "Linear(256,1)+sigmoid",
+      "output": "stop_logit [B,T]",
+      "threshold": 0.5,
+      "independent_of_action_softmax": true,
+      "note": "STOP is task-completion intent; SAFE_NEUTRAL is no motion; not mutually exclusive"
+    },
+    "config": {
+      "model_dim": 256,
+      "text_embed_dim": 128,
+      "text_hidden": 128,
+      "text_layers": 1,
+      "text_dropout": 0.1,
+      "attn_heads": 8,
+      "attn_dropout": 0.1,
+      "temporal_hidden": 256,
+      "dropout": 0.1,
+      "num_actions": 4,
+      "max_instruction_len": 32,
+      "visual_dim": 768,
+      "image_size": 640
+    },
+    "parameters": {
+      "trainable": 1094149,
+      "frozen_dino": 85660416,
+      "student_state_dict_tensors": 29
+    },
+    "state_dict_shapes": {
+      "text_encoder.embedding.weight": [
+        300,
+        128
+      ],
+      "text_encoder.gru.weight_ih_l0": [
+        384,
+        128
+      ],
+      "text_encoder.gru.weight_hh_l0": [
+        384,
+        128
+      ],
+      "text_encoder.gru.weight_ih_l0_reverse": [
+        384,
+        128
+      ],
+      "text_encoder.gru.weight_hh_l0_reverse": [
+        384,
+        128
+      ],
+      "fusion.visual_proj.0.weight": [
+        256,
+        768
+      ],
+      "fusion.attn.in_proj_weight": [
+        768,
+        256
+      ],
+      "fusion.attn.out_proj.weight": [
+        256,
+        256
+      ],
+      "temporal.weight_ih_l0": [
+        768,
+        256
+      ],
+      "temporal.weight_hh_l0": [
+        768,
+        256
+      ],
+      "action_head.weight": [
+        4,
+        256
+      ],
+      "stop_head.weight": [
+        1,
+        256
+      ]
+    },
+    "forward_signature": "forward(frames, instruction_tokens, hidden=None) -> dict",
+    "act_signature": "act(frames, instruction_tokens, hidden=None) -> dict",
+    "input_contract": {
+      "frames": "[B,T,3,640,640] uint8 or [0,1] float; single frame [H,W,3] -> [1,1,3,H,W]; 4D -> T=1",
+      "instruction_tokens": "[B,L] int64, vocab-embedded; L=32 max",
+      "hidden": "[1,B,256] float32 or None (= zeros)",
+      "excluded_inputs": [
+        "pose",
+        "depth",
+        "goal coordinates",
+        "oracle/final labels",
+        "previous action",
+        "map"
+      ]
+    },
+    "outputs": {
+      "action_logits": "[B,T,4]",
+      "stop_logit": "[B,T]",
+      "hidden": "[1,B,256]",
+      "fused": "[B,T,256]",
+      "temporal": "[B,T,256]",
+      "grid": "PatchGrid 40x40"
+    },
+    "evidence": "proto/direct_vln.py:37,76-113,170-210,219-238,256-310,312-330,345-351"
+  },
+  "vision_encoder": {
+    "source": "proto/dino_encoder.py",
+    "model": "DINOv3 ViT-B/16, frozen",
+    "weights_path": "/root/rivermind-data/DINOv3_weights/dinov3_vitb16_pretrain_lvd1689m-73cec8be.pth",
+    "weights_bytes": 342860279,
+    "weights_sha256": "73cec8be7427c8655ceced13ce62f6e20a1fa90d1b4d4a550df17a1144081a7c",
+    "parameters_frozen": 85660416,
+    "input_size": 640,
+    "patch_size": 16,
+    "grid": [
+      40,
+      40
+    ],
+    "num_patch_tokens": 1600,
+    "prefix_tokens_dropped": 5,
+    "embed_dim": 768,
+    "dtype_at_training_inference": "bfloat16",
+    "normalization": "ImageNet mean=(0.485,0.456,0.406), std=(0.229,0.224,0.225); uint8/255",
+    "note": "encoder is a plain attribute, not an nn.Module child; excluded from student state_dict/optimizer",
+    "evidence": "proto/dino_encoder.py:37-46,284-338,375-387; proto/direct_vln.py:183-198,345-351"
+  },
+  "language_encoder": {
+    "source": "proto/direct_vln.py:45-73,116-138",
+    "tokenizer": "lowercase + regex [a-z0-9]+",
+    "vocab": "built from training instructions only; [<pad>,<unk>,...sorted]; v1/v2 vocab_size=300",
+    "pad_id": 0,
+    "unk_id": 1,
+    "max_len": 32,
+    "embedding": "300x128",
+    "encoder": "1-layer bidirectional GRU, 128 per direction, output 256",
+    "sentence_vector": "masked mean over non-pad tokens",
+    "language_tokens_recomputed_each_forward": true,
+    "teacher_encoder_reuse": false
+  },
+  "fusion": {
+    "source": "proto/direct_vln.py:141-159",
+    "visual_projection": "Linear(768,256)+LayerNorm",
+    "query": "concat(sentence [B,1,256], language_tokens [B,32,256]) -> [B,33,256]",
+    "attention": "8-head MultiheadAttention, model_dim 256, key/value=1600 visual tokens",
+    "output": "out_norm(sentence + attended[:,0]) -> [B,256]",
+    "discarded_queries": "32 language-token query outputs are computed but not used",
+    "visual_positional_encoding_added": false
+  },
+  "temporal_memory": {
+    "module": "nn.GRU(256,256), 1 layer, batch_first=True",
+    "hidden_shape": [
+      1,
+      null,
+      256
+    ],
+    "hidden_init": "None -> zeros(1,B,256)",
+    "reset_api": "reset_hidden(batch_size, device)",
+    "external_memory": "none",
+    "frame_stack": "none",
+    "previous_action_input": false,
+    "event_or_learned_reset": false,
+    "training_reset": {
+      "clip_len": 16,
+      "clip_stride": 8,
+      "hidden_reset": "zero at every clip start",
+      "max_state_length_seen": 15
+    },
+    "validation_reset": {
+      "chunk_len": 16,
+      "non_overlapping": true,
+      "hidden_reset": "zero at every chunk start",
+      "frames_counted_once": true,
+      "chunks_v1_v2": 72
+    },
+    "inference_reset": {
+      "mode": "carry entire episode",
+      "reset_call": "DirectDinoEpisodePolicy.__init__ -> adapter.reset() once; adapter.step stores hidden each step",
+      "max_observed_steps": 75
+    },
+    "documentation_inconsistency": "val_metrics note/docstring says episode-level carry, but evaluate() resets every 16-frame chunk; evaluation.hidden_reset_per_chunk=true",
+    "evidence": "proto/train_direct_vln.py:16-17,56-58,314-347,465-513,516-553,1042-1063; proto/direct_vln.py:205,256-272; sim/3dgs/run_vln.py:115-126; proto/direct_dino_adapter.py:42-47,69-85"
+  },
+  "training_protocol": {
+    "loss": "weighted action CE + 1.0 * BCEWithLogits(stop, pos_weight)",
+    "action_weighting_v1": "inverse frequency, mean-normalized [3.0554984,0.0860237775,0.4475659635,0.4109118544]",
+    "action_weighting_v2": "sqrt_inverse, mean-normalized [2.0863375,0.3500683,0.7984947,0.7650994]",
+    "stop_pos_weight_v1_v2": 133.27118644067798,
+    "stop_loss_weight": 1.0,
+    "optimizer": "AdamW lr=2e-4, weight_decay=0.01, grad_clip=1.0",
+    "epochs_max": 8,
+    "patience": 2,
+    "min_delta": 0.001,
+    "max_minutes": 25,
+    "seed": 0,
+    "batch_clips": 8,
+    "frames_per_step_max": 128,
+    "amp": "bfloat16 autocast",
+    "cudnn_deterministic": true,
+    "frames_per_epoch_v1_v2": 15146,
+    "steps_per_epoch": 119,
+    "clips": 947,
+    "evidence": "proto/train_direct_vln.py:50-71,264-285,350-371,516-553,890-1115"
+  },
+  "validation_protocol": {
+    "type": "offline single-step diagnostic",
+    "episodes": 15,
+    "frames": 1019,
+    "chunks": 72,
+    "chunk_len": 16,
+    "hidden_reset_per_chunk": true,
+    "frames_counted_once": true,
+    "metrics": [
+      "accuracy",
+      "macro_f1",
+      "confusion",
+      "per_class P/R/F1",
+      "STOP TP/FP/FN/TN",
+      "STOP precision/recall/F1/AUC"
+    ],
+    "not_closed_loop": true,
+    "not_independent_test": true,
+    "selection_bias": "839992 val used in v1 model selection",
+    "evidence": "proto/train_direct_vln.py:465-513,1042-1063; v1/v2 val_metrics.json"
+  },
+  "inference_protocol": {
+    "entrypoint": "sim/3dgs/run_vln.py --policy direct_dino",
+    "checkpoint_path_required": "/root/rivermind-data/uav_rgb/exp-direct-dino-v1-20261204-025625/best.pt",
+    "checkpoint_sha256_expected": "0cea7cf67e32b0f99e632964e0e05509944c6ea08ffe947a18f04190ffa705a0",
+    "adapter": "proto/direct_dino_adapter.py DirectDinoAdapter",
+    "policy": "sim/3dgs/run_vln.py DirectDinoEpisodePolicy",
+    "input_to_policy": "rgb only; depth and state are explicitly ignored",
+    "model_call": "model.act(rgb, instruction_tokens, hidden)",
+    "action_execution": "collect_3dgs.run_episode dyn.step(action, hold_s)",
+    "stop_execution": "adapter returns task_stop -> policy returns SAFE_NEUTRAL -> run_episode stop_on_request ends after SAFE window",
+    "cuda_required": true,
+    "min_free_vram_gib": 12,
+    "direct_vlm_status": "blocked/fail-closed; not the DirectVLN path",
+    "evidence": "sim/3dgs/run_vln.py:112-126,861-900,1019-1032; collect_3dgs.py:519-580,633-637",
+    "checkpoint_sha_runtime_verified": false,
+    "checkpoint_sha_note": "run_vln pins the path and records ckpt_sha256 in output, but does not compare it to the expected 0cea7cf6... constant; task73 SHA was verified externally in WORKLOG/audit."
+  },
+  "consistency": {
+    "same": [
+      "RGB 640x640 uint8",
+      "DINO weights/SHA",
+      "checkpoint vocab/tokenizer",
+      "model weights",
+      "bf16 DINO",
+      "instruction text source"
+    ],
+    "mismatches": [
+      {
+        "id": "temporal_length",
+        "training": "16-frame clips, zero hidden per clip",
+        "inference": "carry entire episode up to 75 steps",
+        "type": "observed"
+      },
+      {
+        "id": "batch_numerics",
+        "training": "8 clips x 16 frames, DINO batch 128, cudnn deterministic",
+        "inference": "1 frame at a time",
+        "type": "inferred"
+      },
+      {
+        "id": "state_distribution",
+        "training": "teacher trajectory frames",
+        "inference": "student-executed closed-loop frames",
+        "type": "observed"
+      },
+      {
+        "id": "image_pipeline",
+        "training": "320x240 source re-rendered to 640 PNG",
+        "inference": "3DGS online 640 render",
+        "type": "observed"
+      },
+      {
+        "id": "previous_action",
+        "training": "not an input",
+        "inference": "not an input; no hysteresis state",
+        "type": "observed"
+      },
+      {
+        "id": "validation_doc",
+        "doc": "episode-level GRU carry",
+        "code": "16-frame chunk reset",
+        "type": "observed"
+      }
+    ]
+  },
+  "data": {
+    "t5_root": "/root/rivermind-data/uav_rgb/t5-640-batch-20261204-0205",
+    "source_root": "/root/rivermind-data/uav_rgb/exp-m3-retrain-20261202/s1_subgoal",
+    "train": {
+      "episodes": 75,
+      "frames": 7922,
+      "stops": 59,
+      "scenes": {
+        "sage3d_840139": {
+          "episodes": 25,
+          "frames": 3680,
+          "stops": 21
+        },
+        "sage3d_841012": {
+          "episodes": 25,
+          "frames": 1843,
+          "stops": 22
+        },
+        "sage3d_841150": {
+          "episodes": 25,
+          "frames": 2399,
+          "stops": 16
+        }
+      },
+      "length_min": 10,
+      "length_max": 246
+    },
+    "val": {
+      "episodes": 15,
+      "frames": 1019,
+      "stops": 13,
+      "scene": "sage3d_839992",
+      "length_min": 14,
+      "length_max": 178
+    },
+    "total": {
+      "episodes": 90,
+      "frames": 8941,
+      "stops": 72
+    },
+    "camera": {
+      "width": 640,
+      "height": 640,
+      "fx": 554.2562584220408,
+      "fy": 554.2562584220408,
+      "cx": 320.0,
+      "cy": 320.0,
+      "fov_deg": 60.0
+    },
+    "depth_saved": false,
+    "source_camera": "320x240 -> 640 rerender",
+    "dynamics_profile": "cf_sitl_v1:0f948460:lib31",
+    "evidence": "t5-640-batch.../batch_report.json:18-19,59-92; manifest scan; NOTES.md"
+  },
+  "experiments": {
+    "v1": {
+      "type": "formal_training",
+      "dir": "/root/rivermind-data/uav_rgb/exp-direct-dino-v1-20261204-025625",
+      "date": "2026-12-04T03:01+08:00..03:26+08:00",
+      "git_head": "1d3b4a6651351f8862255e8d9562595abf44a494",
+      "dirty_worktree": true,
+      "code_sha256": {
+        "proto/train_direct_vln.py": "1d961b13275dea2de25e2ecc3b005021789e4c9bbdcdf91480c715d36df5e2f4",
+        "proto/direct_vln.py": "688acc39dea52a2439eb772f49e99a54ee08b29770e514a11fa3c5dfec7496fd",
+        "proto/dino_encoder.py": "50e899b67b8d5b02f902e3efd547859f9e1ce6e9a0359a84fe54c79432c5cd50"
+      },
+      "epochs_run": 6,
+      "best_epoch": 4,
+      "stop_reason": "early_stop",
+      "best_pt": {
+        "sha256": "0cea7cf67e32b0f99e632964e0e05509944c6ea08ffe947a18f04190ffa705a0",
+        "bytes": 4393059
+      },
+      "last_pt": {
+        "sha256": "d18a0d93dba26e7344f8198c7d49c93ef4b44cf800b9bb706e7e7aa33625a8ed",
+        "bytes": 4393059
+      },
+      "val_action": {
+        "correct": 544,
+        "denominator": 1019,
+        "accuracy": 0.5338567495346069,
+        "macro_f1": 0.3697665397591046,
+        "per_class_tp": {
+          "SAFE_NEUTRAL": "3/13",
+          "FORWARD_SLOW": "431/700",
+          "YAW_LEFT": "53/159",
+          "YAW_RIGHT": "57/147"
+        }
+      },
+      "val_stop": {
+        "tp": 0,
+        "fn": 13,
+        "fp": 2,
+        "tn": 1004,
+        "positive": 13,
+        "negative": 1006,
+        "recall": 0.0,
+        "auc": 0.7230463373604527
+      },
+      "language_check": {
+        "passed": true,
+        "pairs": 50,
+        "frames": 5,
+        "argmax_change_fraction": 0.24
+      },
+      "overfit_gate_before_training": {
+        "path": "overfit/metrics.json",
+        "episodes": 4,
+        "frames": 173,
+        "steps": 100,
+        "action_accuracy": 0.8959537744522095,
+        "action_macro_f1": 0.8746350268089399,
+        "stop_auc": 1.0,
+        "loss_relative_drop": 0.8468541,
+        "passed": false,
+        "failure": "action accuracy < 0.90"
+      },
+      "evidence": "v1 train_config.json; run_summary.json; val_metrics.json; overfit/metrics.json"
+    },
+    "v2": {
+      "type": "formal_training",
+      "dir": "/root/rivermind-data/uav_rgb/exp-direct-dino-sqrtinv-v2-20261204-155000",
+      "date": "2026-12-04T15:50+08:00..16:12+08:00",
+      "git_head": "1c9233a5c2c795a09357bbc5b8c20bc54b50dd43",
+      "dirty_worktree": true,
+      "code_sha256": {
+        "proto/train_direct_vln.py": "f6bbf5926d5deb3b1337dac3b72ec162e40c259a68210df3a8e95d7a40afe186",
+        "proto/direct_vln.py": "688acc39dea52a2439eb772f49e99a54ee08b29770e514a11fa3c5dfec7496fd",
+        "proto/dino_encoder.py": "50e899b67b8d5b02f902e3efd547859f9e1ce6e9a0359a84fe54c79432c5cd50"
+      },
+      "epochs_run": 6,
+      "best_epoch": 4,
+      "stop_reason": "early_stop",
+      "action_weighting": "sqrt_inverse",
+      "best_pt": {
+        "sha256": "0a6629a9c8398b72ba1241bfaa9fa12ffac62297a526a6407a09994265e9abc7",
+        "bytes": 4393123
+      },
+      "last_pt": {
+        "sha256": "3f01efd737f9956138c994a42893388a7d09c6966824c4e004946c2e9b57530f",
+        "bytes": 4393123
+      },
+      "val_action": {
+        "correct": 684,
+        "denominator": 1019,
+        "accuracy": 0.6712462902069092,
+        "macro_f1": 0.3301250174562985,
+        "per_class_tp": {
+          "SAFE_NEUTRAL": "0/13",
+          "FORWARD_SLOW": "622/700",
+          "YAW_LEFT": "27/159",
+          "YAW_RIGHT": "35/147"
+        }
+      },
+      "val_stop": {
+        "tp": 0,
+        "fn": 13,
+        "fp": 5,
+        "tn": 1001,
+        "positive": 13,
+        "negative": 1006,
+        "recall": 0.0,
+        "auc": 0.7069123719223123
+      },
+      "language_check": {
+        "passed": true,
+        "pairs": 50,
+        "frames": 5,
+        "argmax_change_fraction": 0.0
+      },
+      "overfit_gate": "not found",
+      "evidence": "v2 train_config.json; run_summary.json; val_metrics.json; language_check.json"
+    },
+    "overfit_gates": [
+      {
+        "dir": "exp-direct-dino-v1-20261204-024727/overfit",
+        "batch_clips": 4,
+        "loss_relative_drop": -0.47029639711643245,
+        "action_accuracy": 0.7283,
+        "passed": false,
+        "reason": "loss did not drop by half",
+        "stop_auc": 0.8224852071005917
+      },
+      {
+        "dir": "exp-direct-dino-v1-20261204-025019/overfit",
+        "batch_clips": 4,
+        "loss_relative_drop": 0.6453616617242836,
+        "action_accuracy": 0.7341,
+        "stop_auc": 0.757396449704142,
+        "passed": false,
+        "reason": "action accuracy/STOP AUC"
+      },
+      {
+        "dir": "exp-direct-dino-v1-20261204-025231/overfit",
+        "batch_clips": 8,
+        "loss_relative_drop": 0.8118626543180166,
+        "action_accuracy": 0.9191,
+        "stop_auc": 0.7603550295857988,
+        "passed": false,
+        "reason": "STOP AUC < 0.8"
+      },
+      {
+        "dir": "exp-direct-dino-v1-20261204-025625/overfit",
+        "batch_clips": 8,
+        "loss_relative_drop": 0.8468541221416749,
+        "action_accuracy": 0.8959537744522095,
+        "stop_auc": 1.0,
+        "passed": false,
+        "reason": "action accuracy < 0.90"
+      }
+    ],
+    "memory_ablation": {
+      "type": "offline_evaluation_no_training",
+      "dir": "/root/rivermind-data/uav_rgb/exp-memory-ablation-v1-best-20261204-182700",
+      "checkpoint_sha256": "0cea7cf67e32b0f99e632964e0e05509944c6ea08ffe947a18f04190ffa705a0",
+      "data": "t5-640-batch-20261204-0205/collect_val",
+      "episodes": 15,
+      "frames": 1019,
+      "arms": [
+        "reset16",
+        "carry_episode"
+      ],
+      "reset16": {
+        "action_correct": 543,
+        "accuracy": 0.5328753680078508,
+        "macro_f1": 0.36854499903598037,
+        "stop_tp": 0,
+        "stop_fn": 13,
+        "stop_fp": 2,
+        "stop_tn": 1004,
+        "stop_auc": 0.7228934087781006,
+        "stop_ap": 0.06099889345499479
+      },
+      "carry_episode": {
+        "action_correct": 571,
+        "accuracy": 0.5603532875368008,
+        "macro_f1": 0.3888863467146269,
+        "stop_tp": 0,
+        "stop_fn": 13,
+        "stop_fp": 6,
+        "stop_tn": 1000,
+        "stop_auc": 0.7300045878574706,
+        "stop_ap": 0.052241044949969936
+      },
+      "action_diffs": {
+        "frames": 60,
+        "carry_fixes": 35,
+        "carry_breaks": 7,
+        "both_wrong_different": 18,
+        "net_correct": 28,
+        "first_diff_step": 16,
+        "diffs_below_step_16": 0
+      },
+      "stop_score_diffs": {
+        "frames_changed": 753,
+        "mean_abs_diff": 0.0051883507997046155,
+        "max_abs_diff": 0.2296261191368103,
+        "positive_max_reset16": 0.4111108183860779,
+        "positive_max_carry": 0.4378235340118408
+      },
+      "historical_reset16_reference": {
+        "action_accuracy": 0.5338567495346069,
+        "macro_f1": 0.3697665397591046,
+        "stop_confusion_tn_fp_fn_tp": [
+          1004,
+          2,
+          13,
+          0
+        ],
+        "stop_auc": 0.7230463373604527
+      },
+      "evidence": "config.json; results.json; per_step.csv; evaluate_memory_ablation.py:79-104,113-132",
+      "stop_positive_gold_action": "all 13 STOP positives have gold_action=SAFE_NEUTRAL (0)",
+      "eval_protocol": "offline per-frame causal eval on frozen DINO features; reset16 = zero hidden every 16-frame chunk (training/eval schedule); carry_episode = zero hidden only at each episode start; no padding/future/episode mixing; threshold fixed 0.5"
+    },
+    "task73": {
+      "type": "single_episode_closed_loop_smoke",
+      "dir": "/root/rivermind-data/uav_rgb/task73-v1-cfsitl-Yqw7XH",
+      "episode_key": "sage3d_839992/tr_1/0",
+      "source_canonical_key": "sage3d_839992/tr_1/1",
+      "source_route_index": 5,
+      "source_instruction_index": 1,
+      "checkpoint_sha256": "0cea7cf67e32b0f99e632964e0e05509944c6ea08ffe947a18f04190ffa705a0",
+      "steps": 75,
+      "terminal_reason": "budget_exhausted",
+      "actions": {
+        "YAW_LEFT": 38,
+        "YAW_RIGHT": 37,
+        "FORWARD_SLOW": 0,
+        "SAFE_NEUTRAL": 0
+      },
+      "switches": 40,
+      "collisions": 0,
+      "stop": 0,
+      "path_m": 0.5485328128480552,
+      "ne_m": 4.576880635617537,
+      "ndtw": 0.0891438934800232,
+      "spl": 0.0,
+      "success": false,
+      "selection_bias": "collect_val route used during v1 model selection; smoke only",
+      "frames": {
+        "count": 75,
+        "unique_png_sha256": 75,
+        "rgb_ts_monotonic": true
+      },
+      "latency_ms": {
+        "step0_infer": 678.4308,
+        "step0_render": 1275.6909,
+        "median_infer_excl_step0": 22.4007,
+        "max_infer_excl_step0": 24.9258
+      },
+      "evidence": "episodes.jsonl; actions.jsonl; vln_eval.json; WORKLOG.md; direct_dino_trace.jsonl",
+      "trace_provenance_note": "task73 direct_dino_trace fields match the result-level policy trace in the pre-repair snapshot (step/kind/action_name/action_code/stop_requested/latency_ms/reason), not the current detailed adapter trace with hidden/RGB statistics"
+    },
+    "task73_memory_replay": {
+      "type": "offline_replay_gpu_by_main_agent",
+      "script": "/root/claude-code-backup-20261028/audit-2026-12-04-alvln/scripts/replay_task73_memory.py",
+      "result": "/root/claude-code-backup-20261028/audit-2026-12-04-alvln/STATISTICS/task73_memory_replay.json",
+      "checkpoint_sha256": "0cea7cf67e32b0f99e632964e0e05509944c6ea08ffe947a18f04190ffa705a0",
+      "carry": {
+        "match_actual": 75,
+        "n": 75,
+        "actions": {
+          "YAW_LEFT": 38,
+          "YAW_RIGHT": 37,
+          "FORWARD_SLOW": 0,
+          "SAFE_NEUTRAL": 0
+        },
+        "switches": 40,
+        "stop_max": 0.030130760744214058,
+        "hidden_norm_first": 8.426265716552734,
+        "hidden_norm_last": 9.96635913848877
+      },
+      "reset16": {
+        "match_actual": 71,
+        "n": 75,
+        "actions": {
+          "YAW_LEFT": 34,
+          "YAW_RIGHT": 41,
+          "FORWARD_SLOW": 0,
+          "SAFE_NEUTRAL": 0
+        },
+        "switches": 34,
+        "stop_max": 0.05908045545220375
+      },
+      "reset_each": {
+        "match_actual": 65,
+        "n": 75,
+        "actions": {
+          "YAW_LEFT": 28,
+          "YAW_RIGHT": 47,
+          "FORWARD_SLOW": 0,
+          "SAFE_NEUTRAL": 0
+        },
+        "switches": 28,
+        "stop_max": 0.05908045545220375
+      },
+      "action_diffs_vs_carry": {
+        "reset16": [
+          17,
+          23,
+          33,
+          50
+        ],
+        "reset_each": [
+          17,
+          23,
+          33,
+          38,
+          50,
+          52,
+          62,
+          69,
+          71,
+          73
+        ]
+      },
+      "forward_logit_gap_min": {
+        "carry": 0.6039,
+        "reset16": 0.6039,
+        "reset_each": 0.4911
+      },
+      "evidence": "task73_memory_replay.json; replay_task73_memory.py"
+    },
+    "task73_language_replay": {
+      "type": "offline_replay_gpu_by_main_agent",
+      "script": "/root/claude-code-backup-20261028/audit-2026-12-04-alvln/scripts/replay_task73_language.py",
+      "result": "/root/claude-code-backup-20261028/audit-2026-12-04-alvln/STATISTICS/task73_language_replay.json",
+      "results": {
+        "original": {
+          "actions": {
+            "YAW_LEFT": 38,
+            "YAW_RIGHT": 37,
+            "FORWARD_SLOW": 0,
+            "SAFE_NEUTRAL": 0
+          },
+          "switches": 40,
+          "stop_max": 0.030130760744214058
+        },
+        "forward": {
+          "actions": {
+            "YAW_LEFT": 30,
+            "YAW_RIGHT": 45,
+            "FORWARD_SLOW": 0,
+            "SAFE_NEUTRAL": 0
+          },
+          "switches": 28,
+          "stop_max": 0.03167867660522461
+        },
+        "left": {
+          "actions": {
+            "YAW_LEFT": 3,
+            "YAW_RIGHT": 72,
+            "FORWARD_SLOW": 0,
+            "SAFE_NEUTRAL": 0
+          },
+          "switches": 4,
+          "stop_max": 0.05137946084141731
+        },
+        "right": {
+          "actions": {
+            "YAW_LEFT": 0,
+            "YAW_RIGHT": 75,
+            "FORWARD_SLOW": 0,
+            "SAFE_NEUTRAL": 0
+          },
+          "switches": 0,
+          "stop_max": 0.08856671303510666
+        },
+        "stop": {
+          "actions": {
+            "YAW_LEFT": 0,
+            "YAW_RIGHT": 75,
+            "FORWARD_SLOW": 0,
+            "SAFE_NEUTRAL": 0
+          },
+          "switches": 0,
+          "stop_max": 0.16204597055912018
+        }
+      },
+      "evidence": "task73_language_replay.json; replay_task73_language.py"
+    },
+    "m3_retrain": {
+      "type": "formal_training_other_lineage",
+      "dir": "/root/rivermind-data/uav_rgb/exp-m3-retrain-20261202",
+      "date": "2026-12-02T10:17+08:00..11:19+08:00",
+      "source_git": "577795dd1031dd942d3d7b9c23f59b33b6ad363f",
+      "data": {
+        "teacher_episodes": 75,
+        "teacher_steps": 7922,
+        "dagger_episodes": 45,
+        "dagger_steps": 4935,
+        "val_episodes": 15
+      },
+      "dataset_sha256": {
+        "r0": "e88644446af58095c85f7dd1de729dc2cef6fe36ef2ae458ff3b126511acf1fc",
+        "dagger": "2d3cee66cfbc36fdcc8355b55ed4a41f4ca22aacf1ec4c183ba5d557c7f9e13f"
+      },
+      "config": {
+        "r0_epochs": 15,
+        "dagger_epochs": 25,
+        "batch": 32,
+        "lr": 0.001,
+        "class_weights": [
+          1.0,
+          0.75,
+          1.35,
+          1.35
+        ],
+        "two_frame": true,
+        "prev_action": false,
+        "vln_nav": true,
+        "stop_head": true,
+        "depth_aux": true,
+        "text_dim": 0
+      },
+      "samples": {
+        "r0": 118740,
+        "dagger": 321000
+      },
+      "dev": {
+        "r0": {
+          "accuracy": 0.8096,
+          "macro_f1": 0.7684,
+          "balanced_accuracy": 0.7331
+        },
+        "dagger": {
+          "accuracy": 0.7949,
+          "macro_f1": 0.7566,
+          "balanced_accuracy": 0.7244
+        }
+      },
+      "checkpoint": {
+        "path": "s1_subgoal/run_dagger/ckpt_best.bin",
+        "sha256": "b08aff08f2404bba979a18829fae6f78b4f15ca96a9b0dc047e1b45592dc733e",
+        "bytes": 549953
+      },
+      "acceptance_sr": {
+        "locator_new": {
+          "fresh_60": 0.444,
+          "seen_test_13": 0.436,
+          "unseen_21": 0.254
+        },
+        "locator_old": {
+          "fresh_60": 0.5,
+          "seen_test_13": 0.436,
+          "unseen_21": 0.302
+        }
+      },
+      "conclusion": "E3 action contract regressed; current parameters not adopted",
+      "evidence": "run_r0/config.json; run_dagger/config.json; summary.json; docs/experiments/2026-12-02-m3-retrain.md:3,26-49,64-93"
+    },
+    "task73_cpu_replay": {
+      "type": "offline_replay_cpu_float32_by_this_audit",
+      "script": "/root/claude-code-backup-20261028/audit-2026-12-04-alvln/work/model/cpu_task73_replay.py",
+      "result": "/root/claude-code-backup-20261028/audit-2026-12-04-alvln/work/model/task73_cpu_replay.json",
+      "device": "cpu",
+      "dino_dtype": "float32",
+      "elapsed_seconds": 261.15,
+      "carry": {
+        "match_actual": 73,
+        "n": 75,
+        "actions": {
+          "YAW_LEFT": 36,
+          "YAW_RIGHT": 39,
+          "FORWARD_SLOW": 0,
+          "SAFE_NEUTRAL": 0
+        },
+        "switches": 38,
+        "stop_max": 0.030981190502643585,
+        "hidden_norm_first": 8.414548873901367,
+        "hidden_norm_last": 9.951315879821777
+      },
+      "reset16": {
+        "match_actual": 70,
+        "n": 75,
+        "actions": {
+          "YAW_LEFT": 33,
+          "YAW_RIGHT": 42,
+          "FORWARD_SLOW": 0,
+          "SAFE_NEUTRAL": 0
+        },
+        "switches": 34,
+        "stop_max": 0.06096862629055977,
+        "hidden_norm_first": 8.414548873901367,
+        "hidden_norm_last": 9.799574851989746
+      },
+      "reset_each": {
+        "match_actual": 65,
+        "n": 75,
+        "actions": {
+          "YAW_LEFT": 28,
+          "YAW_RIGHT": 47,
+          "FORWARD_SLOW": 0,
+          "SAFE_NEUTRAL": 0
+        },
+        "switches": 28,
+        "stop_max": 0.06096862629055977,
+        "hidden_norm_first": 8.414548873901367,
+        "hidden_norm_last": 6.900652885437012
+      },
+      "note": "CPU float32 differs numerically from GPU bfloat16; qualitative conclusion (zero FORWARD/SAFE in all modes; reset does not create FORWARD) is reproduced independently."
+    }
+  },
+  "checkpoints": [
+    {
+      "path": "/root/rivermind-data/uav_rgb/exp-direct-dino-v1-20261204-025625/best.pt",
+      "sha256": "0cea7cf67e32b0f99e632964e0e05509944c6ea08ffe947a18f04190ffa705a0",
+      "bytes": 4393059,
+      "epoch": 4,
+      "role": "v1 best"
+    },
+    {
+      "path": "/root/rivermind-data/uav_rgb/exp-direct-dino-v1-20261204-025625/last.pt",
+      "sha256": "d18a0d93dba26e7344f8198c7d49c93ef4b44cf800b9bb706e7e7aa33625a8ed",
+      "bytes": 4393059,
+      "epoch": 6,
+      "role": "v1 last"
+    },
+    {
+      "path": "/root/rivermind-data/uav_rgb/exp-direct-dino-v1-20261204-025625/overfit/checkpoint.pt",
+      "sha256": "7c25e4d61519f234ab4649c96e7a72565067cf11f4401bbd90bdcf4a115166f7",
+      "bytes": 4392501,
+      "role": "v1 overfit gate (failed)"
+    },
+    {
+      "path": "/root/rivermind-data/uav_rgb/exp-direct-dino-sqrtinv-v2-20261204-155000/best.pt",
+      "sha256": "0a6629a9c8398b72ba1241bfaa9fa12ffac62297a526a6407a09994265e9abc7",
+      "bytes": 4393123,
+      "epoch": 4,
+      "role": "v2 best"
+    },
+    {
+      "path": "/root/rivermind-data/uav_rgb/exp-direct-dino-sqrtinv-v2-20261204-155000/last.pt",
+      "sha256": "3f01efd737f9956138c994a42893388a7d09c6966824c4e004946c2e9b57530f",
+      "bytes": 4393123,
+      "epoch": 6,
+      "role": "v2 last"
+    },
+    {
+      "path": "/root/rivermind-data/uav_rgb/exp-m3-retrain-20261202/s1_subgoal/run_dagger/ckpt_best.bin",
+      "sha256": "b08aff08f2404bba979a18829fae6f78b4f15ca96a9b0dc047e1b45592dc733e",
+      "bytes": 549953,
+      "role": "M3 best (C++ line)"
+    },
+    {
+      "path": "/root/rivermind-data/uav_rgb/exp-m3-retrain-20261202/s1_subgoal/run_r0/ckpt_best.bin",
+      "sha256": "6d8dc9df69f6b052949f3f97e069da02594c48818c51603ef7095a8c0f001b86",
+      "bytes": 549953,
+      "role": "M3 r0 (C++ line)"
+    }
+  ],
+  "v1_v2_comparability": {
+    "nominal_change": "action class weighting inverse -> sqrt_inverse",
+    "same": [
+      "data root",
+      "75/7922 train, 15/1019 val",
+      "seed=0",
+      "split",
+      "model config",
+      "DINO",
+      "clip_len=16",
+      "clip_stride=8",
+      "batch=8",
+      "lr=2e-4",
+      "weight_decay=0.01",
+      "stop loss/pos_weight",
+      "epochs max 8",
+      "patience 2"
+    ],
+    "different": [
+      "trainer code SHA: v1 1d961b... vs v2 f6bbf5...",
+      "git HEAD: v1 1d3b4a6 vs v2 1c9233a (both dirty)",
+      "v1 config lacks action_weighting field/arg; v2 records sqrt_inverse",
+      "v1 has a failed overfit gate before training; v2 has no overfit gate"
+    ],
+    "v1_trainer_source_preserved_in_git": false,
+    "release_source_trainer_sha": "f6bbf5926d5deb3b1337dac3b72ec162e40c259a68210df3a8e95d7a40afe186",
+    "strict_causal_attribution_possible": false,
+    "descriptive_result": "v2 +140/1019 accuracy (13.74 pp), macro-F1 -0.0396415, SAFE_NEUTRAL 0/13, STOP recall 0/13, FP 5/1006",
+    "evidence": "v1/v2 train_config.json; git show db9bd8e:proto/train_direct_vln.py; worklog 2026-12-04-1912 lines 31-34"
+  },
+  "diff_543_vs_544": {
+    "historical_v1_action_correct": 544,
+    "memory_reset16_action_correct": 543,
+    "denominator": 1019,
+    "confusion_cell_boundary": {
+      "gold_class": "YAW_RIGHT",
+      "historical_prediction": "YAW_RIGHT (correct)",
+      "reset16_prediction": "FORWARD_SLOW (wrong)",
+      "other_confusion_cells_identical": true,
+      "exact_frame_identity_known": false
+    },
+    "same_checkpoint_sha": true,
+    "same_dino_sha": true,
+    "same_data_root_and_counts": true,
+    "candidate_causes_inferred": [
+      "batched v1 eval (8 clips/128 frames) vs cached 4-frame DINO/per-episode fusion",
+      "cudnn deterministic in v1 train vs not in memory script",
+      "independent reimplementation/numerical bf16 differences"
+    ],
+    "not_a_data_or_split_difference": true,
+    "evidence": "v1 val_metrics.json confusion; memory results.json; per_step.csv"
+  },
+  "memory_hypothesis_evidence": {
+    "supports": [
+      "carry_episode improves selected-val action accuracy 543->571 (+28/1019, +2.75 pp)",
+      "task73 carry matches actual 75/75 while reset16 71/75 and reset_each 65/75",
+      "training only exposes GRU to 16-frame windows, not 75-step carry",
+      "independent CPU 75-frame replay reproduces the GPU pattern: carry 73/75, reset16 70/75, reset_each 65/75, all with zero FORWARD and zero SAFE"
+    ],
+    "against": [
+      "reset_each still outputs zero FORWARD and zero STOP on task73",
+      "reset16 still outputs zero FORWARD and zero STOP on task73",
+      "STOP TP=0/13 in both memory arms; carry increases FP 2->6 and lowers AP 0.0610->0.0522",
+      "language 'Go forward' and 'Stop now' still produce zero FORWARD and stop_max 0.162",
+      "task73 images are fresh and hidden is not reset; failure is not stale-image or reset artifact",
+      "carry is an OOD inference state for a model trained with 16-frame resets; selected val not independent",
+      "CPU replay reset16/reset_each still zero FORWARD and zero SAFE; qualitative result is not GPU-numerics-dependent"
+    ],
+    "balanced_conclusion": "Memory/state affects short-horizon action outputs and can improve frame accuracy on the selected val; it is not sufficient to explain STOP failure or the task73 yaw-only collapse. Training-time longer-state ablation is the missing test."
+  },
+  "task73_metadata_remap": {
+    "local_key": "sage3d_839992/tr_1/0",
+    "canonical_source_key": "sage3d_839992/tr_1/1",
+    "local_route_index": 0,
+    "local_instruction_index": 0,
+    "source_route_index": 5,
+    "source_instruction_index": 1,
+    "source_route_name": "tr_1",
+    "instruction_text_identical": true,
+    "scope": "two ID namespaces; fixture local renumbering, not data misalignment",
+    "evidence": "task73 episodes.jsonl/episode_manifest.json; fixture proof task65-tr1-canonical-20261204-1643.scene.json; proto/direct_dino_route.py:42-158; WORKLOG.md",
+    "source_scene_path": "/root/rivermind-data/uav_rgb/3dgs-scenes/sage3d_839992/scene.json",
+    "source_scene_sha256": "ce2e6791c53998b88b77fad7ff2020cfba7cca3783ce8cfd30147c276e78364e",
+    "source_scene_route_count": 155,
+    "source_route5_max_steps": 75,
+    "source_instruction1_text": "Please bring the book from the shelf over to the section illuminated by track lighting.",
+    "source_indices_verified": true
+  },
+  "candidate_research_points": [
+    {
+      "id": "memory_train_state_length",
+      "topic": "train-time longer state / truncated BPTT (32/64 steps or cross-chunk carry)",
+      "evidence": "train 16 reset vs inference carry; carry +28 selected-val; reset_each still no FORWARD",
+      "dependency": "requires retraining; independent routes; fixed DINO/data",
+      "validation": "reset16/carry/reset_each paired closed-loop; SR/OSR/SPL, STOP recall/FP, switches/m, FORWARD ratio"
+    },
+    {
+      "id": "explicit_action_history",
+      "topic": "previous-action embedding / short action history / hysteresis",
+      "evidence": "no prev_action input; task73 40 switches/75, zero FORWARD; M3 config also prev_action=false",
+      "dependency": "no action-table change; inference uses predicted previous action",
+      "validation": "closed-loop switch rate, FORWARD ratio, SR/SPL, STOP"
+    },
+    {
+      "id": "dagger_closed_loop",
+      "topic": "DAgger/on-policy correction for DirectVLN",
+      "evidence": "training frames teacher trajectories; inference student closed-loop; no DAgger",
+      "dependency": "sim closed-loop collection + teacher labels + GPU training",
+      "validation": "independent routes; offline vs closed-loop correlation; failure taxonomy"
+    },
+    {
+      "id": "stop_evidence_calibration",
+      "topic": "STOP positives/visibility/progress/calibration",
+      "evidence": "59/7922 train, 13/1019 val; TP 0/13; stop_max 0.030-0.162; 5/13 positive goals have zero FOV bbox points in an auxiliary audit",
+      "dependency": "independent STOP diagnosis and calibration sets",
+      "validation": "TP/FN/FP/TN, recall/precision, AUC/AP by visibility; closed-loop stop rate"
+    },
+    {
+      "id": "eval_protocol",
+      "topic": "pre-registered independent routes and memory arms",
+      "evidence": "same selected val used for v1/v2/memory/task73; val doc/implementation mismatch",
+      "dependency": "freeze routes/seeds before running; no sealed test",
+      "validation": "paired seeds, denominators, confidence/seed ranges, selection-bias disclosure"
+    }
+  ],
+  "open_questions": [
+    "Exact identity of the single YAW_RIGHT->FORWARD frame behind 543 vs 544, and whether it is numerical or code-version related.",
+    "v1 trainer source SHA 1d961b... is not preserved in Git; exact v1/v2 code diff unknown.",
+    "Whether training-time longer state/BPTT would change action or STOP behavior; only inference-time reset/carry was tested.",
+    "Whether the task73 single-episode yaw-only collapse generalizes; n=1 and route used in model selection.",
+    "Primary cause of STOP failure: sparse labels, goal invisibility, language/visual fusion, or action prior.",
+    "Why a 70% FORWARD training set yields zero FORWARD in closed loop; distribution shift vs action-head bias vs missing action history.",
+    "Pixel-pipeline difference between 320x240-source 640 rerender and live 3DGS 640 render."
+  ]
+}

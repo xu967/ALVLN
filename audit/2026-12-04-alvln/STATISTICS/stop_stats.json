@@ -1,0 +1,1111 @@
+{
+ "schema": "uavrgb.stop_audit.v1",
+ "generated_by": "assemble_stats.py",
+ "inputs": {
+  "label_scan": "stop_label_scan.json",
+  "per_step": "stop_steps.jsonl",
+  "v1_scores": "v1_stop_scores.json",
+  "goal_visibility": "goal_visibility_independent.json",
+  "integrity": "data_integrity.json"
+ },
+ "stop_label_definition": {
+  "status": "verified_from_code_and_data",
+  "expert_condition": "hypot(pose_before.x - waypoint.x, pose_before.y - waypoint.y) <= stop_radius; z ignored",
+  "stop_radius_640": 1.0,
+  "source": "sim/3dgs/planner.py:425-431, sim/3dgs/collect_3dgs.py:489-491, manifest.stop_radius",
+  "agreement_t5_640_val": "13/13 positive rows, 1006/1006 negative rows, 0 mismatches / 1019 rows",
+  "agreement_t5_640_train": "59/59 positive rows, 7863/7863 negative rows, 0 mismatches / 7922 rows",
+  "all_positive_rows": {
+   "count": 72,
+   "stop_expert_true": 72,
+   "near_goal_1": 72,
+   "action_expert_SAFE_NEUTRAL": 72,
+   "action_executed_SAFE_NEUTRAL": 72,
+   "stop_is_final_row": 72
+  }
+ },
+ "datasets": {
+  "t5_640_val": {
+   "episodes": 15,
+   "labeled_episodes": 15,
+   "labeled_rows": 1019,
+   "label_stop_positive": 13,
+   "recomputed_stop_positive": 13,
+   "true_positive": 13,
+   "false_negative": 0,
+   "false_positive": 0,
+   "true_negative": 1006,
+   "mismatch_rows": 0,
+   "agreement": 1.0,
+   "stop_positive_rate": 0.012757605495583905,
+   "near_goal_negative_rate_among_nonstop": 0.0,
+   "stop_is_final_rate": 1.0,
+   "terminal_reason_counts": {
+    "agent_stop": 13,
+    "budget_exhausted": 2
+   },
+   "stop_radius_counts": {
+    "1.0": 15
+   },
+   "teacher_version_counts": {
+    "uavrgb.teacher_occ.v5": 15
+   },
+   "labeled_terminal_reason_counts": {
+    "agent_stop": 13,
+    "budget_exhausted": 2
+   },
+   "root": "/root/rivermind-data/uav_rgb/t5-640-batch-20261204-0205/collect_val"
+  },
+  "t5_640_train": {
+   "episodes": 75,
+   "labeled_episodes": 75,
+   "labeled_rows": 7922,
+   "label_stop_positive": 59,
+   "recomputed_stop_positive": 59,
+   "true_positive": 59,
+   "false_negative": 0,
+   "false_positive": 0,
+   "true_negative": 7863,
+   "mismatch_rows": 0,
+   "agreement": 1.0,
+   "stop_positive_rate": 0.007447614238828578,
+   "near_goal_negative_rate_among_nonstop": 0.0,
+   "stop_is_final_rate": 1.0,
+   "terminal_reason_counts": {
+    "agent_stop": 59,
+    "budget_exhausted": 10,
+    "collision": 6
+   },
+   "stop_radius_counts": {
+    "1.0": 75
+   },
+   "teacher_version_counts": {
+    "uavrgb.teacher_occ.v5": 75
+   },
+   "labeled_terminal_reason_counts": {
+    "agent_stop": 59,
+    "budget_exhausted": 10,
+    "collision": 6
+   },
+   "root": "/root/rivermind-data/uav_rgb/t5-640-batch-20261204-0205/collect_train"
+  },
+  "t5_full_val": {
+   "episodes": 70,
+   "labeled_episodes": 0,
+   "labeled_rows": 0,
+   "label_stop_positive": 0,
+   "recomputed_stop_positive": 0,
+   "true_positive": 0,
+   "false_negative": 0,
+   "false_positive": 0,
+   "true_negative": 0,
+   "mismatch_rows": 0,
+   "agreement": null,
+   "stop_positive_rate": null,
+   "near_goal_negative_rate_among_nonstop": null,
+   "stop_is_final_rate": null,
+   "terminal_reason_counts": {
+    "null": 70
+   },
+   "stop_radius_counts": {
+    "None": 70
+   },
+   "teacher_version_counts": {
+    "uavrgb.teacher.v3": 70
+   },
+   "labeled_terminal_reason_counts": {},
+   "root": "/root/rivermind-data/uav_rgb/t5-full-1155/val"
+  },
+  "t5_full_train": {
+   "episodes": 463,
+   "labeled_episodes": 0,
+   "labeled_rows": 0,
+   "label_stop_positive": 0,
+   "recomputed_stop_positive": 0,
+   "true_positive": 0,
+   "false_negative": 0,
+   "false_positive": 0,
+   "true_negative": 0,
+   "mismatch_rows": 0,
+   "agreement": null,
+   "stop_positive_rate": null,
+   "near_goal_negative_rate_among_nonstop": null,
+   "stop_is_final_rate": null,
+   "terminal_reason_counts": {
+    "null": 463
+   },
+   "stop_radius_counts": {
+    "None": 463
+   },
+   "teacher_version_counts": {
+    "uavrgb.teacher.v3": 463
+   },
+   "labeled_terminal_reason_counts": {},
+   "root": "/root/rivermind-data/uav_rgb/t5-full-1155/train"
+  }
+ },
+ "t5_full_1155": {
+  "counts": {
+   "train": 463,
+   "val": 70,
+   "test_metadata_only": 66
+  },
+  "stop_requested_fields": 0,
+  "waypoint_fields": 0,
+  "label_rows_available": 0,
+  "note": "not usable for STOP supervision/recompute; the 13 val positives are t5-640 collect_val only. test counted only, not read."
+ },
+ "radius_sensitivity": {
+  "t5_640_val": [
+   {
+    "radius_m": 0.5,
+    "positive_rows": 0,
+    "positive_episodes": 0,
+    "last_frame_positive_episodes": 0,
+    "unlabeled_rows_inside": 0
+   },
+   {
+    "radius_m": 0.7,
+    "positive_rows": 0,
+    "positive_episodes": 0,
+    "last_frame_positive_episodes": 0,
+    "unlabeled_rows_inside": 0
+   },
+   {
+    "radius_m": 0.8,
+    "positive_rows": 0,
+    "positive_episodes": 0,
+    "last_frame_positive_episodes": 0,
+    "unlabeled_rows_inside": 0
+   },
+   {
+    "radius_m": 0.85,
+    "positive_rows": 0,
+    "positive_episodes": 0,
+    "last_frame_positive_episodes": 0,
+    "unlabeled_rows_inside": 0
+   },
+   {
+    "radius_m": 0.9,
+    "positive_rows": 5,
+    "positive_episodes": 5,
+    "last_frame_positive_episodes": 5,
+    "unlabeled_rows_inside": 0
+   },
+   {
+    "radius_m": 0.95,
+    "positive_rows": 8,
+    "positive_episodes": 8,
+    "last_frame_positive_episodes": 8,
+    "unlabeled_rows_inside": 0
+   },
+   {
+    "radius_m": 1.0,
+    "positive_rows": 13,
+    "positive_episodes": 13,
+    "last_frame_positive_episodes": 13,
+    "unlabeled_rows_inside": 0
+   },
+   {
+    "radius_m": 1.05,
+    "positive_rows": 18,
+    "positive_episodes": 13,
+    "last_frame_positive_episodes": 13,
+    "unlabeled_rows_inside": 5
+   },
+   {
+    "radius_m": 1.1,
+    "positive_rows": 23,
+    "positive_episodes": 13,
+    "last_frame_positive_episodes": 13,
+    "unlabeled_rows_inside": 10
+   },
+   {
+    "radius_m": 1.2,
+    "positive_rows": 37,
+    "positive_episodes": 13,
+    "last_frame_positive_episodes": 13,
+    "unlabeled_rows_inside": 24
+   },
+   {
+    "radius_m": 1.5,
+    "positive_rows": 71,
+    "positive_episodes": 13,
+    "last_frame_positive_episodes": 13,
+    "unlabeled_rows_inside": 58
+   }
+  ],
+  "t5_640_train": [
+   {
+    "radius_m": 0.5,
+    "positive_rows": 0,
+    "positive_episodes": 0,
+    "last_frame_positive_episodes": 0,
+    "unlabeled_rows_inside": 0
+   },
+   {
+    "radius_m": 0.7,
+    "positive_rows": 0,
+    "positive_episodes": 0,
+    "last_frame_positive_episodes": 0,
+    "unlabeled_rows_inside": 0
+   },
+   {
+    "radius_m": 0.8,
+    "positive_rows": 0,
+    "positive_episodes": 0,
+    "last_frame_positive_episodes": 0,
+    "unlabeled_rows_inside": 0
+   },
+   {
+    "radius_m": 0.85,
+    "positive_rows": 3,
+    "positive_episodes": 3,
+    "last_frame_positive_episodes": 3,
+    "unlabeled_rows_inside": 0
+   },
+   {
+    "radius_m": 0.9,
+    "positive_rows": 11,
+    "positive_episodes": 11,
+    "last_frame_positive_episodes": 11,
+    "unlabeled_rows_inside": 0
+   },
+   {
+    "radius_m": 0.95,
+    "positive_rows": 32,
+    "positive_episodes": 32,
+    "last_frame_positive_episodes": 32,
+    "unlabeled_rows_inside": 0
+   },
+   {
+    "radius_m": 1.0,
+    "positive_rows": 59,
+    "positive_episodes": 59,
+    "last_frame_positive_episodes": 59,
+    "unlabeled_rows_inside": 0
+   },
+   {
+    "radius_m": 1.05,
+    "positive_rows": 81,
+    "positive_episodes": 60,
+    "last_frame_positive_episodes": 60,
+    "unlabeled_rows_inside": 22
+   },
+   {
+    "radius_m": 1.1,
+    "positive_rows": 115,
+    "positive_episodes": 61,
+    "last_frame_positive_episodes": 61,
+    "unlabeled_rows_inside": 56
+   },
+   {
+    "radius_m": 1.2,
+    "positive_rows": 172,
+    "positive_episodes": 63,
+    "last_frame_positive_episodes": 63,
+    "unlabeled_rows_inside": 113
+   },
+   {
+    "radius_m": 1.5,
+    "positive_rows": 326,
+    "positive_episodes": 63,
+    "last_frame_positive_episodes": 63,
+    "unlabeled_rows_inside": 267
+   }
+  ],
+  "interpretation": "At the recorded 1.0 m radius the data has 13 val / 59 train positives; at 0.8 m there are 0/0; at 1.1 m there are 23/115 rows. The STOP class exists only in a thin 0.86-1.0 m shell."
+ },
+ "stop_boundary": {
+  "val_positive_distance_m": {
+   "min": 0.8601898606396041,
+   "median": 0.9223112659629774,
+   "max": 0.9909158245669889,
+   "margin_to_radius_min": 0.009084175433011099,
+   "margin_to_radius_median": 0.07768873403702259,
+   "margin_to_radius_max": 0.13981013936039588
+  },
+  "penultimate_row_distance_m": {
+   "n": 13,
+   "min": 1.0019971117606234,
+   "median": 1.0724076515143288,
+   "max": 1.1362722048141884,
+   "all_just_outside_radius": true
+  },
+  "train_budget_episodes_ending_inside_radius_without_stop": [
+   {
+    "episode": "sage3d_841012/tr_19_8",
+    "last_pose_distance_m": 0.8363,
+    "last_pose_before_distance_m": 1.0198,
+    "rows": 79
+   },
+   {
+    "episode": "sage3d_841012/tr_27_2",
+    "last_pose_distance_m": 0.9365,
+    "last_pose_before_distance_m": 1.092,
+    "rows": 68
+   },
+   {
+    "episode": "sage3d_841150/tr_4_5",
+    "last_pose_distance_m": 0.9446,
+    "last_pose_before_distance_m": 1.1046,
+    "rows": 112
+   }
+  ],
+  "note": "STOP is checked before the action, so a step that ends inside 1 m is labeled negative; only the next action-time pose is positive. Three train episodes ended the budget inside 1 m and have no STOP label."
+ },
+ "v1_v2_stop_metrics": {
+  "v1": {
+   "val_metrics": {
+    "threshold": 0.5,
+    "positive": 13,
+    "negative": 1006,
+    "true_positive": 0,
+    "false_positive": 2,
+    "false_negative": 13,
+    "true_negative": 1004,
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1": 0.0,
+    "auc": 0.7230463373604527,
+    "confusion": [
+     [
+      1004,
+      2
+     ],
+     [
+      13,
+      0
+     ]
+    ]
+   },
+   "denominators": {
+    "val_episodes": 15,
+    "val_frames": 1019,
+    "action_support": {
+     "SAFE_NEUTRAL": 13,
+     "FORWARD_SLOW": 700,
+     "YAW_LEFT": 159,
+     "YAW_RIGHT": 147
+    },
+    "stop_positive": 13,
+    "stop_negative": 1006
+   },
+   "train": {
+    "action_accuracy": 0.5338567495346069,
+    "action_macro_f1": 0.3697665397591046,
+    "stop_precision": 0.0,
+    "stop_recall": 0.0,
+    "stop_f1": 0.0,
+    "stop_auc": 0.7230463373604527
+   },
+   "best_epoch": 4,
+   "selection_metric": "action macro-F1 (stop head not used for selection)",
+   "stop_auc_by_epoch": [
+    0.7044,
+    0.7441,
+    0.6438,
+    0.723,
+    0.6681,
+    0.5862
+   ]
+  },
+  "v2": {
+   "val_metrics": {
+    "threshold": 0.5,
+    "positive": 13,
+    "negative": 1006,
+    "true_positive": 0,
+    "false_positive": 5,
+    "false_negative": 13,
+    "true_negative": 1001,
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1": 0.0,
+    "auc": 0.7069123719223123,
+    "confusion": [
+     [
+      1001,
+      5
+     ],
+     [
+      13,
+      0
+     ]
+    ]
+   },
+   "denominators": {
+    "val_episodes": 15,
+    "val_frames": 1019,
+    "action_support": {
+     "SAFE_NEUTRAL": 13,
+     "FORWARD_SLOW": 700,
+     "YAW_LEFT": 159,
+     "YAW_RIGHT": 147
+    },
+    "stop_positive": 13,
+    "stop_negative": 1006
+   },
+   "train": {
+    "action_accuracy": 0.6712462902069092,
+    "action_macro_f1": 0.3301250174562985,
+    "stop_precision": 0.0,
+    "stop_recall": 0.0,
+    "stop_f1": 0.0,
+    "stop_auc": 0.7069123719223123
+   },
+   "best_epoch": 4,
+   "selection_metric": "action macro-F1 (stop head not used for selection)",
+   "stop_auc_by_epoch": [
+    0.7019,
+    0.7212,
+    0.6669,
+    0.7069,
+    0.6069,
+    0.5454
+   ],
+   "note": "action weighting sqrt_inverse vs v1 inverse; all else same data/seed/model"
+  },
+  "threshold": 0.5,
+  "threshold_source": "proto/direct_vln.py:327 and proto/train_direct_vln.py:427 hardcode 0.5; no checkpoint threshold field in v1/v2",
+  "per_sample_limitation": "v2 has no per-step prediction file; only aggregate TP/FP/FN/TN and AUC are available. v1 per-step scores come from the frozen-v1 memory-ablation per_step.csv."
+ },
+ "v1_per_sample": {
+  "rows": 1019,
+  "positives": 13,
+  "negatives": 1006,
+  "reset16": {
+   "positive_scores": [
+    0.010986941866576672,
+    0.017442485317587852,
+    0.016914913430809975,
+    0.4111108183860779,
+    0.010986941866576672,
+    0.3557748794555664,
+    0.037892427295446396,
+    0.007577241398394108,
+    0.017442485317587852,
+    0.04084571450948715,
+    0.13028541207313538,
+    0.028870904818177223,
+    0.028007520362734795
+   ],
+   "positive_min": 0.007577241398394108,
+   "positive_median": 0.028007520362734795,
+   "positive_max": 0.4111108183860779,
+   "negative_max": 0.5674572587013245,
+   "negative_p99": 0.35398629307746887,
+   "negative_p999": 0.5208619236946106,
+   "auc": 0.7228934087781006,
+   "threshold_sweep": [
+    {
+     "threshold": 0.001,
+     "tp": 13,
+     "fp": 1006,
+     "fn": 0,
+     "tn": 0,
+     "precision": 0.012757605495583905,
+     "recall": 1.0,
+     "f1": 0.025193798449612403
+    },
+    {
+     "threshold": 0.002,
+     "tp": 13,
+     "fp": 1006,
+     "fn": 0,
+     "tn": 0,
+     "precision": 0.012757605495583905,
+     "recall": 1.0,
+     "f1": 0.025193798449612403
+    },
+    {
+     "threshold": 0.005,
+     "tp": 13,
+     "fp": 1006,
+     "fn": 0,
+     "tn": 0,
+     "precision": 0.012757605495583905,
+     "recall": 1.0,
+     "f1": 0.025193798449612403
+    },
+    {
+     "threshold": 0.01,
+     "tp": 12,
+     "fp": 724,
+     "fn": 1,
+     "tn": 282,
+     "precision": 0.016304347826086956,
+     "recall": 0.9230769230769231,
+     "f1": 0.03204272363150868
+    },
+    {
+     "threshold": 0.02,
+     "tp": 7,
+     "fp": 237,
+     "fn": 6,
+     "tn": 769,
+     "precision": 0.028688524590163935,
+     "recall": 0.5384615384615384,
+     "f1": 0.054474708171206226
+    },
+    {
+     "threshold": 0.05,
+     "tp": 3,
+     "fp": 88,
+     "fn": 10,
+     "tn": 918,
+     "precision": 0.03296703296703297,
+     "recall": 0.23076923076923078,
+     "f1": 0.057692307692307696
+    },
+    {
+     "threshold": 0.1,
+     "tp": 3,
+     "fp": 47,
+     "fn": 10,
+     "tn": 959,
+     "precision": 0.06,
+     "recall": 0.23076923076923078,
+     "f1": 0.09523809523809523
+    },
+    {
+     "threshold": 0.2,
+     "tp": 2,
+     "fp": 23,
+     "fn": 11,
+     "tn": 983,
+     "precision": 0.08,
+     "recall": 0.15384615384615385,
+     "f1": 0.10526315789473684
+    },
+    {
+     "threshold": 0.3,
+     "tp": 2,
+     "fp": 15,
+     "fn": 11,
+     "tn": 991,
+     "precision": 0.11764705882352941,
+     "recall": 0.15384615384615385,
+     "f1": 0.13333333333333333
+    },
+    {
+     "threshold": 0.4,
+     "tp": 1,
+     "fp": 5,
+     "fn": 12,
+     "tn": 1001,
+     "precision": 0.16666666666666666,
+     "recall": 0.07692307692307693,
+     "f1": 0.10526315789473684
+    },
+    {
+     "threshold": 0.5,
+     "tp": 0,
+     "fp": 2,
+     "fn": 13,
+     "tn": 1004,
+     "precision": 0.0,
+     "recall": 0.0,
+     "f1": 0.0
+    },
+    {
+     "threshold": 0.6,
+     "tp": 0,
+     "fp": 0,
+     "fn": 13,
+     "tn": 1006,
+     "precision": null,
+     "recall": 0.0,
+     "f1": 0.0
+    },
+    {
+     "threshold": 0.7,
+     "tp": 0,
+     "fp": 0,
+     "fn": 13,
+     "tn": 1006,
+     "precision": null,
+     "recall": 0.0,
+     "f1": 0.0
+    },
+    {
+     "threshold": 0.8,
+     "tp": 0,
+     "fp": 0,
+     "fn": 13,
+     "tn": 1006,
+     "precision": null,
+     "recall": 0.0,
+     "f1": 0.0
+    },
+    {
+     "threshold": 0.9,
+     "tp": 0,
+     "fp": 0,
+     "fn": 13,
+     "tn": 1006,
+     "precision": null,
+     "recall": 0.0,
+     "f1": 0.0
+    }
+   ],
+   "confusion_at_0_5": {
+    "threshold": 0.5,
+    "tp": 0,
+    "fp": 2,
+    "fn": 13,
+    "tn": 1004,
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1": 0.0
+   }
+  },
+  "carry_episode": {
+   "positive_scores": [
+    0.014063628390431404,
+    0.008847354911267757,
+    0.026355354115366936,
+    0.4111108183860779,
+    0.016914913430809975,
+    0.4378235340118408,
+    0.05834583938121796,
+    0.008577484637498856,
+    0.018833130598068237,
+    0.05921025574207306,
+    0.15102779865264893,
+    0.03963883966207504,
+    0.030675802379846573
+   ],
+   "positive_min": 0.008577484637498856,
+   "positive_median": 0.030675802379846573,
+   "positive_max": 0.4378235340118408,
+   "negative_max": 0.7606506943702698,
+   "negative_p99": 0.40969306230545044,
+   "negative_p999": 0.6406359076499939,
+   "auc": 0.7300045878574706,
+   "threshold_sweep": [
+    {
+     "threshold": 0.001,
+     "tp": 13,
+     "fp": 1006,
+     "fn": 0,
+     "tn": 0,
+     "precision": 0.012757605495583905,
+     "recall": 1.0,
+     "f1": 0.025193798449612403
+    },
+    {
+     "threshold": 0.002,
+     "tp": 13,
+     "fp": 1006,
+     "fn": 0,
+     "tn": 0,
+     "precision": 0.012757605495583905,
+     "recall": 1.0,
+     "f1": 0.025193798449612403
+    },
+    {
+     "threshold": 0.005,
+     "tp": 13,
+     "fp": 1006,
+     "fn": 0,
+     "tn": 0,
+     "precision": 0.012757605495583905,
+     "recall": 1.0,
+     "f1": 0.025193798449612403
+    },
+    {
+     "threshold": 0.01,
+     "tp": 11,
+     "fp": 839,
+     "fn": 2,
+     "tn": 167,
+     "precision": 0.012941176470588235,
+     "recall": 0.8461538461538461,
+     "f1": 0.02549246813441483
+    },
+    {
+     "threshold": 0.02,
+     "tp": 8,
+     "fp": 251,
+     "fn": 5,
+     "tn": 755,
+     "precision": 0.03088803088803089,
+     "recall": 0.6153846153846154,
+     "f1": 0.058823529411764705
+    },
+    {
+     "threshold": 0.05,
+     "tp": 5,
+     "fp": 92,
+     "fn": 8,
+     "tn": 914,
+     "precision": 0.05154639175257732,
+     "recall": 0.38461538461538464,
+     "f1": 0.09090909090909091
+    },
+    {
+     "threshold": 0.1,
+     "tp": 3,
+     "fp": 48,
+     "fn": 10,
+     "tn": 958,
+     "precision": 0.058823529411764705,
+     "recall": 0.23076923076923078,
+     "f1": 0.09375
+    },
+    {
+     "threshold": 0.2,
+     "tp": 2,
+     "fp": 27,
+     "fn": 11,
+     "tn": 979,
+     "precision": 0.06896551724137931,
+     "recall": 0.15384615384615385,
+     "f1": 0.09523809523809523
+    },
+    {
+     "threshold": 0.3,
+     "tp": 2,
+     "fp": 18,
+     "fn": 11,
+     "tn": 988,
+     "precision": 0.1,
+     "recall": 0.15384615384615385,
+     "f1": 0.12121212121212122
+    },
+    {
+     "threshold": 0.4,
+     "tp": 2,
+     "fp": 11,
+     "fn": 11,
+     "tn": 995,
+     "precision": 0.15384615384615385,
+     "recall": 0.15384615384615385,
+     "f1": 0.15384615384615385
+    },
+    {
+     "threshold": 0.5,
+     "tp": 0,
+     "fp": 6,
+     "fn": 13,
+     "tn": 1000,
+     "precision": 0.0,
+     "recall": 0.0,
+     "f1": 0.0
+    },
+    {
+     "threshold": 0.6,
+     "tp": 0,
+     "fp": 3,
+     "fn": 13,
+     "tn": 1003,
+     "precision": 0.0,
+     "recall": 0.0,
+     "f1": 0.0
+    },
+    {
+     "threshold": 0.7,
+     "tp": 0,
+     "fp": 1,
+     "fn": 13,
+     "tn": 1005,
+     "precision": 0.0,
+     "recall": 0.0,
+     "f1": 0.0
+    },
+    {
+     "threshold": 0.8,
+     "tp": 0,
+     "fp": 0,
+     "fn": 13,
+     "tn": 1006,
+     "precision": null,
+     "recall": 0.0,
+     "f1": 0.0
+    },
+    {
+     "threshold": 0.9,
+     "tp": 0,
+     "fp": 0,
+     "fn": 13,
+     "tn": 1006,
+     "precision": null,
+     "recall": 0.0,
+     "f1": 0.0
+    }
+   ],
+   "confusion_at_0_5": {
+    "threshold": 0.5,
+    "tp": 0,
+    "fp": 6,
+    "fn": 13,
+    "tn": 1000,
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1": 0.0
+   }
+  },
+  "false_positive_frames": {
+   "reset16": [
+    {
+     "episode": "sage3d_839992/tr_12_13",
+     "step": 19,
+     "score": 0.5675,
+     "distance_m": 5.6026,
+     "frame": "rgb_00019.png"
+    },
+    {
+     "episode": "sage3d_839992/tr_13_0",
+     "step": 51,
+     "score": 0.5209,
+     "distance_m": 4.8826,
+     "frame": "rgb_00051.png"
+    }
+   ],
+   "carry_episode": "6 frames >=0.5, all in tr_12_13 steps 18-22 and tr_13_0 step 51; distances 4.88-5.74 m"
+  },
+  "threshold_sensitivity_note": "At 0.4: TP=1 FP=5; at 0.1: TP=3 FP=47; at 0.02: TP=7 FP=237; at 0.5: TP=0 FP=2. No threshold yields usable precision/recall."
+ },
+ "memory_ablation": {
+  "source": "exp-memory-ablation-v1-best-20261204-182700/results.json",
+  "checkpoint": "frozen v1 best (0cea7cf6...)",
+  "reset16": {
+   "threshold": 0.5,
+   "positive": 13,
+   "negative": 1006,
+   "true_positive": 0,
+   "false_positive": 2,
+   "false_negative": 13,
+   "true_negative": 1004,
+   "precision": 0.0,
+   "recall": 0.0,
+   "f1": 0.0,
+   "auc": 0.7228934087781006,
+   "average_precision_grouped_ties": 0.06099889345499479,
+   "confusion": [
+    [
+     1004,
+     2
+    ],
+    [
+     13,
+     0
+    ]
+   ]
+  },
+  "carry_episode": {
+   "threshold": 0.5,
+   "positive": 13,
+   "negative": 1006,
+   "true_positive": 0,
+   "false_positive": 6,
+   "false_negative": 13,
+   "true_negative": 1000,
+   "precision": 0.0,
+   "recall": 0.0,
+   "f1": 0.0,
+   "auc": 0.7300045878574706,
+   "average_precision_grouped_ties": 0.052241044949969936,
+   "confusion": [
+    [
+     1000,
+     6
+    ],
+    [
+     13,
+     0
+    ]
+   ]
+  },
+  "conclusion": "carrying the GRU hidden state across the whole episode does not produce any STOP true positive (TP=0 in both arms); AUC 0.7229 -> 0.7300. Memory is not supported as the sole/primary cause on this checkpoint."
+ },
+ "goal_visibility": {
+  "source": "goal_visibility_independent.json",
+  "method": "nearest same-type InteriorGS bbox to the goal waypoint; 60x60 deg frustum from final action-time pose/yaw; world->nav via scene.nav_to_world",
+  "ceiling_goal_out_of_fov": [
+   "sage3d_839992/tr_19_11 downlights_1 (nearest ins 174, elevation 73.3-75.5 deg)",
+   "sage3d_839992/tr_1_1 track_light_8 (nearest ins 202, elevation 64.2-74.3 deg)",
+   "sage3d_839992/tr_2_2 track_light_4 (nearest ins 198, elevation 54.9-78.3 deg)",
+   "sage3d_839992/tr_3_3 downlights_2 (nearest ins 175, elevation 72.9-75.0 deg)"
+  ],
+  "painting_out_of_fov": "sage3d_839992/tr_13_0 decorative_painting_10 (nearest ins 158; all nearby painting boxes rel bearing -35.8..-48.1 deg; a different painting ins 85 at 3.418 m is in FOV)",
+  "count_nearest_bbox_outside_fov": 5,
+  "n": 13,
+  "caveat": "nearest same-type instance; identity not verified; 5/13 is an observability screen, not proof of root cause. For tr_2_2/tr_13_0 other same-type instances are visible, so 'goal object not visible' applies to the nearest instance only.",
+  "stop_scores_by_visibility": {
+   "outside_fov_nearest_5": [
+    0.0174,
+    0.0379,
+    0.0076,
+    0.0174,
+    0.0408
+   ],
+   "inside_fov_nearest_8": [
+    0.011,
+    0.0169,
+    0.4111,
+    0.011,
+    0.3558,
+    0.1303,
+    0.0289,
+    0.028
+   ],
+   "note": "descriptive only; n=13; two high scores are fully visible paintings"
+  },
+  "camera_pitch": "0 deg, mounted at z+0.015 m; action set has no pitch command; ceiling goals at z=4.20-4.36 m vs camera z~1.19 m"
+ },
+ "action_taxonomy": {
+  "actions": [
+   "SAFE_NEUTRAL",
+   "FORWARD_SLOW",
+   "YAW_LEFT",
+   "YAW_RIGHT"
+  ],
+  "stop": "independent boolean stop_requested; not a member of the 4-action softmax",
+  "safe_vs_stop": "SAFE_NEUTRAL is zero motion, not completion; explicit stop mode only terminates on stop_requested",
+  "legacy_safe_streak": "sim/3dgs/vln.py:26 STOP_STREAK=3; only used with --stop-mode legacy-safe; not used by v1/v2/task73",
+  "success": "sim/3dgs/vln.py:425 success = stopped and not collided and ne<=reach_radius and all stages reached",
+  "oracle_success": "proximity only (min trajectory distance <= reach_radius); can be true without STOP",
+  "budget": "terminal_reason=budget_exhausted; success false",
+  "timeout": "no timeout terminal in t5-640/task73; policy timeout is invalid/error path; external wall clock only"
+ },
+ "task73": {
+  "path": "/root/rivermind-data/uav_rgb/task73-v1-cfsitl-Yqw7XH/episode/sage3d_839992/tr_1_0",
+  "steps": 75,
+  "trace_rows": 75,
+  "requested_steps": 75,
+  "action_executed_counts": {
+   "0": 0,
+   "1": 0,
+   "2": 38,
+   "3": 37
+  },
+  "action_expert_counts": {
+   "0": 0,
+   "1": 0,
+   "2": 38,
+   "3": 37
+  },
+  "stop_requested_rows": 0,
+  "collision_rows": 0,
+  "action_switches": 40,
+  "path_length_m": 0.5485,
+  "start_distance_to_waypoint_m": 4.5389,
+  "min_distance_to_waypoint_m": 4.5386,
+  "final_distance_to_waypoint_m": 4.5769,
+  "terminal_reason": "budget_exhausted",
+  "stopped_by_agent": false,
+  "completed": true,
+  "success": false,
+  "note": "completed=true means the requested budget ran to completion, not task success; episodes.jsonl success=false, sr=0, ne=4.5769 m",
+  "trace_limitation": "direct_dino_trace.jsonl has decision fields only (kind/action/stop_requested); raw stop logits are absent",
+  "action_interface": "explicit stop_on_request=True; a bool STOP would force SAFE_NEUTRAL and end the episode; SAFE alone does not terminate",
+  "counts_match_worklog": true
+ },
+ "data_integrity": {
+  "source_to_640_rows": {
+   "collect_train": {
+    "episodes": 75,
+    "rows": 7922,
+    "stop_positive_rows": 59,
+    "png_checked": 7922,
+    "missing_frames": [],
+    "missing_frame_count": 0,
+    "bad_size": [],
+    "bad_size_count": 0,
+    "source_row_mismatch": [],
+    "source_row_mismatch_count": 0,
+    "stop_not_final": [],
+    "stop_terminal_wrong": []
+   },
+   "collect_val": {
+    "episodes": 15,
+    "rows": 1019,
+    "stop_positive_rows": 13,
+    "png_checked": 1019,
+    "missing_frames": [],
+    "missing_frame_count": 0,
+    "bad_size": [],
+    "bad_size_count": 0,
+    "source_row_mismatch": [],
+    "source_row_mismatch_count": 0,
+    "stop_not_final": [],
+    "stop_terminal_wrong": []
+   }
+  },
+  "source_teacher_eval": {
+   "n": 15,
+   "n_requested": 15,
+   "n_failed": 0,
+   "error_rate": 0.0,
+   "denominators": {
+    "sr": 15,
+    "osr": 15,
+    "spl": 15,
+    "ndtw": 15,
+    "sdtw": 15,
+    "ps": 15,
+    "ne": 15,
+    "collision_rate": 15,
+    "stop_rate": 15
+   },
+   "ps": 0.9823126117876833,
+   "action_switches_per_m": 2.6254314396844958,
+   "sr": 0.8666666666666667,
+   "osr": 0.8666666666666667,
+   "spl": 0.7443583178370682,
+   "n_spl": 15,
+   "ndtw": 0.6470765532339002,
+   "sdtw": 0.6114093936000446,
+   "n_ndtw": 15,
+   "ne_mean_m": 0.9621851953227875,
+   "ne_median_m": 0.8593539434734093,
+   "collision_rate": 0.0,
+   "stop_rate": 0.8666666666666667
+  },
+  "conclusion": "no data/index/label misalignment found: 90/90 episodes, 8941/8941 rows exact (action_expert, stop_requested, pose_before); 8941 PNGs present and 640x640; 72/72 STOP rows are final; all agent_stop terminal."
+ },
+ "t5_640_split": {
+  "train_scenes": [
+   "sage3d_840139 (25 eps)",
+   "sage3d_841012 (25 eps)",
+   "sage3d_841150 (25 eps)"
+  ],
+  "val_scenes": [
+   "sage3d_839992 (15 eps)"
+  ],
+  "note": "13 val STOP positives are all in the held-out scene 839992; the training positives are in three other scenes.",
+  "val_positive_goal_types": {
+   "decorative_painting": 5,
+   "track_light": 2,
+   "downlights": 2,
+   "wall_design": 1,
+   "bulkhead": 1,
+   "box": 1,
+   "decorative_pendant": 1
+  },
+  "val_positive_goal_types_unseen_in_train": [
+   "decorative_painting",
+   "track_light",
+   "wall_design",
+   "bulkhead",
+   "decorative_pendant"
+  ],
+  "val_positive_episodes_with_unseen_goal_type": "10/13"
+ },
+ "unconfirmed": [
+  "Whether a model with this action/observation interface can learn the 1.0 m STOP boundary from single-frame RGB; no controlled visual probe was run.",
+  "Whether goal-category/3DGS-appearance generalization (10/13 unseen goal types, unseen scene) is the dominant cause of TP=0.",
+  "Whether the stop head's high scores at 4.9-5.7 m on close-up lattice/mannequin frames reflect a scene-content shortcut; only 2-6 frames observed.",
+  "Exact task73 stop probabilities: the trace lacks raw stop logits and no offline replay was run.",
+  "C++ mainline STOP behavior: it receives a near_goal condition and selects a validation threshold, unlike v1/v2; not evaluated here."
+ ],
+ "next_validation": [
+  "Episode-grouped linear/MLP probe on frozen DINO features: final positive vs penultimate negative (13 val and 59 train pairs) to test visual separability.",
+  "Extend goal-visibility annotation from 13 val positives to all 72 positives and all near-boundary negatives (1.0-1.2 m).",
+  "Run the same v1 checkpoint on counterfactual instructions for the 13 positive frames and measure stop-logit sensitivity (language_check only reports 5 frames).",
+  "Evaluate a distance-regression auxiliary head or near_goal-conditioned stop head as an ablation (new training; not this audit).",
+  "If a controlled closed-loop test is authorized, start from the exact val positive poses with the stop head exposed and log raw stop_prob per step."
+ ]
+}
