@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ALVLN 科研交接网页版报告</title>
+<style>
+:root{--fg:#1f2328;--muted:#59636e;--line:#d1d9e0;--bg:#fff;--accent:#0969da;--code:#f6f8fa}
+*{box-sizing:border-box}body{margin:0;background:#f6f8fa;color:var(--fg);font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans CJK SC","Microsoft YaHei",sans-serif}
+main{max-width:1040px;margin:0 auto;padding:32px 20px 80px}article{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:36px 44px;box-shadow:0 1px 3px rgba(0,0,0,.04)}
+h1{font-size:2.1rem;line-height:1.2;border-bottom:1px solid var(--line);padding-bottom:.35em;margin-top:0}h2{font-size:1.45rem;border-bottom:1px solid var(--line);padding-bottom:.25em;margin-top:2em}h3{font-size:1.15rem;margin-top:1.5em}
+a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
+table{border-collapse:collapse;width:100%;margin:1em 0;font-size:.94rem;display:block;overflow:auto}th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}th{background:#f6f8fa}tr:nth-child(even){background:#fbfcfd}
+code{background:var(--code);padding:.15em .35em;border-radius:4px;font-size:.9em}pre{background:var(--code);padding:14px;border-radius:8px;overflow:auto;border:1px solid var(--line)}pre code{padding:0;background:none}
+blockquote{margin:1em 0;padding:.4em 1em;color:var(--muted);border-left:4px solid var(--line);background:#fbfcfd}
+@media (max-width:640px){article{padding:22px 16px}h1{font-size:1.6rem}}
+</style></head><body><main><article>
+<h1 id="alvln">ALVLN 科研交接网页版报告</h1>
+<blockquote>
+<p>2026-12-04 调查、2026-12-05 补充 D1/D2 与 STOP 探针。<br />
+本报告是 GitHub 友好的单页索引；详细证据在文末链接的专项文档中。<br />
+只读审计：未改数据/阈值/权重；D1/D2 代码与实验单独在 <code>feat/stop-aware-d1-d2</code> 分支。</p>
+</blockquote>
+<h2 id="1">1. 一句话结论</h2>
+<p><strong>ALVLN 现在能跑通两套直接 VLN 原型（v1/v2），但 STOP 仍然不可用：13 个 val 正例全部 TP=0；这不是单一阈值问题，数据对齐也没有发现错位。当前最强证据指向“STOP 标签是 1 m 几何薄壳 + 相当一部分终点目标在相机 FOV 外 + 单帧视觉特征缺少稳定边界信号”。</strong> D2 的 STOP-aware 选模能把 STOP AUC 从 0.723 提到 0.744，但阈值 0.5 下仍 0/13；D1 只是补上了 STOP 概率诊断记录，不是行为修复。</p>
+<h2 id="2">2. 工程与版本</h2>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th>值</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>主开发仓库</td>
+<td><code>/root/claude-code-backup-20261028/code/uav_rgb</code></td>
+</tr>
+<tr>
+<td>主仓库 HEAD</td>
+<td><code>7073ea1</code>（main，工作区干净）</td>
+</tr>
+<tr>
+<td>GitHub 镜像</td>
+<td><code>xu967/ALVLN</code>；<code>main = 49393fb</code>，对应 uav_rgb <code>7073ea1</code></td>
+</tr>
+<tr>
+<td>审计分支</td>
+<td><code>audit/2026-12-04-alvln</code></td>
+</tr>
+<tr>
+<td>D1/D2 代码分支</td>
+<td><code>feat/stop-aware-d1-d2</code>（最新测试 commit <code>1165839</code>）</td>
+</tr>
+<tr>
+<td>机器</td>
+<td>RTX 4080 SUPER 32 GB；文档中的 RTX 2080 Ti / sm_75 已过期</td>
+</tr>
+<tr>
+<td>审计根目录</td>
+<td><code>/root/claude-code-backup-20261028/audit-2026-12-04-alvln</code></td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>GitHub 远端 main 已经是最新代码镜像；本地 <code>code/ALVLN</code> 克隆停在 <code>59205e5</code> 且工作区有旧 <code>direct_vlm</code> 残片，<strong>不要直接在这个脏克隆上跑镜像</strong>。</p>
+</blockquote>
+<h2 id="3">3. 全量数据盘点</h2>
+<ul>
+<li><strong>14 个数据集家族 / 27 条记录，约 202.1 GB</strong>（含 teacher/DAgger；模型权重 22.4 GB 单列）。</li>
+<li>核心 ALVLN/uav_rgb 数据约 <strong>91.6 GB</strong>；另有 AerialVLN 40.9 GB、Drone-PUR 62.5 GB、geoecpt 37.4 GB。</li>
+<li><strong>t5-full-1155 是纯 metadata 数据集</strong>：599 manifest / 23,960 步，<strong>0 个 RGB/深度文件</strong>；23,960 是动作步数，不是图像数。当前读取器/preprocess 都无法使用。</li>
+<li><strong>t5-640-batch 是 SAGE 3DGS teacher 数据的 1:1 640 重渲染</strong>：90 集 / 8,941 帧（train 75 / val 15），不是 t5-full 的重渲染。</li>
+<li>compass v1→v4 是增量超集 + 符号链接，不是四次独立渲染；v4 逻辑 241k 位姿，353k 物理 JPEG。</li>
+<li>AerialVLN 注解 + 25 个模拟器完整；Wanderland 只下载 2/335 场景；SAGE 7 场景/671 可行路线；Drone-PUR 训练源仅 1 个分片；geoecpt benchmark rc=1。</li>
+<li>封存项只记录存在性：t5-full test 66 集、AerialVLN test 3,548,819 B、SAGE test 5 文件/2,831,111 B；未读样本。</li>
+</ul>
+<p>详见 <a href="DATASET_INVENTORY.md">DATASET_INVENTORY.md</a>、<a href="DATASET_VERSION_GRAPH.md">DATASET_VERSION_GRAPH.md</a>、<a href="DATASET_REPORTS/">DATASET_REPORTS/</a>。</p>
+<h2 id="4-stop">4. STOP：核心证据</h2>
+<h3 id="41">4.1 标签是什么</h3>
+<p>STOP 不是第 5 个动作类，而是独立 bool：</p>
+<pre><code class="language-text">stop_requested = (pose_before.xy 到 waypoint.xy 的欧氏距离 &lt;= stop_radius)
+</code></pre>
+<ul>
+<li>t5-640 实际 <code>stop_radius=1.0 m</code>（不是代码默认 0.5）。</li>
+<li>72 个正例（train 59 + val 13）逐行复算 <strong>0 错配</strong>；72/72 都是最后一行、动作 SAFE、stop_expert/near_goal=1。</li>
+<li>正例距离 0.8602–0.9909 m；前一帧全部 1.0002–1.1786 m；半径 0.8 m 时正例为 0。标签是 0.86–1.0 m 的薄壳。</li>
+</ul>
+<h3 id="42-13-val">4.2 13 个 val 正例</h3>
+<table>
+<thead>
+<tr>
+<th style="text-align: right;">阈值</th>
+<th style="text-align: right;">TP/13</th>
+<th style="text-align: right;">FP/1,006</th>
+<th style="text-align: right;">precision</th>
+<th style="text-align: right;">recall</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: right;">0.5</td>
+<td style="text-align: right;"><strong>0</strong></td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr>
+<td style="text-align: right;">0.4</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">0.167</td>
+<td style="text-align: right;">0.077</td>
+</tr>
+<tr>
+<td style="text-align: right;">0.1</td>
+<td style="text-align: right;">3</td>
+<td style="text-align: right;">47</td>
+<td style="text-align: right;">0.060</td>
+<td style="text-align: right;">0.231</td>
+</tr>
+<tr>
+<td style="text-align: right;">0.02</td>
+<td style="text-align: right;">7</td>
+<td style="text-align: right;">237</td>
+<td style="text-align: right;">0.029</td>
+<td style="text-align: right;">0.538</td>
+</tr>
+</tbody>
+</table>
+<p>v1 AUC <strong>0.7230</strong>；v2 AUC <strong>0.7069</strong>，v2 仍 TP=0/13。没有可用工作点；这不是“阈值略高”能解释。</p>
+<h3 id="43">4.3 目标可见性</h3>
+<ul>
+<li>val 13 个正例：<strong>5/13</strong> 最近同类目标 bbox 完全在 60°×60° FOV 外；4 个是 ceiling/track light（仰角 55–78°，相机 pitch=0），1 个 painting。</li>
+<li>扩展到 <strong>72 个正例（train 59 + val 13）</strong>：<strong>26/72 = 36.1%</strong> 完全在 FOV 外（train 21/59、val 5/13）；43/72 部分/全部可见；3/72 无同类标签。</li>
+<li>天花板灯在 1.2 m、pitch=0 下天然看不到；这些正例的 STOP 只能依赖“灯下区域/地面光斑”等替代线索。</li>
+<li>8/13 部分/全部可见的正例中，6/8 STOP 分数 &lt;0.14（5/8 &lt;0.13）；可见也不是充分条件。</li>
+</ul>
+<h3 id="44-dino">4.4 冻结 DINO 线性探针</h3>
+<p>冻结 DINOv3 ViT-B/16，取 patch 均值特征，线性 logistic 探针（train→val scene-held-out，另有按 episode 5 折 CV）：</p>
+<table>
+<thead>
+<tr>
+<th>设置</th>
+<th style="text-align: right;">n_test</th>
+<th style="text-align: right;">正例</th>
+<th style="text-align: right;">AUC</th>
+<th style="text-align: right;">AP</th>
+<th style="text-align: right;">accuracy</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>band：1.0–1.2 m 负例，val holdout</td>
+<td style="text-align: right;">37</td>
+<td style="text-align: right;">13</td>
+<td style="text-align: right;"><strong>0.609</strong></td>
+<td style="text-align: right;">0.514</td>
+<td style="text-align: right;">0.541</td>
+</tr>
+<tr>
+<td>band，5 折 group CV</td>
+<td style="text-align: right;">172</td>
+<td style="text-align: right;">59</td>
+<td style="text-align: right;"><strong>0.549</strong></td>
+<td style="text-align: right;">0.386</td>
+<td style="text-align: right;">0.576</td>
+</tr>
+<tr>
+<td>paired：正例 vs 同集前一帧，val holdout</td>
+<td style="text-align: right;">26</td>
+<td style="text-align: right;">13</td>
+<td style="text-align: right;"><strong>0.592</strong></td>
+<td style="text-align: right;">0.627</td>
+<td style="text-align: right;">0.538</td>
+</tr>
+<tr>
+<td>paired，5 折 group CV</td>
+<td style="text-align: right;">118</td>
+<td style="text-align: right;">59</td>
+<td style="text-align: right;"><strong>0.573</strong></td>
+<td style="text-align: right;">0.577</td>
+<td style="text-align: right;">0.576</td>
+</tr>
+</tbody>
+</table>
+<p>结论：<strong>当前冻结均值特征没有显示稳定的 1 m 边界信号</strong>，AUC 接近随机。均值池化/小样本/线性探针限制结论，但支持“STOP 不是只靠调阈值或选模能解决”。</p>
+<h3 id="45">4.5 数据对齐与记忆</h3>
+<ul>
+<li>t5-640 源→重渲染 <strong>8,941/8,941 行</strong> action/stop/pose/时间戳 0 差异；8,941/8,941 帧 640×640；72/72 STOP 在最后一帧。<strong>未发现数据错位/标签错位证据。</strong></li>
+<li><code>frame_quality</code> 仍复制 320 源统计，抽查 11/160 个 <code>low</code> 标记会翻转；这是元数据问题，不是标签错位。</li>
+<li>v1 memory ablation：reset16 与 carry_episode 都 TP=0/13；carry 只把 FP 从 2 增到 6。<strong>“记忆不足”不是充分解释。</strong></li>
+<li>task73 75 步：LEFT 38 / RIGHT 37 / FORWARD 0 / STOP 0；路径 0.5485 m，到目标 4.5389→4.5769 m；它从未接近目标，0 STOP 主要反映 0 FORWARD。</li>
+<li>离线重放：carry 复现 75/75；reset16 71/75；reset_each 65/75；三者 FORWARD 均 0。单帧/16 帧重置仍不前进，说明该单集不是“记忆跨 75 步漂移”才出现的左右振荡。</li>
+</ul>
+<p>详见 <a href="STOP_ANALYSIS.md">STOP_ANALYSIS.md</a>、<a href="STOP_CALLCHAIN.md">STOP_CALLCHAIN.md</a>、<a href="STOP_PROBE_RESULTS.md">STOP_PROBE_RESULTS.md</a>、<a href="STOP_ANOMALY_INDEX.md">STOP_ANOMALY_INDEX.md</a>。</p>
+<h2 id="5-75">5. 动作链路与 75 步振荡</h2>
+<ul>
+<li>动作枚举 0/1/2/3 在 Python、C++、UART 占位协议中一致；task73 走 <code>cf_sitl_proc</code>，<strong>没有经过 UART，也没有真实飞控确认</strong>。</li>
+<li>task73 预测/选择/发送/执行/仿真回报 75/75 一致；无缺失窗口、无重复/过期帧、无“动作未完成即推理”证据。</li>
+<li>40/74 L/R 反转；段长仅 1/2/3；LEFT 平均 dyaw +10.71°、RIGHT −10.63°；路径 0.5485 m。</li>
+<li>同路线专家（tr_1_1，collect_val 开发样本）：FORWARD 41/75、终点 0.8931 m、显式 STOP；模型同 step 一致 18/75，专家 41 个 FORWARD 一个也没复现。</li>
+<li>最强未确认候选：v1 inverse 类权重把 FORWARD 压到 0.086（LEFT 0.448/RIGHT 0.411/SAFE 3.055）；t5-640 过渡窗 599/5,541（10.8%）FORWARD 标签前向投影 ≤0。需消融，不能写成已确认根因。</li>
+</ul>
+<p>详见 <a href="ACTION_ANALYSIS.md">ACTION_ANALYSIS.md</a>、<a href="ACTION_CALLCHAIN.mmd">ACTION_CALLCHAIN.mmd</a>。</p>
+<h2 id="6">6. 指令与视觉语义</h2>
+<ul>
+<li>SAGE raw train：5 场景、656 轨迹、<strong>12,089 条指令</strong>；导入可行 12,036 条；t5-640 只使用 <strong>90 条</strong>，v1/v2 只训练 <strong>75 条</strong>（75/12,089 = <strong>0.62%</strong> SAGE raw）。</li>
+<li>90 条 collect 指令：<strong>45/90（50%）是 manipulation-only</strong>（只有搬运/放置动词、没有导航动词）；<strong>0/90 明确写 stop/land</strong>；但数据有 72 个几何 STOP 正例。</li>
+<li>指令文本是上游 <code>generated_instruction</code>，项目没有改写；具体生成器（模板/LLM/混合）没有本地源码，未确认。</li>
+<li>SAGE 原始轨迹 z=0.5 m（地面机器人高度），项目按 1.2 m 飞行；很多小物体/天花板目标在飞行高度和 60° 相机下不可见。这是任务可行性/可观测性问题，不只是语言问题。</li>
+<li>AerialVLN 20,514 条指令，94.19% &gt;32 token；Wanderland 36/36 &gt;32；v1/v2 都没用它们。t5-full 0 指令。</li>
+</ul>
+<p>详见 <a href="INSTRUCTION_ANALYSIS.md">INSTRUCTION_ANALYSIS.md</a>、<a href="INSTRUCTION_SAMPLES/samples.md">INSTRUCTION_SAMPLES/samples.md</a>。</p>
+<h2 id="7">7. 数据生成与时序对齐</h2>
+<ul>
+<li><strong>t5-full</strong>：533 个 train+val manifest / 21,320 步，0 RGB/深度，0 指令/0 stop；当前读取器和 preprocess 都无法使用。历史 audit 不检查 PNG，所以它的 PASS 不能证明图像可用。</li>
+<li>t5-full 用历史教师 v3 复算 <strong>0/21,320</strong> 标签不一致；但当前 HEAD 教师 v7 在 160 步子集与 v3 有 <strong>26/160</strong> 不同——复算必须钉历史 blob <code>d8fe092</code>。</li>
+<li>t5-full 相邻 oracle 窗口 20,618/20,787 重叠（中位 −40 ms，−60..+80 ms），位置连续性中位 5.5 mm；像旧采集器记录时基偏移，不是帧索引错位。</li>
+<li>t5-640 是严格 1:1 重渲染：8,941/8,941 行 action/stop/pose/时间戳 0 差异；pose 0.0；两集像素 Pearson 0.9978/0.9970。</li>
+<li>t5-640 有 6 个 collision（含 2 个 SAFE+collision）、12 个 budget、3 集“进圈未 STOP”；训练读取器都不过滤。</li>
+<li>15/15 val 的 <code>vln.split="train"</code>，但场景是留出的 839992；按字段筛 split 会误用。</li>
+</ul>
+<p>详见 <a href="DATA_ALIGNMENT_ANALYSIS.md">DATA_ALIGNMENT_ANALYSIS.md</a>、<a href="DATA_ALIGNMENT_CALLCHAIN.md">DATA_ALIGNMENT_CALLCHAIN.md</a>。</p>
+<h2 id="8">8. 模型、记忆与训练史</h2>
+<ul>
+<li>DirectVLN 输入只有 RGB 640×640 + 指令 token + 内部 hidden；无 pose/depth/goal/oracle 入口；4 动作 + 独立 STOP sigmoid。</li>
+<li>训练 clip 16/stride 8，每 clip 零初态；验证 16 帧 chunk 零初态；闭环整集 carry。训练/验证/推理状态长度不一致。</li>
+<li>543 vs 544 的差异边界已定位到混淆矩阵：gold=YAW_RIGHT 的 1 帧；历史预测 RIGHT（对），本次 reset16 预测 FORWARD（错）；其余 14 格相同。</li>
+<li>v1：动作 544/1,019、macro-F1 0.3698、STOP 0/13、AUC 0.7230；v2：684/1,019、macro-F1 0.3301、STOP 0/13、AUC 0.7069；v2 名义单变量但 trainer SHA 不同，不能严格归因。</li>
+<li>M3 重训退步；当前 E3 参数不采纳。</li>
+</ul>
+<p>详见 <a href="MODEL_INPUT_ANALYSIS.md">MODEL_INPUT_ANALYSIS.md</a>、<a href="MEMORY_ARCHITECTURE_ANALYSIS.md">MEMORY_ARCHITECTURE_ANALYSIS.md</a>、<a href="TRAINING_HISTORY.md">TRAINING_HISTORY.md</a>。</p>
+<h2 id="9-openflyv2">9. OpenFlyV2 对照</h2>
+<ul>
+<li>本地没有 OpenFlyV2 源码/权重；已下载官方源码 commit <code>b9ebb073</code> 和官方 PDF v3（arXiv 2610.39287v3），未执行第三方代码、未下载权重。</li>
+<li>实际发布配置：<code>chunk_size=12</code>、<code>history_steps=240</code>、<code>M=12</code>、<code>P=6</code>、<code>causal</code>、<code>tau=0.25</code>、<code>max_seg=40</code>、<code>min_gap=4</code>；模型类默认却是 10/48/16/2/window。</li>
+<li>论文正文只写 M/P 符号，不能把 12/6 写成论文声明；旧 ar5iv 镜像与 PDF v3 内容不同，本报告以 PDF v3 为准。</li>
+<li>OpenFlyV2 是 1B 模型 + 连续 12×4 动作；和本地旧 <code>openfly-v2</code>（CMA/Seq2Seq，6 场景 100 路线）不是同一条线。</li>
+</ul>
+<p>详见 <a href="OPENFLY_V2_COMPARISON.md">OPENFLY_V2_COMPARISON.md</a>。</p>
+<h2 id="10-d1d2">10. D1/D2 代码与实验</h2>
+<h3 id="d1stop">D1：STOP 概率诊断</h3>
+<ul>
+<li><code>DirectDinoResult</code> 增加 <code>stop_prob</code>；<code>DirectDinoEpisodePolicy.last_decision</code> 写入 <code>stop_prob</code>，后续 <code>actions.jsonl</code> 可直接记录。</li>
+<li>不改变动作、STOP 阈值 0.5、权重或数据。D1 只补证据，不是行为修复。</li>
+</ul>
+<h3 id="d2stop-aware-checkpoint">D2：STOP-aware checkpoint 选择</h3>
+<ul>
+<li>新增 <code>--select-metric action_macro_f1|stop_auc|combined</code>；默认 action_macro_f1，旧行为不变。</li>
+<li>D2 单臂 <code>stop_auc</code>：best epoch=2，动作 <strong>529/1,019 = 0.5191</strong>，macro-F1 <strong>0.3034</strong>；STOP TP=0/13、FP=5/1,006、AUC <strong>0.7438</strong>；epoch4 动作最优 macro-F1 0.3674、AUC 0.7228。</li>
+<li>选模确实从 epoch4 移到 epoch2，STOP AUC +0.021；但阈值 0.5 下 TP 仍 0/13。0.4 阈值 TP=1/13、FP=14/1,006；0.05 阈值 TP=4/13、FP=88/1,006。</li>
+<li>task73 75 帧离线重放（D2）：LEFT 60/RIGHT 15/FORWARD 0/STOP 0，STOP max 0.0327（v1 38/37/0/0、0.0301）。</li>
+<li>34 项 CPU 单测通过；完整门禁未完成；未改阈值/权重，未跑闭环/真机，未读 sealed test。</li>
+</ul>
+<p>详见 <a href="D1_D2_CODE_HANDOFF.md">D1_D2_CODE_HANDOFF.md</a>、<a href="STOP_PROBE_RESULTS.md">STOP_PROBE_RESULTS.md</a>。</p>
+<h2 id="11-github">11. GitHub 交接</h2>
+<table>
+<thead>
+<tr>
+<th>内容</th>
+<th>位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>审计包分支</td>
+<td><code>audit/2026-12-04-alvln</code>（最新 <code>850cb1d</code>）</td>
+</tr>
+<tr>
+<td>审计包网页入口</td>
+<td>https://github.com/xu967/ALVLN/tree/audit/2026-12-04-alvln</td>
+</tr>
+<tr>
+<td>D1/D2 代码分支</td>
+<td><code>feat/stop-aware-d1-d2</code>（最新 <code>1165839</code>）</td>
+</tr>
+<tr>
+<td>D1/D2 分支入口</td>
+<td>https://github.com/xu967/ALVLN/tree/feat/stop-aware-d1-d2</td>
+</tr>
+<tr>
+<td>发布边界/不可上传清单</td>
+<td><a href="GITHUB_HANDOFF.md">GITHUB_HANDOFF.md</a></td>
+</tr>
+<tr>
+<td>执行记录</td>
+<td><a href="EXECUTION_LOG.md">EXECUTION_LOG.md</a></td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><code>main</code> 未改；两个分支都是基于 <code>main@49393fb</code>。</li>
+<li>不发布原始数据、权重、视频、sealed test 样本、凭据。</li>
+<li>本地可发布包：<code>PUBLISHABLE/</code>（117 文件，约 2.8 MB）；tarball <code>ALVLN_AUDIT_20261204_PUBLISHABLE.tar.gz</code>（528 KB）。</li>
+</ul>
+<h2 id="12">12. 关键限制</h2>
+<ul>
+<li>所有主结果都是 3DGS 仿真；碰撞是占据代理，没有真机数据。</li>
+<li>13 个 val 正例参与过 v1 模型选择；D2 val 也是同一集；不是独立泛化。</li>
+<li>task73 是 1 集、来自 collect_val、参与过 v1 模型选择；只能当 smoke，不能估计 SR。</li>
+<li>D2 没有接进 <code>run_vln</code>；入口仍只授权 v1 best.pt。</li>
+<li>冻结 DINO 探针只测均值特征 + 线性分类；没有测 patch-level/目标检测/非线性。</li>
+<li>完整 <code>tools/check.sh</code> 未完成；针对性 34 项 CPU 单测通过。</li>
+</ul>
+<h2 id="13">13. 下一步（按证据强度）</h2>
+<ol>
+<li><strong>目标可见性分层/终点重定义</strong>：把 26/72 FOV 外正例单列；对 ceiling 目标改成“进入灯下区域”的可观测标签，或采集时让相机能看到目标。</li>
+<li><strong>patch-level / 检测式 STOP 探针</strong>：均值特征接近随机，不能排除局部视觉信号；先做 DINO patch token 的候选目标区域探针。</li>
+<li><strong>独立 STOP 诊断集</strong>：预先冻结未参与模型选择的路线，再报 TP/FP 和阈值敏感性；不要继续在 839992 上既选模又评估。</li>
+<li><strong>D2 checkpoint 受控闭环</strong>：接进 <code>run_vln</code> 需要显式授权/闸门；先做单集 smoke，不做总体 SR 结论。</li>
+<li><strong>动作塌缩</strong>：在同一 75 帧上做 FORWARD logit margin/注意力/遮挡诊断；多集测 forward_fraction，再决定 DAgger/动作历史。</li>
+</ol>
+<hr />
+<p><strong>阅读完整证据</strong>：从 <a href="README.md">README.md</a> 进入 <code>PROJECT_CONTEXT.md</code>、<code>PROJECT_FILE_INDEX.md</code>、<code>STOP_ANALYSIS.md</code>、<code>ACTION_ANALYSIS.md</code>、<code>DATA_ALIGNMENT_ANALYSIS.md</code>、<code>INSTRUCTION_ANALYSIS.md</code>、<code>MODEL_INPUT_ANALYSIS.md</code>、<code>MEMORY_ARCHITECTURE_ANALYSIS.md</code>、<code>TRAINING_HISTORY.md</code>、<code>OPENFLY_V2_COMPARISON.md</code>。</p>
+</article></main></body></html>

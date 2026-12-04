@@ -6,6 +6,7 @@
 
 | 文件 | 内容 |
 |---|---|
+| [WEB_REPORT.md](WEB_REPORT.md) / [WEB_REPORT.html](WEB_REPORT.html) | **网页汇报版**：单页摘要、关键表、证据链接 |
 | [EXECUTION_LOG.md](EXECUTION_LOG.md) | 环境基线、Agent 分工、命令、失败与独立复核 |
 | [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) | 项目实际状态、版本、实验映射、文档冲突、未确认项 |
 | [PROJECT_FILE_INDEX.md](PROJECT_FILE_INDEX.md) | 可定位的文件索引与 5 分钟路径 |

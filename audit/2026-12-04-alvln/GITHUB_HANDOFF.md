@@ -5,7 +5,7 @@
 - 远端仓库：`git@github.com:xu967/ALVLN.git`；`main` = `49393fb78de32d1b64affd49be2df74724d09a57`（2026-12-04T11:52:14Z，message 写明镜像 `uav_rgb` 源提交 `7073ea161aa9090db6eb5a5e4ca5e11674902772`）。
 - 本地 `code/ALVLN` 克隆停在 `59205e5`、`origin/main` 引用未更新，且工作区有 5 项旧 `direct_vlm` 残片；**不要直接在这个脏克隆上跑镜像脚本**。
 - 本审计目录之外的产品代码/数据/权重未修改；本轮没有重训、没有改部署阈值、没有发飞控指令。
-- 本目录的审计产物已推送到 GitHub 新分支 `audit/2026-12-04-alvln`（最新 commit `d593acf`，基于 `main@49393fb`）；`main` 未改。分支：https://github.com/xu967/ALVLN/tree/audit/2026-12-04-alvln 。
+- 本目录的审计产物已推送到 GitHub 新分支 `audit/2026-12-04-alvln`（最新 commit `850cb1d`，基于 `main@49393fb`）；`main` 未改。分支：https://github.com/xu967/ALVLN/tree/audit/2026-12-04-alvln 。
 - D1/D2 代码与实验记录已推送到 `feat/stop-aware-d1-d2` 分支（代码 commit `e2c1ed8`，文档 commit `b309786`，测试 commit `1165839`，基于 `main@49393fb`）；`main` 未改。D1 是 STOP 概率诊断，D2 是可选 STOP-aware 选模；D2 单臂 `stop_auc` best epoch=2，STOP AUC 0.7438，但阈值 0.5 下 TP=0/13。详见 `D1_D2_CODE_HANDOFF.md`。本文件是交接清单和发布边界，不是对模型/数据/实验结果的重新授权。
 
 ## 1. 本次可发布的审计包
@@ -14,6 +14,7 @@
 
 | 文件/目录 | 内容 | 发布 |
 |---|---|---|
+| `WEB_REPORT.md`、`WEB_REPORT.html` | 网页汇报版单页摘要/关键表/证据链接 | 是 |
 | `PROJECT_CONTEXT.md`、`PROJECT_FILE_INDEX.md` | 项目实际版本、入口、实验映射、文档冲突 | 是 |
 | `EXECUTION_LOG.md` | 分工、命令、输入版本、失败/复核 | 是 |
 | `DATASET_INVENTORY.md/.json`、`DATASET_VERSION_GRAPH.md` | 14 家族/27 条记录、版本关系、封存/未访问 | 是 |
