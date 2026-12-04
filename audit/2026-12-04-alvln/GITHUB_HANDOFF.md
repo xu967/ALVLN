@@ -5,7 +5,8 @@
 - 远端仓库：`git@github.com:xu967/ALVLN.git`；`main` = `49393fb78de32d1b64affd49be2df74724d09a57`（2026-12-04T11:52:14Z，message 写明镜像 `uav_rgb` 源提交 `7073ea161aa9090db6eb5a5e4ca5e11674902772`）。
 - 本地 `code/ALVLN` 克隆停在 `59205e5`、`origin/main` 引用未更新，且工作区有 5 项旧 `direct_vlm` 残片；**不要直接在这个脏克隆上跑镜像脚本**。
 - 本审计目录之外的产品代码/数据/权重未修改；本轮没有重训、没有改部署阈值、没有发飞控指令。
-- 本目录作为新分支 `audit/2026-12-04-alvln` 发布；`main` 未改。本文件是交接清单和发布边界，不是对模型/数据/实验结果的重新授权。
+- 本目录的审计产物已推送到 GitHub 新分支 `audit/2026-12-04-alvln`（commit `c6f331a`，基于 `main@49393fb`）；`main` 未改。分支：https://github.com/xu967/ALVLN/tree/audit/2026-12-04-alvln 。
+- D1/D2 代码与实验记录已推送到 `feat/stop-aware-d1-d2` 分支（代码 commit `e2c1ed8`，文档 commit `b309786`，基于 `main@49393fb`）；`main` 未改。D1 是 STOP 概率诊断，D2 是可选 STOP-aware 选模；D2 单臂 `stop_auc` best epoch=2，STOP AUC 0.7438，但阈值 0.5 下 TP=0/13。详见 `D1_D2_CODE_HANDOFF.md`。本文件是交接清单和发布边界，不是对模型/数据/实验结果的重新授权。
 
 ## 1. 本次可发布的审计包
 
@@ -43,9 +44,9 @@
 | `evidence/stop/*.png` | 可选：少量 STOP 正例拼图；SAGE/InteriorGS 为 CC-BY-NC-4.0 且“不得再分发”，默认**不发布**，只在内部使用 |
 | `STATISTICS/stop_steps.jsonl`（17MB） | **不发布**；如要发布，先脱敏/聚合，并确认许可 |
 | `STATISTICS/terminal_examples.json`（252KB） | 含轨迹位姿/动作；默认不发布 |
-| `STATISTICS/*.json` 聚合统计 | 可发布：不含原始图像/视频，路径为本机绝对路径，发布前可改为相对说明 |
+| `STATISTICS/*.json` 聚合统计 | 可发布：不含原始图像/视频；`instruction_stats.json`/`instruction_anomaly_index.json` 含原文摘录，默认从公共包移除，只留本地 |
 | `INSTRUCTION_SAMPLES/frames/*.png` | **不发布**；只发布 `samples.md` + `samples_index.json` 的文本/路径索引 |
-| `INSTRUCTION_SAMPLES` 文本 | 可发布；SAGE-3D VLN 指令为 CC-BY-4.0，保留来源/许可说明 |
+| `INSTRUCTION_SAMPLES` 文本 | **默认不发布**；含 AerialVLN/Wanderland 原文，许可需人工确认；只发布 `INSTRUCTION_ANALYSIS.md` 的统计与少量 SAGE 引文（CC-BY-4.0，保留来源） |
 | `scripts/` | 可发布；不含数据、权重、凭据；不直接执行第三方代码 |
 
 ## 4. 发布前检查
