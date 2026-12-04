@@ -81,4 +81,4 @@
 
 - 分支：`research/aerialvln-next-generation-20261205`
 - 基线：`origin/main` `49393fb78de32d1b64affd49be2df74724d09a57`
-- 本目录首次提交后，commit ID 与远端链接在 `HANDOVER.md` 顶部更新。
+- 研究内容提交：`1c1ca4c`；复核与提交号回填提交见 `git log`。远端链接在 `HANDOVER.md` 顶部。

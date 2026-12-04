@@ -4,7 +4,7 @@
 - 面向：网页端 AI 与下一轮研究决策
 - 分支：`research/aerialvln-next-generation-20261205`
 - 基线：`origin/main` `49393fb78de32d1b64affd49be2df74724d09a57`
-- 首次提交：`<commit-id>`（推送后回填）
+- 研究内容提交：`1c1ca4c`（本文件随复核更新，最终提交号见 `git log`）
 - 远端目录：`https://github.com/xu967/ALVLN/tree/research/aerialvln-next-generation-20261205/research/aerialvln_next_generation`
 
 本文只回答结论与决策，不重复各专项文档的全部推导。每条结论后面给专项文档与证据文件。
