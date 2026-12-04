@@ -4,8 +4,9 @@
 三个模式（同一份数据/模型/指标口径）：
   overfit   4 集 ~200 帧，50-100 步拟合，验证 loss 显著下降 + 动作/STOP 能记住；
             结束时自动跑语言干预检查。
-  train     75 集训练 / 15 集验证，按 epoch 记录曲线，早停看 val 动作 macro-F1；
-            结束时用 best checkpoint 跑语言干预检查并落 val_metrics.json。
+  train     75 集训练 / 15 集验证，按 epoch 记录曲线，早停看 `--select-metric`
+            （默认 val 动作 macro-F1，可选 stop_auc / combined）；结束时用 best checkpoint
+            跑语言干预检查并落 val_metrics.json。
   langcheck 对已有 checkpoint 单独重跑语言干预检查。
 
 训练契约（对应 T05 任务书）：
@@ -13,8 +14,8 @@
 - 冻结 DinoV3Encoder 只 forward；优化器只包含 student 头与语言编码器。
 - 动作 CE（按类别频率加权，权重记录）+ STOP BCEWithLogits（pos_weight 按训练集负正比记录）。
 - clip 采样：长度 16、stride 8，每个 clip 的 GRU 初始状态清零；短集用 valid mask 屏蔽补齐帧。
-- 验证按 episode 顺序整段跑（GRU 状态在 episode 内延续、开头清零），指标带分母；
-  这里全是离线单步诊断，不是闭环成功率，也不是泛化指标。
+- 验证按不重叠 16 帧 chunk，每个 chunk 清零 GRU；指标带分母；这里全是离线单步诊断，
+  不是闭环成功率，也不是泛化指标。
 - 产物目录由调用方给（新时间戳目录），脚本拒绝覆盖已有的 checkpoint/曲线。
 
 跑法（仓库根，vlm-venv）：
@@ -69,6 +70,7 @@ OVERFIT_BATCH = 4
 SEED = 0
 THREADS = 8
 MIN_FREE_GPU_MB = 8000     # 启动门禁：空闲显存不足就不跑，不抢外部进程
+SELECT_METRIC = "action_macro_f1"  # action_macro_f1 | stop_auc | combined
 # ----------------------------------------------------------------
 
 
@@ -283,6 +285,21 @@ def pos_weight_from_stops(stats: dict) -> float:
     if positives <= 0:
         raise SystemExit("训练集没有 STOP 正例，无法定义 pos_weight")
     return float(negatives / positives)
+
+
+def selection_score(metrics: dict, metric: str) -> float | None:
+    """Best-checkpoint score. Defaults preserve the old action-only selection."""
+    macro_f1 = (metrics.get("action") or {}).get("macro_f1")
+    stop_auc = (metrics.get("stop") or {}).get("auc")
+    if metric == "action_macro_f1":
+        return None if macro_f1 is None else float(macro_f1)
+    if metric == "stop_auc":
+        return None if stop_auc is None else float(stop_auc)
+    if metric == "combined":
+        if macro_f1 is None or stop_auc is None:
+            return None
+        return 0.5 * float(macro_f1) + 0.5 * float(stop_auc)
+    raise ValueError(f"Unknown select metric: {metric}")
 
 
 def load_frames(episodes: list, threads: int, tag: str) -> list:
@@ -936,6 +953,7 @@ def run_train(args):
                            "lr": args.lr, "weight_decay": args.weight_decay,
                            "grad_clip": args.grad_clip, "patience": args.patience,
                            "min_delta": args.min_delta, "max_train_minutes": args.max_minutes,
+                           "select_metric": args.select_metric,
                            "seed": args.seed}})
 
     clip_index = build_clip_index(train_episodes, args.clip_len, args.clip_stride)
@@ -948,7 +966,9 @@ def run_train(args):
     curves_path = os.path.join(out_dir, "curves.jsonl")
     best_path = os.path.join(out_dir, "best.pt")
     last_path = os.path.join(out_dir, "last.pt")
+    best_score = None
     best_macro_f1 = -1.0
+    best_stop_auc = None
     best_epoch = -1
     best_metrics = None
     epochs_without_improvement = 0
@@ -974,9 +994,13 @@ def run_train(args):
         val_seconds = time.monotonic() - val_started
         val_peak_alloc = torch.cuda.max_memory_allocated() / 2 ** 20
         macro_f1 = val_metrics["action"]["macro_f1"]
-        improved = macro_f1 is not None and macro_f1 > best_macro_f1 + args.min_delta
+        stop_auc = val_metrics["stop"]["auc"]
+        score = selection_score(val_metrics, args.select_metric)
+        improved = score is not None and (best_score is None or score > best_score + args.min_delta)
         if improved:
+            best_score = score
             best_macro_f1 = macro_f1
+            best_stop_auc = stop_auc
             best_epoch = epoch
             best_metrics = val_metrics
             epochs_without_improvement = 0
@@ -994,7 +1018,11 @@ def run_train(args):
             "gpu_peak_train_reserved_mb": round(train_peak_reserved, 1),
             "gpu_peak_val_alloc_mb": round(val_peak_alloc, 1),
             "gpu_total_used_mb": nvidia_used_mb(),
+            "select_metric": args.select_metric,
+            "selection_score": score,
+            "best_selection_score": best_score,
             "best_macro_f1": best_macro_f1,
+            "best_stop_auc": best_stop_auc,
             "best_epoch": best_epoch,
             "improved": improved,
             "elapsed_minutes": round((time.monotonic() - total_started) / 60.0, 2),
@@ -1002,19 +1030,21 @@ def run_train(args):
         epoch_records.append(record)
         append_jsonl(curves_path, record)
         meta = {"mode": "train", "epoch": epoch, "best_epoch": best_epoch,
+                "select_metric": args.select_metric, "selection_score": score,
                 "val_metrics": val_metrics, "class_weights": dict(zip(dv.ACTION_NAMES, class_weights_list)),
                 "pos_weight": pos_weight_value, "train_stats": train_stats,
                 "val_stats": val_stats, "args": vars(args)}
         last_sha = save_checkpoint(last_path, model, meta, dino_meta(model, dino_sha))
         if improved:
             best_sha = save_checkpoint(best_path, model, meta, dino_meta(model, dino_sha))
-            print(f"[train] epoch {epoch} best improved: macro_f1={macro_f1:.4f} "
-                  f"acc={val_metrics['action']['accuracy']:.4f} stop_f1={val_metrics['stop']['f1']} "
+            print(f"[train] epoch {epoch} best improved: {args.select_metric}={score:.4f} "
+                  f"macro_f1={macro_f1:.4f} stop_auc={stop_auc} stop_f1={val_metrics['stop']['f1']} "
                   f"checkpoint={best_path}", flush=True)
-        print(f"[train] {json.dumps({k: record[k] for k in ('epoch', 'train', 'val_seconds', 'epoch_seconds', 'gpu_peak_train_alloc_mb', 'gpu_total_used_mb', 'best_macro_f1', 'improved')}, ensure_ascii=False)}",
+        print(f"[train] {json.dumps({k: record[k] for k in ('epoch', 'train', 'val_seconds', 'epoch_seconds', 'gpu_peak_train_alloc_mb', 'gpu_total_used_mb', 'best_selection_score', 'best_macro_f1', 'improved')}, ensure_ascii=False)}",
               flush=True)
         print(f"[train] val action_acc={val_metrics['action']['accuracy']:.4f} "
-              f"macro_f1={macro_f1:.4f} stop_f1={val_metrics['stop']['f1']} stop_auc={val_metrics['stop']['auc']} "
+              f"macro_f1={macro_f1:.4f} stop_f1={val_metrics['stop']['f1']} stop_auc={stop_auc} "
+              f"select={args.select_metric}:{score} "
               f"epoch={epoch_seconds:.1f}s elapsed={(time.monotonic() - total_started) / 60:.1f}min", flush=True)
         if epoch_seconds > 0:
             remaining = args.epochs - epoch
@@ -1027,7 +1057,8 @@ def run_train(args):
             break
         if args.patience > 0 and epochs_without_improvement >= args.patience:
             stop_reason = "early_stop"
-            print(f"[train] 早停：{args.patience} 个 epoch 没有超过 {args.min_delta} 的 macro-F1 提升", flush=True)
+            print(f"[train] 早停：{args.patience} 个 epoch 没有超过 {args.min_delta} 的 "
+                  f"{args.select_metric} 提升", flush=True)
             break
 
     total_seconds = time.monotonic() - total_started
@@ -1043,7 +1074,7 @@ def run_train(args):
         "checked_at": utc_now(),
         "mode": "offline_single_step_diagnostic",
         "checkpoint": {"path": best_path, "sha256": best_sha, "epoch": best_epoch},
-        "note": "离线单步验证指标（每帧一帧输入、episode 内 GRU 延续），不是闭环成功率，也不是泛化结论",
+        "note": "离线单步验证指标（不重叠 16 帧 chunk、每 chunk GRU 清零），不是闭环成功率，也不是泛化结论",
         "denominators": {
             "val_episodes": val_stats["episodes"],
             "val_frames": val_stats["frames"],
@@ -1070,7 +1101,10 @@ def run_train(args):
         "finished_at": utc_now(),
         "epochs_run": len(epoch_records),
         "best_epoch": best_epoch,
+        "select_metric": args.select_metric,
+        "best_selection_score": best_score,
         "best_macro_f1": best_macro_f1,
+        "best_stop_auc": best_stop_auc,
         "stop_reason": stop_reason,
         "total_seconds": round(total_seconds, 2),
         "gpu_peak_train_alloc_mb": max(record["gpu_peak_train_alloc_mb"] for record in epoch_records),
@@ -1085,6 +1119,8 @@ def run_train(args):
         "out": out_dir,
         "best_checkpoint": {"path": best_path, "sha256": best_sha, "epoch": best_epoch},
         "last_checkpoint": {"path": last_path, "sha256": last_sha},
+        "select_metric": args.select_metric,
+        "best_selection_score": best_score,
         "best_val": {
             "action_accuracy": best_val["action"]["accuracy"],
             "action_macro_f1": best_val["action"]["macro_f1"],
@@ -1161,6 +1197,9 @@ def parse_args(argv=None):
     parser.add_argument("--max-minutes", type=float, default=MAX_TRAIN_MINUTES)
     parser.add_argument("--patience", type=int, default=PATIENCE)
     parser.add_argument("--min-delta", type=float, default=MIN_DELTA)
+    parser.add_argument("--select-metric", choices=("action_macro_f1", "stop_auc", "combined"),
+                        default=SELECT_METRIC,
+                        help="best checkpoint 选择指标；默认保持 action macro-F1")
     parser.add_argument("--min-free-gpu-mb", type=int, default=MIN_FREE_GPU_MB)
     parser.add_argument("--allow-existing", action="store_true",
                         help="train 模式允许输出目录已存在（只允许 overfit/ 之类非产物文件）")

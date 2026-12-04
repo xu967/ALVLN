@@ -117,12 +117,16 @@ class DirectDinoEpisodePolicy:
         self.adapter.reset()
         self.instruction = instruction
         self.stop_requested = False
+        self.stop_prob = None
+        self.last_decision = {}
 
     def __call__(self, rgb, _depth, _state):
         result = self.adapter.step(rgb, self.instruction)
         if result.kind == "invalid":
             raise RuntimeError("direct_dino policy failure: " + str(result.reason))
         self.stop_requested = result.stop_requested
+        self.stop_prob = result.stop_prob
+        self.last_decision = {"stop_prob": result.stop_prob}
         return result.action_code, result.latency_ms
 
 

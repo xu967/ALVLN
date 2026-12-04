@@ -51,6 +51,19 @@ class ActionWeightTests(unittest.TestCase):
         with self.assertRaises(SystemExit):
             class_weights_from_counts(dict.fromkeys(ACTION_NAMES, 0), mode="sqrt_inverse")
 
+    def test_selection_metric_defaults_and_scores(self):
+        from proto.train_direct_vln import parse_args, selection_score
+        args = parse_args(["--mode", "train", "--out", "unused"])
+        self.assertEqual(args.select_metric, "action_macro_f1")
+        metrics = {"action": {"macro_f1": 0.4}, "stop": {"auc": 0.8}}
+        self.assertAlmostEqual(selection_score(metrics, "action_macro_f1"), 0.4)
+        self.assertAlmostEqual(selection_score(metrics, "stop_auc"), 0.8)
+        self.assertAlmostEqual(selection_score(metrics, "combined"), 0.6)
+        self.assertIsNone(selection_score({"action": {"macro_f1": None}, "stop": {"auc": 0.8}},
+                                          "combined"))
+        with self.assertRaises(ValueError):
+            selection_score(metrics, "unknown")
+
 
 class _TinyBackbone(torch.nn.Module):
     def __init__(self):

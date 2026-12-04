@@ -20,6 +20,7 @@ class DirectDinoResult:
     action_name: str | None = None
     action_code: int | None = None
     stop_requested: bool = False
+    stop_prob: float | None = None
     latency_ms: float = 0.0
     reason: str | None = None
 
@@ -71,6 +72,7 @@ class DirectDinoAdapter:
         start = self.clock()
         try:
             out = self.model.act(rgb, token_ids, hidden_in)
+            stop_prob = float(_scalar(out["stop_prob"]))
         except Exception:
             return DirectDinoResult("invalid", reason="inference_error",
                                     latency_ms=(self.clock() - start) * 1000)
@@ -80,18 +82,22 @@ class DirectDinoAdapter:
         if self.trace_enabled:
             self._record_trace(rgb, token_ids, hidden_in, out, timed_out)
         if timed_out:
-            return DirectDinoResult("invalid", reason="timeout", latency_ms=latency_ms)
+            return DirectDinoResult("invalid", reason="timeout", stop_prob=stop_prob,
+                                    latency_ms=latency_ms)
 
         self.hidden = out["hidden"]
         if bool(_scalar(out["stop"])):
             return DirectDinoResult("task_stop", action_name="SAFE_NEUTRAL",
                                     action_code=ACTION_TO_CODE["SAFE_NEUTRAL"],
-                                    stop_requested=True, latency_ms=latency_ms)
+                                    stop_requested=True, stop_prob=stop_prob,
+                                    latency_ms=latency_ms)
         action_name = out["action_name"][0]
         if action_name not in ACTION_TO_CODE:
-            return DirectDinoResult("invalid", reason="invalid_action", latency_ms=latency_ms)
+            return DirectDinoResult("invalid", reason="invalid_action", stop_prob=stop_prob,
+                                    latency_ms=latency_ms)
         return DirectDinoResult("action", action_name=action_name,
-                                action_code=ACTION_TO_CODE[action_name], latency_ms=latency_ms)
+                                action_code=ACTION_TO_CODE[action_name], stop_prob=stop_prob,
+                                latency_ms=latency_ms)
 
     def _record_trace(self, rgb, token_ids, hidden_in, out, timed_out):
         action_logits = _row(out["action_logits"])
