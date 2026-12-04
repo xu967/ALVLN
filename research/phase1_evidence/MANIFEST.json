@@ -3,7 +3,7 @@
   "created": "2026-12-05",
   "root": "research/phase1_evidence",
   "file_count": 101,
-  "total_bytes": 1450272,
+  "total_bytes": 1450714,
   "files": [
     {
       "path": "CLOSED_LOOP_EVIDENCE/task73/DONE",
@@ -807,8 +807,8 @@
     },
     {
       "path": "VERIFICATION.md",
-      "bytes": 2900,
-      "sha256": "7a5317266245bd4be78ed79e49123b46710c61a338a211d652e6d8a4605c9673",
+      "bytes": 3342,
+      "sha256": "5c3e49b3a7f43474438e9c8d714d8f279920aa9ef0e9034ec8374d72a68e563a",
       "category": "VERIFICATION.md",
       "experiment": "phase1_doc",
       "source": "generated for phase1 evidence"

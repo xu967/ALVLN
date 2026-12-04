@@ -2,6 +2,10 @@
 
 核验日期：2026-12-05。核验对象：`research/phase1_evidence`（上传前本地副本）。只读，不训练、不改数据。
 
+## 独立复核（2026-12-05）
+
+独立复核 Agent 对上传前快照（commit `67d82b9`，100 文件）和最终工作树（101 文件）做了逐文件 SHA/原目录比对，结论 **PASS，无数据完整性阻断项**。复核指出的文档/来源问题已在最终版修复：task73/tool 的 MANIFEST source 路径、v1/D2 trainer 快照缺失说明、D2 汇总/逐帧 AUC 两口径、VERIFICATION 计数、D2 watcher rc127 注记。
+
 ## PASS
 
 | 项 | 方法 | 结果 |
