@@ -109,6 +109,23 @@ class DirectEpisodePolicy:
         return getattr(dynamics, 'SAFE_NEUTRAL' if self.stop_requested else d.action), ms
 
 
+class DirectDinoEpisodePolicy:
+    name = "direct_dino"
+
+    def __init__(self, adapter, instruction):
+        self.adapter = adapter
+        self.adapter.reset()
+        self.instruction = instruction
+        self.stop_requested = False
+
+    def __call__(self, rgb, _depth, _state):
+        result = self.adapter.step(rgb, self.instruction)
+        if result.kind == "invalid":
+            raise RuntimeError("direct_dino policy failure: " + str(result.reason))
+        self.stop_requested = result.stop_requested
+        return result.action_code, result.latency_ms
+
+
 def make_policy(name, occ_planner, waypoint, hold, stop_radius=1.0, clearance="ray"):
     if name == "teacher":
         return planner_mod.OccAstarTeacher(
@@ -447,7 +464,8 @@ def _scene_requests(path, args):
 
 
 def run_scene(path, args, params, lexical_grounder=None, catalog=None, catalog_path=None,
-              vlm_grounder=None, student_proc=None, prepared=None, compass=None, locator=None):
+              vlm_grounder=None, student_proc=None, prepared=None, compass=None, locator=None,
+              direct_dino_adapter=None):
     import numpy as np
     import random
     scene, eps, partners, _ = prepared or _scene_requests(path, args)
@@ -603,7 +621,9 @@ def run_scene(path, args, params, lexical_grounder=None, catalog=None, catalog_p
 
         rgb_tf = (lambda img: np.zeros_like(img)) if blind_rgb else None
         dagger_meta = None
-        if args.policy == "student":
+        if args.policy == "direct_dino":
+            policy = DirectDinoEpisodePolicy(direct_dino_adapter, supplied_text)
+        elif args.policy == "student":
             if collect_mode:
                 expert = planner_mod.OccAstarTeacher(
                     occ_planner, policy_goal, stop_radius=radius, hold_s=args.hold, clearance=clearance)
@@ -648,6 +668,9 @@ def run_scene(path, args, params, lexical_grounder=None, catalog=None, catalog_p
                 episode_error = f"无效仿真观测: validity={validity}, dynamics_anomaly={man.get('dynamics_anomaly')}"
             action_path = os.path.join(ep_dir, "actions.jsonl")
             actions = _read_jsonl(action_path) if not episode_error or os.path.isfile(action_path) else []
+            if isinstance(policy, DirectDinoEpisodePolicy) and policy.adapter.trace is not None:
+                collect_3dgs._write_jsonl(os.path.join(ep_dir, "direct_dino_trace.jsonl"),
+                                           policy.adapter.trace)
             if getattr(goal_fn, "trace", None):
                 _write_grounding_trace(ep_dir, goal_fn.trace, actions)
             if episode_error:
@@ -752,10 +775,12 @@ def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--scene", action="append", required=True, help="SAGE-3D / Wanderland 导入的 scene.json，可给多个")
     p.add_argument('--route-key', action='append',
-                   help='--policy direct_vlm 预留的航线键：direct_vlm 尚未接入 DINO 适配器，任何键都会拒绝执行')
-    p.add_argument("--policy", choices=("teacher", "reactive", "forward", "student", "direct_vlm"), required=True,
-                   help="teacher = A* 特权上界；student = 机载 C++ CNN-FiLM+STOP 学生；reactive = 局部控制；forward = 盲飞下界")
-    p.add_argument("--ckpt", default=None, help="--policy student 时的 C++ 权重文件 (.bin)")
+                   help='direct_dino requires one exact episode key from its isolation fixture')
+    p.add_argument('--direct-dino-trace', action='store_true',
+                   help='opt in to per-step direct-DINO diagnostic JSONL; stores token hash, not prompt text')
+    p.add_argument("--policy", choices=("teacher", "reactive", "forward", "student", "direct_vlm", "direct_dino"), required=True,
+                   help="direct_dino is opt-in and requires an isolated 839992 development fixture")
+    p.add_argument("--ckpt", default=None, help="student 权重文件；direct_dino 使用 T05 best.pt")
     p.add_argument("--infer-bin", default=None, help="uavrgb_infer 二进制路径（缺省读 build/check/uavrgb_infer）")
     p.add_argument("--collect", action="store_true", help="采集正式训练/DAgger 数据集（split_policy=None，撞后截断不拒收）")
     p.add_argument("--save-depth", action="store_true", help="采集时落盘渲染深度图供 --depth-aux 训练")
@@ -839,8 +864,40 @@ def main(argv=None):
         p.error('direct_vlm is not available: the DINO adapter is not integrated and the standard '
                 'loader reads the complete mixed-route scene, so an isolated development route is '
                 'required; refusing to run for any --route-key (no scene was loaded)')
-    if args.route_key:
-        p.error('--route-key only applies to direct_vlm')
+    if args.direct_dino_trace and args.policy != "direct_dino":
+        p.error("--direct-dino-trace only applies to --policy direct_dino")
+    if args.policy == "direct_dino" and not (math.isfinite(args.hold) and args.hold > 0):
+        p.error("direct_dino requires a finite positive --hold")
+    direct_dino_proof = None
+    if args.policy == "direct_dino":
+        if len(args.scene) != 1 or not args.route_key or len(args.route_key) != 1:
+            p.error("direct_dino requires exactly one isolated --scene and one --route-key")
+        if args.ckpt != "/root/rivermind-data/uav_rgb/exp-direct-dino-v1-20261204-025625/best.pt" or not os.path.isfile(args.ckpt):
+            p.error("direct_dino requires the authorized v1 best.pt checkpoint")
+        if args.grounder != "none" or args.counterfactual != "correct" or args.collect or args.save_depth or args.blind_rgb:
+            p.error("direct_dino requires grounder=none, correct instruction, and evaluation-only RGB input")
+        if args.stop_mode != "explicit" or args.all_instructions or args.skip or args.limit not in (0, 1):
+            p.error("direct_dino requires explicit STOP and exactly one unskipped instruction")
+        if args.split not in (None, ["train"]):
+            p.error("direct_dino is restricted to the authorized collect_val route's train instruction")
+        try:
+            from proto.direct_dino_route import validate_direct_dino_fixture
+            direct_dino_proof = validate_direct_dino_fixture(args.scene[0], args.route_key[0])
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            p.error(f"direct_dino route-isolation gate failed: {exc}")
+        if not direct_dino_proof.get("instruction_text") or int(direct_dino_proof.get("route_max_steps", 999999)) <= 0:
+            p.error("direct_dino fixture is missing instruction or route frame budget")
+        args.split = ["train"]
+        args.limit = 1
+        args.width = args.width or 640
+        args.height = args.height or 640
+        if args.width != 640 or args.height != 640:
+            p.error("direct_dino checkpoint requires native 640x640 RGB")
+        if math.ceil(int(direct_dino_proof["route_max_steps"]) * STEPS_HOLD_S / args.hold) > 200:
+            p.error("direct_dino episode budget exceeds 200 frames")
+        args.videos = max(1, args.videos)
+    elif args.route_key:
+        p.error("--route-key only applies to direct_dino")
     use_grounder = args.grounder in ("lexical", "phrase")
     if args.policy == "student" and (not args.ckpt or not os.path.isfile(args.ckpt)):
         p.error("--policy student 必须提供存在的 --ckpt")
@@ -930,6 +987,24 @@ def main(argv=None):
     ckpt_sha256 = None
     plans = {}
     preflight = {}
+    if args.policy == "direct_dino":
+        path = args.scene[0]
+        plans[path] = _scene_requests(path, args)
+        scene, requested, _partners, pool_size = plans[path]
+        if pool_size != 1 or len(requested) != 1:
+            p.error("direct_dino scene loader did not resolve exactly one instruction")
+        episode = requested[0]
+        if (episode["route_name"] != direct_dino_proof["source_route_name"]
+                or episode["text"] != direct_dino_proof["instruction_text"]):
+            p.error("fixture episode does not match its pre-load isolation proof")
+        if scene.get("direct_dino_isolation") != direct_dino_proof:
+            p.error("scene loader changed the route isolation proof")
+        collision = scene.get("collision", {})
+        if collision.get("geometry"):
+            geometry = os.path.join(os.path.dirname(direct_dino_proof["source_scene_path"]), collision["geometry"])
+            if not os.path.isfile(geometry):
+                p.error("authorized source collision geometry is missing")
+            collision["geometry"] = geometry
     if args.counterfactual == "swap":
         for path in args.scene:
             plans[path] = _scene_requests(path, args)
@@ -941,7 +1016,20 @@ def main(argv=None):
                                         "pairs": {key: ep["key"] for key, ep in partners.items()},
                                         "rejected": rejected}
     needs_policy = args.counterfactual != "swap" or any(s["n_pairable"] for s in preflight.values())
+    direct_dino_adapter = None
     try:
+        if needs_policy and args.policy == "direct_dino":
+            import torch
+            if not torch.cuda.is_available():
+                p.error("direct_dino requires CUDA; CPU fallback is disabled")
+            free_bytes, _total_bytes = torch.cuda.mem_get_info()
+            if free_bytes < 12 * 1024 ** 3:
+                p.error(f"direct_dino requires 12 GiB free VRAM before model load; found {free_bytes // 1024 ** 2} MiB")
+            from proto.direct_vln import load_policy_from_checkpoint
+            from proto.direct_dino_adapter import DirectDinoAdapter
+            ckpt_sha256 = collect_3dgs._sha256(args.ckpt)
+            direct_model, _checkpoint = load_policy_from_checkpoint(args.ckpt, device="cuda", map_location="cpu")
+            direct_dino_adapter = DirectDinoAdapter(direct_model, trace_enabled=args.direct_dino_trace)
         if needs_policy and args.policy == "student":
             sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools"))
             import student as student_mod
@@ -971,7 +1059,7 @@ def main(argv=None):
             r, f = run_scene(path, args, params, lexical_grounder=lexical_grounder,
                              catalog=scene_catalog, catalog_path=catalog_path,
                              vlm_grounder=vlm_grounder, student_proc=student_proc, prepared=plans.get(path),
-                             compass=compass, locator=locator)
+                             compass=compass, locator=locator, direct_dino_adapter=direct_dino_adapter)
             rows += r
             failures += f
     finally:

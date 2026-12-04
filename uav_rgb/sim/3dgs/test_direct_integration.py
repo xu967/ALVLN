@@ -1,3 +1,4 @@
+import builtins
 import contextlib
 import importlib
 import io
@@ -14,6 +15,8 @@ sys.path.insert(0, str(HERE))
 run = importlib.import_module('sim.3dgs.run_vln')
 fixtures = importlib.import_module('sim.3dgs.test_teacher_clearance')
 from direct_policy import DirectPolicy
+from proto import direct_dino_route
+from proto.test_direct_dino_route import SingleRouteFixtureTests
 
 
 class TestDirectIntegration(unittest.TestCase):
@@ -45,6 +48,53 @@ class TestDirectIntegration(unittest.TestCase):
             self.assertNotIn('fresh', text.lower())
             self.assertNotIn('allowlist', text.lower())
             self.assertNotIn('confirmed', text.lower())
+
+    def test_direct_dino_bad_proofs_fail_before_model_client_or_gpu_init(self):
+        case = SingleRouteFixtureTests()
+        case.setUp()
+        try:
+            fixture_path = case.dev_root / "direct-dino-fixtures" / "cli-negative.json"
+            direct_dino_route.build_single_route_fixture(case.scene_path, case.episode_dir, fixture_path)
+            original_fixture = json.loads(fixture_path.read_text(encoding="utf-8"))
+            checkpoint = "/root/rivermind-data/uav_rgb/exp-direct-dino-v1-20261204-025625/best.pt"
+            attempted_heavy_imports = []
+            original_import = builtins.__import__
+
+            def block_model_gpu_imports(name, *args, **kwargs):
+                if name in {"torch", "proto.direct_vln", "proto.direct_dino_adapter"}:
+                    attempted_heavy_imports.append(name)
+                    raise AssertionError(f"unexpected pre-gate import: {name}")
+                return original_import(name, *args, **kwargs)
+
+            mutations = {
+                "source_scene_sha256": ("0" * 64, "source scene hash verification failed"),
+                "route_count": (2, "exactly one"),
+                "runtime_oracle_used": (True, "runtime_oracle_used=false"),
+                "manifest_split": ("holdout", "split is protected"),
+            }
+            for field, (value, expected_error) in mutations.items():
+                fixture = json.loads(json.dumps(original_fixture))
+                fixture["direct_dino_isolation"][field] = value
+                fixture_path.write_text(json.dumps(fixture), encoding="utf-8")
+                output_path = case.root / f"must-not-be-created-{field}"
+                argv = ["--policy", "direct_dino", "--scene", str(fixture_path), "--route-key",
+                        "sage3d_839992/tr_1/1", "--ckpt", checkpoint, "--out", str(output_path)]
+                err = io.StringIO()
+                with self.subTest(field=field), contextlib.redirect_stderr(err), \
+                        patch.object(run.os.path, "isfile", side_effect=lambda path: path == checkpoint), \
+                        patch("builtins.__import__", side_effect=block_model_gpu_imports), \
+                        patch.object(run.scene_mod, "load_scene") as load_scene, \
+                        patch.object(run.CfSitlParams, "from_json") as load_dynamics, \
+                        self.assertRaises(SystemExit) as cm:
+                    run.main(argv)
+                self.assertEqual(cm.exception.code, 2)
+                self.assertIn(expected_error, err.getvalue())
+                self.assertEqual(attempted_heavy_imports, [])
+                load_scene.assert_not_called()
+                load_dynamics.assert_not_called()
+                self.assertFalse(output_path.exists())
+        finally:
+            case.tearDown()
 
     def test_route_key_help_does_not_claim_fresh_key(self):
         out = io.StringIO()

@@ -378,3 +378,36 @@ GPU 上 `/opt/conda/bin/python` 起的那些进程是别的项目的，不要动
 - 已完成的事项：冻结 DINO-B 离线验证；动作 544/1019、macro F1 0.3698；STOP TP0/FN13/FP2/TN1004。
 - 关键决策：保留 inverse 默认值；sqrt_inverse 仅为未训练的 v2 选项。
 - 未完成的待办：补全 DINO 和完整门禁；缺 CF-SITL 实测和视频。见[发布日志](docs/worklog/2026-12-04-1221-direct-v1.md)。
+
+## 更新 2026-12-04 19:12 · v1/v2、记忆离线对照与单集闭环边界
+
+### 已完成的事项
+- 核对 v1/v2 与冻结 v1 memory offline 原始结果，并记录一个 task-73 开发集闭环失败案例。详细口径见 [工作日志](docs/worklog/2026-12-04-1912-direct-v1-v2-memory-closure.md)。v1 动作 544/1,019、macro-F1 0.3697665、STOP recall 0/13；v2 动作 684/1,019、macro-F1 0.3301250、STOP recall仍为0/13。
+- memory offline 的 reset16 为 543/1,019、carry_episode 为 571/1,019；两臂 STOP recall 均为0/13，AP为0.060999→0.052241。reset16历史544/1,019与本次543/1,019仅为汇总正确数净差1，不代表逐帧差异。
+- task-73 的 vln_eval.json、actions.jsonl、direct_dino_trace.jsonl 与 WORKLOG.md 已读取并核对内容：该单集 smoke 75步预算耗尽，success=0/1；n_failed=0仅表示运行完成。路线取自collect_val且参加v1模型选择，不能外推到其他路线。
+- task-78 CPU/mock 为 32 calls / 23 cases，不是 GPU/真实仿真证据。
+
+### 关键决策
+- v2与v1相同seed、split和超参数，动作加权为名义单变量，但训练脚本SHA不同，不能严格因果归因。accuracy上涨伴随macro-F1下降、SAFE_NEUTRAL为0/13、STOP recall仍为0/13；不作泛化结论。
+- memory 指标只作为 val 上离线状态对照；val 曾参加 v1 模型选择；reset16 历史与本次汇总正确数净差1，逐帧差异未核实。
+- 单集 smoke 轨迹保留为失败诊断，不推导总体 SR；视频 SHA 仅本地留存，不上传。
+- 本次只写 worklog/progress，不暂存、提交或推送，不改固定发布说明。
+
+### 未完成的待办
+- 查清 memory reset16 与 v1 历史报告的1帧差异。
+- 需预先冻结独立路线并补多 episode 闭环分母、逐步失败分类与视频审阅。
+- v1 小样本 overfit gate 未通过：4 episodes / 173 frames，metrics.json passed=false，任务交接记 rc=4；后续需要继续处理停止行为失败。
+
+## 更新 2026-12-04 19:33 · QA 口径修订
+
+### 已完成的事项
+- task-73 的 episode/vln_eval.json、actions.jsonl、direct_dino_trace.jsonl 与 WORKLOG.md 已读取并计算 SHA；只证实这一条 smoke 失败，75 步预算耗尽，success=0/1，n_failed=0仅表示运行完成。
+- v2 更正为名义单变量对照，明确 v1/v2 训练脚本代码快照不同，结果不可严格因果归因。
+- memory AP 已补记；reset16 历史与本次正确数只报告净差1，不推断逐帧变化。
+
+### 关键决策
+- 该单集来自 collect_val 且参加 v1 模型选择，属有选择偏差的开发 smoke，不作泛化结论。
+- 本轮仅改 worklog 和 progress，不提交。
+
+### 未完成的待办
+- 独立路线上的多 episode 闭环评测仍未完成；memory reset16 汇总正确数净差1的来源仍待核查。
