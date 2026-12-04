@@ -2,8 +2,8 @@
   "schema": "alvln.phase1_evidence.manifest.v1",
   "created": "2026-12-05",
   "root": "research/phase1_evidence",
-  "file_count": 100,
-  "total_bytes": 1446848,
+  "file_count": 101,
+  "total_bytes": 1449844,
   "files": [
     {
       "path": "CLOSED_LOOP_EVIDENCE/task73/DONE",
@@ -15,8 +15,8 @@
     },
     {
       "path": "CLOSED_LOOP_EVIDENCE/task73/README.md",
-      "bytes": 2226,
-      "sha256": "aa6a22ab5c095e64ce1b677089a1862fb94630a663689ddd74b5cb0b275f263b",
+      "bytes": 2266,
+      "sha256": "dc7401f32db75928f13199354f08e6e6c964a08a09e9968fe160072adec45417",
       "category": "CLOSED_LOOP_EVIDENCE",
       "experiment": "task73",
       "source": "/root/rivermind-data/uav_rgb/task73-v1-cfsitl-Yqw7XH/README.md"
@@ -615,24 +615,24 @@
     },
     {
       "path": "MISSING_EVIDENCE.md",
-      "bytes": 3247,
-      "sha256": "2c2e0532779f692fec02670a3d0c0024cab9d4ad5cb5aab8614e2a82359214e2",
+      "bytes": 3287,
+      "sha256": "12484e2a3790a2a879cfdd9d36520b4ce4025fd219ceb5930d725f2875cecf05",
       "category": "MISSING_EVIDENCE.md",
       "experiment": "phase1_doc",
       "source": "generated for phase1 evidence"
     },
     {
       "path": "README.md",
-      "bytes": 2687,
-      "sha256": "479709308a5505713a5e8b6c6b428ac50d19e5f88b6a2c2d6d1b1f5c2052e593",
+      "bytes": 2800,
+      "sha256": "82ca3ca8cbe718118b8a3c4e4b6902c2184f73132e47715a2750ac9dd7b12562",
       "category": "README.md",
       "experiment": "phase1_doc",
       "source": "generated for phase1 evidence"
     },
     {
       "path": "SOURCE_REFERENCES.md",
-      "bytes": 4421,
-      "sha256": "32ec54df3c80dd8e6c775c044466ee629213ef7a628119a7d57b879cf894135b",
+      "bytes": 4461,
+      "sha256": "c569c8629a6a7e083e212c4f748d1d414dc35cc731f94b889dd9f272fbc8bc95",
       "category": "SOURCE_REFERENCES.md",
       "experiment": "phase1_doc",
       "source": "generated for phase1 evidence"
@@ -679,8 +679,8 @@
     },
     {
       "path": "STOP_EVIDENCE/README.md",
-      "bytes": 2159,
-      "sha256": "716b4422574cb4a612b7ee614db8320f65dc860b6c9d6cd487e82a5930c63286",
+      "bytes": 2199,
+      "sha256": "f5f856fa42f2899d9eef55300ab9d98b6e7dad9e278efbe5ff55bc8eab7066ce",
       "category": "STOP_EVIDENCE",
       "experiment": "stop_audit",
       "source": "/root/claude-code-backup-20261028/audit-2026-12-04-alvln/STATISTICS/README.md"
@@ -804,6 +804,14 @@
       "category": "TOOLS",
       "experiment": "audit_tool",
       "source": "/root/claude-code-backup-20261028/audit-2026-12-04-alvln/scripts/verify_manifest.py"
+    },
+    {
+      "path": "VERIFICATION.md",
+      "bytes": 2723,
+      "sha256": "d5b5a7eddc8a58ec451e628ccc8156e8f2f5a146d8f9d6bb55fa796c9eb937aa",
+      "category": "VERIFICATION.md",
+      "experiment": "phase1_doc",
+      "source": "generated for phase1 evidence"
     }
   ],
   "note": "SHA-256 of uploaded copies; source paths are local server paths."

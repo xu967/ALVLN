@@ -1,5 +1,7 @@
 # task73 单集闭环证据
 
+> `$D=/root/rivermind-data/uav_rgb`。
+
 - 路径：`$D/task73-v1-cfsitl-Yqw7XH`
 - 类型：Direct DINO v1，CF-SITL，单集 75 步，explicit STOP。
 - 选择偏差：路线来自 `collect_val`，参与过 v1 模型选择；只能当 smoke，不能估计 SR。

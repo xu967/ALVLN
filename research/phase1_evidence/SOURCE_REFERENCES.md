@@ -1,5 +1,7 @@
 # 源码、实验与数据对应关系
 
+> `$D=/root/rivermind-data/uav_rgb`。
+
 ## 1. 实验 ↔ 源码版本
 
 | 实验 | 训练配置记录的 Git HEAD | 训练配置记录的代码 SHA-256 | 说明 |

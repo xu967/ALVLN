@@ -23,6 +23,7 @@
 | [DATASET_SAMPLES/](DATASET_SAMPLES/) | 少量可共享真实样本；图像受许可证限制未上传 |
 | [SOURCE_REFERENCES.md](SOURCE_REFERENCES.md) | 实验 ↔ 源码版本/路径/SHA 对应 |
 | [MISSING_EVIDENCE.md](MISSING_EVIDENCE.md) | 未上传/缺失材料及原因、重导方法 |
+| [VERIFICATION.md](VERIFICATION.md) | 上传前证据核验记录（MANIFEST/指标/行数/许可证边界） |
 | [MANIFEST.json](MANIFEST.json) | 每个上传文件的来源、大小、SHA-256、实验/类别 |
 | [TOOLS/](TOOLS/) | 证据整理、导出、核验脚本 |
 

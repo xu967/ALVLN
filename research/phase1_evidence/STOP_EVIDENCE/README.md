@@ -1,5 +1,7 @@
 # STOP_EVIDENCE
 
+> `$D=/root/rivermind-data/uav_rgb`。
+
 ## 文件
 
 | 文件 | 内容 | 机器可读 |
