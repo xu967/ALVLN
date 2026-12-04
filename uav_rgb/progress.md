@@ -373,3 +373,8 @@ GPU 上 `/opt/conda/bin/python` 起的那些进程是别的项目的，不要动
 - 迟滞阈值 0.03 没效果：定位罗盘每米切换 fresh 2.727→2.702、seen_test 2.288→3.102、unseen 2.672→2.917。
 - **当前参数不采纳**。下一步先回退契约（`forward_accel_mps2=0`、`yaw_accel_rps2=0`、迟滞阈值 0），确认教师回到旧值，再决定只保留前进或偏航哪一项，或转 E4 的 W3 候选似然。
 - 文档已更新：`docs/results.md` 新节、`docs/HANDOFF.md` §2、`docs/experiments/2026-12-02-m3-retrain.md`；`$D/exp-m3-dev-20261202/AI_HANDLED` 已写。
+
+## 2026-12-04 单阶段直接 VLN v1
+- 已完成的事项：冻结 DINO-B 离线验证；动作 544/1019、macro F1 0.3698；STOP TP0/FN13/FP2/TN1004。
+- 关键决策：保留 inverse 默认值；sqrt_inverse 仅为未训练的 v2 选项。
+- 未完成的待办：补全 DINO 和完整门禁；缺 CF-SITL 实测和视频。见[发布日志](docs/worklog/2026-12-04-1221-direct-v1.md)。

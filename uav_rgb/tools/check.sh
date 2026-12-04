@@ -191,7 +191,8 @@ done
 uav_check_3dgs_py="${UAV_RGB_3DGS_PYTHON:-$DATA_ROOT/uav_rgb/3dgs-venv/bin/python}"
 if [[ -x "$uav_check_3dgs_py" ]]; then
   uav_check_3dgs_n=0
-  # proto/ 的测试只要 torch 的 CPU 张量（不加载 CLIP），3dgs-venv 里有 torch，一并在这里跑。
+  # proto/ 的测试在 3dgs-venv 里跑（有 torch、没有 transformers）。proto/test_dino_encoder.py 缺
+  # transformers/权重时自己整组 skip 并打印原因（rc=0）；真实断言要 vlm-venv 才跑，见该文件配置区。
   for uav_check_test in "$uav_check_root"/sim/3dgs/test_*.py "$uav_check_root"/proto/test_*.py; do
     echo "3DGS 测试: ${uav_check_test#"$uav_check_root"/}"
     "$uav_check_3dgs_py" "$uav_check_test"

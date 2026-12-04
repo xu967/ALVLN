@@ -1,0 +1,255 @@
+#!/usr/bin/env python3
+"""proto/direct_vln.py 的 CPU 契约测试（不加载 DINO 权重、不需要 GPU）。
+
+跑法（仓库根，vlm-venv）：
+  /root/rivermind-data/uav_rgb/envs/vlm-venv/bin/python proto/test_direct_vln.py
+
+覆盖任务书第 6 条要求的契约：
+- 输入白名单：forward/act 只接受 frames / instruction_tokens / hidden，没有深度/位姿/目标坐标/真值标签入口；
+- 输出形状：action_logits [B,T,4]、stop_logit [B,T]（独立，不是 5 类 softmax）；
+- STOP 独立：改 stop 头不影响动作 logits，改动作头不影响 stop logit；
+- GRU 重置：hidden=None 等价于零状态，携带状态会改变输出；
+- 冻结主干：DINO 参数不 requires_grad、不进 parameters()/state_dict()；
+- 词表编码：小写分词、<unk>、补齐/截断；
+- 语言输入有效：同一帧换指令，动作/停止 logits 会变（防止语言通路被绕开）。
+"""
+import inspect
+import os
+import sys
+import unittest
+
+import torch
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+from proto.direct_vln import (  # noqa: E402
+    ACTION_NAMES, PAD_ID, PAD_TOKEN, UNK_ID, UNK_TOKEN, DirectVLN, DirectVLNConfig,
+    build_vocabulary, encode_instruction, tokenize_instruction,
+)
+
+VOCAB = [PAD_TOKEN, UNK_TOKEN, "find", "the", "red", "ball", "go", "left", "right", "pillow"]
+CFG = DirectVLNConfig(
+    model_dim=64, text_embed_dim=16, text_hidden=32, attn_heads=4, temporal_hidden=64,
+    visual_dim=32, image_size=64, max_instruction_len=8,
+    text_dropout=0.0, attn_dropout=0.0, dropout=0.0,
+)
+
+
+class ActionWeightTests(unittest.TestCase):
+    def test_action_weights_and_default(self):
+        from proto.train_direct_vln import class_weights_from_counts, parse_args
+        counts = dict(zip(ACTION_NAMES, [1, 4, 16, 64]))
+        args = ["--mode", "train", "--out", "unused"]
+        self.assertEqual(parse_args(args).action_weighting, "inverse")
+        for mode, expected in [("inverse", [64, 16, 4, 1]), ("sqrt_inverse", [8, 4, 2, 1])]:
+            parsed = parse_args(args + ["--action-weighting", mode])
+            actual = class_weights_from_counts(counts, mode=parsed.action_weighting)
+            self.assertEqual(len(actual), len(expected))
+            for weight, n in zip(actual, expected):
+                self.assertAlmostEqual(weight, 4 * n / sum(expected), delta=1e-15)
+        self.assertEqual(class_weights_from_counts(counts), class_weights_from_counts(counts, mode="inverse"))
+        with self.assertRaises(SystemExit):
+            class_weights_from_counts(dict.fromkeys(ACTION_NAMES, 0), mode="sqrt_inverse")
+
+
+class _TinyBackbone(torch.nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.proj = torch.nn.Linear(3, 3)
+        self.big = torch.nn.Linear(8, 8)
+
+
+class StubEncoder:
+    """替代冻结 DINO 的测试桩：固定 token，便于断言确定性。"""
+
+    def __init__(self, num_tokens=9, dim=32, seed=0, frozen_backbone=False):
+        self._tokens = torch.randn(32, num_tokens, dim, generator=torch.Generator().manual_seed(seed))
+        self.dim = dim
+        self.dtype = torch.float32
+        self.model = _TinyBackbone() if frozen_backbone else None
+
+    def encode(self, images):
+        n = int(torch.as_tensor(images).shape[0])
+        if n > self._tokens.shape[0]:
+            raise ValueError(f"stub 最多 {self._tokens.shape[0]} 帧，收到 {n}")
+        return self._tokens[:n].clone(), None
+
+
+def make_model(seed=0, frozen_backbone=False, token_seed=None):
+    torch.manual_seed(seed)
+    return DirectVLN(VOCAB, CFG, encoder=StubEncoder(seed=seed if token_seed is None else token_seed,
+                                                   frozen_backbone=frozen_backbone), device="cpu")
+
+
+def tokens(*ids):
+    out = list(ids) + [PAD_ID] * (CFG.max_instruction_len - len(ids))
+    return torch.tensor([out], dtype=torch.long)
+
+
+class VocabularyTests(unittest.TestCase):
+    def test_lowercase_tokenize(self):
+        self.assertEqual(tokenize_instruction("Find the RED Ball, near Tea-Table!"),
+                         ["find", "the", "red", "ball", "near", "tea", "table"])
+        self.assertEqual(tokenize_instruction("  ...  "), [])
+        with self.assertRaises(TypeError):
+            tokenize_instruction(None)
+
+    def test_build_vocab_order(self):
+        vocab = build_vocabulary(["Find the red ball", "the ball is red"])
+        self.assertEqual(vocab[:2], [PAD_TOKEN, UNK_TOKEN])
+        self.assertEqual(vocab[2:], sorted(vocab[2:]))
+        self.assertIn("find", vocab)
+
+    def test_encode_pad_unk_truncate(self):
+        ids = encode_instruction("find zzz ball", VOCAB, max_len=6)
+        self.assertEqual(len(ids), 6)
+        self.assertEqual(ids[0], VOCAB.index("find"))
+        self.assertEqual(ids[1], UNK_ID)
+        self.assertEqual(ids[2], VOCAB.index("ball"))
+        self.assertEqual(ids[3:], [PAD_ID] * 3)
+        long_ids = encode_instruction("find the red ball go left right pillow find", VOCAB, max_len=4)
+        self.assertEqual(len(long_ids), 4)
+        self.assertEqual(long_ids, [VOCAB.index("find"), VOCAB.index("the"), VOCAB.index("red"),
+                                    VOCAB.index("ball")])
+
+
+class InterfaceTests(unittest.TestCase):
+    def test_forward_signature_whitelist(self):
+        for method in (DirectVLN.forward, DirectVLN.act):
+            params = list(inspect.signature(method).parameters)
+            self.assertEqual(params, ["self", "frames", "instruction_tokens", "hidden"], method.__name__)
+        model = make_model()
+        frames = torch.randint(0, 255, (1, 1, 3, 64, 64), dtype=torch.uint8)
+        tok = tokens(VOCAB.index("find"), VOCAB.index("ball"))
+        with self.assertRaises(TypeError):
+            model(frames, tok, None, depth=torch.zeros(1, 1, 64, 64))
+        with self.assertRaises(TypeError):
+            model(frames, tok, goal_xy=torch.zeros(1, 1, 2))
+
+    def test_no_ground_truth_entry(self):
+        model = make_model()
+        self.assertFalse(hasattr(model, "compute_loss"))
+        self.assertFalse(hasattr(model, "loss"))
+        out = model(torch.randint(0, 255, (2, 1, 3, 64, 64), dtype=torch.uint8),
+                    torch.tensor([[2, 3, 4, 0, 0, 0, 0, 0], [5, 6, 7, 8, 0, 0, 0, 0]]))
+        self.assertEqual(set(out), {"action_logits", "stop_logit", "hidden", "fused", "temporal", "grid"})
+
+    def test_output_shapes(self):
+        model = make_model().eval()
+        frames = torch.randint(0, 255, (2, 3, 3, 64, 64), dtype=torch.uint8)
+        tok = torch.tensor([[2, 3, 4, 0, 0, 0, 0, 0], [5, 6, 7, 8, 0, 0, 0, 0]])
+        out = model(frames, tok)
+        self.assertEqual(tuple(out["action_logits"].shape), (2, 3, 4))
+        self.assertEqual(tuple(out["stop_logit"].shape), (2, 3))
+        self.assertEqual(tuple(out["hidden"].shape), (1, 2, 64))
+        self.assertEqual(tuple(out["fused"].shape), (2, 3, 64))
+        self.assertEqual(tuple(out["temporal"].shape), (2, 3, 64))
+        probs = torch.softmax(out["action_logits"].float(), dim=-1)
+        torch.testing.assert_close(probs.sum(-1), torch.ones(2, 3))
+        self.assertEqual(model.action_head.out_features, 4)
+        self.assertEqual(model.stop_head.out_features, 1)
+        self.assertEqual(list(ACTION_NAMES), ["SAFE_NEUTRAL", "FORWARD_SLOW", "YAW_LEFT", "YAW_RIGHT"])
+
+    def test_stop_head_independent_of_action_head(self):
+        model = make_model().eval()
+        frames = torch.randint(0, 255, (2, 2, 3, 64, 64), dtype=torch.uint8)
+        tok = torch.tensor([[2, 3, 4, 0, 0, 0, 0, 0], [5, 6, 7, 8, 0, 0, 0, 0]])
+        base = model(frames, tok)
+        with torch.no_grad():
+            model.stop_head.weight.add_(1.0)
+            model.stop_head.bias.add_(0.5)
+        after_stop = model(frames, tok)
+        torch.testing.assert_close(base["action_logits"], after_stop["action_logits"])
+        self.assertGreater((base["stop_logit"] - after_stop["stop_logit"]).abs().max().item(), 0.0)
+        with torch.no_grad():
+            model.stop_head.weight.sub_(1.0)
+            model.stop_head.bias.sub_(0.5)
+        with torch.no_grad():
+            model.action_head.weight.add_(1.0)
+        after_action = model(frames, tok)
+        torch.testing.assert_close(base["stop_logit"], after_action["stop_logit"])
+        self.assertGreater((after_stop["action_logits"] - after_action["action_logits"]).abs().max().item(), 0.0)
+
+    def test_act_contract(self):
+        model = make_model().eval()
+        frame = torch.randint(0, 255, (3, 64, 64), dtype=torch.uint8)
+        tok = tokens(VOCAB.index("go"), VOCAB.index("left"))
+        out = model.act(frame, tok)
+        self.assertEqual(int(out["action"].shape[0]), 1)
+        self.assertIn(out["action_name"][0], ACTION_NAMES)
+        self.assertEqual(tuple(out["action_logits"].shape), (1, 4))
+        self.assertEqual(tuple(out["stop_logit"].shape), (1,))
+        fwd = model(frame.unsqueeze(0).unsqueeze(0), tok)
+        torch.testing.assert_close(out["action_logits"], fwd["action_logits"][:, -1].float())
+        with torch.no_grad():
+            model.stop_head.bias.fill_(20.0)
+        forced = model.act(frame, tok)
+        self.assertTrue(bool(forced["stop"][0]))
+        torch.testing.assert_close(forced["action_logits"], out["action_logits"])
+
+
+class TemporalStateTests(unittest.TestCase):
+    def test_hidden_none_equals_zeros(self):
+        model = make_model().eval()
+        frames = torch.randint(0, 255, (2, 3, 3, 64, 64), dtype=torch.uint8)
+        tok = torch.tensor([[2, 3, 4, 0, 0, 0, 0, 0], [5, 6, 7, 8, 0, 0, 0, 0]])
+        a = model(frames, tok)
+        zeros = model.reset_hidden(2)
+        self.assertEqual(tuple(zeros.shape), (1, 2, 64))
+        b = model(frames, tok, zeros)
+        torch.testing.assert_close(a["action_logits"], b["action_logits"])
+        torch.testing.assert_close(a["hidden"], b["hidden"])
+        c = model(frames, tok)
+        torch.testing.assert_close(a["action_logits"], c["action_logits"])
+
+    def test_carry_changes_output_and_validation(self):
+        model = make_model().eval()
+        tok = tokens(VOCAB.index("find"), VOCAB.index("pillow"))
+        f1 = torch.randint(0, 255, (1, 1, 3, 64, 64), dtype=torch.uint8)
+        f2 = torch.randint(0, 255, (1, 1, 3, 64, 64), dtype=torch.uint8)
+        out1 = model(f1, tok)
+        carried = model(f2, tok, out1["hidden"])
+        reset = model(f2, tok)
+        self.assertGreater((carried["action_logits"] - reset["action_logits"]).abs().max().item(), 0.0)
+        with self.assertRaises(ValueError):
+            model(f2, tok, torch.zeros(1, 2, 64))
+        two = model.reset_hidden(2)
+        torch.testing.assert_close(two, torch.zeros(1, 2, 64))
+
+
+class FrozenBackboneTests(unittest.TestCase):
+    def test_backbone_frozen_and_excluded(self):
+        model = make_model(frozen_backbone=True)
+        enc = model.encoder
+        self.assertTrue(all(not p.requires_grad for p in enc.model.parameters()))
+        self.assertTrue(all(p.numel() > 0 for p in enc.model.parameters()))
+        self.assertNotIn("encoder", dict(model.named_modules()))
+        self.assertFalse(any(k.startswith("encoder.") for k in model.state_dict()))
+        self.assertFalse(any(k.startswith("encoder.") for k in model.checkpoint_state_dict()))
+        total_model = sum(p.numel() for p in model.parameters())
+        self.assertEqual(total_model, model.num_trainable_parameters())
+        self.assertEqual(model.num_frozen_parameters(), sum(p.numel() for p in enc.model.parameters()))
+        opt_ids = {id(p) for p in torch.optim.AdamW(model.trainable_parameters(), lr=1e-3).param_groups[0]["params"]}
+        self.assertFalse(opt_ids & {id(p) for p in enc.model.parameters()})
+
+    def test_state_dict_roundtrip(self):
+        a = make_model(seed=1, token_seed=7).eval()
+        b = make_model(seed=2, token_seed=7).eval()
+        b.load_state_dict(a.state_dict(), strict=True)
+        frames = torch.randint(0, 255, (2, 2, 3, 64, 64), dtype=torch.uint8)
+        tok = torch.tensor([[2, 3, 4, 0, 0, 0, 0, 0], [5, 6, 7, 8, 0, 0, 0, 0]])
+        torch.testing.assert_close(a(frames, tok)["action_logits"], b(frames, tok)["action_logits"])
+
+
+class LanguagePathTests(unittest.TestCase):
+    def test_language_changes_outputs(self):
+        model = make_model(seed=3).eval()
+        frame = torch.randint(0, 255, (1, 1, 3, 64, 64), dtype=torch.uint8)
+        a = model.act(frame, tokens(VOCAB.index("find"), VOCAB.index("ball")))
+        b = model.act(frame, tokens(VOCAB.index("go"), VOCAB.index("left")))
+        self.assertGreater((a["action_logits"] - b["action_logits"]).abs().max().item(), 0.0)
+        self.assertGreater((a["stop_logit"] - b["stop_logit"]).abs().max().item(), 0.0)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

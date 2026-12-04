@@ -21,6 +21,9 @@ student 模式只接受 prev_dim=15 的 VLN_NAV 权重，确保它实际接收 V
 
 产物：<out>/<场景>/<航线>_<指令序号>/（run_episode 的逐步记录；前 --videos 集另有 views.mp4）、
 <out>/episodes.jsonl（每集一行）、<out>/vln_eval.json（总表，另按句式 / SAGE split / 场景分组）。
+相机：--width/--height 显式指定新主线原生正方形分辨率（如 640x640），原样用于渲染/采集、不缩放；
+缺省沿用 scene.camera（旧基线 320x240）。每集行与总表都记 width/height/fx/fy/cx/cy/fov_deg，
+fov_deg 是水平 FOV。
 """
 import argparse
 import importlib
@@ -45,6 +48,65 @@ from .eval_3dgs import reach_radius_of, route_shortest_path_m
 
 METRIC_VERSION = "3dgs.vln.v3"
 STEPS_HOLD_S = 0.5      # 航线 max_steps 是导入时按 hold 0.5 估的（scene_import_sage3d），别的 hold 按时长换算
+
+
+def camera_intrinsics(width, height, fov_deg, require_square=False):
+    """纯函数：水平 FOV -> 像素内参（方形像素 fy=fx，主点在像素中心）。
+
+    fx = fy = (W/2) / tan(hfov/2)，cx = W/2，cy = H/2。
+    H != W 时 cy != cx：垂直 FOV = 2*atan((H/2)/fx)（320x240/60° 约 46.8°），像素仍是正方形；
+    只有正方形相机（W=H，如原生 640x640）才成立 cx = cy = W/2。
+    fov_deg 是水平 FOV，与 scene.intrinsics / renderer --fov 同口径。
+    require_square=True 供新主线入口使用：非正方形直接拒绝。
+    """
+    for name, value in (("width", width), ("height", height)):
+        if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+            raise ValueError(f"{name} 必须是正整数，得到 {value!r}")
+    if (isinstance(fov_deg, bool) or not isinstance(fov_deg, (int, float))
+            or not math.isfinite(float(fov_deg)) or not 0.0 < float(fov_deg) < 180.0):
+        raise ValueError(f"fov_deg 必须是 (0, 180) 内的有限数，得到 {fov_deg!r}")
+    if require_square and width != height:
+        raise ValueError(f"新主线原生相机必须是正方形（cx=cy=W/2），得到 {width}x{height}")
+    fx = (width / 2.0) / math.tan(math.radians(float(fov_deg)) / 2.0)
+    return {"width": width, "height": height, "fx": fx, "fy": fx,
+            "cx": width / 2.0, "cy": height / 2.0, "fov_deg": float(fov_deg)}
+
+
+def episode_camera(scene, width=None, height=None):
+    """本集实际相机内参：显式 width/height 优先，否则沿用 scene.camera（旧基线 320x240 / 60°）。
+
+    显式分辨率属于新主线原生正方形入口；scene.camera 的旧值（含 4:3）原样记录，不改变旧基线行为。
+    """
+    cam = (scene or {}).get("camera") or {}
+    w = int(width) if width is not None else int(cam.get("width", 320))
+    h = int(height) if height is not None else int(cam.get("height", 240))
+    return camera_intrinsics(w, h, float(cam.get("fov_deg", 60.0)),
+                             require_square=width is not None or height is not None)
+
+
+class DirectEpisodePolicy:
+    name = 'direct_vlm'
+    stop_requested = False
+
+    def __init__(self, policy, instruction):
+        self.policy = policy
+        self.instruction = instruction
+        self.history = []
+        self.trace = []
+
+    def __call__(self, rgb, _depth, _state):
+        from . import dynamics
+        start = time.monotonic()
+        if len(self.trace) >= 30:
+            raise RuntimeError('direct step budget exhausted')
+        self.history = (self.history + [rgb])[-4:]
+        d = self.policy.step(self.instruction, self.history, t=len(self.history)-1)
+        ms = (time.monotonic() - start) * 1000
+        self.trace.append(dict(step=len(self.trace), latency_ms=ms, **vars(d)))
+        if d.kind == 'invalid' or ms >= 30000:
+            raise RuntimeError('direct policy failure: ' + str(d.reason or 'timeout'))
+        self.stop_requested = d.kind == 'task_stop'
+        return getattr(dynamics, 'SAFE_NEUTRAL' if self.stop_requested else d.action), ms
 
 
 def make_policy(name, occ_planner, waypoint, hold, stop_radius=1.0, clearance="ray"):
@@ -430,7 +492,12 @@ def run_scene(path, args, params, lexical_grounder=None, catalog=None, catalog_p
                          "route_name": "manual", "type": "Manual instruction",
                          "text": manual_instruction,
                          "error": "ValueError: 起飞点不在碰撞代理范围内或与占据代理冲突（或起飞净空不足）"}]
-    renderer = renderer_mod.make_renderer(scene)
+    req_w, req_h = getattr(args, "width", None), getattr(args, "height", None)
+    renderer = renderer_mod.make_renderer(scene, width=req_w, height=req_h)
+    camera = episode_camera(scene, req_w, req_h)
+    if req_w is not None and (renderer.width, renderer.height) != (req_w, req_h):
+        raise RuntimeError(f"相机分辨率未按请求生效：请求 {req_w}x{req_h}，"
+                           f"renderer 是 {renderer.width}x{renderer.height}")
     occ_planner = planner_mod.OccPlanner(occ)
     radius = reach_radius_of(scene)
     ref_paths = vln.sage_ref_paths(scene)
@@ -633,6 +700,7 @@ def run_scene(path, args, params, lexical_grounder=None, catalog=None, catalog_p
             continue
         row = {**ep, "supplied_text": supplied_text,
                "supplied_instruction_key": supplied_key, "counterfactual": cf_mode,
+               "camera": camera,
                **supplied_goal_record,
                "scene": scene["name"], **m, "error": err, "dir": ep_dir,
                "terminal_reason": man.get("terminal_reason")}
@@ -683,7 +751,9 @@ def run_scene(path, args, params, lexical_grounder=None, catalog=None, catalog_p
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--scene", action="append", required=True, help="SAGE-3D / Wanderland 导入的 scene.json，可给多个")
-    p.add_argument("--policy", choices=("teacher", "reactive", "forward", "student"), required=True,
+    p.add_argument('--route-key', action='append',
+                   help='--policy direct_vlm 预留的航线键：direct_vlm 尚未接入 DINO 适配器，任何键都会拒绝执行')
+    p.add_argument("--policy", choices=("teacher", "reactive", "forward", "student", "direct_vlm"), required=True,
                    help="teacher = A* 特权上界；student = 机载 C++ CNN-FiLM+STOP 学生；reactive = 局部控制；forward = 盲飞下界")
     p.add_argument("--ckpt", default=None, help="--policy student 时的 C++ 权重文件 (.bin)")
     p.add_argument("--infer-bin", default=None, help="uavrgb_infer 二进制路径（缺省读 build/check/uavrgb_infer）")
@@ -741,6 +811,10 @@ def main(argv=None):
     p.add_argument("--skip", type=int, default=0,
                    help="每个场景先跳过前几条航线再取 --limit 集；用来避开学生练过的航线。不能和 --all-instructions 同用")
     p.add_argument("--videos", type=int, default=0, help="每个场景前几集合成带指令横幅的四格视频")
+    p.add_argument("--width", type=int, default=None,
+                   help="显式相机宽度（与 --height 同给且必须相等；新主线原生正方形，如 640；缺省沿用 scene.camera.width）")
+    p.add_argument("--height", type=int, default=None,
+                   help="显式相机高度（与 --width 同给且必须相等；缺省沿用 scene.camera.height）")
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--instruction", default=None,
                    help="运行一条自由输入指令；需要 --grounder vlm 和 reactive/student 策略")
@@ -751,6 +825,22 @@ def main(argv=None):
     p.add_argument("--manual-steps", type=int, default=None,
                    help="自由指令模式的飞行步数上限，缺省使用场景设置")
     args = p.parse_args(argv)
+    if (args.width is None) != (args.height is None):
+        p.error("--width 与 --height 必须同时给出（或都不给，沿用 scene.camera）")
+    if args.width is not None:
+        if args.width <= 0 or args.height <= 0:
+            p.error(f"--width/--height 必须是正整数，得到 {args.width}x{args.height}")
+        if args.width != args.height:
+            p.error(f"显式相机是新主线原生正方形入口（fx=fy、cx=cy），必须是正方形，"
+                    f"得到 {args.width}x{args.height}；旧 4:3 基线不要传这两个开关")
+    if args.policy == 'direct_vlm':
+        # fail-closed：DINO 适配器尚未接入，且标准加载器会读完整混合航线场景；
+        # 隔离的单航线开发场景就绪前，任何 --route-key 都拒绝，且不加载任何场景。
+        p.error('direct_vlm is not available: the DINO adapter is not integrated and the standard '
+                'loader reads the complete mixed-route scene, so an isolated development route is '
+                'required; refusing to run for any --route-key (no scene was loaded)')
+    if args.route_key:
+        p.error('--route-key only applies to direct_vlm')
     use_grounder = args.grounder in ("lexical", "phrase")
     if args.policy == "student" and (not args.ckpt or not os.path.isfile(args.ckpt)):
         p.error("--policy student 必须提供存在的 --ckpt")
@@ -903,6 +993,11 @@ def main(argv=None):
     if args.counterfactual == "swap":
         matched_failures = [f for f in failures if f["key"] in preflight[f["scene"]]["pairs"]]
         paired_supplied = vln.summarize(supplied_rows, matched_failures)
+    cameras = []
+    for row in rows:
+        camera = row.get("camera")
+        if camera is not None and camera not in cameras:
+            cameras.append(camera)
     report = {"metric_version": METRIC_VERSION if args.stop_mode == "explicit" else "3dgs.vln.v2",
               "stage_metric_version": "sage.multi_stage.v1",
               "policy": args.policy, "ckpt": args.ckpt,
@@ -913,6 +1008,8 @@ def main(argv=None):
               "hold_s": args.hold, "stop_mode": args.stop_mode,
               "stop_streak": vln.STOP_STREAK if args.stop_mode == "legacy-safe" else None,
               "dynamics": "cf_sitl", "dynamics_profile": params.profile(),
+              # 与 episode 行同源；单场景同分辨率写一个 dict，多场景不同分辨率写 list。
+              "camera": (cameras[0] if len(cameras) == 1 else (cameras or None)),
               "scenes": args.scene, "split_filter": args.split, "all_instructions": args.all_instructions,
               "routes_skipped": args.skip,
               "grounder": args.grounder, "g0_mode": args.g0_mode,
