@@ -160,7 +160,7 @@ v1 AUC **0.7230**；v2 AUC **0.7069**，v2 仍 TP=0/13。没有可用工作点�
 
 | 内容 | 位置 |
 |---|---|
-| 审计包分支 | `audit/2026-12-04-alvln`（最新 `850cb1d`） |
+| 审计包分支 | `audit/2026-12-04-alvln`（最新提交见分支页） |
 | 审计包网页入口 | https://github.com/xu967/ALVLN/tree/audit/2026-12-04-alvln |
 | D1/D2 代码分支 | `feat/stop-aware-d1-d2`（最新 `1165839`） |
 | D1/D2 分支入口 | https://github.com/xu967/ALVLN/tree/feat/stop-aware-d1-d2 |

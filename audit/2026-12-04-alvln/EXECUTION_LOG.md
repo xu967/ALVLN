@@ -162,7 +162,7 @@ GPU 重放使用 `CUDA_VISIBLE_DEVICES` 默认卡；只加载 v1 checkpoint/DINO
 - 测试：`proto.test_direct_vln` 15 + `proto.test_direct_dino_adapter` 19 = **34 tests OK**（CPU）。
 - D2 实验：`/root/rivermind-data/uav_rgb/exp-direct-dino-stopselect-v1-20261204-225442`，`--select-metric stop_auc`，4 epochs early stop，825.65 s；best epoch=2，动作 529/1,019=0.5191364，macro-F1 0.3034313；STOP TP=0/13、FP=5/1,006、AUC 0.7438446。epoch4（动作最优）macro-F1 0.3673982、AUC 0.7228169；选模确实从 epoch4 移到 epoch2，但 0.5 阈值下 STOP recall 仍 0。
 - 对照：v1 action-only epoch4 macro-F1 0.3697665、STOP AUC 0.7230463、TP=0/13、FP=2/1,006。D2 epoch4 接近但不逐位相同，不能作严格单变量；val 参与过 v1 选模。
-- GitHub：审计分支 `audit/2026-12-04-alvln`（`c6f331a` + `8551976` + `e5f1c60` + `d593acf`）；代码分支 `feat/stop-aware-d1-d2`（`e2c1ed8` + `b309786`），均基于 `main@49393fb`。
+- GitHub：审计分支 `audit/2026-12-04-alvln`（`c6f331a` + `8551976` + `e5f1c60` + `d593acf` + `8b2a5dd`）；代码分支 `feat/stop-aware-d1-d2`（`e2c1ed8` + `b309786`），均基于 `main@49393fb`。
 - 未做：完整 `tools/check.sh` 未完成；`--python-only` 门禁运行中/超时（rc=143）不是测试失败；未改阈值/权重，未跑闭环/真机，未读 sealed test。
 
 ## 9. STOP 特征探针 / 72 正例可见性 / D2 逐帧复核（2026-12-05）
