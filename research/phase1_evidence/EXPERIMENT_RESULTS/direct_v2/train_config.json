@@ -1,0 +1,239 @@
+{
+  "task": "T05 直接视觉语言策略训练 v1",
+  "created_at": "2026-12-04T15:51:48+08:00",
+  "command": "proto/train_direct_vln.py --mode train --out /root/rivermind-data/uav_rgb/exp-direct-dino-sqrtinv-v2-20261204-155000 --train-root /root/rivermind-data/uav_rgb/t5-640-batch-20261204-0205/collect_train --val-root /root/rivermind-data/uav_rgb/t5-640-batch-20261204-0205/collect_val --device cuda --seed 0 --threads 8 --clip-len 16 --clip-stride 8 --batch-size 8 --epochs 8 --lr 2e-4 --weight-decay 0.01 --grad-clip 1.0 --stop-loss-weight 1.0 --max-minutes 25 --patience 2 --min-delta 0.001 --min-free-gpu-mb 8000 --action-weighting sqrt_inverse",
+  "argv": [
+    "proto/train_direct_vln.py",
+    "--mode",
+    "train",
+    "--out",
+    "/root/rivermind-data/uav_rgb/exp-direct-dino-sqrtinv-v2-20261204-155000",
+    "--train-root",
+    "/root/rivermind-data/uav_rgb/t5-640-batch-20261204-0205/collect_train",
+    "--val-root",
+    "/root/rivermind-data/uav_rgb/t5-640-batch-20261204-0205/collect_val",
+    "--device",
+    "cuda",
+    "--seed",
+    "0",
+    "--threads",
+    "8",
+    "--clip-len",
+    "16",
+    "--clip-stride",
+    "8",
+    "--batch-size",
+    "8",
+    "--epochs",
+    "8",
+    "--lr",
+    "2e-4",
+    "--weight-decay",
+    "0.01",
+    "--grad-clip",
+    "1.0",
+    "--stop-loss-weight",
+    "1.0",
+    "--max-minutes",
+    "25",
+    "--patience",
+    "2",
+    "--min-delta",
+    "0.001",
+    "--min-free-gpu-mb",
+    "8000",
+    "--action-weighting",
+    "sqrt_inverse"
+  ],
+  "args": {
+    "mode": "train",
+    "out": "/root/rivermind-data/uav_rgb/exp-direct-dino-sqrtinv-v2-20261204-155000",
+    "train_root": "/root/rivermind-data/uav_rgb/t5-640-batch-20261204-0205/collect_train",
+    "val_root": "/root/rivermind-data/uav_rgb/t5-640-batch-20261204-0205/collect_val",
+    "device": "cuda",
+    "dino_weights": "/root/rivermind-data/DINOv3_weights/dinov3_vitb16_pretrain_lvd1689m-73cec8be.pth",
+    "dino_dtype": "bfloat16",
+    "seed": 0,
+    "threads": 8,
+    "clip_len": 16,
+    "clip_stride": 8,
+    "batch_size": 8,
+    "epochs": 8,
+    "lr": 0.0002,
+    "weight_decay": 0.01,
+    "grad_clip": 1.0,
+    "action_weighting": "sqrt_inverse",
+    "stop_loss_weight": 1.0,
+    "max_minutes": 25.0,
+    "patience": 2,
+    "min_delta": 0.001,
+    "min_free_gpu_mb": 8000,
+    "allow_existing": false,
+    "overfit_steps": 80,
+    "overfit_batch": 4,
+    "overfit_episodes": "",
+    "ckpt": null,
+    "langcheck_frames": 5
+  },
+  "mode": "train",
+  "model": {
+    "config": {
+      "model_dim": 256,
+      "text_embed_dim": 128,
+      "text_hidden": 128,
+      "text_layers": 1,
+      "text_dropout": 0.1,
+      "attn_heads": 8,
+      "attn_dropout": 0.1,
+      "temporal_hidden": 256,
+      "dropout": 0.1,
+      "num_actions": 4,
+      "max_instruction_len": 32,
+      "visual_dim": 768,
+      "image_size": 640
+    },
+    "vocab_size": 300,
+    "num_trainable_parameters": 1094149,
+    "num_frozen_dino_parameters": 85660416,
+    "frozen_dino_params_in_optimizer": 0,
+    "action_names": [
+      "SAFE_NEUTRAL",
+      "FORWARD_SLOW",
+      "YAW_LEFT",
+      "YAW_RIGHT"
+    ],
+    "stop_head": "独立 sigmoid logit（不在 4 类 softmax 内）"
+  },
+  "dino": {
+    "weights_path": "/root/rivermind-data/DINOv3_weights/dinov3_vitb16_pretrain_lvd1689m-73cec8be.pth",
+    "sha256": "73cec8be7427c8655ceced13ce62f6e20a1fa90d1b4d4a550df17a1144081a7c",
+    "num_parameters": 85660416,
+    "frozen": true
+  },
+  "data": {
+    "train_root": "/root/rivermind-data/uav_rgb/t5-640-batch-20261204-0205/collect_train",
+    "val_root": "/root/rivermind-data/uav_rgb/t5-640-batch-20261204-0205/collect_val",
+    "train": {
+      "episodes": 75,
+      "frames": 7922,
+      "action_counts": {
+        "SAFE_NEUTRAL": 156,
+        "FORWARD_SLOW": 5541,
+        "YAW_LEFT": 1065,
+        "YAW_RIGHT": 1160
+      },
+      "action_rates": {
+        "SAFE_NEUTRAL": 0.019691996970462006,
+        "FORWARD_SLOW": 0.6994445847008331,
+        "YAW_LEFT": 0.1344357485483464,
+        "YAW_RIGHT": 0.14642766978035848
+      },
+      "stop_positive": 59,
+      "stop_negative": 7863,
+      "stop_positive_rate": 0.007447614238828578,
+      "episode_length_min": 10,
+      "episode_length_max": 246
+    },
+    "val": {
+      "episodes": 15,
+      "frames": 1019,
+      "action_counts": {
+        "SAFE_NEUTRAL": 13,
+        "FORWARD_SLOW": 700,
+        "YAW_LEFT": 159,
+        "YAW_RIGHT": 147
+      },
+      "action_rates": {
+        "SAFE_NEUTRAL": 0.012757605495583905,
+        "FORWARD_SLOW": 0.6869479882237488,
+        "YAW_LEFT": 0.1560353287536801,
+        "YAW_RIGHT": 0.14425907752698724
+      },
+      "stop_positive": 13,
+      "stop_negative": 1006,
+      "stop_positive_rate": 0.012757605495583905,
+      "episode_length_min": 14,
+      "episode_length_max": 178
+    }
+  },
+  "loss": {
+    "action_ce": "weighted cross entropy (sqrt_inverse, mean normalized)",
+    "action_weighting": "sqrt_inverse",
+    "action_class_weights": {
+      "SAFE_NEUTRAL": 2.086337523541698,
+      "FORWARD_SLOW": 0.3500683061440014,
+      "YAW_LEFT": 0.7984947487302636,
+      "YAW_RIGHT": 0.7650994215840369
+    },
+    "stop_bce_pos_weight": 133.27118644067798,
+    "stop_bce_pos_weight_formula": "(N - P) / P，P=训练集 stop_requested 正例数",
+    "stop_loss_weight": 1.0,
+    "full_dataset_reference": {
+      "stop_positive": 72,
+      "frames": 8941,
+      "positive_rate": 0.008052790515602282,
+      "note": "任务书给的 72/8941 是全量正例率 0.805%；PyTorch pos_weight 取负正比，训练 split 上的实际值见上"
+    }
+  },
+  "gpu": {
+    "device": "NVIDIA GeForce RTX 4080 SUPER",
+    "total_mb": 32231,
+    "free_mb_at_start": 31974,
+    "used_mb_at_start": 258,
+    "min_free_gate_mb": 8000
+  },
+  "env": {
+    "python": "3.12.3",
+    "torch": "2.7.1+cu128",
+    "cuda": "12.8",
+    "numpy": "2.5.4",
+    "hostname": "jupyter-f1urxr1avztn8r0m",
+    "transformers": "5.23.0"
+  },
+  "git": {
+    "head": "1c9233a5c2c795a09357bbc5b8c20bc54b50dd43",
+    "dirty_worktree": true
+  },
+  "code_sha256": {
+    "proto/direct_vln.py": "688acc39dea52a2439eb772f49e99a54ee08b29770e514a11fa3c5dfec7496fd",
+    "proto/train_direct_vln.py": "f6bbf5926d5deb3b1337dac3b72ec162e40c259a68210df3a8e95d7a40afe186",
+    "proto/dino_encoder.py": "50e899b67b8d5b02f902e3efd547859f9e1ce6e9a0359a84fe54c79432c5cd50"
+  },
+  "note": "离线单步诊断指标；不是闭环成功率，也不是对未见过场景的泛化结论",
+  "planned": {
+    "epochs": 8,
+    "batch_clips": 8,
+    "clip_len": 16,
+    "clip_stride": 8,
+    "lr": 0.0002,
+    "weight_decay": 0.01,
+    "grad_clip": 1.0,
+    "patience": 2,
+    "min_delta": 0.001,
+    "max_train_minutes": 25.0,
+    "seed": 0
+  },
+  "run": {
+    "finished_at": "2026-12-04T16:12:16+08:00",
+    "epochs_run": 6,
+    "best_epoch": 4,
+    "best_macro_f1": 0.3301250174562985,
+    "stop_reason": "early_stop",
+    "total_seconds": 1212.95,
+    "gpu_peak_train_alloc_mb": 5012.9,
+    "gpu_peak_train_reserved_mb": 9230.0,
+    "best_checkpoint": {
+      "path": "/root/rivermind-data/uav_rgb/exp-direct-dino-sqrtinv-v2-20261204-155000/best.pt",
+      "sha256": "0a6629a9c8398b72ba1241bfaa9fa12ffac62297a526a6407a09994265e9abc7"
+    },
+    "last_checkpoint": {
+      "path": "/root/rivermind-data/uav_rgb/exp-direct-dino-sqrtinv-v2-20261204-155000/last.pt",
+      "sha256": "3f01efd737f9956138c994a42893388a7d09c6966824c4e004946c2e9b57530f"
+    },
+    "language_check": {
+      "passed": true,
+      "action_logits_change": true,
+      "stop_logits_change": true
+    }
+  }
+}

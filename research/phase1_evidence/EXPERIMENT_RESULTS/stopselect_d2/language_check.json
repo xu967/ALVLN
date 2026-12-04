@@ -1,0 +1,308 @@
+{
+  "checked_at": "2026-12-04T23:09:41+08:00",
+  "checkpoint": "/root/rivermind-data/uav_rgb/exp-direct-dino-stopselect-v1-20261204-225442/best.pt",
+  "frames_checked": 5,
+  "criterion": "max pairwise |Δ action_logit| > 1e-3 且 |Δ stop_logit| > 1e-3",
+  "verdict": {
+    "passed": true,
+    "action_logits_change": true,
+    "stop_logits_change": true
+  },
+  "summary": {
+    "pairs": 50,
+    "mean_pairwise_max_abs_action_logit_diff": 0.07587319374084472,
+    "max_pairwise_max_abs_action_logit_diff": 0.1664639711380005,
+    "mean_pairwise_action_logit_l2": 0.10069305246991163,
+    "max_pairwise_action_logit_l2": 0.19474442485627286,
+    "mean_pairwise_stop_logit_absdiff": 0.07456868171691894,
+    "max_pairwise_stop_logit_absdiff": 0.27864980697631836,
+    "argmax_change_fraction": 0.0
+  },
+  "frames": [
+    {
+      "episode": "/root/rivermind-data/uav_rgb/t5-640-batch-20261204-0205/collect_val/sage3d_839992/tr_10_12",
+      "frame_index": 59,
+      "texts": [
+        "Go to the area with the uniquely designed wall surface after leaving the display stand.",
+        "After leaving the wardrobe near the window, go to a ceiling light in the display zone.",
+        "Please adjust the lighting to better illuminate the wall painting.",
+        "Place the book in the display zone that features wall-mounted artwork.",
+        "Go to the decorative painting located furthest along the perimeter wall from the display cabinet."
+      ],
+      "action_logits": [
+        [
+          -1.6032087802886963,
+          0.6330587863922119,
+          0.4339601993560791,
+          0.5147440433502197
+        ],
+        [
+          -1.618613839149475,
+          0.675717294216156,
+          0.4593040645122528,
+          0.5359741449356079
+        ],
+        [
+          -1.5843313932418823,
+          0.6391894817352295,
+          0.3856348693370819,
+          0.5433664917945862
+        ],
+        [
+          -1.5740643739700317,
+          0.6301304697990417,
+          0.4136700928211212,
+          0.4828377366065979
+        ],
+        [
+          -1.6080429553985596,
+          0.6639879941940308,
+          0.4190865159034729,
+          0.5578565001487732
+        ]
+      ],
+      "stop_logit": [
+        -3.3605594635009766,
+        -3.4429659843444824,
+        -3.351837635040283,
+        -3.3366286754608154,
+        -3.3989572525024414
+      ],
+      "action_names": [
+        "FORWARD_SLOW",
+        "FORWARD_SLOW",
+        "FORWARD_SLOW",
+        "FORWARD_SLOW",
+        "FORWARD_SLOW"
+      ]
+    },
+    {
+      "episode": "/root/rivermind-data/uav_rgb/t5-640-batch-20261204-0205/collect_val/sage3d_839992/tr_14_15",
+      "frame_index": 17,
+      "texts": [
+        "Place the book in the display zone that features wall-mounted artwork.",
+        "Go to the area with the uniquely designed wall surface after leaving the display stand.",
+        "After leaving the wardrobe near the window, go to a ceiling light in the display zone.",
+        "Please adjust the lighting to better illuminate the wall painting.",
+        "Go to the decorative painting located furthest along the perimeter wall from the display cabinet."
+      ],
+      "action_logits": [
+        [
+          -1.4607408046722412,
+          0.6799046397209167,
+          0.3575012981891632,
+          0.40457436442375183
+        ],
+        [
+          -1.528646469116211,
+          0.6912375092506409,
+          0.3939867913722992,
+          0.45613473653793335
+        ],
+        [
+          -1.5776898860931396,
+          0.6978432536125183,
+          0.45663970708847046,
+          0.49275273084640503
+        ],
+        [
+          -1.5119911432266235,
+          0.6920189261436462,
+          0.34530267119407654,
+          0.4646455645561218
+        ],
+        [
+          -1.5168869495391846,
+          0.7146416306495667,
+          0.3957439661026001,
+          0.4678294062614441
+        ]
+      ],
+      "stop_logit": [
+        -3.201995849609375,
+        -3.2580299377441406,
+        -3.3694539070129395,
+        -3.2669737339019775,
+        -3.3048620223999023
+      ],
+      "action_names": [
+        "FORWARD_SLOW",
+        "FORWARD_SLOW",
+        "FORWARD_SLOW",
+        "FORWARD_SLOW",
+        "FORWARD_SLOW"
+      ]
+    },
+    {
+      "episode": "/root/rivermind-data/uav_rgb/t5-640-batch-20261204-0205/collect_val/sage3d_839992/tr_18_6",
+      "frame_index": 19,
+      "texts": [
+        "Head to the wall art featuring vivid decorative elements.",
+        "Go to the area with the uniquely designed wall surface after leaving the display stand.",
+        "After leaving the wardrobe near the window, go to a ceiling light in the display zone.",
+        "Please adjust the lighting to better illuminate the wall painting.",
+        "Place the book in the display zone that features wall-mounted artwork."
+      ],
+      "action_logits": [
+        [
+          -1.4356135129928589,
+          0.6216981410980225,
+          0.37140360474586487,
+          0.4416399300098419
+        ],
+        [
+          -1.5304256677627563,
+          0.6336882710456848,
+          0.42847293615341187,
+          0.4494592547416687
+        ],
+        [
+          -1.5649305582046509,
+          0.6659786701202393,
+          0.4774828255176544,
+          0.48114725947380066
+        ],
+        [
+          -1.5368704795837402,
+          0.6474981904029846,
+          0.37794026732444763,
+          0.4838692247867584
+        ],
+        [
+          -1.4763531684875488,
+          0.6102200150489807,
+          0.3907560706138611,
+          0.41416165232658386
+        ]
+      ],
+      "stop_logit": [
+        -3.2625818252563477,
+        -3.283585786819458,
+        -3.4019112586975098,
+        -3.3094236850738525,
+        -3.2368481159210205
+      ],
+      "action_names": [
+        "FORWARD_SLOW",
+        "FORWARD_SLOW",
+        "FORWARD_SLOW",
+        "FORWARD_SLOW",
+        "FORWARD_SLOW"
+      ]
+    },
+    {
+      "episode": "/root/rivermind-data/uav_rgb/t5-640-batch-20261204-0205/collect_val/sage3d_839992/tr_2_2",
+      "frame_index": 14,
+      "texts": [
+        "Move the book from the display stand to place it under the track lighting for better visibility.",
+        "Go to the area with the uniquely designed wall surface after leaving the display stand.",
+        "After leaving the wardrobe near the window, go to a ceiling light in the display zone.",
+        "Please adjust the lighting to better illuminate the wall painting.",
+        "Place the book in the display zone that features wall-mounted artwork."
+      ],
+      "action_logits": [
+        [
+          -1.4574860334396362,
+          0.8588258624076843,
+          0.22056491672992706,
+          0.47032421827316284
+        ],
+        [
+          -1.4670761823654175,
+          0.7722613215446472,
+          0.29025977849960327,
+          0.44479435682296753
+        ],
+        [
+          -1.5066357851028442,
+          0.7712345123291016,
+          0.35901638865470886,
+          0.45407944917678833
+        ],
+        [
+          -1.4389461278915405,
+          0.7981772422790527,
+          0.23343388736248016,
+          0.449287474155426
+        ],
+        [
+          -1.4180899858474731,
+          0.7835158705711365,
+          0.266207754611969,
+          0.3799419403076172
+        ]
+      ],
+      "stop_logit": [
+        -3.3416309356689453,
+        -3.349555492401123,
+        -3.4416608810424805,
+        -3.3490638732910156,
+        -3.310987949371338
+      ],
+      "action_names": [
+        "FORWARD_SLOW",
+        "FORWARD_SLOW",
+        "FORWARD_SLOW",
+        "FORWARD_SLOW",
+        "FORWARD_SLOW"
+      ]
+    },
+    {
+      "episode": "/root/rivermind-data/uav_rgb/t5-640-batch-20261204-0205/collect_val/sage3d_839992/tr_5_5",
+      "frame_index": 63,
+      "texts": [
+        "Place the ornament on a display stand that is currently empty.",
+        "Go to the area with the uniquely designed wall surface after leaving the display stand.",
+        "After leaving the wardrobe near the window, go to a ceiling light in the display zone.",
+        "Please adjust the lighting to better illuminate the wall painting.",
+        "Place the book in the display zone that features wall-mounted artwork."
+      ],
+      "action_logits": [
+        [
+          -1.6236211061477661,
+          0.16356463730335236,
+          0.5834320187568665,
+          0.8209320306777954
+        ],
+        [
+          -1.5806119441986084,
+          0.20312197506427765,
+          0.5532057285308838,
+          0.7165809869766235
+        ],
+        [
+          -1.633347511291504,
+          0.2741985321044922,
+          0.6423585414886475,
+          0.7523051500320435
+        ],
+        [
+          -1.5600305795669556,
+          0.23924410343170166,
+          0.5011100172996521,
+          0.7233644127845764
+        ],
+        [
+          -1.5316187143325806,
+          0.1942368596792221,
+          0.5549730658531189,
+          0.6544680595397949
+        ]
+      ],
+      "stop_logit": [
+        -3.189162254333496,
+        -3.1700258255004883,
+        -3.4016880989074707,
+        -3.177448034286499,
+        -3.1230382919311523
+      ],
+      "action_names": [
+        "YAW_RIGHT",
+        "YAW_RIGHT",
+        "YAW_RIGHT",
+        "YAW_RIGHT",
+        "YAW_RIGHT"
+      ]
+    }
+  ]
+}

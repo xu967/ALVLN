@@ -1,0 +1,131 @@
+{
+ "train_goal_types": {
+  "wardrobe": 4,
+  "downlights": 3,
+  "slippers": 1,
+  "refrigerator": 1,
+  "book": 4,
+  "dining_table": 1,
+  "flat_panel_light": 1,
+  "ceiling_lamp": 1,
+  "scarf": 1,
+  "curtain": 3,
+  "chair": 3,
+  "other": 2,
+  "plant": 2,
+  "bath_heater": 1,
+  "vase": 1,
+  "cabinet": 1,
+  "teatable": 1,
+  "wall": 3,
+  "body_pillow": 3,
+  "wine": 5,
+  "storage_rack": 2,
+  "e-reader": 2,
+  "ornament": 5,
+  "multi_person_sofa": 1,
+  "carpet": 1,
+  "nut": 2,
+  "ice_cubes": 1,
+  "partition": 1,
+  "pillow": 1,
+  "stool": 1,
+  "dishwasher": 1,
+  "clothes": 3,
+  "ball": 1,
+  "bed": 1,
+  "box": 2,
+  "canned_food": 1,
+  "red_wine_glass": 1,
+  "shower_room": 1,
+  "pet_nest": 1,
+  "landscape_plants": 1,
+  "chandelier": 1,
+  "knife": 1,
+  "sandalwood": 1
+ },
+ "val_positive_goal_types": {
+  "track_light": 2,
+  "downlights": 2,
+  "decorative_painting": 5,
+  "wall_design": 1,
+  "box": 1,
+  "bulkhead": 1,
+  "decorative_pendant": 1
+ },
+ "coverage": {
+  "track_light": {
+   "val_positive_episodes": 2,
+   "train_goal_episodes": 0,
+   "train_scene_label_counts": {
+    "sage3d_840139": 0,
+    "sage3d_841012": 0,
+    "sage3d_841150": 0
+   },
+   "appears_as_non_goal_label_in_train_scene": false
+  },
+  "downlights": {
+   "val_positive_episodes": 2,
+   "train_goal_episodes": 3,
+   "train_scene_label_counts": {
+    "sage3d_840139": 31,
+    "sage3d_841012": 20,
+    "sage3d_841150": 0
+   },
+   "appears_as_non_goal_label_in_train_scene": true
+  },
+  "decorative_painting": {
+   "val_positive_episodes": 5,
+   "train_goal_episodes": 0,
+   "train_scene_label_counts": {
+    "sage3d_840139": 0,
+    "sage3d_841012": 3,
+    "sage3d_841150": 8
+   },
+   "appears_as_non_goal_label_in_train_scene": true
+  },
+  "wall_design": {
+   "val_positive_episodes": 1,
+   "train_goal_episodes": 0,
+   "train_scene_label_counts": {
+    "sage3d_840139": 8,
+    "sage3d_841012": 0,
+    "sage3d_841150": 2
+   },
+   "appears_as_non_goal_label_in_train_scene": true
+  },
+  "box": {
+   "val_positive_episodes": 1,
+   "train_goal_episodes": 2,
+   "train_scene_label_counts": {
+    "sage3d_840139": 1,
+    "sage3d_841012": 0,
+    "sage3d_841150": 20
+   },
+   "appears_as_non_goal_label_in_train_scene": true
+  },
+  "bulkhead": {
+   "val_positive_episodes": 1,
+   "train_goal_episodes": 0,
+   "train_scene_label_counts": {
+    "sage3d_840139": 0,
+    "sage3d_841012": 0,
+    "sage3d_841150": 1
+   },
+   "appears_as_non_goal_label_in_train_scene": true
+  },
+  "decorative_pendant": {
+   "val_positive_episodes": 1,
+   "train_goal_episodes": 0,
+   "train_scene_label_counts": {
+    "sage3d_840139": 1,
+    "sage3d_841012": 0,
+    "sage3d_841150": 0
+   },
+   "appears_as_non_goal_label_in_train_scene": true
+  }
+ },
+ "n_val_positives": 13,
+ "n_val_positive_types_not_used_as_train_goal": 10,
+ "note": "Category present as a non-goal label in a training scene is not the same as supervised STOP examples on that category."
+}

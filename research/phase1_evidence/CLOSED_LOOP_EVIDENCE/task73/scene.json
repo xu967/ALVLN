@@ -1,0 +1,257 @@
+{
+  "schema": "uavrgb.3dgs_scene.v1",
+  "name": "sage3d_839992",
+  "source": "SAGE-3D_InteriorGS_usdz 场景 839992（HF spatialverse/SAGE-3D_InteriorGS_usdz，NuRec usdz 经 tools/nurec_to_ply.py 转 INRIA PLY）；路线与指令来自 HF spatialverse/SAGE-3D_VLN_Data",
+  "license": "CC-BY-NC-4.0（SAGE-3D_InteriorGS_usdz；InteriorGS 使用条款：仅限非商业科研教学，不得再分发）；路线与指令来自 SAGE-3D_VLN_Data（CC-BY-4.0）。产物只用于研究，不再分发。",
+  "ply": "/root/rivermind-data/uav_rgb/3dgs-scenes/sage3d_839992/scene.ply",
+  "nav_to_world": [
+    [
+      -1.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      0.0
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.0
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "world_up": "z",
+  "ground_z": 0.0,
+  "spawn": {
+    "x": 0.575,
+    "y": 0.195,
+    "z": 1.2,
+    "yaw_deg": 34.99
+  },
+  "waypoint": {
+    "x": 1.425,
+    "y": 4.645,
+    "z": 1.2
+  },
+  "reach_radius_m": 1.0,
+  "camera": {
+    "width": 320,
+    "height": 240,
+    "fov_deg": 60.0,
+    "pitch_deg": 0.0,
+    "fov_source": "与 Gazebo 及其他 3DGS 场景统一 60° HFOV / 320×240"
+  },
+  "render": {
+    "sh_degree": 3,
+    "supersample": 2,
+    "ut_eval3d": true,
+    "near_plane_m": 0.2,
+    "max_scale_m": 0.8,
+    "max_aniso": 25.0,
+    "min_large_opacity": 0.25
+  },
+  "collision": {
+    "z_slice": [
+      1.0,
+      1.4
+    ],
+    "voxel_m": 0.1,
+    "envelope": "e1_mini",
+    "source": "mesh",
+    "geometry": "collision_mesh.ply"
+  },
+  "max_steps": 75,
+  "step_s": 0.5,
+  "fly_height_m": 1.2,
+  "notes": [
+    "飞行高度：nav z = ground_z + 1.2 m（spawn.z、占据切片中心、渲染高度三处同值，来自配置区 FLY_H_M）；cf_sitl 起飞高度 = spawn.z − ground_z，dynamics_profile 与高度无关。",
+    "nav_to_world = 绕 z 轴 180°、零平移：SAGE 轨迹系与 PLY 世界系差这个旋转（每个场景做统计复核，结果在 align.json）。",
+    "碰撞源 collision.source=mesh（collision_mesh.ply）：由 SAGE-3D_Collision_Mesh 提取并开启门洞。",
+    "routes[]：起点 = SAGE 轨迹第一点、终点 = 最后一点（xy），朝向朝路径 0.6 m 处；max_steps = planner.route_check.steps_estimate（hold 0.5 口径）。routes[].sage 里有轨迹号、划分、SAGE 路径长、A* 长度、最小净空、全部指令（字段 instruction_type/start/end/text）。",
+    "ToF 平地模型对飞行层以下的家具不成立（route_check 的 agl_model_unverified 只打标）；室内 1.2 m 飞越桌面时真机 ToF 会读短。",
+    "坐标系复核：ok（命中率 0°:0.066 90°:0.111 180°:0.020 270°:0.119；180° 最优平移 0.158 m）。地面：z 直方图主峰 0.0 m（天花板峰 1.925 m）。",
+    "过滤：200 条候选 -> 155 条单段 + 24 条 30-55m 跨房间多阶段任务。"
+  ],
+  "routes": [
+    {
+      "name": "tr_1",
+      "spawn": {
+        "x": 0.575,
+        "y": 0.195,
+        "z": 1.2,
+        "yaw_deg": 34.99
+      },
+      "waypoint": {
+        "x": 1.425,
+        "y": 4.645,
+        "z": 1.2
+      },
+      "max_steps": 75,
+      "ref_path": [
+        [
+          0.575,
+          0.195
+        ],
+        [
+          0.7518,
+          0.3718
+        ],
+        [
+          0.93,
+          0.545
+        ],
+        [
+          1.18,
+          0.545
+        ],
+        [
+          1.43,
+          0.545
+        ],
+        [
+          1.68,
+          0.545
+        ],
+        [
+          1.93,
+          0.545
+        ],
+        [
+          2.12,
+          0.69
+        ],
+        [
+          2.3058,
+          0.845
+        ],
+        [
+          2.375,
+          1.0551
+        ],
+        [
+          2.375,
+          1.3051
+        ],
+        [
+          2.375,
+          1.5551
+        ],
+        [
+          2.375,
+          1.8051
+        ],
+        [
+          2.325,
+          2.0343
+        ],
+        [
+          2.325,
+          2.2843
+        ],
+        [
+          2.325,
+          2.5343
+        ],
+        [
+          2.275,
+          2.7636
+        ],
+        [
+          2.175,
+          2.9722
+        ],
+        [
+          2.0851,
+          3.1849
+        ],
+        [
+          1.979,
+          3.391
+        ],
+        [
+          1.9083,
+          3.6117
+        ],
+        [
+          1.8022,
+          3.8178
+        ],
+        [
+          1.6961,
+          4.0239
+        ],
+        [
+          1.625,
+          4.2444
+        ],
+        [
+          1.5194,
+          4.4506
+        ],
+        [
+          1.425,
+          4.645
+        ]
+      ],
+      "note": "SAGE train 轨迹 1，SAGE 路径 6.233 m，A* 6.3 m",
+      "sage": {
+        "trajectory_id": 1,
+        "split": "train",
+        "sage_path_m": 6.233,
+        "n_points": 112,
+        "astar_path_m": 6.3,
+        "turn_deg": 168.8,
+        "min_clearance_m": 0.3,
+        "agl_model_unverified": false,
+        "tof_terrain_m": null,
+        "instructions": [
+          {
+            "instruction_type": "Add_Causality",
+            "start": "shelf_1",
+            "end": "track_light_8",
+            "text": "Please bring the book from the shelf over to the section illuminated by track lighting."
+          }
+        ]
+      }
+    }
+  ],
+  "multi_stage_routes": [],
+  "route": {
+    "index": 0,
+    "name": "tr_1",
+    "source_index": 5
+  },
+  "direct_dino_isolation": {
+    "schema": "uavrgb.direct_dino_isolation.v1",
+    "source_scene_path": "/root/rivermind-data/uav_rgb/3dgs-scenes/sage3d_839992/scene.json",
+    "source_scene_sha256": "ce2e6791c53998b88b77fad7ff2020cfba7cca3783ce8cfd30147c276e78364e",
+    "episode_manifest_path": "/root/rivermind-data/uav_rgb/exp-m3-retrain-20261202/s1_subgoal/collect_val/sage3d_839992/tr_1_1/episode_manifest.json",
+    "episode_manifest_sha256": "fed0bece6dcf3a5df9f909a203e28f9ffe054b4d7a1b87b6625331316ea09d7b",
+    "source_route_index": 5,
+    "source_route_name": "tr_1",
+    "source_instruction_index": 1,
+    "route_count": 1,
+    "multi_stage_route_count": 0,
+    "episode_key": "sage3d_839992/tr_1/1",
+    "instruction_text": "Please bring the book from the shelf over to the section illuminated by track lighting.",
+    "route_max_steps": 75,
+    "manifest_split": "val",
+    "selection_bias": "collect_val sample used during v1 model selection; smoke only",
+    "runtime_oracle_used": false,
+    "runtime_inputs_allowlist": [
+      "rgb",
+      "instruction",
+      "causal_history"
+    ]
+  }
+}

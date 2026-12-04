@@ -1,0 +1,35 @@
+{
+  "schema": "navlab.episode.v1",
+  "episode_id": 200069,
+  "scene_id": 200069,
+  "seed": 200069,
+  "version": "1",
+  "split": "train",
+  "geometry_gid": "c9bcc2d63b8f2993",
+  "geometry_version": "uavrgb.geom.v3",
+  "teacher": "plan_action",
+  "teacher_version": "uavrgb.teacher.v3",
+  "planner": "astar",
+  "hold_s": 1.0,
+  "scene_meta_sha256": "56994961abbb57dace1ada57d99f52f1e3a9693093d403e67bdcb0cc0b8e3d42",
+  "actions_ref": "actions.jsonl",
+  "oracle_ref": "oracle.jsonl",
+  "camera": {
+    "width": 320,
+    "height": 240,
+    "fx": 277.1281433105469,
+    "fy": 277.12815284729004,
+    "cx": 160.0,
+    "cy": 120.0
+  },
+  "camera_source": "gazebo_camera_info",
+  "validity": {
+    "camera_verified": true,
+    "physics_verified": true,
+    "episode_executed": true
+  },
+  "num_steps": 40,
+  "requested_steps": 40,
+  "stopped_on_collision": false,
+  "error": null
+}

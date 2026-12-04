@@ -1,0 +1,148 @@
+{
+  "schema": "navlab.scene.v1",
+  "scene_id": 200069,
+  "seed": 200069,
+  "generator": "sim/tools/scene_gen.py",
+  "geometry_version": "uavrgb.geom.v3",
+  "spawn": {
+    "x": -0.5,
+    "y": 0.0,
+    "z": 0.15,
+    "yaw_deg": 0.0,
+    "mode": "default"
+  },
+  "template_sha256": "7d7f9472ff1818b852d07f6c2fb1e504855e0176842df82deb0ff9aa188d41c1",
+  "world_sha256": "6e1c5e5030851bae16e4353b94f960e12724042d65ba74566342b1759c6d52d6",
+  "pillar_count": 9,
+  "pillars": [
+    {
+      "name": "pillar_0",
+      "x": 1.5,
+      "y": -0.064,
+      "z": 1.5,
+      "size": [
+        0.4,
+        0.4,
+        3.0
+      ]
+    },
+    {
+      "name": "pillar_1",
+      "x": 1.938,
+      "y": 1.536,
+      "z": 1.5,
+      "size": [
+        0.4,
+        0.4,
+        3.0
+      ]
+    },
+    {
+      "name": "pillar_2",
+      "x": 2.375,
+      "y": -1.664,
+      "z": 1.5,
+      "size": [
+        0.4,
+        0.4,
+        3.0
+      ]
+    },
+    {
+      "name": "pillar_3",
+      "x": 2.812,
+      "y": -0.064,
+      "z": 1.5,
+      "size": [
+        0.4,
+        0.4,
+        3.0
+      ]
+    },
+    {
+      "name": "pillar_4",
+      "x": 3.25,
+      "y": 1.536,
+      "z": 1.5,
+      "size": [
+        0.4,
+        0.4,
+        3.0
+      ]
+    },
+    {
+      "name": "pillar_5",
+      "x": 3.688,
+      "y": -1.664,
+      "z": 1.5,
+      "size": [
+        0.4,
+        0.4,
+        3.0
+      ]
+    },
+    {
+      "name": "pillar_6",
+      "x": 4.125,
+      "y": -0.064,
+      "z": 1.5,
+      "size": [
+        0.4,
+        0.4,
+        3.0
+      ]
+    },
+    {
+      "name": "pillar_7",
+      "x": 4.562,
+      "y": 1.536,
+      "z": 1.5,
+      "size": [
+        0.4,
+        0.4,
+        3.0
+      ]
+    },
+    {
+      "name": "pillar_8",
+      "x": 5.0,
+      "y": -1.664,
+      "z": 1.5,
+      "size": [
+        0.4,
+        0.4,
+        3.0
+      ]
+    }
+  ],
+  "sampling_attempts": 1,
+  "clearance": {
+    "min_gap_required_m": 0.9,
+    "min_pair_gap_m": 0.912,
+    "min_boundary_gap_m": 1.136,
+    "corridor_y": [
+      -3.0,
+      3.0
+    ],
+    "pillar_x_range": [
+      1.5,
+      5.0
+    ],
+    "pillar_y_range": [
+      -1.7,
+      1.7
+    ],
+    "lane_sep_m": 1.6,
+    "lane_gap_m": 1.2,
+    "pillar_count_range": [
+      8,
+      9
+    ],
+    "gate_y_abs_max_m": 0.25,
+    "spawn_clear_before_x_m": 1.0,
+    "pillar_height_m": 3.0,
+    "cruise_height_m": 2.3,
+    "ok": true
+  },
+  "template": "sim/worlds/uav_rgb.sdf"
+}

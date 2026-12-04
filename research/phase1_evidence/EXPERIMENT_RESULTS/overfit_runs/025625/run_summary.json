@@ -1,0 +1,21 @@
+{
+  "mode": "overfit",
+  "out": "/root/rivermind-data/uav_rgb/exp-direct-dino-v1-20261204-025625/overfit",
+  "checkpoint": "/root/rivermind-data/uav_rgb/exp-direct-dino-v1-20261204-025625/overfit/checkpoint.pt",
+  "checkpoint_sha256": "7c25e4d61519f234ab4649c96e7a72565067cf11f4401bbd90bdcf4a115166f7",
+  "gpu": {
+    "device": "NVIDIA GeForce RTX 4080 SUPER",
+    "total_mb": 32231,
+    "free_mb_at_start": 19784,
+    "used_mb_at_start": 12447,
+    "min_free_gate_mb": 8000
+  },
+  "language_check": {
+    "passed": true,
+    "action_logits_change": true,
+    "stop_logits_change": true
+  },
+  "loss_relative_drop": 0.8468541221416749,
+  "elapsed_seconds": 194.32,
+  "dino_sha256": "73cec8be7427c8655ceced13ce62f6e20a1fa90d1b4d4a550df17a1144081a7c"
+}

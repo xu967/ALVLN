@@ -1,0 +1,195 @@
+{
+  "checked_at": "2026-12-04T16:12:15+08:00",
+  "mode": "offline_single_step_diagnostic",
+  "checkpoint": {
+    "path": "/root/rivermind-data/uav_rgb/exp-direct-dino-sqrtinv-v2-20261204-155000/best.pt",
+    "sha256": "0a6629a9c8398b72ba1241bfaa9fa12ffac62297a526a6407a09994265e9abc7",
+    "epoch": 4
+  },
+  "note": "离线单步验证指标（每帧一帧输入、episode 内 GRU 延续），不是闭环成功率，也不是泛化结论",
+  "denominators": {
+    "val_episodes": 15,
+    "val_frames": 1019,
+    "action_support": {
+      "SAFE_NEUTRAL": 13,
+      "FORWARD_SLOW": 700,
+      "YAW_LEFT": 159,
+      "YAW_RIGHT": 147
+    },
+    "stop_positive": 13,
+    "stop_negative": 1006
+  },
+  "metrics": {
+    "frames": 1019,
+    "action": {
+      "accuracy": 0.6712462902069092,
+      "macro_f1": 0.3301250174562985,
+      "macro_f1_classes": 4,
+      "confusion": [
+        [
+          0,
+          11,
+          2,
+          0
+        ],
+        [
+          0,
+          622,
+          37,
+          41
+        ],
+        [
+          0,
+          109,
+          27,
+          23
+        ],
+        [
+          0,
+          103,
+          9,
+          35
+        ]
+      ],
+      "per_class": {
+        "SAFE_NEUTRAL": {
+          "support": 13,
+          "predicted": 0,
+          "true_positive": 0,
+          "precision": null,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "FORWARD_SLOW": {
+          "support": 700,
+          "predicted": 845,
+          "true_positive": 622,
+          "precision": 0.736094674556213,
+          "recall": 0.8885714285714286,
+          "f1": 0.8051779935275082
+        },
+        "YAW_LEFT": {
+          "support": 159,
+          "predicted": 75,
+          "true_positive": 27,
+          "precision": 0.36,
+          "recall": 0.16981132075471697,
+          "f1": 0.23076923076923075
+        },
+        "YAW_RIGHT": {
+          "support": 147,
+          "predicted": 99,
+          "true_positive": 35,
+          "precision": 0.35353535353535354,
+          "recall": 0.23809523809523808,
+          "f1": 0.2845528455284553
+        }
+      }
+    },
+    "stop": {
+      "threshold": 0.5,
+      "positive": 13,
+      "negative": 1006,
+      "true_positive": 0,
+      "false_positive": 5,
+      "false_negative": 13,
+      "true_negative": 1001,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "auc": 0.7069123719223123,
+      "confusion": [
+        [
+          1001,
+          5
+        ],
+        [
+          13,
+          0
+        ]
+      ]
+    },
+    "loss": {
+      "action_ce": 0.8821142315864563,
+      "action_ce_weighted": 1.188330054283142,
+      "stop_bce": 0.07420865446329117,
+      "stop_bce_weighted": 5.791380882263184,
+      "total_weighted": 6.979711055755615
+    },
+    "episodes": 15,
+    "episode_lengths": [
+      119,
+      178,
+      97,
+      34,
+      14,
+      35,
+      39,
+      21,
+      75,
+      29,
+      22,
+      24,
+      126,
+      163,
+      43
+    ],
+    "evaluation": {
+      "protocol": "non_overlapping_clip_chunks",
+      "clip_len": 16,
+      "chunks": 72,
+      "hidden_reset_per_chunk": true,
+      "frames_counted_once": true
+    }
+  },
+  "model": {
+    "config": {
+      "model_dim": 256,
+      "text_embed_dim": 128,
+      "text_hidden": 128,
+      "text_layers": 1,
+      "text_dropout": 0.1,
+      "attn_heads": 8,
+      "attn_dropout": 0.1,
+      "temporal_hidden": 256,
+      "dropout": 0.1,
+      "num_actions": 4,
+      "max_instruction_len": 32,
+      "visual_dim": 768,
+      "image_size": 640
+    },
+    "vocab_size": 300,
+    "num_trainable_parameters": 1094149,
+    "num_frozen_dino_parameters": 85660416,
+    "frozen_dino_params_in_optimizer": 0,
+    "action_names": [
+      "SAFE_NEUTRAL",
+      "FORWARD_SLOW",
+      "YAW_LEFT",
+      "YAW_RIGHT"
+    ],
+    "stop_head": "独立 sigmoid logit（不在 4 类 softmax 内）"
+  },
+  "dino": {
+    "weights_path": "/root/rivermind-data/DINOv3_weights/dinov3_vitb16_pretrain_lvd1689m-73cec8be.pth",
+    "sha256": "73cec8be7427c8655ceced13ce62f6e20a1fa90d1b4d4a550df17a1144081a7c",
+    "num_parameters": 85660416,
+    "frozen": true,
+    "excluded_from_model_state": true,
+    "dtype": "bfloat16"
+  },
+  "class_weights": {
+    "SAFE_NEUTRAL": 2.086337523541698,
+    "FORWARD_SLOW": 0.3500683061440014,
+    "YAW_LEFT": 0.7984947487302636,
+    "YAW_RIGHT": 0.7650994215840369
+  },
+  "pos_weight": 133.27118644067798,
+  "train": {
+    "epochs_run": 6,
+    "best_epoch": 4,
+    "stop_reason": "early_stop",
+    "total_seconds": 1212.95,
+    "max_minutes": 25.0
+  }
+}

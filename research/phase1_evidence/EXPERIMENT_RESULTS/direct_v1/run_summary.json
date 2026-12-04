@@ -1,0 +1,52 @@
+{
+  "mode": "train",
+  "out": "/root/rivermind-data/uav_rgb/exp-direct-dino-v1-20261204-025625",
+  "best_checkpoint": {
+    "path": "/root/rivermind-data/uav_rgb/exp-direct-dino-v1-20261204-025625/best.pt",
+    "sha256": "0cea7cf67e32b0f99e632964e0e05509944c6ea08ffe947a18f04190ffa705a0",
+    "epoch": 4
+  },
+  "last_checkpoint": {
+    "path": "/root/rivermind-data/uav_rgb/exp-direct-dino-v1-20261204-025625/last.pt",
+    "sha256": "d18a0d93dba26e7344f8198c7d49c93ef4b44cf800b9bb706e7e7aa33625a8ed"
+  },
+  "best_val": {
+    "action_accuracy": 0.5338567495346069,
+    "action_macro_f1": 0.3697665397591046,
+    "stop_precision": 0.0,
+    "stop_recall": 0.0,
+    "stop_f1": 0.0,
+    "stop_auc": 0.7230463373604527
+  },
+  "denominators": {
+    "val_episodes": 15,
+    "val_frames": 1019,
+    "action_support": {
+      "SAFE_NEUTRAL": 13,
+      "FORWARD_SLOW": 700,
+      "YAW_LEFT": 159,
+      "YAW_RIGHT": 147
+    },
+    "stop_positive": 13,
+    "stop_negative": 1006
+  },
+  "epochs_run": 6,
+  "stop_reason": "early_stop",
+  "total_seconds": 1488.64,
+  "gpu": {
+    "device": "NVIDIA GeForce RTX 4080 SUPER",
+    "total_mb": 32231,
+    "free_mb_at_start": 19784,
+    "used_mb_at_start": 12447,
+    "min_free_gate_mb": 8000
+  },
+  "language_check": {
+    "passed": true,
+    "action_logits_change": true,
+    "stop_logits_change": true
+  },
+  "dino_sha256": "73cec8be7427c8655ceced13ce62f6e20a1fa90d1b4d4a550df17a1144081a7c",
+  "trainable_parameters": 1094149,
+  "frozen_dino_parameters": 85660416,
+  "finish_time": "2026-12-04T03:26:10+08:00"
+}

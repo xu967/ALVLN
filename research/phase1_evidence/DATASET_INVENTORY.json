@@ -1,0 +1,1865 @@
+{
+ "schema": "alvln.dataset_inventory.v1",
+ "generated_at": "2026-12-04",
+ "scope": {
+  "roots_scanned": [
+   "/root/rivermind-data/uav_rgb/datasets",
+   "/root/rivermind-data/uav_rgb/downloads",
+   "/root/rivermind-data/uav_rgb/pubdata",
+   "/root/rivermind-data/uav_rgb/t5-full-1155",
+   "/root/rivermind-data/uav_rgb/t5-640-batch-20261204-0205",
+   "/root/rivermind-data/uav_rgb/3dgs-scenes",
+   "/root/rivermind-data/uav_rgb/archive",
+   "/root/rivermind-data/uav_rgb/release-v1-20261204-task54",
+   "/root/rivermind-data/uav_datasets",
+   "/root/rivermind-data/datasets",
+   "/root/rivermind-data/geoecpt_vln",
+   "/root/rivermind-fs/data",
+   "/root/claude-code-backup-20261028/code/ALVLN/references"
+  ],
+  "code_reverse_lookup": "/root/claude-code-backup-20261028/code/uav_rgb (configs/train.py/proto/tools)",
+  "excluded_by_design": [
+   "/root/rivermind-fs outside /data (inode-full; not scanned)",
+   "/root (no whole-disk scan; only listed roots)",
+   "/root/rivermind-data/uav_rgb/exp-paper-local-control-20261121-6IY4LE (mode 0700; not accessed)",
+   "/root/rivermind-data/uav_rgb/trash-2026-11-29 (absent)",
+   "/root/rivermind-data/lost+found (not touched)"
+  ],
+  "sealed_test_policy": "No test samples read or exported; only manifest/audit aggregates and stat sizes recorded.",
+  "hash_policy": "No full-tree hash; only 8 small files hashed (val_seen.json full 37.6 MB, 6 compass JPEGs, 1 t5-640 PNG, 1 Drone-PUR JPEG)."
+ },
+ "scan_artifacts": {
+  "inventory_scan.py": "inventory_scan.py (stdlib, bounded depth, no symlink follow, cycle guard)",
+  "hash_sample.py": "hash_sample.py (stdlib sha256, full or first-N bytes)",
+  "outputs": [
+   "scan_all.json",
+   "scan_deep.json",
+   "scan_downloads.json",
+   "hashes.json",
+   "hashes_more.json"
+  ],
+  "file_stats_examined": 397013,
+  "permission_errors": 0,
+  "cycles": 0,
+  "symlinks": 12,
+  "deep_scan_notes": "downloads scanned to depth 10 (Unreal Paks); rivermind-fs/data depth 6; pubdata depth 6."
+ },
+ "exclusion_rules": [
+  "Code/release/archive dirs are recorded as non-datasets, not counted in dataset totals.",
+  "Experiment outputs (exp-*, eval_*, runs_*, videos, logs, checkpoints) are excluded unless they contain an explicitly inventoried teacher/DAgger collect_* set.",
+  "Compass symlinks are counted once physically; v1-v4 are versions of one library, not four independent sources.",
+  "t5-640 is a re-render subset of exp-m3 collect_train/val, not an independent source.",
+  "SAGE-3D sample 841150 duplicates artifacts by hardlink; sizes are logical and may overstate unique disk bytes.",
+  "Sealed test contents never read; AerialVLN test.json and SAGE-3D test_* only stat'ed/listed.",
+  "No full-file hashing except the small sample list; no scans outside the listed roots."
+ ],
+ "totals": {
+  "dataset_families": 14,
+  "materialized_dataset_records": 27,
+  "core_alvln_bytes": 91635527759,
+  "core_alvln_human": "91.6 GB",
+  "core_plus_geoecpt_bytes": 129029644667,
+  "core_plus_geoecpt_human": "129.0 GB",
+  "core_plus_geoecpt_plus_drone_bytes": 191554825979,
+  "core_plus_geoecpt_plus_drone_human": "191.6 GB",
+  "all_data_including_teacher_sets_bytes": 202106756493,
+  "all_data_including_teacher_sets_human": "202.1 GB",
+  "model_weights_bytes": 22437210920,
+  "model_weights_note": "UAV-PUR-4B 8.89 GB complete + UAV-PUR-8B 3.94 GB partial + DINOv3 ~9.6 GB (approx, duplicates included) + 538 KB student ckpt; separate from dataset totals.",
+  "definition": "Logical bytes (sum of file sizes); hardlink/symlink dedup means unique disk usage is lower (notably AerialVLN simulators share Engine files)."
+ },
+ "anomalies": [
+  {
+   "id": "t5-full-missing-rgb",
+   "severity": "high",
+   "path": "/root/rivermind-data/uav_rgb/t5-full-1155",
+   "summary": "599 episode manifests / 23,960 action steps, but the tree contains 1200 .json + 1198 .jsonl + 1200 .log = 3598 files and ZERO RGB/depth files. actions.jsonl.frame points to rgb_*.png that do not exist. 23,960 is steps, not images; this cannot be used directly as a visual training set.",
+   "evidence": [
+    "find . -type f | wc -l = 3598",
+    "extension histogram: 1200 log, 1200 json, 1198 jsonl",
+    "episode manifests: train 463 / val 70 / test 66 = 599; steps 18520+2800+2640 = 23960",
+    "collection_manifest.json splits.test has 67 ids including 200207; on-disk test has 66 dirs",
+    "collection_manifest.json template=sim/worlds/uav_rgb.sdf; unique_geometry=420",
+    "scene.json: generator=sim/tools/scene_gen.py, pillar_count=8, geometry_version=uavrgb.geom.v3",
+    "train+val actions frame refs = 2800, all end with .png; test 0 fields read (sealed)",
+    "du -sh = 40M block; logical size 28,928,529 B"
+   ],
+   "impact": "Do not report 23,960 images. Do not use t5-full-1155 as a visual training set or as SAGE instruction data. It is a synthetic pillar-world action/pose label corpus whose rendering is missing.",
+   "status": "unresolved",
+   "sealed_test": "test existence only: 66 dirs / 2640 steps from audit.json; no test files read"
+  },
+  {
+   "id": "t5-full-vs-t5-640-name-collision",
+   "severity": "medium",
+   "path": "t5-full-1155 vs t5-640-batch-20261204-0205",
+   "summary": "Shared 't5' prefix but no derivation edge: t5-full is procedural Gazebo (uavrgb.geom.v3, episode ids 200000-200599, 320x240, no frames); t5-640 is SAGE-3D 3DGS (3dgs.v1, 90 eps, 640x640, 8941 frames, re-rendered from exp-m3).",
+   "evidence": [
+    "episode_manifest geometry_version",
+    "scene.json schema/pillars vs 3dgs PLY",
+    "batch_report.json input paths",
+    "frame counts 7922+1019=8941"
+   ],
+   "impact": "Treat as two separate families; do not merge counts or describe one as a subset of the other.",
+   "status": "resolved-by-metadata",
+   "sealed_test": "none"
+  }
+ ],
+ "datasets": [
+  {
+   "name": "t5-full-1155",
+   "path": "/root/rivermind-data/uav_rgb/t5-full-1155",
+   "family": "t5-full",
+   "kind": "synthetic/procedural navigation label corpus (manifest-only; no RGB frames on disk)",
+   "source": "Self-generated Gazebo/SDF simulation. collection_manifest.json: sim/tools/collect_parallel.py, template sim/worlds/uav_rgb.sdf, teacher=plan_action, teacher_version=uavrgb.teacher.v3.",
+   "version_schema": "navlab.episode.v1 / navlab.scene.v1; geometry uavrgb.geom.v3; split_policy sha256('uavrgb.geom.v3:<gid>') % 100 -> <80 train, <90 val, else test",
+   "license": "unknown (no LICENSE/NOTICE in tree; self-generated from project simulator)",
+   "splits": {
+    "train": {
+     "episodes": 463,
+     "steps": 18520
+    },
+    "val": {
+     "episodes": 70,
+     "steps": 2800
+    },
+    "test": {
+     "episodes": 66,
+     "steps": 2640,
+     "sealed": true,
+     "manifest_planned_episodes": 67,
+     "note": "sealed by audit policy; only audit.json aggregates used, no test samples read"
+    },
+    "total": {
+     "episodes": 599,
+     "steps": 23960
+    }
+   },
+   "counts": {
+    "episodes_on_disk": 599,
+    "episodes_recorded_in_collection_manifest": 600,
+    "steps_on_disk": 23960,
+    "steps_recorded": 24000,
+    "unique_geometry": 420,
+    "files": 3598,
+    "png_files": 0,
+    "logs": 1200,
+    "episode_files_per_episode": 4,
+    "action_class_distribution": {
+     "SAFE_NEUTRAL": 4800,
+     "FORWARD_SLOW": 14875,
+     "YAW_LEFT": 2053,
+     "YAW_RIGHT": 2232
+    },
+    "manifest_files_by_split": {
+     "train": 463,
+     "val": 70,
+     "test": 66
+    },
+    "file_composition": {
+     "json": 1200,
+     "jsonl": 1198,
+     "log": 1200,
+     "total": 3598,
+     "image_or_depth_files": 0
+    },
+    "frame_refs_verified": {
+     "scope": "train+val",
+     "refs": 2800,
+     "all_png": true,
+     "test_frames_read": 0
+    },
+    "unit_note": "23,960 is the number of action steps, NOT the number of images; the tree contains zero RGB/depth files.",
+    "du_block_human": "40M (du -sh); logical bytes 28,928,529"
+   },
+   "format": "Per episode: actions.jsonl, oracle.jsonl, scene.json, episode_manifest.json. Camera 320x240 (fx=277.128, fy=277.128, cx=160, cy=120). actions.jsonl references rgb_XXXXX.png frames, but zero .png files exist anywhere under the tree.",
+   "size_bytes": 28928529,
+   "size_human": "27.6 MiB",
+   "provenance": "Created 2026-10-30 03:53-08:19Z in 4 instances x 150 episodes x 40 steps. collection_manifest records 600 episodes / 24000 steps ok; audit.json later records 599 / 23960 passed. Test episode 200207 is absent on disk even though logs/collect_scene_200207.log and logs/sim_scene_200207.log exist.",
+   "used_by": [
+    "sim/tools/test_split_manifest.py:140 (legacy split-manifest test)",
+    "docs/worklog/2026-11-29-1700-locator-and-review-fixes.md:39"
+   ],
+   "sealed": true,
+   "confidence": "high for on-disk counts and absence of PNG; high for split geometry",
+   "unknowns": [
+    "Where the referenced 320x240 RGB frames are (never on disk, deleted, or kept elsewhere); whether the corpus is regenerable; why test episode 200207 is missing; license"
+   ],
+   "related": [
+    "t5-640-batch-20261204-0205 is NOT derived from this corpus (different simulator/scene/schema)"
+   ]
+  },
+  {
+   "name": "t5-640-batch-20261204-0205",
+   "path": "/root/rivermind-data/uav_rgb/t5-640-batch-20261204-0205",
+   "family": "t5-640",
+   "kind": "re-rendered 640x640 subset of SAGE-3D teacher episodes (training data)",
+   "source": "Derived 1:1 from exp-m3-retrain-20261202/s1_subgoal/collect_train (75 episodes) and collect_val (15) through tools/rerender_640.py.",
+   "version_schema": "navlab.episode.v1; geometry 3dgs.v1; appearance 3dgs.v1; task 3dgs.pilot.v1; batch_report schema t05.rerender640.batch_report.v1",
+   "license": "No license file in this derived artifact; inherits SAGE-3D CC-BY-NC-4.0 + InteriorGS non-commercial/no-redistribution terms.",
+   "splits": {
+    "train": {
+     "episodes": 75,
+     "frames": 7922,
+     "scenes": [
+      "sage3d_840139",
+      "sage3d_841012",
+      "sage3d_841150"
+     ]
+    },
+    "val": {
+     "episodes": 15,
+     "frames": 1019,
+     "scenes": [
+      "sage3d_839992"
+     ]
+    },
+    "total": {
+     "episodes": 90,
+     "frames": 8941
+    }
+   },
+   "counts": {
+    "episodes": 90,
+    "frames": 8941,
+    "stop_positives": 72,
+    "train_episodes": 75,
+    "val_episodes": 15,
+    "scenes": 4,
+    "failures": 0,
+    "skipped": 0,
+    "per_scene_episodes": {
+     "sage3d_840139": 25,
+     "sage3d_841012": 25,
+     "sage3d_841150": 25,
+     "sage3d_839992": 15
+    }
+   },
+   "format": "Per episode: rgb_XXXXX.png 640x640 + actions.jsonl + oracle.jsonl + scene.json + episode_manifest.json + replay_report.json. Camera fx=fy=554.256258, cx=cy=320, fov=60 deg. No depth (SAVE_DEPTH=0).",
+   "size_bytes": 3202754826,
+   "size_human": "3.0 GiB",
+   "provenance": "Batch run 2026-12-04 02:05:15-02:21:44 (+08:00), 989 s, 90/90 success, 0 skip/fail. Source frames 7922+1019 exactly match output frames, confirming 1:1 re-render rather than resampling. NOTES.md documents no source-code changes, no split/label changes, no depth.",
+   "used_by": [
+    "proto/train_direct_vln.py:53-54 DEFAULT_TRAIN_ROOT / DEFAULT_VAL_ROOT"
+   ],
+   "sealed": false,
+   "confidence": "high",
+   "unknowns": [
+    "No depth supervision; full --compare-source correlation not run (single-episode 0.9966 from earlier); no lineage to t5-full-1155 despite shared 't5' prefix"
+   ],
+   "related": [
+    "Derived from exp-m3-retrain-20261202/s1_subgoal/collect_train+collect_val",
+    "SAGE-3D scene assets",
+    "t5-full-1155 (separate corpus, no derivation edge)"
+   ]
+  },
+  {
+   "name": "compass-v1",
+   "path": "/root/rivermind-data/uav_rgb/datasets/compass-v1",
+   "family": "compass",
+   "kind": "rendered pose-image library for locator / implicit-compass training and evaluation",
+   "source": "tools/make_compass_data.py over 7 SAGE-3D 3DGS scenes; instructions from SAGE-3D_VLN_Data",
+   "version_schema": "uavrgb.compass_data.v1 (meta.json); images 320x240 JPEG, fov 60 deg",
+   "license": "No license file in this derived artifact; inherits SAGE-3D CC-BY-NC-4.0 + InteriorGS non-commercial/no-redistribution terms.",
+   "splits": {
+    "scenes": 7,
+    "pose_counts": {
+     "sage3d_839934": 3000,
+     "sage3d_839992": 8000,
+     "sage3d_840139": 8000,
+     "sage3d_840865": 3000,
+     "sage3d_841012": 8000,
+     "sage3d_841150": 8000,
+     "sage3d_841980": 2000
+    }
+   },
+   "counts": {
+    "scenes": 7,
+    "poses": 40000,
+    "images": 40000,
+    "goals": 460,
+    "instructions": 12036,
+    "near_pairs": 58298
+   },
+   "format": "Per scene: images/*.jpg (320x240), clip_image.npy, clip_text.npz, labels.npz, goals.json, meta.json, poses.png.",
+   "size_bytes": 4208921832,
+   "size_human": "3.9 GiB",
+   "provenance": "Created 2026-11-29 12:48-12:57 (+08:00), GPU0, 7 scenes in 3 parallel groups; run.sh/DONE record rc=0.",
+   "used_by": [
+    "Predecessor library; not the current train.py default",
+    "docs/PLAN_2026-11-29_language_student.md"
+   ],
+   "sealed": false,
+   "confidence": "high",
+   "unknowns": [
+    "No license file; derived-scene redistribution restricted"
+   ],
+   "related": [
+    "compass-v2 is a superset for 4 scenes",
+    "SAGE-3D scenes"
+   ]
+  },
+  {
+   "name": "compass-v2",
+   "path": "/root/rivermind-data/uav_rgb/datasets/compass-v2",
+   "family": "compass",
+   "kind": "incremental superset of compass-v1 (4 scenes expanded to 24k poses)",
+   "source": "tools/make_compass_data.py; reuses 3 compass-v1 scene dirs via symlink",
+   "version_schema": "uavrgb.compass_data.v1",
+   "license": "No license file in this derived artifact; inherits SAGE-3D CC-BY-NC-4.0 + InteriorGS non-commercial/no-redistribution terms.",
+   "splits": {
+    "new_scenes": [
+     "sage3d_839992",
+     "sage3d_840139",
+     "sage3d_841012",
+     "sage3d_841150"
+    ],
+    "symlinked_from_v1": [
+     "sage3d_839934",
+     "sage3d_840865",
+     "sage3d_841980"
+    ],
+    "pose_counts_logical": {
+     "sage3d_839934": 3000,
+     "sage3d_839992": 24000,
+     "sage3d_840139": 24000,
+     "sage3d_840865": 3000,
+     "sage3d_841012": 24000,
+     "sage3d_841150": 24000,
+     "sage3d_841980": 2000
+    }
+   },
+   "counts": {
+    "scenes": 7,
+    "poses_logical": 104000,
+    "poses_new": 96000,
+    "images_new": 96000
+   },
+   "format": "Same as compass-v1; symlinks for 3 v1 scenes.",
+   "size_bytes": 9275453383,
+   "size_human": "8.6 GiB",
+   "provenance": "Created 2026-11-29 13:30-13:56. Sampled hashes for 839992 images 000000.jpg and 004000.jpg are byte-identical to v1, proving v2 reuses v1 renders and adds 16k new poses per expanded scene (not an independent re-render).",
+   "used_by": [
+    "Historical; superseded by v3/v4"
+   ],
+   "sealed": false,
+   "confidence": "high",
+   "unknowns": [
+    "Only sampled equality, not full hash of all reused images"
+   ],
+   "related": [
+    "compass-v1 (superset edge)",
+    "compass-v3 (v3 symlinks 4 v2 scenes)"
+   ]
+  },
+  {
+   "name": "compass-v3",
+   "path": "/root/rivermind-data/uav_rgb/datasets/compass-v3",
+   "family": "compass",
+   "kind": "incremental superset: 3 unseen scenes expanded to 24k poses",
+   "source": "tools/make_compass_data.py; 4 scenes symlinked from compass-v2",
+   "version_schema": "uavrgb.compass_data.v1",
+   "license": "No license file in this derived artifact; inherits SAGE-3D CC-BY-NC-4.0 + InteriorGS non-commercial/no-redistribution terms.",
+   "splits": {
+    "new_scenes": [
+     "sage3d_839934",
+     "sage3d_840865",
+     "sage3d_841980"
+    ],
+    "symlinked_from_v2": [
+     "sage3d_839992",
+     "sage3d_840139",
+     "sage3d_841012",
+     "sage3d_841150"
+    ],
+    "pose_counts_logical": {
+     "sage3d_839934": 24000,
+     "sage3d_839992": 24000,
+     "sage3d_840139": 24000,
+     "sage3d_840865": 24000,
+     "sage3d_841012": 24000,
+     "sage3d_841150": 24000,
+     "sage3d_841980": 24000
+    }
+   },
+   "counts": {
+    "scenes": 7,
+    "poses_logical": 168000,
+    "poses_new": 72000,
+    "images_new": 72000
+   },
+   "format": "Same as compass-v1; 4 symlinks to v2.",
+   "size_bytes": 6838700981,
+   "size_human": "6.4 GiB",
+   "provenance": "Created 2026-11-29 15:39-15:52. Sampled 839934/000000.jpg is byte-identical to v1, confirming reuse of v1's first 3k poses plus 21k new.",
+   "used_by": [
+    "docs/experiments/2026-11-30-bearing-net-m4-0c.md (compass-v3 bearing nets)"
+   ],
+   "sealed": false,
+   "confidence": "high",
+   "unknowns": [
+    "Only sampled equality of reused prefix"
+   ],
+   "related": [
+    "compass-v2 (superset edge)",
+    "compass-v4 (v4 symlinks 4 v3 scenes)"
+   ]
+  },
+  {
+   "name": "compass-v4",
+   "path": "/root/rivermind-data/uav_rgb/datasets/compass-v4",
+   "family": "compass",
+   "kind": "current dense pose-image library (incremental superset; default for train.py)",
+   "source": "tools/make_compass_data.py; 4 scenes symlinked from compass-v3",
+   "version_schema": "uavrgb.compass_data.v1",
+   "license": "No license file in this derived artifact; inherits SAGE-3D CC-BY-NC-4.0 + InteriorGS non-commercial/no-redistribution terms.",
+   "splits": {
+    "new_scenes": [
+     "sage3d_839992",
+     "sage3d_840139",
+     "sage3d_841150"
+    ],
+    "symlinked_from_v3": [
+     "sage3d_839934",
+     "sage3d_840865",
+     "sage3d_841012",
+     "sage3d_841980"
+    ],
+    "pose_counts_logical": {
+     "sage3d_839934": 24000,
+     "sage3d_839992": 34000,
+     "sage3d_840139": 78000,
+     "sage3d_840865": 24000,
+     "sage3d_841012": 24000,
+     "sage3d_841150": 33000,
+     "sage3d_841980": 24000
+    }
+   },
+   "counts": {
+    "scenes": 7,
+    "poses_logical": 241000,
+    "poses_new": 145000,
+    "images_new": 145000,
+    "goals": 460,
+    "instructions": 12036
+   },
+   "format": "Same as compass-v1; 4 symlinks to v3. 320x240 JPEG + CLIP features + labels.npz.",
+   "size_bytes": 14004891066,
+   "size_human": "13.0 GiB",
+   "provenance": "Created 2026-11-30 00:08-09:05. Sampled 840139/000000.jpg is byte-identical to v2; v4 adds 10k/54k/9k poses to 839992/840139/841150. 241k poses matches docs/HANDOFF.md and progress.md.",
+   "used_by": [
+    "train.py:39 UAVRGB_COMPASS_DATA default",
+    "exp-m3-retrain-20261202/run_config.json",
+    "tools/probe_goal_likelihood.py:213"
+   ],
+   "sealed": false,
+   "confidence": "high",
+   "unknowns": [
+    "Symlinked scenes are physically in v3/v2/v1; copying v4 alone without symlinks loses 4 scenes"
+   ],
+   "related": [
+    "compass-v3",
+    "compass-v2",
+    "compass-v1"
+   ]
+  },
+  {
+   "name": "same-start-pairs-v1",
+   "path": "/root/rivermind-data/uav_rgb/datasets/same-start-pairs-v1",
+   "family": "same-start-pairs",
+   "kind": "same-start / different-goal task pairs (evaluation pairs)",
+   "source": "tools/make_same_start_pairs.py; starts taken from the first 10 train routes of 4 SAGE-3D scenes",
+   "version_schema": "3dgs scene JSON with routes + multi_stage_routes (10 pairs -> 20 routes per scene)",
+   "license": "No license file in this derived artifact; inherits SAGE-3D CC-BY-NC-4.0 + InteriorGS non-commercial/no-redistribution terms.",
+   "splits": {
+    "scenes": 4,
+    "pairs_per_scene": 10,
+    "routes_per_scene": 20
+   },
+   "counts": {
+    "scenes": 4,
+    "pairs": 40,
+    "episodes": 80
+   },
+   "format": "scene.json + pairs.png per scene.",
+   "size_bytes": 552324,
+   "size_human": "539.4 KiB",
+   "provenance": "Created 2026-11-29 13:37. Docs state v1 starts are the first 10 train routes, which the student trained on; v1 was retired after 2026-11-29 evening.",
+   "used_by": [
+    "Historical only; train.py default is v2"
+   ],
+   "sealed": false,
+   "confidence": "high",
+   "unknowns": [
+    "No explicit per-pair IDs beyond scene.json routes"
+   ],
+   "related": [
+    "same-start-pairs-v2 (replacement, starts skip first 25 routes)"
+   ]
+  },
+  {
+   "name": "same-start-pairs-v2",
+   "path": "/root/rivermind-data/uav_rgb/datasets/same-start-pairs-v2",
+   "family": "same-start-pairs",
+   "kind": "same-start / different-goal task pairs (current evaluation pairs)",
+   "source": "tools/make_same_start_pairs.py --skip 25; 4 SAGE-3D scenes",
+   "version_schema": "3dgs scene JSON with routes + multi_stage_routes",
+   "license": "No license file in this derived artifact; inherits SAGE-3D CC-BY-NC-4.0 + InteriorGS non-commercial/no-redistribution terms.",
+   "splits": {
+    "scenes": 4,
+    "pairs_per_scene": 10,
+    "routes_per_scene": 20
+   },
+   "counts": {
+    "scenes": 4,
+    "pairs": 40,
+    "episodes": 80
+   },
+   "format": "scene.json per scene; no images.",
+   "size_bytes": 201037,
+   "size_human": "196.3 KiB",
+   "provenance": "Created 2026-11-29 18:57-18:58. Starts skip the first 25 routes to avoid student-trained starts; docs/EVAL_STANDARD.md counts 80 episodes.",
+   "used_by": [
+    "train.py:46 UAVRGB_PAIRS_DATA default",
+    "docs/EVAL_STANDARD.md section 5.7"
+   ],
+   "sealed": false,
+   "confidence": "high",
+   "unknowns": [
+    "No images; rendered on the fly from SAGE-3D scenes"
+   ],
+   "related": [
+    "same-start-pairs-v1",
+    "SAGE-3D scenes"
+   ]
+  },
+  {
+   "name": "AerialVLN dataset annotations",
+   "path": "/root/rivermind-data/uav_rgb/downloads/AerialVLN",
+   "family": "aerialvln",
+   "kind": "public VLN dataset annotations (JSON index; test split sealed)",
+   "source": "HF mirror LeonMiao/AerialVLN revision 07e42576f569d8e58d006ce1384734c5f34c6103; official AirVLN repo / Kaggle shuboliu/aerialvln; ICCV 2023 AerialVLN.",
+   "version_schema": "AerialVLN ICCV 2023 JSON: {episodes:[{episode_id, trajectory_id, scene_id, instruction, goals, reference_path}]}",
+   "license": "Mirror dataset card declares apache-2.0; original AerialVLN is released under academic-use terms per the ICCV 2023 supplement. Redistribution status is ambiguous; treat as research-only.",
+   "splits": {
+    "train": {
+     "episodes": 16386,
+     "trajectories": 7326,
+     "scenes": 17,
+     "file_bytes": 303722815
+    },
+    "val_seen": {
+     "episodes": 1818,
+     "trajectories": 1154,
+     "scenes": 16,
+     "file_bytes": 37588493
+    },
+    "val_unseen": {
+     "episodes": 2310,
+     "trajectories": 942,
+     "scenes": 8,
+     "file_bytes": 48982587
+    },
+    "test": {
+     "episodes": "unknown (sealed, not parsed)",
+     "file_bytes": 3548819,
+     "sealed": true
+    },
+    "total_train_val": {
+     "episodes": 20514,
+     "trajectories": 9422
+    }
+   },
+   "counts": {
+    "files": 6,
+    "json_bytes": 393931815,
+    "unique_scenes_train_val": 25,
+    "splits_not_parsed": [
+     "test"
+    ]
+   },
+   "format": "train.json, val_seen.json, val_unseen.json, test.json, train_vocab.txt.",
+   "size_bytes": 393931815,
+   "size_human": "375.7 MiB",
+   "provenance": "downloads/AerialVLN/download.sh from HF mirror; file sizes exactly match manifest.json. sha256 of val_seen.json = 183f8ceadb0dc90188a95d2ddf1f4701e55e1b496be91a4539d8562582f107d6, matching manifest lfs_sha256. test.json stat only; contents not read.",
+   "used_by": [
+    "geoecpt_vln (AerialVLN-derived project)",
+    "docs/REVIEW_2026-12-02_readonly_audit.md:368 (comparison only, not same action space)"
+   ],
+   "sealed": true,
+   "confidence": "high for train/val counts; high for test size only",
+   "unknowns": [
+    "Test episode counts (sealed)",
+    "original AerialVLN license terms vs apache-2.0 mirror card"
+   ],
+   "related": [
+    "AerialVLN simulators",
+    "geoecpt_vln compact_rgbd"
+   ]
+  },
+  {
+   "name": "AerialVLN simulators",
+   "path": "/root/rivermind-data/uav_rgb/downloads/AerialVLN/env_*",
+   "family": "aerialvln",
+   "kind": "public Unreal Engine simulator scene assets (25 envs)",
+   "source": "HF mirror LeonMiao/AerialVLN-Simulators; official Kaggle shuboliu/aerialvln-simulators",
+   "version_schema": "Unreal LinuxNoEditor: AirVLN.sh, AirVLN/Binaries, AirVLN/Content/Paks, Engine/*",
+   "license": "Mirror card apache-2.0; original simulator academic terms (same ambiguity as annotations).",
+   "splits": {
+    "envs": 25,
+    "env_ids": "env_1..env_18, env_20..env_26 (env_19 not expected by simulator_tree.json)"
+   },
+   "counts": {
+    "expected_files": 277,
+    "present_files": 295,
+    "missing": 0,
+    "size_mismatches": 0,
+    "expected_bytes": 40541074951,
+    "env_dirs": 25,
+    "paks": 25,
+    "one_readme_partial": "README.md.pinned.part"
+   },
+   "format": "Unreal Engine packaged Linux simulator per scene.",
+   "size_bytes": 40541074951,
+   "size_human": "37.8 GiB",
+   "provenance": "simulator_tree.json expected 277 files / 40,541,074,951 bytes; simulator_downloaded.tsv has 295 rows (277 sim + metadata files), 0 missing and 0 size mismatch. SIMULATORS_DONE marker exists. download.sh's DONE marker is absent but all JSON sizes match.",
+   "used_by": [
+    "geoecpt_vln/envs/airvln runtime"
+   ],
+   "sealed": false,
+   "confidence": "high",
+   "unknowns": [
+    "env_19 numbering gap is expected but not independently documented by upstream"
+   ],
+   "related": [
+    "AerialVLN dataset annotations"
+   ]
+  },
+  {
+   "name": "Wanderland raw downloads (2 scenes)",
+   "path": "/root/rivermind-data/uav_rgb/downloads/wanderland",
+   "family": "wanderland",
+   "kind": "public outdoor 3DGS / episode raw download (partial: 2 of 335 scenes)",
+   "source": "HF ai4ce/wanderland data/v1/02_evaluation_ready, scenes 10nvbQnL3fUaY8zb5Orh_t3mk7wnal26i and 1MlUucugRAnrx86cpUuQt8fUtxFMddxju",
+   "version_schema": "Wanderland v1 (arXiv 2511.20620); episodes.json + scene.usdz + 3dgs.ply + transforms.json",
+   "license": "Apache-2.0 (HF dataset card + github.com/ai4ce/wanderland LICENSE)",
+   "splits": {
+    "scenes": 2,
+    "episodes_per_scene": 18,
+    "episode_split_labels": "none in episodes.json"
+   },
+   "counts": {
+    "scenes_downloaded": 2,
+    "scenes_available_upstream": 335,
+    "episodes": 36,
+    "episode_files": 2
+   },
+   "format": "scene.usdz, 3dgs.ply, episodes.json, transforms.json, sparse/, raw_pcd.ply, usd/.",
+   "size_bytes": 3526201839,
+   "size_human": "3.3 GiB",
+   "provenance": "Downloaded 2026-11-14; CORE_OK_10nvb and 1MlUucug/DONE markers. Only 2 of 335 public scenes were fetched.",
+   "used_by": [
+    "Converted into 3dgs-scenes/wanderland_* for outdoor eval"
+   ],
+   "sealed": false,
+   "confidence": "high",
+   "unknowns": [
+    "Which upstream split these 2 scenes belong to",
+    "remaining 333 scenes not downloaded"
+   ],
+   "related": [
+    "Wanderland converted 3DGS scenes"
+   ]
+  },
+  {
+   "name": "Wanderland converted 3DGS scenes",
+   "path": "/root/rivermind-data/uav_rgb/3dgs-scenes/wanderland_10nvb, /root/rivermind-data/uav_rgb/3dgs-scenes/wanderland_1MlUucug",
+   "family": "wanderland",
+   "kind": "converted 3DGS scene assets for outdoor evaluation",
+   "source": "tools/scene_import_wanderland.py from downloads/wanderland scene dirs",
+   "version_schema": "uavrgb.3dgs_scene.v1; scene.json + collision_mesh.ply + lidar.ply",
+   "license": "Apache-2.0",
+   "splits": {
+    "scenes": 2,
+    "routes": {
+     "wanderland_10nvb": 13,
+     "wanderland_1MlUucug": 15
+    }
+   },
+   "counts": {
+    "scenes": 2,
+    "routes": 28
+   },
+   "format": "scene.ply, collision_mesh.ply, lidar.ply, scene.json, routes_check.json, scene.short_v1.json.",
+   "size_bytes": 2859827015,
+   "size_human": "2.7 GiB",
+   "provenance": "Converted from the two raw Wonderland downloads; route checks written per scene.",
+   "used_by": [
+    "train.py:251 scene asset check",
+    "train.py:584-593 outdoor long eval"
+   ],
+   "sealed": false,
+   "confidence": "high",
+   "unknowns": [
+    "Conversion scale/alignment not independently re-verified in this audit"
+   ],
+   "related": [
+    "Wanderland raw downloads"
+   ]
+  },
+  {
+   "name": "SAGE-3D InteriorGS 3DGS scenes (7)",
+   "path": "/root/rivermind-data/uav_rgb/3dgs-scenes/sage3d_*",
+   "family": "sage3d",
+   "kind": "converted public 3DGS scene assets (7 scenes)",
+   "source": "HF spatialverse/SAGE-3D_InteriorGS_usdz (NuRec USDZ -> INRIA PLY via tools/nurec_to_ply.py); routes/instructions HF spatialverse/SAGE-3D_VLN_Data. Scene 839934 is a symlink to exp-vln-new-scenes-20261124/uav_rgb/3dgs-scenes/sage3d_839934.",
+   "version_schema": "uavrgb.3dgs_scene.v1; geometry 3dgs.v1; align.json/import_summary.json/routes_check.json",
+   "license": "CC-BY-NC-4.0 for SAGE-3D_InteriorGS_usdz; InteriorGS terms: non-commercial research/teaching only, no redistribution. Routes/instructions from SAGE-3D_VLN_Data are CC-BY-4.0.",
+   "splits": {
+    "scenes": 7,
+    "routes": {
+     "sage3d_839934": 93,
+     "sage3d_839992": 155,
+     "sage3d_840139": 145,
+     "sage3d_840865": 84,
+     "sage3d_841012": 92,
+     "sage3d_841150": 97,
+     "sage3d_841980": 5
+    },
+    "multi_stage_routes": {
+     "sage3d_839934": 24,
+     "sage3d_839992": 24,
+     "sage3d_840139": 24,
+     "sage3d_840865": 24,
+     "sage3d_841012": 24,
+     "sage3d_841150": 24,
+     "sage3d_841980": 3
+    }
+   },
+   "counts": {
+    "scenes": 7,
+    "routes_total": 671,
+    "multi_stage_total": 171,
+    "gaussians": 4924227,
+    "ply_bytes_total": 1221219014,
+    "feasible_instructions": 12036,
+    "collision_meshes": 7
+   },
+   "format": "scene.ply (INRIA 3DGS), collision_mesh.ply, scene.json, align.json, import_summary.json, routes_check.json, scene.gaussians_v1.json (6 scenes).",
+   "size_bytes": 1356272304,
+   "size_human": "1.3 GiB",
+   "provenance": "Converted 2026-11-24..29; import_summary per scene records n_ok, n_multi_stage, n_gaussians and ply_bytes. 839934's 125,933,184 bytes live outside the scan root (exp-vln-new-scenes) and are counted here via symlink target.",
+   "used_by": [
+    "train.py:86-92 TRAIN_SCENES / VAL_SCENE / COMPASS scenes",
+    "sim/3dgs/*",
+    "compass-*",
+    "same-start-pairs-*",
+    "t5-640 source episodes"
+   ],
+   "sealed": false,
+   "confidence": "high",
+   "unknowns": [
+    "Scene 840818 is described as sealed in docs/REVIEW_2026-12-02 but is not present in this tree",
+    "Full SAGE-3D USDZ set not retained (only sample 841150)"
+   ],
+   "related": [
+    "SAGE-3D VLN data",
+    "compass-v1..v4",
+    "same-start-pairs-v1/v2"
+   ]
+  },
+  {
+   "name": "SAGE-3D VLN annotations (6 scenes)",
+   "path": "/root/rivermind-data/uav_rgb/pubdata/sage3d/vln",
+   "family": "sage3d",
+   "kind": "public route/instruction annotations (train parsed; official test splits sealed)",
+   "source": "HF spatialverse/SAGE-3D_VLN_Data (stored under pubdata/sage3d/vln)",
+   "version_schema": "JSON {scenes:[{scene_id, scene_name, samples:[trajectory_id, instructions, points]}]}",
+   "license": "CC-BY-4.0 (SAGE-3D_VLN_Data)",
+   "splits": {
+    "train_scenes": [
+     "839992",
+     "840139",
+     "840865",
+     "841012",
+     "841150"
+    ],
+    "train": {
+     "scenes": 5,
+     "trajectories": 656,
+     "instructions": 12089,
+     "per_scene": {
+      "839992": [
+       195,
+       3530
+      ],
+      "840139": [
+       154,
+       2858
+      ],
+      "840865": [
+       99,
+       1825
+      ],
+      "841012": [
+       104,
+       1910
+      ],
+      "841150": [
+       104,
+       1966
+      ]
+     }
+    },
+    "test_sealed": {
+     "files": 5,
+     "bytes": 2831111,
+     "splits": [
+      "test_Instruction_Unseen",
+      "test_Trajectory_Unseen",
+      "test_Scene_Unseen"
+     ],
+     "note": "existence/size only; contents not read"
+    },
+    "scene_coverage_gaps": {
+     "839934": "no VLN dir",
+     "841150": "train only",
+     "841980": "test only"
+    }
+   },
+   "counts": {
+    "scene_dirs": 6,
+    "files": 10,
+    "train_trajectories": 656,
+    "train_instructions": 12089,
+    "test_files": 5,
+    "test_bytes": 2831111
+   },
+   "format": "Per-scene train_trajectories_overall_*.json and test_trajectories_overall_*_simplify.json.",
+   "size_bytes": 68944765,
+   "size_human": "65.8 MiB",
+   "provenance": "Routes/instructions match SAGE-3D scene import summaries: feasible instructions 1665/2740/2644/1516/1615/1831/25. 839934 has no VLN file.",
+   "used_by": [
+    "tools/scene_import_sage3d.py",
+    "compass instruction counts",
+    "same-start pairs"
+   ],
+   "sealed": true,
+   "confidence": "high",
+   "unknowns": [
+    "Test split counts (sealed)",
+    "why 839934 has no VLN data"
+   ],
+   "related": [
+    "SAGE-3D 3DGS scenes"
+   ]
+  },
+  {
+   "name": "SAGE-3D collision / InteriorGS labels / sample bundle",
+   "path": "/root/rivermind-data/uav_rgb/pubdata/sage3d",
+   "family": "sage3d",
+   "kind": "public collision meshes, InteriorGS labels, and a single-scene sample bundle",
+   "source": "InteriorGS labels from modelscope spatialverse/InteriorGS revision 5b8f6c1df92dabf2824e4757f1fa4bc77326eb5e; collision USD from SAGE-3D USDZ; sample 841150 USDZ/PLY/trajectory.",
+   "version_schema": "sources.json / occupancy_sources.json record bytes, sha256, revision, source_url",
+   "license": "InteriorGS terms: non-commercial research/teaching only, no redistribution; SAGE-3D CC-BY-NC-4.0.",
+   "splits": {
+    "collision_scenes": 6,
+    "label_scenes": 6,
+    "sample_scenes": 1
+   },
+   "counts": {
+    "collision_usd": 6,
+    "label_scenes": 6,
+    "sample_files": 4,
+    "sample_duplicates": "converted/841150.ply and 841150_collision.usd are hardlinked to other SAGE-3D artifacts (2 links each)",
+    "usdz_dir_empty": true
+   },
+   "format": "collision/*_collision.usd; interiorgs_labels/<scene>/{labels.json,occupancy.json,occupancy.png}; sample/{841150.usdz,841150_collision.usd,converted/841150.ply,train_trajectories_overall_0590_841150.json}.",
+   "size_bytes": 450284392,
+   "size_human": "429.4 MiB",
+   "provenance": "labels sources.json records 6 scenes with sha256; sample is one scene only; pubdata/sage3d/usdz is empty, so full USDZ set was not retained.",
+   "used_by": [
+    "SAGE-3D scene import/collision checks"
+   ],
+   "sealed": false,
+   "confidence": "high",
+   "unknowns": [
+    "Full USDZ collection absent",
+    "sample hardlinks double-count logical bytes"
+   ],
+   "related": [
+    "SAGE-3D 3DGS scenes"
+   ]
+  },
+  {
+   "name": "Mip-NeRF 360 pretrained 3DGS scenes (bicycle/garden/stump)",
+   "path": "/root/rivermind-data/uav_rgb/3dgs-scenes/bicycle, garden, stump",
+   "family": "mipnerf360",
+   "kind": "public pretrained 3DGS scene assets (3 scenes; source photos not downloaded)",
+   "source": "Mip-NeRF 360 (Barron et al. CVPR 2022); Inria 3DGS iteration_30000 PLY extracted from models.zip via HTTP Range; scaled by ply_scale.py",
+   "version_schema": "uavrgb.3dgs_scene.v1; 6 routes per scene",
+   "license": "Mip-NeRF 360 photos: CC-BY-4.0 as declared on the SMERF page; project page has no license text. Inria/MPII 3DGS PLY terms not verified.",
+   "splits": {
+    "scenes": 3,
+    "routes_per_scene": 6
+   },
+   "counts": {
+    "scenes": 3,
+    "routes": 18,
+    "gaussians_unknown": true
+   },
+   "format": "*_30k_m.ply + scene.json + align.json + probe_quality/.",
+   "size_bytes": 4261971626,
+   "size_human": "4.0 GiB",
+   "provenance": "Downloaded 2026-11-07 by tools/scene_import_mipnerf.py / remote_zip.py; scale factors 0.9367/0.5550/0.6319.",
+   "used_by": [
+    "Pilot/validation scenes; not in train.py TRAIN_SCENES"
+   ],
+   "sealed": false,
+   "confidence": "high for files; medium for PLY license",
+   "unknowns": [
+    "Original photos not downloaded",
+    "Inria PLY redistribution terms"
+   ],
+   "related": []
+  },
+  {
+   "name": "LUH Callinstrasse Campus 3DGS",
+   "path": "/root/rivermind-data/uav_rgb/3dgs-scenes/callinstrasse",
+   "family": "callinstrasse",
+   "kind": "public campus 3DGS scene asset (single scene)",
+   "source": "LUH Callinstrasse Campus 3DGS, 3dgs_data.ply; assembled 2026-11-05",
+   "version_schema": "uavrgb.3dgs_scene.v1; 6 routes",
+   "license": "MIT (dataset page dc:rights)",
+   "splits": {
+    "scenes": 1,
+    "routes": 6
+   },
+   "counts": {
+    "scenes": 1,
+    "routes": 6,
+    "ply_bytes": 511469292,
+    "partial_artifact_bytes": 2437120,
+    "download_full_rc": 18
+   },
+   "format": "3dgs_data.ply + scene.json (+ three scene.json backups) + colmap.zip + logs.",
+   "size_bytes": 604339352,
+   "size_human": "576.3 MiB",
+   "provenance": "assemble.rc=OK, assemble.size=511469292; download_full.rc=18 and a 2.4 MB .partial remain, so the raw download path had failures but the assembled PLY is usable.",
+   "used_by": [
+    "Pilot scene; not in train.py"
+   ],
+   "sealed": false,
+   "confidence": "medium",
+   "unknowns": [
+    "Whether assembled PLY covers the full campus",
+    "raw download failure details"
+   ],
+   "related": []
+  },
+  {
+   "name": "dylanebert/3dgs luigi pilot asset",
+   "path": "/root/rivermind-data/uav_rgb/3dgs-scenes/luigi",
+   "family": "luigi",
+   "kind": "public 3DGS pilot asset (single scene)",
+   "source": "HuggingFace dylanebert/3dgs, luigi/luigi.ply (14,526 gaussians, 988 KB); upstream provenance not stated",
+   "version_schema": "uavrgb.3dgs_scene.v1; 0 routes",
+   "license": "UNKNOWN: HF dataset card declares no license; downloaded for pilot rendering validation only, do not redistribute",
+   "splits": {
+    "scenes": 1,
+    "routes": 0
+   },
+   "counts": {
+    "scenes": 1,
+    "gaussians": 14526
+   },
+   "format": "scene.ply + scene.json.",
+   "size_bytes": 989790,
+   "size_human": "966.6 KiB",
+   "provenance": "Pilot rendering validation only; no route/task annotations.",
+   "used_by": [
+    "Pilot only"
+   ],
+   "sealed": false,
+   "confidence": "high",
+   "unknowns": [
+    "Original scene provenance and license"
+   ],
+   "related": []
+  },
+  {
+   "name": "synthetic corridor 3DGS",
+   "path": "/root/rivermind-data/uav_rgb/3dgs-scenes/synthetic",
+   "family": "synthetic",
+   "kind": "self-generated synthetic 3DGS scene (not a real reconstruction)",
+   "source": "Self-authored synthetic 3DGS corridor generator",
+   "version_schema": "uavrgb.3dgs_scene.v1; 0 routes",
+   "license": "self-authored, MIT-equivalent",
+   "splits": {
+    "scenes": 1,
+    "routes": 0
+   },
+   "counts": {
+    "scenes": 1
+   },
+   "format": "scene.ply + scene.json.",
+   "size_bytes": 11285932,
+   "size_human": "10.8 MiB",
+   "provenance": "Self-generated for smoke tests; not a captured scene.",
+   "used_by": [
+    "Smoke/rendering tests"
+   ],
+   "sealed": false,
+   "confidence": "high",
+   "unknowns": [],
+   "related": []
+  },
+  {
+   "name": "Drone-PUR Benchmark (test split)",
+   "path": "/root/rivermind-fs/data/Drone-PUR/benchmark",
+   "family": "drone-pur",
+   "kind": "public UAV perception / VQA benchmark (test split only)",
+   "source": "HF Drone-PUR benchmark; paper arXiv 2610.40801; images from VisDrone, DroneVehicle, DroneCrowd, MDMT, MDOT, DroneRGBT, AnimalDrone, Dronemillion.",
+   "version_schema": "11 tasks: OD, OC, OR, MIG, CJ, VG, PSJ, SI, CR, MMR(OC/VG/R), MVR(VG/R); annotations/*/test.json",
+   "license": "CC-BY-NC-SA-4.0 (benchmark LICENSE)",
+   "splits": {
+    "test": {
+     "images": 22248,
+     "questions": 20051,
+     "tasks": 11,
+     "choice_questions": 18431,
+     "od_questions": "open-ended multi-box"
+    },
+    "train": "not in this directory (see training-source)"
+   },
+   "counts": {
+    "images": 22248,
+    "questions": 20051,
+    "tasks": 11,
+    "images_by_source": {
+     "AnimalDrone": 403,
+     "DroneBird": 434,
+     "DroneCrowd": 641,
+     "Dronemillion": 8046,
+     "DroneRGBT": 1234,
+     "DroneVehicle": 5311,
+     "MDMT": 4851,
+     "MDOT": 531,
+     "VisDrone": 797
+    },
+    "annotation_tasks": 11
+   },
+   "format": "JPEG images + annotation JSON per task + metadata/image_manifest.json (sha256 per image).",
+   "size_bytes": 40464211985,
+   "size_human": "37.7 GiB",
+   "provenance": "README declares 22,248 images and 20,051 test questions; per-source directory counts sum exactly to 22,248. Sampled img_000001.jpg sha256 matches metadata/image_manifest.json (46391e93...).",
+   "used_by": [
+    "UAV-PUR-4B/8B model training/eval; train.py uses UAV-PUR-4B as VLM teacher/base"
+   ],
+   "sealed": true,
+   "confidence": "high",
+   "unknowns": [
+    "No training split in benchmark dir; benchmark is test-only by design"
+   ],
+   "related": [
+    "Drone-PUR training-source",
+    "UAV-PUR models"
+   ]
+  },
+  {
+   "name": "Drone-PUR training-source (partial)",
+   "path": "/root/rivermind-fs/data/Drone-PUR/training-source/Drone-PUR",
+   "family": "drone-pur",
+   "kind": "public training images (partial download: one Dronemillion shard)",
+   "source": "HF Drone-PUR training-source; only images/Dronemillion/DM_002 present",
+   "version_schema": "image folder shard DM_002",
+   "license": "CC-BY-NC-SA-4.0 (inherits benchmark terms; verify on source card)",
+   "splits": {
+    "train": {
+     "complete_images": 2638,
+     "partial_files": 28,
+     "subdirs": [
+      "Dronemillion/DM_002"
+     ]
+    }
+   },
+   "counts": {
+    "complete_jpg": 2638,
+    "partial_files": 28,
+    "shards_present": 1
+   },
+   "format": "JPEG + .partial files.",
+   "size_bytes": 22060969327,
+   "size_human": "20.5 GiB",
+   "provenance": "Partial download; 28 .partial files indicate interrupted transfer.",
+   "used_by": [
+    "UAV-PUR model training (outside this repo)"
+   ],
+   "sealed": false,
+   "confidence": "high that it is partial",
+   "unknowns": [
+    "Full training-source shard list and total size",
+    "whether DM_002 is complete"
+   ],
+   "related": [
+    "Drone-PUR Benchmark",
+    "UAV-PUR-4B/8B"
+   ]
+  },
+  {
+   "name": "geoecpt_vln compact_rgbd",
+   "path": "/root/rivermind-data/geoecpt_vln/compact_rgbd",
+   "family": "geoecpt_vln",
+   "kind": "AerialVLN-derived RGB-D trajectory dataset (another project, archived)",
+   "source": "AerialVLN 25 envs + AerialVLN simulators; geoecpt collector",
+   "version_schema": "geoecpt.aerialvln_manifest.v1; per-trajectory NPZ keys meta_json/poses/actions/rgb_jpeg/depth_zlib",
+   "license": "inherits AerialVLN academic terms; no separate license file",
+   "splits": {
+    "source_manifest": {
+     "train": {
+      "scenes": 17,
+      "trajectories": 1464,
+      "episodes": 3255,
+      "frames": 297907
+     },
+     "val_seen": {
+      "scenes": 16,
+      "trajectories": 234,
+      "episodes": 377,
+      "frames": 45547
+     },
+     "val_unseen": {
+      "scenes": 8,
+      "trajectories": 188,
+      "episodes": 472,
+      "frames": 41268
+     }
+    },
+    "env_dirs": 25
+   },
+   "counts": {
+    "npz_files": 1886,
+    "trajectories": 1886,
+    "envs": 25,
+    "total_frames_from_manifest": 384722
+   },
+   "format": "One NPZ per trajectory: meta_json.npy, poses.npy, actions.npy, rgb_jpeg.npy, depth_zlib.npy.",
+   "size_bytes": 6946643808,
+   "size_human": "6.5 GiB",
+   "provenance": "collect_m1_strat20/manifest.json records a 20% stratified AerialVLN sample: 1886 trajectories / 4104 episodes. collect_m1 summary says total_collected=0, skipped=1886, so that pass was a no-op; compact_rgbd predates it.",
+   "used_by": [
+    "geoecpt_vln features/dagger/runs (archived project; not current uav_rgb training)"
+   ],
+   "sealed": false,
+   "confidence": "high",
+   "unknowns": [
+    "Which exact collector produced compact_rgbd",
+    "why collect_m1 skipped all 1886"
+   ],
+   "related": [
+    "AerialVLN annotations/simulators",
+    "geoecpt features/dagger"
+   ]
+  },
+  {
+   "name": "geoecpt_vln features_r50_bert_strat20",
+   "path": "/root/rivermind-data/geoecpt_vln/features_r50_bert_strat20",
+   "family": "geoecpt_vln",
+   "kind": "derived precomputed visual/language features",
+   "source": "ResNet-50 features over compact_rgbd trajectories + BERT instruction features",
+   "version_schema": "summary.json: total_trajs 1886, extracted_trajs 1878, extracted_frames 382525; bert_instructions.pt",
+   "license": "inherits AerialVLN academic terms",
+   "splits": {
+    "trajectories_expected": 1886,
+    "trajectories_extracted": 1878,
+    "missing": 8,
+    "frames": 382525
+   },
+   "counts": {
+    "traj_files": 1886,
+    "extracted": 1878,
+    "frames": 382525,
+    "bert_bytes": 564826798
+   },
+   "format": "trajs/env_*/*.pt + bert_instructions.pt + summary.json.",
+   "size_bytes": 26043239582,
+   "size_human": "24.3 GiB",
+   "provenance": "Extraction completed 2026-11-20 04:43:36; 8 trajectories failed extraction.",
+   "used_by": [
+    "geoecpt_vln runs/eval (archived)"
+   ],
+   "sealed": false,
+   "confidence": "high",
+   "unknowns": [
+    "Identity/reason for 8 missing trajectories"
+   ],
+   "related": [
+    "geoecpt compact_rgbd"
+   ]
+  },
+  {
+   "name": "geoecpt_vln dagger_m15_strat20",
+   "path": "/root/rivermind-data/geoecpt_vln/dagger_m15_strat20",
+   "family": "geoecpt_vln",
+   "kind": "DAgger training set (2 rounds)",
+   "source": "b0_odom policy rollouts on AerialVLN scenes; beta 0.50 then 0.25, seed 42",
+   "version_schema": "round1_beta050_seed42 / round2_beta025_seed42; dagger_index.json + summary.json",
+   "license": "inherits AerialVLN academic terms",
+   "splits": {
+    "round1": {
+     "selected": 255,
+     "collected": 249,
+     "frames": 31007,
+     "beta": 0.5
+    },
+    "round2": {
+     "selected": 255,
+     "collected": 249,
+     "frames": 35482,
+     "beta": 0.25
+    },
+    "total": {
+     "trajectories": 498,
+     "frames": 66489
+    }
+   },
+   "counts": {
+    "trajectories": 498,
+    "frames": 66489,
+    "rounds": 2
+   },
+   "format": "trajs/ + dagger_index.json + summary.json per round.",
+   "size_bytes": 4404233518,
+   "size_human": "4.1 GiB",
+   "provenance": "summary.json per round: rc=0, collected 249 each; frozen_benchmark_v1.json records 498 DAgger trajectories x2 repeat = 996 training episodes.",
+   "used_by": [
+    "geoecpt_vln training (archived)"
+   ],
+   "sealed": false,
+   "confidence": "high",
+   "unknowns": [
+    "Only 249/255 selected collected per round; 6 dropped each round"
+   ],
+   "related": [
+    "geoecpt compact_rgbd",
+    "frozen_benchmark_v1.json"
+   ]
+  },
+  {
+   "name": "exp-m3-retrain s1_subgoal collect_train/val (teacher demos)",
+   "path": "/root/rivermind-data/uav_rgb/exp-m3-retrain-20261202/s1_subgoal/collect_train, .../collect_val",
+   "family": "teacher-sets",
+   "kind": "teacher demonstration episodes (training data; source of t5-640)",
+   "source": "train.py s1_subgoal mode over SAGE-3D scenes 840139/841012/841150 + val 839992",
+   "version_schema": "navlab.episode.v1; geometry 3dgs.v1",
+   "license": "No license file in this derived artifact; inherits SAGE-3D CC-BY-NC-4.0 + InteriorGS non-commercial/no-redistribution terms.",
+   "splits": {
+    "train": {
+     "episodes": 75,
+     "frames": 7922,
+     "scenes": 3
+    },
+    "val": {
+     "episodes": 15,
+     "frames": 1019,
+     "scenes": 1
+    }
+   },
+   "counts": {
+    "episodes": 90,
+    "frames": 8941,
+    "source_camera": "320x240"
+   },
+   "format": "Per episode: rgb_*.png 320x240 + actions/oracle/scene/episode_manifest (same layout as t5-640 source).",
+   "size_bytes": 3685619570,
+   "size_human": "3.4 GiB",
+   "provenance": "run_config.json for exp-m3-retrain-20261202; batch_report t5-640 identifies these exact dirs as input. Frame counts 7922+1019 match t5-640 output 1:1.",
+   "used_by": [
+    "tools/rerender_640.py --input",
+    "proto/direct_dino_route.py val root",
+    "t5-640-batch-20261204-0205"
+   ],
+   "sealed": false,
+   "confidence": "high",
+   "unknowns": [
+    "Experiment output, not a canonical dataset; may be cleaned independently"
+   ],
+   "related": [
+    "t5-640-batch-20261204-0205",
+    "SAGE-3D scenes"
+   ]
+  },
+  {
+   "name": "exp-m3-retrain s1_subgoal collect_dagger",
+   "path": "/root/rivermind-data/uav_rgb/exp-m3-retrain-20261202/s1_subgoal/collect_dagger",
+   "family": "teacher-sets",
+   "kind": "DAgger demonstration data (training set)",
+   "source": "train.py s1_subgoal DAgger rollouts over SAGE-3D train scenes",
+   "version_schema": "navlab.episode.v1; 45 episode dirs",
+   "license": "No license file in this derived artifact; inherits SAGE-3D CC-BY-NC-4.0 + InteriorGS non-commercial/no-redistribution terms.",
+   "splits": {
+    "episodes": 45
+   },
+   "counts": {
+    "episodes": 45,
+    "files": 10097
+   },
+   "format": "PNG frames + actions/oracle/scene/manifest per episode.",
+   "size_bytes": 2009405051,
+   "size_human": "1.9 GiB",
+   "provenance": "Part of exp-m3-retrain-20261202 s1_subgoal outputs; ds_dagger adds 802,719,814 bytes of consolidated data.",
+   "used_by": [
+    "exp-m3-retrain training"
+   ],
+   "sealed": false,
+   "confidence": "medium",
+   "unknowns": [
+    "Episode-level step counts not enumerated in this audit"
+   ],
+   "related": [
+    "exp-m3 collect_train/val"
+   ]
+  },
+  {
+   "name": "exp-full_1019-1117-0828 s1_direct teacher demos",
+   "path": "/root/rivermind-data/uav_rgb/exp-full_1019-1117-0828/s1_direct/collect_train, .../collect_val, .../collect_dagger",
+   "family": "teacher-sets",
+   "kind": "teacher demonstration episodes reused as existing S1 collection",
+   "source": "train.py s1_direct mode over SAGE-3D train scenes",
+   "version_schema": "navlab.episode.v1; geometry 3dgs.v1",
+   "license": "No license file in this derived artifact; inherits SAGE-3D CC-BY-NC-4.0 + InteriorGS non-commercial/no-redistribution terms.",
+   "splits": {
+    "train": {
+     "episodes": 75,
+     "frames": 6903
+    },
+    "val": {
+     "episodes": 15,
+     "frames": 915
+    },
+    "dagger": {
+     "episodes": 45
+    }
+   },
+   "counts": {
+    "episodes": 90,
+    "frames": 7818,
+    "dagger_episodes": 45
+   },
+   "format": "PNG frames + actions/oracle/scene/manifest per episode.",
+   "size_bytes": 4856905893,
+   "size_human": "4.5 GiB",
+   "provenance": "Referenced by train.py:60 UAVRGB_EXISTING_S1_COLLECT as a 90-episode teacher demo set to reuse. Frame count 6903+915=7818 is lower than exp-m3's 8941; these are a different rollout set, not a copy of exp-m3.",
+   "used_by": [
+    "train.py:60 UAVRGB_EXISTING_S1_COLLECT"
+   ],
+   "sealed": false,
+   "confidence": "medium",
+   "unknowns": [
+    "Experiment output; canonical status undocumented",
+    "why frame count differs from exp-m3"
+   ],
+   "related": [
+    "exp-m3 collect_train/val"
+   ]
+  }
+ ],
+ "dataset_families": [
+  {
+   "id": "t5-full",
+   "name": "t5-full procedural label corpus",
+   "records": [
+    "t5-full-1155"
+   ],
+   "bytes": 28928529,
+   "independent_source": true,
+   "summary": "599 on-disk episodes / 23,960 steps, 320x240 labels only; no RGB frames."
+  },
+  {
+   "id": "t5-640",
+   "name": "t5-640 SAGE-3D re-render subset",
+   "records": [
+    "t5-640-batch-20261204-0205"
+   ],
+   "bytes": 3202754826,
+   "independent_source": false,
+   "summary": "90 episodes / 8,941 frames re-rendered from exp-m3-retrain collect_train+val at 640x640."
+  },
+  {
+   "id": "compass",
+   "name": "compass pose-image libraries v1-v4",
+   "records": [
+    "compass-v1",
+    "compass-v2",
+    "compass-v3",
+    "compass-v4"
+   ],
+   "bytes": 34327967262,
+   "independent_source": true,
+   "summary": "Cumulative versions: v1 40k poses -> v2 104k -> v3 168k -> v4 241k logical poses; physical 353k JPEGs."
+  },
+  {
+   "id": "same-start-pairs",
+   "name": "same-start pairs v1/v2",
+   "records": [
+    "same-start-pairs-v1",
+    "same-start-pairs-v2"
+   ],
+   "bytes": 753361,
+   "independent_source": true,
+   "summary": "Each version: 4 scenes x 10 pairs = 40 pairs / 80 episodes; v2 is current."
+  },
+  {
+   "id": "aerialvln",
+   "name": "AerialVLN annotations + simulators",
+   "records": [
+    "AerialVLN dataset annotations",
+    "AerialVLN simulators"
+   ],
+   "bytes": 40935006766,
+   "independent_source": true,
+   "summary": "Complete public download: 4 JSON splits (val_seen sha verified) + 25 simulator envs (277/277 files)."
+  },
+  {
+   "id": "wanderland",
+   "name": "Wanderland downloads + converted scenes",
+   "records": [
+    "Wanderland raw downloads (2 scenes)",
+    "Wanderland converted 3DGS scenes"
+   ],
+   "bytes": 6386028854,
+   "independent_source": true,
+   "summary": "2 of 335 public scenes, 18 episodes each; converted to 2 eval scenes."
+  },
+  {
+   "id": "sage3d",
+   "name": "SAGE-3D converted scenes + VLN + labels",
+   "records": [
+    "SAGE-3D InteriorGS 3DGS scenes (7)",
+    "SAGE-3D VLN annotations (6 scenes)",
+    "SAGE-3D collision / InteriorGS labels / sample bundle"
+   ],
+   "bytes": 1875501461,
+   "independent_source": true,
+   "summary": "7 converted 3DGS scenes (671 feasible routes), 6-scene VLN data (656 train trajectories), collision/labels; full USDZ not retained."
+  },
+  {
+   "id": "mipnerf360",
+   "name": "Mip-NeRF 360 pretrained 3DGS scenes",
+   "records": [
+    "Mip-NeRF 360 pretrained 3DGS scenes (bicycle/garden/stump)"
+   ],
+   "bytes": 4261971626,
+   "independent_source": true,
+   "summary": "3 public scenes / 18 routes; pretrained PLY only, source photos absent."
+  },
+  {
+   "id": "callinstrasse",
+   "name": "LUH Callinstrasse campus 3DGS",
+   "records": [
+    "LUH Callinstrasse Campus 3DGS"
+   ],
+   "bytes": 604339352,
+   "independent_source": true,
+   "summary": "1 scene / 6 routes; assembled PLY usable, raw download had failures."
+  },
+  {
+   "id": "luigi",
+   "name": "dylanebert luigi 3DGS",
+   "records": [
+    "dylanebert/3dgs luigi pilot asset"
+   ],
+   "bytes": 989790,
+   "independent_source": true,
+   "summary": "1 pilot scene, unknown license, no routes."
+  },
+  {
+   "id": "synthetic",
+   "name": "synthetic corridor 3DGS",
+   "records": [
+    "synthetic corridor 3DGS"
+   ],
+   "bytes": 11285932,
+   "independent_source": true,
+   "summary": "1 self-generated scene, no routes."
+  },
+  {
+   "id": "drone-pur",
+   "name": "Drone-PUR benchmark + partial training source",
+   "records": [
+    "Drone-PUR Benchmark (test split)",
+    "Drone-PUR training-source (partial)"
+   ],
+   "bytes": 62525181312,
+   "independent_source": true,
+   "summary": "Complete 22,248-image test benchmark; only one Dronemillion shard of training source."
+  },
+  {
+   "id": "geoecpt_vln",
+   "name": "geoecpt_vln AerialVLN-derived data",
+   "records": [
+    "geoecpt_vln compact_rgbd",
+    "geoecpt_vln features_r50_bert_strat20",
+    "geoecpt_vln dagger_m15_strat20"
+   ],
+   "bytes": 37394116908,
+   "independent_source": false,
+   "summary": "Archived other project: 1,886 RGB-D trajectories, 26 GB features, 498 DAgger trajectories."
+  },
+  {
+   "id": "teacher-sets",
+   "name": "exp-m3 / exp-full teacher + DAgger episode sets",
+   "records": [
+    "exp-m3-retrain s1_subgoal collect_train/val (teacher demos)",
+    "exp-m3-retrain s1_subgoal collect_dagger",
+    "exp-full_1019-1117-0828 s1_direct teacher demos"
+   ],
+   "bytes": 10551930514,
+   "independent_source": false,
+   "summary": "90-episode teacher sets over SAGE-3D scenes; exp-m3 is the direct source of t5-640; exp-full is reused by train.py."
+  }
+ ],
+ "non_datasets": [
+  {
+   "name": "archive/ code backups",
+   "path": "/root/rivermind-data/uav_rgb/archive",
+   "kind": "code worktree/patch backups, not data",
+   "size_bytes": 20347251,
+   "reason_excluded": "Contains patch/tar code snapshots and geoecpt code archive; no dataset payload."
+  },
+  {
+   "name": "release-v1-20261204-task54",
+   "path": "/root/rivermind-data/uav_rgb/release-v1-20261204-task54",
+   "kind": "code release candidate + test logs + mirror",
+   "size_bytes": 141354689,
+   "reason_excluded": "Release engineering artifact; contains code mirror, tests, tar; not a dataset."
+  },
+  {
+   "name": "ALVLN references (OpenFly/CF-Drone/NavLab snapshots)",
+   "path": "/root/claude-code-backup-20261028/code/ALVLN/references",
+   "kind": "reference zips and review documents",
+   "size_bytes": 28158296,
+   "reason_excluded": "No OpenFly dataset downloaded; only code/reference archives (OpenFly-Platform.zip 24.5 MB)."
+  },
+  {
+   "name": "UAV-PUR-4B model weights",
+   "path": "/root/rivermind-fs/data/Drone-PUR/models/UAV-PUR-4B",
+   "kind": "model weights (complete: 3 safetensors shards)",
+   "size_bytes": 8891687455,
+   "reason_excluded": "Model weights, not dataset. Used by train.py:75 as VLM base."
+  },
+  {
+   "name": "UAV-PUR-8B model weights (partial)",
+   "path": "/root/rivermind-fs/data/Drone-PUR/models/UAV-PUR-8B",
+   "kind": "model weights (INCOMPLETE: 2 of 5 shards are .partial, no final safetensors)",
+   "size_bytes": 3944985465,
+   "reason_excluded": "Model weights and incomplete download; not usable as a full checkpoint."
+  },
+  {
+   "name": "DINOv3 weights",
+   "path": "/root/rivermind-data/DINOv3_weights",
+   "kind": "model weights (ViT-S/B/L/H+; duplicate '(1)' copies present)",
+   "size_bytes": 10300000000,
+   "reason_excluded": "Model weights outside dataset roots; recorded for completeness, size approximate from ls."
+  },
+  {
+   "name": "student checkpoint ckpt_best.bin",
+   "path": "/root/rivermind-data/uav_rgb/exp-s1-dagger-r2-cleanaug-20261123/train_r2_subgoal/model/ckpt_best.bin",
+   "kind": "model checkpoint referenced by train.py",
+   "size_bytes": 538000,
+   "reason_excluded": "Model weight, not data."
+  },
+  {
+   "name": "experiment outputs (exp-* dirs)",
+   "path": "/root/rivermind-data/uav_rgb/exp-*",
+   "kind": "training/eval outputs, videos, checkpoints, logs",
+   "size_bytes": null,
+   "reason_excluded": "Not datasets, except the explicitly inventoried teacher/DAgger collect_* subdirs."
+  },
+  {
+   "name": "geoecpt runs/eval outputs",
+   "path": "/root/rivermind-data/geoecpt_vln/runs_v1, runs_m1_strat20, eval_v1, eval_m1_strat20, benchmark_v1",
+   "kind": "training checkpoints and evaluation outputs",
+   "size_bytes": 195884081,
+   "reason_excluded": "Experiment outputs, not datasets; benchmark_v1 is a frozen eval protocol with rc=1 at stage3."
+  },
+  {
+   "name": "empty public-dataset placeholders",
+   "path": "/root/rivermind-data/uav_datasets/{airvln,matrixcity,sage3d_vln}; /root/rivermind-data/datasets",
+   "kind": "empty directories (0 files)",
+   "size_bytes": 0,
+   "reason_excluded": "Placeholders; no AirVLN/MatrixCity/SAGE3D_VLN data present."
+  },
+  {
+   "name": "AirVLN failed weight download",
+   "path": "/root/rivermind-data/uav_rgb/downloads/AirVLN",
+   "kind": "237-byte failed curl log only",
+   "size_bytes": 237,
+   "reason_excluded": "No AirVLN data or weights downloaded."
+  },
+  {
+   "name": "AirSim10K marker",
+   "path": "/root/rivermind-data/uav_rgb/pubdata/airsim10k.zip.done",
+   "kind": "398-byte marker; archive absent",
+   "size_bytes": 398,
+   "reason_excluded": "Marker only; the zip is not present."
+  },
+  {
+   "name": "irrelevant public ML datasets",
+   "path": "/root/rivermind-fs/data/{mnist,mnist_parquet,fashion_mnist}",
+   "kind": "MNIST/Fashion-MNIST",
+   "size_bytes": 78774125,
+   "reason_excluded": "Not ALVLN/UAV data; listed only to document exclusion."
+  },
+  {
+   "name": "amt_recheck checkpoints",
+   "path": "/root/rivermind-fs/data/amt_recheck",
+   "kind": "unrelated checkpoints",
+   "size_bytes": 86684592,
+   "reason_excluded": "Unrelated model checkpoints; not a dataset."
+  },
+  {
+   "name": "exp-paper-local-control-20261121-6IY4LE",
+   "path": "/root/rivermind-data/uav_rgb/exp-paper-local-control-20261121-6IY4LE",
+   "kind": "mode 0700 experiment directory; not accessed",
+   "size_bytes": null,
+   "reason_excluded": "Not in scan roots and permission-restricted; recorded as unvisited."
+  }
+ ],
+ "public_download_status": [
+  {
+   "dataset": "AerialVLN dataset JSON",
+   "status": "complete",
+   "evidence": "train/val_seen/val_unseen/test sizes exactly match manifest.json; val_seen.json sha256 matches lfs_sha256; test not read."
+  },
+  {
+   "dataset": "AerialVLN simulators",
+   "status": "complete",
+   "evidence": "25 envs, 277/277 expected files, 0 size mismatch, 40.54 GB, SIMULATORS_DONE marker."
+  },
+  {
+   "dataset": "AirVLN",
+   "status": "not_downloaded",
+   "evidence": "Only downloads/AirVLN/download_weight.log (237 B, curl 0 bytes). No data or weights."
+  },
+  {
+   "dataset": "AirSim10K",
+   "status": "marker_only",
+   "evidence": "pubdata/airsim10k.zip.done (398 B) exists; no zip/archive."
+  },
+  {
+   "dataset": "Wanderland",
+   "status": "partial (2 of 335 scenes)",
+   "evidence": "2 scene dirs complete for themselves (scene.usdz, 3dgs.ply, 18 episodes each); 333 scenes absent."
+  },
+  {
+   "dataset": "SAGE-3D InteriorGS",
+   "status": "partial",
+   "evidence": "7 converted PLY scenes; 6 collision USD; only sample 841150 USDZ; pubdata/sage3d/usdz empty."
+  },
+  {
+   "dataset": "SAGE-3D VLN",
+   "status": "partial",
+   "evidence": "6 scene dirs; train JSON for 5 scenes; 5 sealed test files; 839934 missing, 841150 train-only, 841980 test-only."
+  },
+  {
+   "dataset": "MatrixCity",
+   "status": "not_downloaded",
+   "evidence": "uav_datasets/matrixcity/aerial_street_fusion is an empty directory (0 files)."
+  },
+  {
+   "dataset": "OpenFly",
+   "status": "reference_only",
+   "evidence": "ALVLN/references/snapshots/OpenFly-Platform.zip (24.5 MB code); no OpenFly data."
+  },
+  {
+   "dataset": "Mip-NeRF 360",
+   "status": "partial (3 pretrained 3DGS scenes)",
+   "evidence": "bicycle/garden/stump PLY present; source images not downloaded."
+  },
+  {
+   "dataset": "LUH Callinstrasse",
+   "status": "partial/usable",
+   "evidence": "assemble.rc=OK, PLY 511 MB; download_full.rc=18 and 2.4 MB .partial remain."
+  },
+  {
+   "dataset": "Drone-PUR benchmark",
+   "status": "complete (test split)",
+   "evidence": "22,248 images across 8 sources; 20,051 questions/11 tasks per README; metadata image counts match."
+  },
+  {
+   "dataset": "Drone-PUR training-source",
+   "status": "partial",
+   "evidence": "Only images/Dronemillion/DM_002; 2,638 jpg + 28 .partial; 22.06 GB."
+  },
+  {
+   "dataset": "UAV-PUR models",
+   "status": "4B complete; 8B partial",
+   "evidence": "4B has 3 final safetensors shards (8.89 GB); 8B has only 2 of 5 shards as .partial (3.94 GB)."
+  },
+  {
+   "dataset": "SAGE3D_VLN placeholder",
+   "status": "not_downloaded",
+   "evidence": "uav_datasets/sage3d_vln is empty; actual VLN JSONs live under pubdata/sage3d/vln."
+  }
+ ],
+ "sealed_items": [
+  {
+   "name": "t5-full-1155/test",
+   "path": "/root/rivermind-data/uav_rgb/t5-full-1155/test",
+   "policy": "sealed; only audit.json aggregate and directory counts used",
+   "recorded": {
+    "episodes": 66,
+    "steps": 2640,
+    "class_distribution": {
+     "SAFE_NEUTRAL": 440,
+     "FORWARD_SLOW": 1714,
+     "YAW_LEFT": 213,
+     "YAW_RIGHT": 273
+    }
+   },
+   "not_read": [
+    "actions.jsonl",
+    "oracle.jsonl",
+    "scene.json",
+    "episode_manifest.json"
+   ]
+  },
+  {
+   "name": "AerialVLN test.json",
+   "path": "/root/rivermind-data/uav_rgb/downloads/AerialVLN/test.json",
+   "policy": "sealed; stat only",
+   "recorded": {
+    "bytes": 3548819
+   },
+   "not_read": [
+    "contents"
+   ]
+  },
+  {
+   "name": "SAGE-3D test splits",
+   "path": "/root/rivermind-data/uav_rgb/pubdata/sage3d/vln/*/test_*",
+   "policy": "sealed; file names and sizes only",
+   "recorded": {
+    "files": 5,
+    "bytes": 2831111,
+    "names": [
+     "839992 test_Instruction_Unseen",
+     "840139 test_Trajectory_Unseen",
+     "840865 test_Trajectory_Unseen",
+     "841012 test_Instruction_Unseen",
+     "841980 test_Scene_Unseen"
+    ]
+   },
+   "not_read": [
+    "JSON contents"
+   ]
+  },
+  {
+   "name": "Drone-PUR benchmark",
+   "path": "/root/rivermind-fs/data/Drone-PUR/benchmark",
+   "policy": "test-only benchmark; README/metadata used, no model inference or tuning",
+   "recorded": {
+    "images": 22248,
+    "questions": 20051,
+    "tasks": 11,
+    "integrity_sample": "one image sha256 matched metadata/image_manifest.json"
+   },
+   "not_read": [
+    "annotation JSON contents (not parsed)",
+    "model inference/tuning"
+   ]
+  },
+  {
+   "name": "geoecpt benchmark_v1",
+   "path": "/root/rivermind-data/geoecpt_vln/benchmark_v1",
+   "policy": "frozen eval protocol; not tuned; rc=1 at stage3",
+   "recorded": {
+    "val_seen_eval_episodes": 123,
+    "reported_SR_range": "0.0-2.44%"
+   },
+   "not_read": []
+  },
+  {
+   "name": "SAGE-3D scene 840818 (sealed reference)",
+   "path": "not present",
+   "policy": "docs describe 840818 as sealed/one-shot test scene; not in 3dgs-scenes",
+   "recorded": {
+    "present": false
+   },
+   "not_read": []
+  }
+ ],
+ "symlinks": [
+  {
+   "path": "/root/rivermind-data/uav_rgb/datasets/compass-v2/sage3d_839934",
+   "target": "/root/rivermind-data/uav_rgb/datasets/compass-v1/sage3d_839934"
+  },
+  {
+   "path": "/root/rivermind-data/uav_rgb/datasets/compass-v2/sage3d_840865",
+   "target": "/root/rivermind-data/uav_rgb/datasets/compass-v1/sage3d_840865"
+  },
+  {
+   "path": "/root/rivermind-data/uav_rgb/datasets/compass-v2/sage3d_841980",
+   "target": "/root/rivermind-data/uav_rgb/datasets/compass-v1/sage3d_841980"
+  },
+  {
+   "path": "/root/rivermind-data/uav_rgb/datasets/compass-v3/sage3d_839992",
+   "target": "/root/rivermind-data/uav_rgb/datasets/compass-v2/sage3d_839992"
+  },
+  {
+   "path": "/root/rivermind-data/uav_rgb/datasets/compass-v3/sage3d_840139",
+   "target": "/root/rivermind-data/uav_rgb/datasets/compass-v2/sage3d_840139"
+  },
+  {
+   "path": "/root/rivermind-data/uav_rgb/datasets/compass-v3/sage3d_841012",
+   "target": "/root/rivermind-data/uav_rgb/datasets/compass-v2/sage3d_841012"
+  },
+  {
+   "path": "/root/rivermind-data/uav_rgb/datasets/compass-v3/sage3d_841150",
+   "target": "/root/rivermind-data/uav_rgb/datasets/compass-v2/sage3d_841150"
+  },
+  {
+   "path": "/root/rivermind-data/uav_rgb/datasets/compass-v4/sage3d_839934",
+   "target": "/root/rivermind-data/uav_rgb/datasets/compass-v3/sage3d_839934"
+  },
+  {
+   "path": "/root/rivermind-data/uav_rgb/datasets/compass-v4/sage3d_840865",
+   "target": "/root/rivermind-data/uav_rgb/datasets/compass-v3/sage3d_840865"
+  },
+  {
+   "path": "/root/rivermind-data/uav_rgb/datasets/compass-v4/sage3d_841012",
+   "target": "/root/rivermind-data/uav_rgb/datasets/compass-v3/sage3d_841012"
+  },
+  {
+   "path": "/root/rivermind-data/uav_rgb/datasets/compass-v4/sage3d_841980",
+   "target": "/root/rivermind-data/uav_rgb/datasets/compass-v3/sage3d_841980"
+  },
+  {
+   "path": "/root/rivermind-data/uav_rgb/3dgs-scenes/sage3d_839934",
+   "target": "/root/rivermind-data/uav_rgb/exp-vln-new-scenes-20261124/uav_rgb/3dgs-scenes/sage3d_839934",
+   "target_bytes": 125933184
+  }
+ ],
+ "permission_failures": [],
+ "cycles": [],
+ "key_relations": [
+  "compass-v1 -> compass-v2 -> compass-v3 -> compass-v4: incremental supersets; later versions symlink earlier scene dirs; sampled JPEGs identical across versions.",
+  "SAGE-3D InteriorGS USDZ + SAGE-3D VLN Data -> 7 converted 3DGS scenes -> compass libraries / same-start pairs / exp teacher episodes.",
+  "exp-m3-retrain collect_train+collect_val (320x240) -> t5-640-batch (640x640): exact 1:1 frame counts 7922+1019=8941.",
+  "AerialVLN annotations + 25 simulators -> geoecpt_vln compact_rgbd (1,886 NPZ) -> features (1,878 extracted) -> DAgger (498 trajectories) -> eval runs.",
+  "Wanderland 2 raw scenes -> 2 converted 3DGS scenes -> outdoor eval.",
+  "Drone-PUR benchmark + partial training source -> UAV-PUR models; UAV-PUR-4B is used as VLM base by train.py.",
+  "t5-full-1155 is standalone: no derivation edge to t5-640 and no RGB frames on disk."
+ ],
+ "biggest_uncertainties": [
+  "t5-full-1155 has 599 manifests / 23,960 action steps but only 1,200 json + 1,198 jsonl + 1,200 logs and ZERO RGB/depth files; actions.jsonl.frame references rgb_*.png that do not exist. Original manifest records 600 episodes / 24,000 steps vs 599 / 23,960 on disk; test 200207 is missing (its logs exist). 23,960 is steps, not images.",
+  "t5-full-1155 and t5-640 share the 't5' prefix but have no lineage: different simulator (procedural Gazebo vs SAGE-3D 3DGS), geometry version (uavrgb.geom.v3 vs 3dgs.v1), episode IDs, and source pipelines.",
+  "AerialVLN original license is academic-use, while the HF mirror card says apache-2.0; redistribution status unresolved.",
+  "SAGE-3D/InteriorGS is CC-BY-NC-4.0 with no-redistribution terms; compass/same-start/t5-640/teacher sets inherit this.",
+  "Drone-PUR 8B model is incomplete (2/5 shards .partial) and training-source has only one Dronemillion shard (2,638 jpg + 28 .partial).",
+  "The full SAGE-3D USDZ set was not retained; pubdata/sage3d/usdz is empty and only sample 841150 remains.",
+  "geoecpt_vln benchmark_v1 failed at stage3 (rc=1) and its features extraction missed 8/1,886 trajectories.",
+  "Callinstrasse raw download rc=18 with a 2.4 MB .partial, though the assembled 511 MB PLY is usable.",
+  "SAGE-3D scene 840818 is described as sealed in docs but is absent from the dataset tree."
+ ]
+}

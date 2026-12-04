@@ -1,0 +1,2841 @@
+{
+  "source_path": "/root/rivermind-data/uav_rgb/pubdata/sage3d/vln/839992/train/train_trajectories_overall_0107_839992.json",
+  "scene_id": "839992",
+  "trajectory_id": "1",
+  "license": "SAGE-3D_VLN_Data CC-BY-4.0; scene imagery not included",
+  "sample": {
+    "trajectory_id": "1",
+    "instructions": [
+      {
+        "instruction_type": "Add_Causality",
+        "start": "shelf_1",
+        "end": "track_light_8",
+        "generated_instruction": "Take one of the displayed items from the shelf and place it under the area lit by the last track light.",
+        "scene_id": "0107_839992"
+      },
+      {
+        "instruction_type": "Add_Causality",
+        "start": "shelf_1",
+        "end": "track_light_8",
+        "generated_instruction": "Please bring the book from the shelf over to the section illuminated by track lighting.",
+        "scene_id": "0107_839992"
+      },
+      {
+        "instruction_type": "Add_Causality",
+        "start": "shelf_1",
+        "end": "track_light_8",
+        "generated_instruction": "Move an ornament from the shelf to the space directly under the furthest track light.",
+        "scene_id": "0107_839992"
+      },
+      {
+        "instruction_type": "Add_Causality",
+        "start": "shelf_1",
+        "end": "track_light_8",
+        "generated_instruction": "Transfer a box from the shelf and display it under the last track light in the ceiling row.",
+        "scene_id": "0107_839992"
+      },
+      {
+        "instruction_type": "Scenario_Driven",
+        "start": "shelf_1",
+        "end": "track_light_8",
+        "generated_instruction": "A visitor wants to see items under the track lights; please move from the shelf to the highlighted area.",
+        "scene_id": "0107_839992"
+      },
+      {
+        "instruction_type": "Scenario_Driven",
+        "start": "shelf_1",
+        "end": "track_light_8",
+        "generated_instruction": "The lighting for tonight’s show is set; head from the shelf to the end, beneath the last track light.",
+        "scene_id": "0107_839992"
+      },
+      {
+        "instruction_type": "Scenario_Driven",
+        "start": "shelf_1",
+        "end": "track_light_8",
+        "generated_instruction": "Go from the shelf to the area with the final track light to prepare for the lighting test.",
+        "scene_id": "0107_839992"
+      },
+      {
+        "instruction_type": "Scenario_Driven",
+        "start": "shelf_1",
+        "end": "track_light_8",
+        "generated_instruction": "A supervisor asked for extra attention on displays under the track lighting. Please move from the shelf to that spot.",
+        "scene_id": "0107_839992"
+      },
+      {
+        "instruction_type": "Relative_Relationship",
+        "start": "shelf_1",
+        "end": "track_light_8",
+        "generated_instruction": "Move from the shelf to the track light at the far end of the showroom.",
+        "scene_id": "0107_839992"
+      },
+      {
+        "instruction_type": "Relative_Relationship",
+        "start": "shelf_1",
+        "end": "track_light_8",
+        "generated_instruction": "Head from the shelf over to the last track light among the ceiling fixtures.",
+        "scene_id": "0107_839992"
+      },
+      {
+        "instruction_type": "Relative_Relationship",
+        "start": "shelf_1",
+        "end": "track_light_8",
+        "generated_instruction": "Start at the shelf and navigate toward the track light that is at the end of its row.",
+        "scene_id": "0107_839992"
+      },
+      {
+        "instruction_type": "Relative_Relationship",
+        "start": "shelf_1",
+        "end": "track_light_8",
+        "generated_instruction": "Go from the shelf section to the most distant track light along the ceiling.",
+        "scene_id": "0107_839992"
+      },
+      {
+        "instruction_type": "Attribute-based",
+        "start": "shelf_1",
+        "end": "track_light_8",
+        "generated_instruction": "From the shelf, proceed to the area beneath the eighth, and last, track light.",
+        "scene_id": "0107_839992"
+      },
+      {
+        "instruction_type": "Attribute-based",
+        "start": "shelf_1",
+        "end": "track_light_8",
+        "generated_instruction": "Go from the shelf to the ceiling spot with the final track light installed.",
+        "scene_id": "0107_839992"
+      },
+      {
+        "instruction_type": "Attribute-based",
+        "start": "shelf_1",
+        "end": "track_light_8",
+        "generated_instruction": "Head to the display lit by the last track light after leaving the shelf.",
+        "scene_id": "0107_839992"
+      },
+      {
+        "instruction_type": "Attribute-based",
+        "start": "shelf_1",
+        "end": "track_light_8",
+        "generated_instruction": "Move from the shelf to the brightest display area under the end-most track light.",
+        "scene_id": "0107_839992"
+      },
+      {
+        "instruction_type": "Area-based",
+        "start": "shelf_1",
+        "end": "track_light_8",
+        "generated_instruction": "Leave the shelf and go to the zone with track lighting.",
+        "scene_id": "0107_839992"
+      },
+      {
+        "instruction_type": "Area-based",
+        "start": "shelf_1",
+        "end": "track_light_8",
+        "generated_instruction": "Move from the shelf in the display area to the track light section.",
+        "scene_id": "0107_839992"
+      },
+      {
+        "instruction_type": "Area-based",
+        "start": "shelf_1",
+        "end": "track_light_8",
+        "generated_instruction": "Finish your task at the shelf, then continue to the part of the showroom with track lights.",
+        "scene_id": "0107_839992"
+      },
+      {
+        "instruction_type": "Area-based",
+        "start": "shelf_1",
+        "end": "track_light_8",
+        "generated_instruction": "Start at the display shelf and proceed directly into the lit ceiling area.",
+        "scene_id": "0107_839992"
+      }
+    ],
+    "points": [
+      {
+        "point": "0",
+        "position": [
+          0.5750000000000002,
+          0.19500000000000028,
+          0.5
+        ],
+        "rotation": [
+          0.9238795325112867,
+          0.0,
+          0.0,
+          0.38268343236508984
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "1",
+        "position": [
+          0.6250000000000009,
+          0.245000000000001,
+          0.5
+        ],
+        "rotation": [
+          0.9238795325112833,
+          0.0,
+          0.0,
+          0.382683432365098
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "2",
+        "position": [
+          0.6749999999999998,
+          0.2950000000000017,
+          0.5
+        ],
+        "rotation": [
+          0.9238795325112902,
+          0.0,
+          0.0,
+          0.3826834323650816
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "3",
+        "position": [
+          0.7250000000000005,
+          0.34500000000000064,
+          0.5
+        ],
+        "rotation": [
+          0.9238795325112833,
+          0.0,
+          0.0,
+          0.382683432365098
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "4",
+        "position": [
+          0.7749999999999995,
+          0.39500000000000135,
+          0.5
+        ],
+        "rotation": [
+          0.9238795325112902,
+          0.0,
+          0.0,
+          0.3826834323650816
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "5",
+        "position": [
+          0.8250000000000002,
+          0.4450000000000003,
+          0.5
+        ],
+        "rotation": [
+          0.9238795325112867,
+          0.0,
+          0.0,
+          0.38268343236508984
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "6",
+        "position": [
+          0.8750000000000009,
+          0.495000000000001,
+          0.5
+        ],
+        "rotation": [
+          0.9238795325112851,
+          0.0,
+          0.0,
+          0.3826834323650939
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "7",
+        "position": [
+          0.9249999999999998,
+          0.5450000000000008,
+          0.5
+        ],
+        "rotation": [
+          -1.0,
+          0.0,
+          0.0,
+          6.123233995736766e-17
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "8",
+        "position": [
+          0.9750000000000005,
+          0.5450000000000008,
+          0.5
+        ],
+        "rotation": [
+          -1.0,
+          0.0,
+          0.0,
+          6.123233995736766e-17
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "9",
+        "position": [
+          1.0249999999999995,
+          0.5450000000000008,
+          0.5
+        ],
+        "rotation": [
+          -1.0,
+          0.0,
+          0.0,
+          6.123233995736766e-17
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "10",
+        "position": [
+          1.0750000000000002,
+          0.5450000000000008,
+          0.5
+        ],
+        "rotation": [
+          -1.0,
+          0.0,
+          0.0,
+          6.123233995736766e-17
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "11",
+        "position": [
+          1.1250000000000009,
+          0.5450000000000008,
+          0.5
+        ],
+        "rotation": [
+          -1.0,
+          0.0,
+          0.0,
+          6.123233995736766e-17
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "12",
+        "position": [
+          1.1749999999999998,
+          0.5450000000000008,
+          0.5
+        ],
+        "rotation": [
+          -1.0,
+          0.0,
+          0.0,
+          6.123233995736766e-17
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "13",
+        "position": [
+          1.2250000000000005,
+          0.5450000000000008,
+          0.5
+        ],
+        "rotation": [
+          -1.0,
+          0.0,
+          0.0,
+          6.123233995736766e-17
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "14",
+        "position": [
+          1.2749999999999995,
+          0.5450000000000008,
+          0.5
+        ],
+        "rotation": [
+          -1.0,
+          0.0,
+          0.0,
+          6.123233995736766e-17
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "15",
+        "position": [
+          1.3250000000000002,
+          0.5450000000000008,
+          0.5
+        ],
+        "rotation": [
+          -1.0,
+          0.0,
+          0.0,
+          6.123233995736766e-17
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "16",
+        "position": [
+          1.3750000000000009,
+          0.5450000000000008,
+          0.5
+        ],
+        "rotation": [
+          -1.0,
+          0.0,
+          0.0,
+          6.123233995736766e-17
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "17",
+        "position": [
+          1.4249999999999998,
+          0.5450000000000008,
+          0.5
+        ],
+        "rotation": [
+          -1.0,
+          0.0,
+          0.0,
+          6.123233995736766e-17
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "18",
+        "position": [
+          1.4750000000000005,
+          0.5450000000000008,
+          0.5
+        ],
+        "rotation": [
+          -1.0,
+          0.0,
+          0.0,
+          6.123233995736766e-17
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "19",
+        "position": [
+          1.5249999999999995,
+          0.5450000000000008,
+          0.5
+        ],
+        "rotation": [
+          -1.0,
+          0.0,
+          0.0,
+          6.123233995736766e-17
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "20",
+        "position": [
+          1.5750000000000002,
+          0.5450000000000008,
+          0.5
+        ],
+        "rotation": [
+          -1.0,
+          0.0,
+          0.0,
+          6.123233995736766e-17
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "21",
+        "position": [
+          1.6250000000000009,
+          0.5450000000000008,
+          0.5
+        ],
+        "rotation": [
+          -1.0,
+          0.0,
+          0.0,
+          6.123233995736766e-17
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "22",
+        "position": [
+          1.6749999999999998,
+          0.5450000000000008,
+          0.5
+        ],
+        "rotation": [
+          -1.0,
+          0.0,
+          0.0,
+          6.123233995736766e-17
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "23",
+        "position": [
+          1.7250000000000005,
+          0.5450000000000008,
+          0.5
+        ],
+        "rotation": [
+          -1.0,
+          0.0,
+          0.0,
+          6.123233995736766e-17
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "24",
+        "position": [
+          1.7749999999999995,
+          0.5450000000000008,
+          0.5
+        ],
+        "rotation": [
+          -1.0,
+          0.0,
+          0.0,
+          6.123233995736766e-17
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "25",
+        "position": [
+          1.8250000000000002,
+          0.5450000000000008,
+          0.5
+        ],
+        "rotation": [
+          -1.0,
+          0.0,
+          0.0,
+          6.123233995736766e-17
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "26",
+        "position": [
+          1.8750000000000009,
+          0.5450000000000008,
+          0.5
+        ],
+        "rotation": [
+          -1.0,
+          0.0,
+          0.0,
+          6.123233995736766e-17
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "27",
+        "position": [
+          1.9249999999999998,
+          0.5450000000000008,
+          0.5
+        ],
+        "rotation": [
+          -1.0,
+          0.0,
+          0.0,
+          6.123233995736766e-17
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "28",
+        "position": [
+          1.9750000000000005,
+          0.5450000000000008,
+          0.5
+        ],
+        "rotation": [
+          0.9238795325112884,
+          0.0,
+          0.0,
+          0.38268343236508573
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "29",
+        "position": [
+          2.0250000000000012,
+          0.5950000000000006,
+          0.5
+        ],
+        "rotation": [
+          0.9238795325112851,
+          0.0,
+          0.0,
+          0.3826834323650939
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "30",
+        "position": [
+          2.075,
+          0.6450000000000005,
+          0.5
+        ],
+        "rotation": [
+          0.9238795325112867,
+          0.0,
+          0.0,
+          0.38268343236508984
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "31",
+        "position": [
+          2.125000000000001,
+          0.6950000000000012,
+          0.5
+        ],
+        "rotation": [
+          0.9238795325112851,
+          0.0,
+          0.0,
+          0.3826834323650939
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "32",
+        "position": [
+          2.175,
+          0.745000000000001,
+          0.5
+        ],
+        "rotation": [
+          0.9238795325112884,
+          0.0,
+          0.0,
+          0.38268343236508573
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "33",
+        "position": [
+          2.2250000000000005,
+          0.7950000000000008,
+          0.5
+        ],
+        "rotation": [
+          0.9238795325112884,
+          0.0,
+          0.0,
+          0.38268343236508573
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "34",
+        "position": [
+          2.2750000000000012,
+          0.8450000000000006,
+          0.5
+        ],
+        "rotation": [
+          -1.0,
+          0.0,
+          0.0,
+          6.123233995736766e-17
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "35",
+        "position": [
+          2.325,
+          0.8450000000000006,
+          0.5
+        ],
+        "rotation": [
+          0.9238795325112884,
+          0.0,
+          0.0,
+          0.38268343236508573
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "36",
+        "position": [
+          2.375000000000001,
+          0.8950000000000005,
+          0.5
+        ],
+        "rotation": [
+          0.7071067811865475,
+          0.0,
+          0.0,
+          0.7071067811865476
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "37",
+        "position": [
+          2.375000000000001,
+          0.9450000000000012,
+          0.5
+        ],
+        "rotation": [
+          0.7071067811865475,
+          0.0,
+          0.0,
+          0.7071067811865476
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "38",
+        "position": [
+          2.375000000000001,
+          0.995000000000001,
+          0.5
+        ],
+        "rotation": [
+          0.7071067811865475,
+          0.0,
+          0.0,
+          0.7071067811865476
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "39",
+        "position": [
+          2.375000000000001,
+          1.0450000000000008,
+          0.5
+        ],
+        "rotation": [
+          0.7071067811865475,
+          0.0,
+          0.0,
+          0.7071067811865476
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "40",
+        "position": [
+          2.375000000000001,
+          1.0950000000000006,
+          0.5
+        ],
+        "rotation": [
+          0.7071067811865475,
+          0.0,
+          0.0,
+          0.7071067811865476
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "41",
+        "position": [
+          2.375000000000001,
+          1.1450000000000005,
+          0.5
+        ],
+        "rotation": [
+          0.7071067811865475,
+          0.0,
+          0.0,
+          0.7071067811865476
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "42",
+        "position": [
+          2.375000000000001,
+          1.1950000000000012,
+          0.5
+        ],
+        "rotation": [
+          0.7071067811865475,
+          0.0,
+          0.0,
+          0.7071067811865476
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "43",
+        "position": [
+          2.375000000000001,
+          1.245000000000001,
+          0.5
+        ],
+        "rotation": [
+          0.7071067811865475,
+          0.0,
+          0.0,
+          0.7071067811865476
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "44",
+        "position": [
+          2.375000000000001,
+          1.2950000000000008,
+          0.5
+        ],
+        "rotation": [
+          0.7071067811865475,
+          0.0,
+          0.0,
+          0.7071067811865476
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "45",
+        "position": [
+          2.375000000000001,
+          1.3450000000000006,
+          0.5
+        ],
+        "rotation": [
+          0.7071067811865475,
+          0.0,
+          0.0,
+          0.7071067811865476
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "46",
+        "position": [
+          2.375000000000001,
+          1.3950000000000014,
+          0.5
+        ],
+        "rotation": [
+          0.7071067811865475,
+          0.0,
+          0.0,
+          0.7071067811865476
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "47",
+        "position": [
+          2.375000000000001,
+          1.4450000000000012,
+          0.5
+        ],
+        "rotation": [
+          0.7071067811865475,
+          0.0,
+          0.0,
+          0.7071067811865476
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "48",
+        "position": [
+          2.375000000000001,
+          1.495000000000001,
+          0.5
+        ],
+        "rotation": [
+          0.7071067811865475,
+          0.0,
+          0.0,
+          0.7071067811865476
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "49",
+        "position": [
+          2.375000000000001,
+          1.5450000000000008,
+          0.5
+        ],
+        "rotation": [
+          0.7071067811865475,
+          0.0,
+          0.0,
+          0.7071067811865476
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "50",
+        "position": [
+          2.375000000000001,
+          1.5950000000000006,
+          0.5
+        ],
+        "rotation": [
+          0.7071067811865475,
+          0.0,
+          0.0,
+          0.7071067811865476
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "51",
+        "position": [
+          2.375000000000001,
+          1.6450000000000014,
+          0.5
+        ],
+        "rotation": [
+          0.7071067811865475,
+          0.0,
+          0.0,
+          0.7071067811865476
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "52",
+        "position": [
+          2.375000000000001,
+          1.6950000000000012,
+          0.5
+        ],
+        "rotation": [
+          0.7071067811865475,
+          0.0,
+          0.0,
+          0.7071067811865476
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "53",
+        "position": [
+          2.375000000000001,
+          1.745000000000001,
+          0.5
+        ],
+        "rotation": [
+          0.7071067811865475,
+          0.0,
+          0.0,
+          0.7071067811865476
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "54",
+        "position": [
+          2.375000000000001,
+          1.7950000000000008,
+          0.5
+        ],
+        "rotation": [
+          0.7071067811865475,
+          0.0,
+          0.0,
+          0.7071067811865476
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "55",
+        "position": [
+          2.375000000000001,
+          1.8450000000000006,
+          0.5
+        ],
+        "rotation": [
+          0.7071067811865475,
+          0.0,
+          0.0,
+          0.7071067811865476
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "56",
+        "position": [
+          2.375000000000001,
+          1.8950000000000014,
+          0.5
+        ],
+        "rotation": [
+          0.3826834323650857,
+          0.0,
+          0.0,
+          0.9238795325112885
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "57",
+        "position": [
+          2.325,
+          1.9450000000000012,
+          0.5
+        ],
+        "rotation": [
+          0.7071067811865475,
+          0.0,
+          0.0,
+          0.7071067811865476
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "58",
+        "position": [
+          2.325,
+          1.995000000000001,
+          0.5
+        ],
+        "rotation": [
+          0.7071067811865475,
+          0.0,
+          0.0,
+          0.7071067811865476
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "59",
+        "position": [
+          2.325,
+          2.045000000000001,
+          0.5
+        ],
+        "rotation": [
+          0.7071067811865475,
+          0.0,
+          0.0,
+          0.7071067811865476
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "60",
+        "position": [
+          2.325,
+          2.0950000000000006,
+          0.5
+        ],
+        "rotation": [
+          0.7071067811865475,
+          0.0,
+          0.0,
+          0.7071067811865476
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "61",
+        "position": [
+          2.325,
+          2.1450000000000014,
+          0.5
+        ],
+        "rotation": [
+          0.7071067811865475,
+          0.0,
+          0.0,
+          0.7071067811865476
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "62",
+        "position": [
+          2.325,
+          2.195000000000001,
+          0.5
+        ],
+        "rotation": [
+          0.7071067811865475,
+          0.0,
+          0.0,
+          0.7071067811865476
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "63",
+        "position": [
+          2.325,
+          2.245000000000001,
+          0.5
+        ],
+        "rotation": [
+          0.7071067811865475,
+          0.0,
+          0.0,
+          0.7071067811865476
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "64",
+        "position": [
+          2.325,
+          2.295000000000001,
+          0.5
+        ],
+        "rotation": [
+          0.7071067811865475,
+          0.0,
+          0.0,
+          0.7071067811865476
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "65",
+        "position": [
+          2.325,
+          2.3450000000000006,
+          0.5
+        ],
+        "rotation": [
+          0.7071067811865475,
+          0.0,
+          0.0,
+          0.7071067811865476
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "66",
+        "position": [
+          2.325,
+          2.3950000000000014,
+          0.5
+        ],
+        "rotation": [
+          0.7071067811865475,
+          0.0,
+          0.0,
+          0.7071067811865476
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "67",
+        "position": [
+          2.325,
+          2.445000000000001,
+          0.5
+        ],
+        "rotation": [
+          0.7071067811865475,
+          0.0,
+          0.0,
+          0.7071067811865476
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "68",
+        "position": [
+          2.325,
+          2.495000000000001,
+          0.5
+        ],
+        "rotation": [
+          0.7071067811865475,
+          0.0,
+          0.0,
+          0.7071067811865476
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "69",
+        "position": [
+          2.325,
+          2.545000000000001,
+          0.5
+        ],
+        "rotation": [
+          0.7071067811865475,
+          0.0,
+          0.0,
+          0.7071067811865476
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "70",
+        "position": [
+          2.325,
+          2.5950000000000006,
+          0.5
+        ],
+        "rotation": [
+          0.7071067811865475,
+          0.0,
+          0.0,
+          0.7071067811865476
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "71",
+        "position": [
+          2.325,
+          2.6450000000000014,
+          0.5
+        ],
+        "rotation": [
+          0.7071067811865475,
+          0.0,
+          0.0,
+          0.7071067811865476
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "72",
+        "position": [
+          2.325,
+          2.695000000000001,
+          0.5
+        ],
+        "rotation": [
+          0.38268343236509383,
+          0.0,
+          0.0,
+          0.9238795325112851
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "73",
+        "position": [
+          2.2750000000000012,
+          2.745000000000001,
+          0.5
+        ],
+        "rotation": [
+          0.7071067811865475,
+          0.0,
+          0.0,
+          0.7071067811865476
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "74",
+        "position": [
+          2.2750000000000012,
+          2.795000000000001,
+          0.5
+        ],
+        "rotation": [
+          0.3826834323650857,
+          0.0,
+          0.0,
+          0.9238795325112885
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "75",
+        "position": [
+          2.2250000000000005,
+          2.8450000000000006,
+          0.5
+        ],
+        "rotation": [
+          0.7071067811865475,
+          0.0,
+          0.0,
+          0.7071067811865476
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "76",
+        "position": [
+          2.2250000000000005,
+          2.8950000000000014,
+          0.5
+        ],
+        "rotation": [
+          0.3826834323650857,
+          0.0,
+          0.0,
+          0.9238795325112885
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "77",
+        "position": [
+          2.175,
+          2.945000000000001,
+          0.5
+        ],
+        "rotation": [
+          0.7071067811865475,
+          0.0,
+          0.0,
+          0.7071067811865476
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "78",
+        "position": [
+          2.175,
+          2.995000000000001,
+          0.5
+        ],
+        "rotation": [
+          0.7071067811865475,
+          0.0,
+          0.0,
+          0.7071067811865476
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "79",
+        "position": [
+          2.175,
+          3.045000000000001,
+          0.5
+        ],
+        "rotation": [
+          0.38268343236509383,
+          0.0,
+          0.0,
+          0.9238795325112851
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "80",
+        "position": [
+          2.125000000000001,
+          3.0950000000000006,
+          0.5
+        ],
+        "rotation": [
+          0.7071067811865475,
+          0.0,
+          0.0,
+          0.7071067811865476
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "81",
+        "position": [
+          2.125000000000001,
+          3.1450000000000014,
+          0.5
+        ],
+        "rotation": [
+          0.3826834323650857,
+          0.0,
+          0.0,
+          0.9238795325112885
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "82",
+        "position": [
+          2.075,
+          3.195000000000001,
+          0.5
+        ],
+        "rotation": [
+          0.7071067811865475,
+          0.0,
+          0.0,
+          0.7071067811865476
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "83",
+        "position": [
+          2.075,
+          3.245000000000001,
+          0.5
+        ],
+        "rotation": [
+          0.38268343236509383,
+          0.0,
+          0.0,
+          0.9238795325112851
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "84",
+        "position": [
+          2.0250000000000012,
+          3.295000000000001,
+          0.5
+        ],
+        "rotation": [
+          0.7071067811865475,
+          0.0,
+          0.0,
+          0.7071067811865476
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "85",
+        "position": [
+          2.0250000000000012,
+          3.3450000000000006,
+          0.5
+        ],
+        "rotation": [
+          0.3826834323650898,
+          0.0,
+          0.0,
+          0.9238795325112867
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "86",
+        "position": [
+          1.9750000000000005,
+          3.3950000000000014,
+          0.5
+        ],
+        "rotation": [
+          0.7071067811865475,
+          0.0,
+          0.0,
+          0.7071067811865476
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "87",
+        "position": [
+          1.9750000000000005,
+          3.445000000000001,
+          0.5
+        ],
+        "rotation": [
+          0.3826834323650857,
+          0.0,
+          0.0,
+          0.9238795325112885
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "88",
+        "position": [
+          1.9249999999999998,
+          3.495000000000001,
+          0.5
+        ],
+        "rotation": [
+          0.7071067811865475,
+          0.0,
+          0.0,
+          0.7071067811865476
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "89",
+        "position": [
+          1.9249999999999998,
+          3.545000000000001,
+          0.5
+        ],
+        "rotation": [
+          0.7071067811865475,
+          0.0,
+          0.0,
+          0.7071067811865476
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "90",
+        "position": [
+          1.9249999999999998,
+          3.5950000000000006,
+          0.5
+        ],
+        "rotation": [
+          0.38268343236509794,
+          0.0,
+          0.0,
+          0.9238795325112834
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "91",
+        "position": [
+          1.8750000000000009,
+          3.6450000000000014,
+          0.5
+        ],
+        "rotation": [
+          0.7071067811865475,
+          0.0,
+          0.0,
+          0.7071067811865476
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "92",
+        "position": [
+          1.8750000000000009,
+          3.695000000000001,
+          0.5
+        ],
+        "rotation": [
+          0.3826834323650857,
+          0.0,
+          0.0,
+          0.9238795325112885
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "93",
+        "position": [
+          1.8250000000000002,
+          3.745000000000001,
+          0.5
+        ],
+        "rotation": [
+          0.7071067811865475,
+          0.0,
+          0.0,
+          0.7071067811865476
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "94",
+        "position": [
+          1.8250000000000002,
+          3.795000000000001,
+          0.5
+        ],
+        "rotation": [
+          0.3826834323650857,
+          0.0,
+          0.0,
+          0.9238795325112885
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "95",
+        "position": [
+          1.7749999999999995,
+          3.8450000000000006,
+          0.5
+        ],
+        "rotation": [
+          0.7071067811865475,
+          0.0,
+          0.0,
+          0.7071067811865476
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "96",
+        "position": [
+          1.7749999999999995,
+          3.8950000000000014,
+          0.5
+        ],
+        "rotation": [
+          0.38268343236509383,
+          0.0,
+          0.0,
+          0.9238795325112851
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "97",
+        "position": [
+          1.7250000000000005,
+          3.945000000000001,
+          0.5
+        ],
+        "rotation": [
+          0.7071067811865475,
+          0.0,
+          0.0,
+          0.7071067811865476
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "98",
+        "position": [
+          1.7250000000000005,
+          3.995000000000001,
+          0.5
+        ],
+        "rotation": [
+          0.3826834323650857,
+          0.0,
+          0.0,
+          0.9238795325112885
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "99",
+        "position": [
+          1.6749999999999998,
+          4.045000000000001,
+          0.5
+        ],
+        "rotation": [
+          0.7071067811865475,
+          0.0,
+          0.0,
+          0.7071067811865476
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "100",
+        "position": [
+          1.6749999999999998,
+          4.095000000000001,
+          0.5
+        ],
+        "rotation": [
+          0.7071067811865475,
+          0.0,
+          0.0,
+          0.7071067811865476
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "101",
+        "position": [
+          1.6749999999999998,
+          4.145000000000001,
+          0.5
+        ],
+        "rotation": [
+          0.38268343236509383,
+          0.0,
+          0.0,
+          0.9238795325112851
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "102",
+        "position": [
+          1.6250000000000009,
+          4.195000000000001,
+          0.5
+        ],
+        "rotation": [
+          0.7071067811865475,
+          0.0,
+          0.0,
+          0.7071067811865476
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "103",
+        "position": [
+          1.6250000000000009,
+          4.245000000000001,
+          0.5
+        ],
+        "rotation": [
+          0.3826834323650857,
+          0.0,
+          0.0,
+          0.9238795325112885
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "104",
+        "position": [
+          1.5750000000000002,
+          4.295000000000001,
+          0.5
+        ],
+        "rotation": [
+          0.7071067811865475,
+          0.0,
+          0.0,
+          0.7071067811865476
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "105",
+        "position": [
+          1.5750000000000002,
+          4.345000000000001,
+          0.5
+        ],
+        "rotation": [
+          0.3826834323650898,
+          0.0,
+          0.0,
+          0.9238795325112867
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "106",
+        "position": [
+          1.5249999999999995,
+          4.395000000000001,
+          0.5
+        ],
+        "rotation": [
+          0.7071067811865475,
+          0.0,
+          0.0,
+          0.7071067811865476
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "107",
+        "position": [
+          1.5249999999999995,
+          4.445000000000001,
+          0.5
+        ],
+        "rotation": [
+          0.38268343236509383,
+          0.0,
+          0.0,
+          0.9238795325112851
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "108",
+        "position": [
+          1.4750000000000005,
+          4.495000000000001,
+          0.5
+        ],
+        "rotation": [
+          0.7071067811865475,
+          0.0,
+          0.0,
+          0.7071067811865476
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "109",
+        "position": [
+          1.4750000000000005,
+          4.545000000000002,
+          0.5
+        ],
+        "rotation": [
+          0.38268343236508157,
+          0.0,
+          0.0,
+          0.9238795325112902
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "110",
+        "position": [
+          1.4249999999999998,
+          4.595000000000001,
+          0.5
+        ],
+        "rotation": [
+          0.7071067811865475,
+          0.0,
+          0.0,
+          0.7071067811865476
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      },
+      {
+        "point": "111",
+        "position": [
+          1.4249999999999998,
+          4.645000000000001,
+          0.5
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "action": [],
+        "camera_images": [],
+        "focal_length": 7.0,
+        "horizontal_aperture": 20.954999923706055,
+        "vertical_aperture": 20.954999923706055,
+        "focus_distance": 0.0,
+        "clipping_range": [
+          1.0,
+          1000000.0
+        ]
+      }
+    ]
+  }
+}

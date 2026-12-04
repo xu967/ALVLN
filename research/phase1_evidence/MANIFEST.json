@@ -1,0 +1,810 @@
+{
+  "schema": "alvln.phase1_evidence.manifest.v1",
+  "created": "2026-12-05",
+  "root": "research/phase1_evidence",
+  "file_count": 100,
+  "total_bytes": 1446848,
+  "files": [
+    {
+      "path": "CLOSED_LOOP_EVIDENCE/task73/DONE",
+      "bytes": 36,
+      "sha256": "2cdd75c7ac784dd3b8cd911cca3914246417bf462eb0ce9317a3b582c5254112",
+      "category": "CLOSED_LOOP_EVIDENCE",
+      "experiment": "task73",
+      "source": "/root/rivermind-data/uav_rgb/task73-v1-cfsitl-Yqw7XH/DONE"
+    },
+    {
+      "path": "CLOSED_LOOP_EVIDENCE/task73/README.md",
+      "bytes": 2226,
+      "sha256": "aa6a22ab5c095e64ce1b677089a1862fb94630a663689ddd74b5cb0b275f263b",
+      "category": "CLOSED_LOOP_EVIDENCE",
+      "experiment": "task73",
+      "source": "/root/rivermind-data/uav_rgb/task73-v1-cfsitl-Yqw7XH/README.md"
+    },
+    {
+      "path": "CLOSED_LOOP_EVIDENCE/task73/VIDEO_INFO.json",
+      "bytes": 298,
+      "sha256": "d4b3610c7c9c524087b07a551758e2b8de2da71bb480bf85cb75bf3a3272465c",
+      "category": "CLOSED_LOOP_EVIDENCE",
+      "experiment": "task73 (metadata)",
+      "source": "/root/rivermind-data/uav_rgb/task73-v1-cfsitl-Yqw7XH/episode/sage3d_839992/tr_1_0/views.mp4"
+    },
+    {
+      "path": "CLOSED_LOOP_EVIDENCE/task73/WORKLOG.md",
+      "bytes": 2346,
+      "sha256": "940eba6111ebf11c4d5369de150d8dc1aa235c1fc3cecf7f4fe9056555ac2f34",
+      "category": "CLOSED_LOOP_EVIDENCE",
+      "experiment": "task73",
+      "source": "/root/rivermind-data/uav_rgb/task73-v1-cfsitl-Yqw7XH/WORKLOG.md"
+    },
+    {
+      "path": "CLOSED_LOOP_EVIDENCE/task73/actions.jsonl",
+      "bytes": 60602,
+      "sha256": "eb534b75aaeaa9b74703d4e1800a960c9c23c9b9d8eee69277263477ee0e3e15",
+      "category": "CLOSED_LOOP_EVIDENCE",
+      "experiment": "task73",
+      "source": "/root/rivermind-data/uav_rgb/task73-v1-cfsitl-Yqw7XH/actions.jsonl"
+    },
+    {
+      "path": "CLOSED_LOOP_EVIDENCE/task73/direct_dino_trace.jsonl",
+      "bytes": 11323,
+      "sha256": "461879e28593f973731b820ddbf3df93ec5285f9f8b711aabaf2a3e097f79fbf",
+      "category": "CLOSED_LOOP_EVIDENCE",
+      "experiment": "task73",
+      "source": "/root/rivermind-data/uav_rgb/task73-v1-cfsitl-Yqw7XH/direct_dino_trace.jsonl"
+    },
+    {
+      "path": "CLOSED_LOOP_EVIDENCE/task73/episode_manifest.json",
+      "bytes": 7037,
+      "sha256": "05ba03547e434ec9773a13364983f85b6f0915ae5c4cdacbffbf566dd437ac47",
+      "category": "CLOSED_LOOP_EVIDENCE",
+      "experiment": "task73",
+      "source": "/root/rivermind-data/uav_rgb/task73-v1-cfsitl-Yqw7XH/episode_manifest.json"
+    },
+    {
+      "path": "CLOSED_LOOP_EVIDENCE/task73/episodes.jsonl",
+      "bytes": 2826,
+      "sha256": "7fa3e0016b4e30c1b262199ba7b51637dc8c378aaf9e2bc134613ea317eb526a",
+      "category": "CLOSED_LOOP_EVIDENCE",
+      "experiment": "task73",
+      "source": "/root/rivermind-data/uav_rgb/task73-v1-cfsitl-Yqw7XH/episodes.jsonl"
+    },
+    {
+      "path": "CLOSED_LOOP_EVIDENCE/task73/oracle.jsonl",
+      "bytes": 16633,
+      "sha256": "12ae4d3e22897a55c1c014d5deb39d412e1f69725b5f971b47a7bcee20294fa9",
+      "category": "CLOSED_LOOP_EVIDENCE",
+      "experiment": "task73",
+      "source": "/root/rivermind-data/uav_rgb/task73-v1-cfsitl-Yqw7XH/oracle.jsonl"
+    },
+    {
+      "path": "CLOSED_LOOP_EVIDENCE/task73/run.log",
+      "bytes": 8940,
+      "sha256": "1e812b5f3b5511fa5ca31d1f57b18d8c2c2b6297d5f738d0467db76efac6d863",
+      "category": "CLOSED_LOOP_EVIDENCE",
+      "experiment": "task73",
+      "source": "/root/rivermind-data/uav_rgb/task73-v1-cfsitl-Yqw7XH/run.log"
+    },
+    {
+      "path": "CLOSED_LOOP_EVIDENCE/task73/scene.json",
+      "bytes": 6492,
+      "sha256": "e015f74e2a8749dfa9b22e340dbf61d5da6bd9e93de5529fbcc70145702c07c6",
+      "category": "CLOSED_LOOP_EVIDENCE",
+      "experiment": "task73",
+      "source": "/root/rivermind-data/uav_rgb/task73-v1-cfsitl-Yqw7XH/scene.json"
+    },
+    {
+      "path": "CLOSED_LOOP_EVIDENCE/task73/task73_step_table.csv",
+      "bytes": 37862,
+      "sha256": "17a3b29c1c47b56fc4a7c29a27b45f6b6fece3a003f7326e8c43095d2e72274e",
+      "category": "CLOSED_LOOP_EVIDENCE",
+      "experiment": "task73 (derived)",
+      "source": "/root/rivermind-data/uav_rgb/task73-v1-cfsitl-Yqw7XH/episode/sage3d_839992/tr_1_0/actions.jsonl"
+    },
+    {
+      "path": "CLOSED_LOOP_EVIDENCE/task73/trace.jsonl",
+      "bytes": 226525,
+      "sha256": "cac1ca9044c2ba6ff272d26990c353fd0d10622b8bbd4db3c9d503e6819d4f94",
+      "category": "CLOSED_LOOP_EVIDENCE",
+      "experiment": "task73",
+      "source": "/root/rivermind-data/uav_rgb/task73-v1-cfsitl-Yqw7XH/trace.jsonl"
+    },
+    {
+      "path": "CLOSED_LOOP_EVIDENCE/task73/vln_eval.json",
+      "bytes": 5482,
+      "sha256": "be096850fee69a8ab3896aa3a5fe0653d5719607ffc0bb41984f9fbd72e2d2fd",
+      "category": "CLOSED_LOOP_EVIDENCE",
+      "experiment": "task73",
+      "source": "/root/rivermind-data/uav_rgb/task73-v1-cfsitl-Yqw7XH/vln_eval.json"
+    },
+    {
+      "path": "DATASET_INVENTORY.json",
+      "bytes": 67701,
+      "sha256": "c2f35f836bb2ea8307ec1a2776cfc9c963df0e2447c61c7e64534a1920078e67",
+      "category": "DATASET_INVENTORY.json",
+      "experiment": "audit",
+      "source": "/root/claude-code-backup-20261028/audit-2026-12-04-alvln/DATASET_INVENTORY.json"
+    },
+    {
+      "path": "DATASET_INVENTORY.md",
+      "bytes": 33775,
+      "sha256": "15527a42f8d2e1c1bdc45f3564d18c638691e6768b80fc50d6b3741162eba81e",
+      "category": "DATASET_INVENTORY.md",
+      "experiment": "audit",
+      "source": "/root/claude-code-backup-20261028/audit-2026-12-04-alvln/DATASET_INVENTORY.md"
+    },
+    {
+      "path": "DATASET_SAMPLES/README.md",
+      "bytes": 1703,
+      "sha256": "6d37d972a539626b5a47492633f9a9835b0e867b08b1d553a1f00d974e5ac513",
+      "category": "DATASET_SAMPLES",
+      "experiment": "phase1_doc",
+      "source": "generated for phase1 evidence"
+    },
+    {
+      "path": "DATASET_SAMPLES/sage3d_vln/sage3d_839992_trajectory_1.json",
+      "bytes": 67218,
+      "sha256": "5ba64ba61c374f04ae2418f0c0941d3c614762a4db1da62ad5bc91cdd8918ba8",
+      "category": "DATASET_SAMPLES",
+      "experiment": "sage3d_vln_raw",
+      "source": "/root/rivermind-data/uav_rgb/pubdata/sage3d/vln/839992/train/train_trajectories_overall_0107_839992.json"
+    },
+    {
+      "path": "DATASET_SAMPLES/t5_640_batch_sample_index.json",
+      "bytes": 10377,
+      "sha256": "429c51f75d76aae69f67d4f040cb52110eee49adbb418df7c17a5dd10e684f41",
+      "category": "DATASET_SAMPLES",
+      "experiment": "t5_640 (derived index)",
+      "source": "/root/rivermind-data/uav_rgb/t5-640-batch-20261204-0205/collect_val/sage3d_839992/tr_1_1"
+    },
+    {
+      "path": "DATASET_SAMPLES/t5_full_1155_200069/actions.jsonl",
+      "bytes": 20727,
+      "sha256": "40a83f61cc8bb1da97bb1f3c9a4f499bb64a0302175db03818aca45981820634",
+      "category": "DATASET_SAMPLES",
+      "experiment": "t5_full",
+      "source": "/root/rivermind-data/uav_rgb/t5-full-1155/train/200069/actions.jsonl"
+    },
+    {
+      "path": "DATASET_SAMPLES/t5_full_1155_200069/episode_manifest.json",
+      "bytes": 873,
+      "sha256": "fc2aa0c3ab70f56a858a11b8494de9cddd15a830d6cae8d0cd4ea5f89221e5b2",
+      "category": "DATASET_SAMPLES",
+      "experiment": "t5_full",
+      "source": "/root/rivermind-data/uav_rgb/t5-full-1155/train/200069/episode_manifest.json"
+    },
+    {
+      "path": "DATASET_SAMPLES/t5_full_1155_200069/oracle.jsonl",
+      "bytes": 7660,
+      "sha256": "05b24c176efcbf54ff4b90ba87d1db25b5d5ac5541df48cd2b38953b066d985b",
+      "category": "DATASET_SAMPLES",
+      "experiment": "t5_full",
+      "source": "/root/rivermind-data/uav_rgb/t5-full-1155/train/200069/oracle.jsonl"
+    },
+    {
+      "path": "DATASET_SAMPLES/t5_full_1155_200069/scene.json",
+      "bytes": 2421,
+      "sha256": "56994961abbb57dace1ada57d99f52f1e3a9693093d403e67bdcb0cc0b8e3d42",
+      "category": "DATASET_SAMPLES",
+      "experiment": "t5_full",
+      "source": "/root/rivermind-data/uav_rgb/t5-full-1155/train/200069/scene.json"
+    },
+    {
+      "path": "DATASET_SAMPLES/wanderland/wanderland_1MlUucug_episode_1.json",
+      "bytes": 13140,
+      "sha256": "bf4b51946397da3a4a87e2e9ca0570e1ceeea2c4dd34a76a130b93a3acbf3ff6",
+      "category": "DATASET_SAMPLES",
+      "experiment": "wanderland_raw",
+      "source": "/root/rivermind-data/uav_rgb/downloads/wanderland/1MlUucugRAnrx86cpUuQt8fUtxFMddxju/episodes.json"
+    },
+    {
+      "path": "DATASET_VERSION_GRAPH.md",
+      "bytes": 11066,
+      "sha256": "66afaa91fac2381f3170a182f2a2eea1975d74d39a643b38c789c0292729c25e",
+      "category": "DATASET_VERSION_GRAPH.md",
+      "experiment": "audit",
+      "source": "/root/claude-code-backup-20261028/audit-2026-12-04-alvln/DATASET_VERSION_GRAPH.md"
+    },
+    {
+      "path": "EXPERIMENT_RESULTS/README.md",
+      "bytes": 1492,
+      "sha256": "90ae57cad6c81df234897df173af6ffe38bbe05c228947048b03c505b1c942cc",
+      "category": "EXPERIMENT_RESULTS",
+      "experiment": "phase1_doc",
+      "source": "generated for phase1 evidence"
+    },
+    {
+      "path": "EXPERIMENT_RESULTS/direct_v1/DONE",
+      "bytes": 43,
+      "sha256": "7a45d224eb4daf3de4e345e6a0eea0d3fa4c81a3177e7857934454981495975a",
+      "category": "EXPERIMENT_RESULTS",
+      "experiment": "direct_v1",
+      "source": "/root/rivermind-data/uav_rgb/exp-direct-dino-v1-20261204-025625/DONE"
+    },
+    {
+      "path": "EXPERIMENT_RESULTS/direct_v1/curves.jsonl",
+      "bytes": 12478,
+      "sha256": "ec3bb7582e7cfc7d69c9a595c6ae3e1fe7a59904cd955a7eaa56dfdf55a51a18",
+      "category": "EXPERIMENT_RESULTS",
+      "experiment": "direct_v1",
+      "source": "/root/rivermind-data/uav_rgb/exp-direct-dino-v1-20261204-025625/curves.jsonl"
+    },
+    {
+      "path": "EXPERIMENT_RESULTS/direct_v1/language_check.json",
+      "bytes": 9200,
+      "sha256": "e458e1fdd19d86ca6f66c7414d2bbd08232f3060f5b7bb35fb1ff2a616f03812",
+      "category": "EXPERIMENT_RESULTS",
+      "experiment": "direct_v1",
+      "source": "/root/rivermind-data/uav_rgb/exp-direct-dino-v1-20261204-025625/language_check.json"
+    },
+    {
+      "path": "EXPERIMENT_RESULTS/direct_v1/overfit.log",
+      "bytes": 4690,
+      "sha256": "701203b52e5d0dc0aa7524624e6cc0377e862bc451f3c545aaea0dc963ce105e",
+      "category": "EXPERIMENT_RESULTS",
+      "experiment": "direct_v1",
+      "source": "/root/rivermind-data/uav_rgb/exp-direct-dino-v1-20261204-025625/overfit.log"
+    },
+    {
+      "path": "EXPERIMENT_RESULTS/direct_v1/run.log",
+      "bytes": 8541,
+      "sha256": "1f38bf027c56991d1d7f40ad4f7e143c738e80db783d4e15e710589272b6e51b",
+      "category": "EXPERIMENT_RESULTS",
+      "experiment": "direct_v1",
+      "source": "/root/rivermind-data/uav_rgb/exp-direct-dino-v1-20261204-025625/run.log"
+    },
+    {
+      "path": "EXPERIMENT_RESULTS/direct_v1/run_summary.json",
+      "bytes": 1544,
+      "sha256": "6ba31b96842ca395f24326059fc6977a0a5591e3486e56fccdf831b51f2ff186",
+      "category": "EXPERIMENT_RESULTS",
+      "experiment": "direct_v1",
+      "source": "/root/rivermind-data/uav_rgb/exp-direct-dino-v1-20261204-025625/run_summary.json"
+    },
+    {
+      "path": "EXPERIMENT_RESULTS/direct_v1/train_config.json",
+      "bytes": 6519,
+      "sha256": "65083246cae6d0f101a6beda364bf27eacf758275863c64b1c4ffe024e1e3da7",
+      "category": "EXPERIMENT_RESULTS",
+      "experiment": "direct_v1",
+      "source": "/root/rivermind-data/uav_rgb/exp-direct-dino-v1-20261204-025625/train_config.json"
+    },
+    {
+      "path": "EXPERIMENT_RESULTS/direct_v1/val_metrics.json",
+      "bytes": 4594,
+      "sha256": "736803159d2af26745662f0264ebebebb7e961b9fdf6d22b406c33cc14003b8b",
+      "category": "EXPERIMENT_RESULTS",
+      "experiment": "direct_v1",
+      "source": "/root/rivermind-data/uav_rgb/exp-direct-dino-v1-20261204-025625/val_metrics.json"
+    },
+    {
+      "path": "EXPERIMENT_RESULTS/direct_v2/DONE",
+      "bytes": 43,
+      "sha256": "af46a4dc369d6153db0cf3f52ab32a0e8713eb07e268f09be2b4a3a4b857722b",
+      "category": "EXPERIMENT_RESULTS",
+      "experiment": "direct_v2",
+      "source": "/root/rivermind-data/uav_rgb/exp-direct-dino-sqrtinv-v2-20261204-155000/DONE"
+    },
+    {
+      "path": "EXPERIMENT_RESULTS/direct_v2/curves.jsonl",
+      "bytes": 12301,
+      "sha256": "cbc5a3c106fac09e0380bbfb3e290ee7b19629fd3730c6333adc539879598247",
+      "category": "EXPERIMENT_RESULTS",
+      "experiment": "direct_v2",
+      "source": "/root/rivermind-data/uav_rgb/exp-direct-dino-sqrtinv-v2-20261204-155000/curves.jsonl"
+    },
+    {
+      "path": "EXPERIMENT_RESULTS/direct_v2/language_check.json",
+      "bytes": 9223,
+      "sha256": "8928c481be0f1b089dfdfdd91a4ae4a52008d42cde575f0a85b555d6cc11911e",
+      "category": "EXPERIMENT_RESULTS",
+      "experiment": "direct_v2",
+      "source": "/root/rivermind-data/uav_rgb/exp-direct-dino-sqrtinv-v2-20261204-155000/language_check.json"
+    },
+    {
+      "path": "EXPERIMENT_RESULTS/direct_v2/run_summary.json",
+      "bytes": 1566,
+      "sha256": "a79b89ac9a98c1e8315a3d0fd7736a8f924054d088cccb49e3c3bcb207c93886",
+      "category": "EXPERIMENT_RESULTS",
+      "experiment": "direct_v2",
+      "source": "/root/rivermind-data/uav_rgb/exp-direct-dino-sqrtinv-v2-20261204-155000/run_summary.json"
+    },
+    {
+      "path": "EXPERIMENT_RESULTS/direct_v2/train_config.json",
+      "bytes": 7527,
+      "sha256": "c016c4c3f7485cd80db500e090b89fbe18082e44d57b65a547226fc9ec72a379",
+      "category": "EXPERIMENT_RESULTS",
+      "experiment": "direct_v2",
+      "source": "/root/rivermind-data/uav_rgb/exp-direct-dino-sqrtinv-v2-20261204-155000/train_config.json"
+    },
+    {
+      "path": "EXPERIMENT_RESULTS/direct_v2/val_metrics.json",
+      "bytes": 4548,
+      "sha256": "f2460852b2da7f88eb83725190bfd9e86e4ffe8ac404ffa160f71c9fdfd2ac92",
+      "category": "EXPERIMENT_RESULTS",
+      "experiment": "direct_v2",
+      "source": "/root/rivermind-data/uav_rgb/exp-direct-dino-sqrtinv-v2-20261204-155000/val_metrics.json"
+    },
+    {
+      "path": "EXPERIMENT_RESULTS/memory_ablation/DONE",
+      "bytes": 43,
+      "sha256": "6b84e5013e5708acb188f81d7de21b0234819b7a9ec8f8c00cde24b98c36ddeb",
+      "category": "EXPERIMENT_RESULTS",
+      "experiment": "memory_ablation",
+      "source": "/root/rivermind-data/uav_rgb/exp-memory-ablation-v1-best-20261204-182700/DONE"
+    },
+    {
+      "path": "EXPERIMENT_RESULTS/memory_ablation/config.json",
+      "bytes": 2399,
+      "sha256": "abbf17cc229d9b190b0fb563e2afbab00c2c745333704500152a0da079f5d598",
+      "category": "EXPERIMENT_RESULTS",
+      "experiment": "memory_ablation",
+      "source": "/root/rivermind-data/uav_rgb/exp-memory-ablation-v1-best-20261204-182700/config.json"
+    },
+    {
+      "path": "EXPERIMENT_RESULTS/memory_ablation/evaluate_memory_ablation.py",
+      "bytes": 8723,
+      "sha256": "5b1543c13525f2fab0d6e0bdcf26c6e57d7ed5c5e858cbf068f6471fb58f2c55",
+      "category": "EXPERIMENT_RESULTS",
+      "experiment": "memory_ablation",
+      "source": "/root/rivermind-data/uav_rgb/exp-memory-ablation-v1-best-20261204-182700/evaluate_memory_ablation.py"
+    },
+    {
+      "path": "EXPERIMENT_RESULTS/memory_ablation/per_step.csv",
+      "bytes": 109002,
+      "sha256": "3061a2df1f1419c2ba762acad66a296a8dcb9c2a1f4ea54a90f29cf790b41eb8",
+      "category": "EXPERIMENT_RESULTS",
+      "experiment": "memory_ablation",
+      "source": "/root/rivermind-data/uav_rgb/exp-memory-ablation-v1-best-20261204-182700/per_step.csv"
+    },
+    {
+      "path": "EXPERIMENT_RESULTS/memory_ablation/results.json",
+      "bytes": 4228,
+      "sha256": "af710ab5d87b653ae831ced376563a407b449548c78809791bed3585a551ed78",
+      "category": "EXPERIMENT_RESULTS",
+      "experiment": "memory_ablation",
+      "source": "/root/rivermind-data/uav_rgb/exp-memory-ablation-v1-best-20261204-182700/results.json"
+    },
+    {
+      "path": "EXPERIMENT_RESULTS/memory_ablation/run.log",
+      "bytes": 4228,
+      "sha256": "af710ab5d87b653ae831ced376563a407b449548c78809791bed3585a551ed78",
+      "category": "EXPERIMENT_RESULTS",
+      "experiment": "memory_ablation",
+      "source": "/root/rivermind-data/uav_rgb/exp-memory-ablation-v1-best-20261204-182700/run.log"
+    },
+    {
+      "path": "EXPERIMENT_RESULTS/overfit_runs/024727/curves.jsonl",
+      "bytes": 1838,
+      "sha256": "22cdb8ec30b5447cd8e4ca0dcc4cb7e8f12c56a420534ac1c48ae1ea37393b56",
+      "category": "EXPERIMENT_RESULTS",
+      "experiment": "phase1_doc",
+      "source": "generated for phase1 evidence"
+    },
+    {
+      "path": "EXPERIMENT_RESULTS/overfit_runs/024727/language_check.json",
+      "bytes": 9211,
+      "sha256": "b7be3675ef792de8733b4e0859026fda74ddae4aaafbf298841ee77ae93a6d29",
+      "category": "EXPERIMENT_RESULTS",
+      "experiment": "phase1_doc",
+      "source": "generated for phase1 evidence"
+    },
+    {
+      "path": "EXPERIMENT_RESULTS/overfit_runs/024727/metrics.json",
+      "bytes": 6203,
+      "sha256": "c03e3855b934b946bfc3df14a5ccfb2d8096cfd24c48e018793bd8bd375cf0ab",
+      "category": "EXPERIMENT_RESULTS",
+      "experiment": "phase1_doc",
+      "source": "generated for phase1 evidence"
+    },
+    {
+      "path": "EXPERIMENT_RESULTS/overfit_runs/024727/overfit.log",
+      "bytes": 4632,
+      "sha256": "1c8bd309194742328913a51862677943e838e8dda5ae1c8129823723582bb1ed",
+      "category": "EXPERIMENT_RESULTS",
+      "experiment": "phase1_doc",
+      "source": "generated for phase1 evidence"
+    },
+    {
+      "path": "EXPERIMENT_RESULTS/overfit_runs/024727/run_summary.json",
+      "bytes": 752,
+      "sha256": "f4eb8d6b1cbea19df2970c2748ae545a711ab96a4f1b2cf2559e4eafdc3bab88",
+      "category": "EXPERIMENT_RESULTS",
+      "experiment": "phase1_doc",
+      "source": "generated for phase1 evidence"
+    },
+    {
+      "path": "EXPERIMENT_RESULTS/overfit_runs/025019/curves.jsonl",
+      "bytes": 1849,
+      "sha256": "e61fee2e2fe70f629877d950de01c602fa4f7f94022f6cd7cc3d0c75deefbbe8",
+      "category": "EXPERIMENT_RESULTS",
+      "experiment": "phase1_doc",
+      "source": "generated for phase1 evidence"
+    },
+    {
+      "path": "EXPERIMENT_RESULTS/overfit_runs/025019/language_check.json",
+      "bytes": 9215,
+      "sha256": "92845cc79079f02c87d587a8f370549263b1b58f131a6bde43d33cecdc52331d",
+      "category": "EXPERIMENT_RESULTS",
+      "experiment": "phase1_doc",
+      "source": "generated for phase1 evidence"
+    },
+    {
+      "path": "EXPERIMENT_RESULTS/overfit_runs/025019/metrics.json",
+      "bytes": 7244,
+      "sha256": "eb034fb1b6cd270288a268c411cf1fca75b3a5d84c5172c17bc308366eb6a2dc",
+      "category": "EXPERIMENT_RESULTS",
+      "experiment": "phase1_doc",
+      "source": "generated for phase1 evidence"
+    },
+    {
+      "path": "EXPERIMENT_RESULTS/overfit_runs/025019/overfit.log",
+      "bytes": 4684,
+      "sha256": "a066db89c34578cea3e6e740f0d9aba7bb357aec8f6143b3ef6334039e673959",
+      "category": "EXPERIMENT_RESULTS",
+      "experiment": "phase1_doc",
+      "source": "generated for phase1 evidence"
+    },
+    {
+      "path": "EXPERIMENT_RESULTS/overfit_runs/025019/run_summary.json",
+      "bytes": 751,
+      "sha256": "581001ebc450966afacefca534cc5948ded2d5c8f6fc609ac31debac7c8178ed",
+      "category": "EXPERIMENT_RESULTS",
+      "experiment": "phase1_doc",
+      "source": "generated for phase1 evidence"
+    },
+    {
+      "path": "EXPERIMENT_RESULTS/overfit_runs/025231/curves.jsonl",
+      "bytes": 1858,
+      "sha256": "c7d256de94f3dd0d2c3f2e26d823ff6900d223810f269d0457e9288f63838149",
+      "category": "EXPERIMENT_RESULTS",
+      "experiment": "phase1_doc",
+      "source": "generated for phase1 evidence"
+    },
+    {
+      "path": "EXPERIMENT_RESULTS/overfit_runs/025231/language_check.json",
+      "bytes": 9228,
+      "sha256": "ca81ed02383350d705b5b7d11d58a928e206c9b01a7cacdf4362cfef98c8c7ea",
+      "category": "EXPERIMENT_RESULTS",
+      "experiment": "phase1_doc",
+      "source": "generated for phase1 evidence"
+    },
+    {
+      "path": "EXPERIMENT_RESULTS/overfit_runs/025231/metrics.json",
+      "bytes": 7216,
+      "sha256": "387d9f9255fa6421ccc5e2e7d5f9bb4fe082711df7ce75d5a07f07e17c7c1ea9",
+      "category": "EXPERIMENT_RESULTS",
+      "experiment": "phase1_doc",
+      "source": "generated for phase1 evidence"
+    },
+    {
+      "path": "EXPERIMENT_RESULTS/overfit_runs/025231/overfit.log",
+      "bytes": 4681,
+      "sha256": "3f01b64156786b260951515f23f7df24a14be674699fd82fff7c6d233f48a49f",
+      "category": "EXPERIMENT_RESULTS",
+      "experiment": "phase1_doc",
+      "source": "generated for phase1 evidence"
+    },
+    {
+      "path": "EXPERIMENT_RESULTS/overfit_runs/025231/run_summary.json",
+      "bytes": 751,
+      "sha256": "8e3a9908b0749dfebc266a41d55f05c5003e243bb9c19190ecb10d1afbe18ff1",
+      "category": "EXPERIMENT_RESULTS",
+      "experiment": "phase1_doc",
+      "source": "generated for phase1 evidence"
+    },
+    {
+      "path": "EXPERIMENT_RESULTS/overfit_runs/025625/curves.jsonl",
+      "bytes": 1867,
+      "sha256": "8fb4fe69f0307ebf19b589fbd3018330c5b098711b74d4f5b00e3843523aa18a",
+      "category": "EXPERIMENT_RESULTS",
+      "experiment": "phase1_doc",
+      "source": "generated for phase1 evidence"
+    },
+    {
+      "path": "EXPERIMENT_RESULTS/overfit_runs/025625/language_check.json",
+      "bytes": 9227,
+      "sha256": "cb0a9cd265bd233b52e513a1ab73652a95680cdeffe5b24f62b1fa0f72d002a2",
+      "category": "EXPERIMENT_RESULTS",
+      "experiment": "phase1_doc",
+      "source": "generated for phase1 evidence"
+    },
+    {
+      "path": "EXPERIMENT_RESULTS/overfit_runs/025625/metrics.json",
+      "bytes": 7202,
+      "sha256": "276b00838fd38d88d2f9af4a1b75c0aca28af288ffc8d980e4fb2089a62fe4a5",
+      "category": "EXPERIMENT_RESULTS",
+      "experiment": "phase1_doc",
+      "source": "generated for phase1 evidence"
+    },
+    {
+      "path": "EXPERIMENT_RESULTS/overfit_runs/025625/overfit.log",
+      "bytes": 4690,
+      "sha256": "701203b52e5d0dc0aa7524624e6cc0377e862bc451f3c545aaea0dc963ce105e",
+      "category": "EXPERIMENT_RESULTS",
+      "experiment": "phase1_doc",
+      "source": "generated for phase1 evidence"
+    },
+    {
+      "path": "EXPERIMENT_RESULTS/overfit_runs/025625/run_summary.json",
+      "bytes": 751,
+      "sha256": "22ce3b3c661cfefe11afbf89a004d1017fb52de54d596727706497e361ba9f0d",
+      "category": "EXPERIMENT_RESULTS",
+      "experiment": "phase1_doc",
+      "source": "generated for phase1 evidence"
+    },
+    {
+      "path": "EXPERIMENT_RESULTS/stopselect_d2/DONE",
+      "bytes": 42,
+      "sha256": "a1fe30291fd6254280db2a23813ea4befecd24c57e4e9cb722145cdf581ce4d8",
+      "category": "EXPERIMENT_RESULTS",
+      "experiment": "stopselect_d2",
+      "source": "/root/rivermind-data/uav_rgb/exp-direct-dino-stopselect-v1-20261204-225442/DONE"
+    },
+    {
+      "path": "EXPERIMENT_RESULTS/stopselect_d2/curves.jsonl",
+      "bytes": 8954,
+      "sha256": "b8d4daaabdce7fadf87f5175afd5c248f212956611ae3bc22056cdfcab8ba33d",
+      "category": "EXPERIMENT_RESULTS",
+      "experiment": "stopselect_d2",
+      "source": "/root/rivermind-data/uav_rgb/exp-direct-dino-stopselect-v1-20261204-225442/curves.jsonl"
+    },
+    {
+      "path": "EXPERIMENT_RESULTS/stopselect_d2/d2_val_per_step.csv",
+      "bytes": 54096,
+      "sha256": "aedb0d6a7d94c8f02f3be18fcb59f5313872b8b85220f97f7caa8ae2aec7b7b1",
+      "category": "EXPERIMENT_RESULTS",
+      "experiment": "stopselect_d2 (derived)",
+      "source": "/root/claude-code-backup-20261028/audit-2026-12-04-alvln/STATISTICS/stop_probe/d2_val_per_step.csv"
+    },
+    {
+      "path": "EXPERIMENT_RESULTS/stopselect_d2/language_check.json",
+      "bytes": 9251,
+      "sha256": "8dcda629fd02648ef6b3106257207b2bdac961c25ebfc61efc4692e748490a79",
+      "category": "EXPERIMENT_RESULTS",
+      "experiment": "stopselect_d2",
+      "source": "/root/rivermind-data/uav_rgb/exp-direct-dino-stopselect-v1-20261204-225442/language_check.json"
+    },
+    {
+      "path": "EXPERIMENT_RESULTS/stopselect_d2/run.log",
+      "bytes": 7764,
+      "sha256": "878ab39444ca28cec1c01c5584afdf4c62395460092a2ee6d4c2e836471c1d93",
+      "category": "EXPERIMENT_RESULTS",
+      "experiment": "stopselect_d2",
+      "source": "/root/rivermind-data/uav_rgb/exp-direct-dino-stopselect-v1-20261204-225442/run.log"
+    },
+    {
+      "path": "EXPERIMENT_RESULTS/stopselect_d2/run_summary.json",
+      "bytes": 1651,
+      "sha256": "249dca9af799e80acacfa218d353aa83fffccc443eb96720072fd42d7fc1229a",
+      "category": "EXPERIMENT_RESULTS",
+      "experiment": "stopselect_d2",
+      "source": "/root/rivermind-data/uav_rgb/exp-direct-dino-stopselect-v1-20261204-225442/run_summary.json"
+    },
+    {
+      "path": "EXPERIMENT_RESULTS/stopselect_d2/train_config.json",
+      "bytes": 7742,
+      "sha256": "b3ab8b2cd3a092d83b38424673e5b219a7e9bc71b6b452ca6303f2680532ef8a",
+      "category": "EXPERIMENT_RESULTS",
+      "experiment": "stopselect_d2",
+      "source": "/root/rivermind-data/uav_rgb/exp-direct-dino-stopselect-v1-20261204-225442/train_config.json"
+    },
+    {
+      "path": "EXPERIMENT_RESULTS/stopselect_d2/val_metrics.json",
+      "bytes": 4601,
+      "sha256": "e772af51bc8ee0c57baa373c352e24332fae912e3486ba39df7a9ddc43c7779c",
+      "category": "EXPERIMENT_RESULTS",
+      "experiment": "stopselect_d2",
+      "source": "/root/rivermind-data/uav_rgb/exp-direct-dino-stopselect-v1-20261204-225442/val_metrics.json"
+    },
+    {
+      "path": "EXPERIMENT_STATUS.md",
+      "bytes": 2490,
+      "sha256": "af6f52a632fda201ee4e7fe9e06ae9499b1af17d481a35cac7492a911d32acb7",
+      "category": "EXPERIMENT_STATUS.md",
+      "experiment": "phase1_doc",
+      "source": "generated for phase1 evidence"
+    },
+    {
+      "path": "HANDOVER.md",
+      "bytes": 3653,
+      "sha256": "f450844d32900693949c231f0e54b665c2f795dc0254d86b9dcee9aa4bfad709",
+      "category": "HANDOVER.md",
+      "experiment": "phase1_doc",
+      "source": "generated for phase1 evidence"
+    },
+    {
+      "path": "MISSING_EVIDENCE.md",
+      "bytes": 3247,
+      "sha256": "2c2e0532779f692fec02670a3d0c0024cab9d4ad5cb5aab8614e2a82359214e2",
+      "category": "MISSING_EVIDENCE.md",
+      "experiment": "phase1_doc",
+      "source": "generated for phase1 evidence"
+    },
+    {
+      "path": "README.md",
+      "bytes": 2687,
+      "sha256": "479709308a5505713a5e8b6c6b428ac50d19e5f88b6a2c2d6d1b1f5c2052e593",
+      "category": "README.md",
+      "experiment": "phase1_doc",
+      "source": "generated for phase1 evidence"
+    },
+    {
+      "path": "SOURCE_REFERENCES.md",
+      "bytes": 4421,
+      "sha256": "32ec54df3c80dd8e6c775c044466ee629213ef7a628119a7d57b879cf894135b",
+      "category": "SOURCE_REFERENCES.md",
+      "experiment": "phase1_doc",
+      "source": "generated for phase1 evidence"
+    },
+    {
+      "path": "SOURCE_SNAPSHOTS/README.md",
+      "bytes": 971,
+      "sha256": "b8eb28b9b4c0e6589d3426f3ceda8d6d46e25c5b7adfcd592e551c9ee403088d",
+      "category": "SOURCE_SNAPSHOTS",
+      "experiment": "source_snapshot",
+      "source": "Git/exp source snapshot; see SOURCE_REFERENCES.md"
+    },
+    {
+      "path": "SOURCE_SNAPSHOTS/dino_encoder_50e899b6.py",
+      "bytes": 18896,
+      "sha256": "50e899b67b8d5b02f902e3efd547859f9e1ce6e9a0359a84fe54c79432c5cd50",
+      "category": "SOURCE_SNAPSHOTS",
+      "experiment": "source_snapshot",
+      "source": "Git/exp source snapshot; see SOURCE_REFERENCES.md"
+    },
+    {
+      "path": "SOURCE_SNAPSHOTS/direct_vln_688acc39.py",
+      "bytes": 19568,
+      "sha256": "688acc39dea52a2439eb772f49e99a54ee08b29770e514a11fa3c5dfec7496fd",
+      "category": "SOURCE_SNAPSHOTS",
+      "experiment": "source_snapshot",
+      "source": "Git/exp source snapshot; see SOURCE_REFERENCES.md"
+    },
+    {
+      "path": "SOURCE_SNAPSHOTS/run_vln_task73_pre_repair.py",
+      "bytes": 64777,
+      "sha256": "bfeee1ca27cf98739f41f4268b1290999d233576e5c47616ed07b57354e63705",
+      "category": "SOURCE_SNAPSHOTS",
+      "experiment": "source_snapshot",
+      "source": "Git/exp source snapshot; see SOURCE_REFERENCES.md"
+    },
+    {
+      "path": "SOURCE_SNAPSHOTS/train_direct_vln_v2_f6bbf592.py",
+      "bytes": 58232,
+      "sha256": "f6bbf5926d5deb3b1337dac3b72ec162e40c259a68210df3a8e95d7a40afe186",
+      "category": "SOURCE_SNAPSHOTS",
+      "experiment": "source_snapshot",
+      "source": "Git/exp source snapshot; see SOURCE_REFERENCES.md"
+    },
+    {
+      "path": "STOP_EVIDENCE/README.md",
+      "bytes": 2159,
+      "sha256": "716b4422574cb4a612b7ee614db8320f65dc860b6c9d6cd487e82a5930c63286",
+      "category": "STOP_EVIDENCE",
+      "experiment": "stop_audit",
+      "source": "/root/claude-code-backup-20261028/audit-2026-12-04-alvln/STATISTICS/README.md"
+    },
+    {
+      "path": "STOP_EVIDENCE/d2_probe.json",
+      "bytes": 4262,
+      "sha256": "593126924f5d85a44ff51b71627f74622f3d20d2305582e92201445f94832e10",
+      "category": "STOP_EVIDENCE",
+      "experiment": "stop_audit",
+      "source": "/root/claude-code-backup-20261028/audit-2026-12-04-alvln/STATISTICS/stop_probe/d2_probe.json"
+    },
+    {
+      "path": "STOP_EVIDENCE/data_integrity.json",
+      "bytes": 1752,
+      "sha256": "09bfe8e67c4b4aa6bae4ab0d2c57271148041fdd6bc4bcda563c25918eacda4b",
+      "category": "STOP_EVIDENCE",
+      "experiment": "stop_audit",
+      "source": "/root/claude-code-backup-20261028/audit-2026-12-04-alvln/STATISTICS/data_integrity.json"
+    },
+    {
+      "path": "STOP_EVIDENCE/goal_category_coverage.json",
+      "bytes": 2898,
+      "sha256": "9bd5ae4952591fbb192cc5ae333786c7e21f376175576628f33faa99ef93ef1e",
+      "category": "STOP_EVIDENCE",
+      "experiment": "stop_audit",
+      "source": "/root/claude-code-backup-20261028/audit-2026-12-04-alvln/STATISTICS/goal_category_coverage.json"
+    },
+    {
+      "path": "STOP_EVIDENCE/goal_visibility_independent.json",
+      "bytes": 78581,
+      "sha256": "689c0e4d1fc7f17c078907203fa89703c4b1ed612858d1a77953d5e589d05640",
+      "category": "STOP_EVIDENCE",
+      "experiment": "stop_audit",
+      "source": "/root/claude-code-backup-20261028/audit-2026-12-04-alvln/STATISTICS/goal_visibility_independent.json"
+    },
+    {
+      "path": "STOP_EVIDENCE/probe_results.json",
+      "bytes": 3127,
+      "sha256": "5265d3ca6807f09faeef61618cc006da62bd02d1db4fe256104541eee411aea6",
+      "category": "STOP_EVIDENCE",
+      "experiment": "stop_audit",
+      "source": "/root/claude-code-backup-20261028/audit-2026-12-04-alvln/STATISTICS/stop_probe/probe_results.json"
+    },
+    {
+      "path": "STOP_EVIDENCE/stop13_val.csv",
+      "bytes": 4029,
+      "sha256": "ccfab10642a8cde2a688d3034176faf4b8e6104df63c4496ffe8a5b9d369ec57",
+      "category": "STOP_EVIDENCE",
+      "experiment": "stop_audit",
+      "source": "generated from memory per_step.csv + val manifests; see STOP_EVIDENCE/README.md"
+    },
+    {
+      "path": "STOP_EVIDENCE/stop_positive_samples.jsonl",
+      "bytes": 76887,
+      "sha256": "ae9b795704fd69f49ee812cd825d1501c1ac984fa2930ba0051e30d32006566e",
+      "category": "STOP_EVIDENCE",
+      "experiment": "stop_audit",
+      "source": "/root/claude-code-backup-20261028/audit-2026-12-04-alvln/STATISTICS/stop_positive_samples.jsonl"
+    },
+    {
+      "path": "STOP_EVIDENCE/stop_visibility_72.json",
+      "bytes": 26097,
+      "sha256": "38cab05e05d7ccd7f8761e7bbdc0a49f3988e45bd3fab40d25716dd3fee17521",
+      "category": "STOP_EVIDENCE",
+      "experiment": "stop_audit",
+      "source": "/root/claude-code-backup-20261028/audit-2026-12-04-alvln/STATISTICS/stop_visibility_72.json"
+    },
+    {
+      "path": "STOP_EVIDENCE/v1_stop_scores.json",
+      "bytes": 18186,
+      "sha256": "0abd9a18d9893b9fef93f5bef8cf6f6f958031810313c8ce20c6a61ace372729",
+      "category": "STOP_EVIDENCE",
+      "experiment": "stop_audit",
+      "source": "/root/claude-code-backup-20261028/audit-2026-12-04-alvln/STATISTICS/v1_stop_scores.json"
+    },
+    {
+      "path": "TOOLS/README.md",
+      "bytes": 931,
+      "sha256": "89675199e43f1b7d93ee56e79e39911fadbd0773852b8d2872a6d84dfe912d1e",
+      "category": "TOOLS",
+      "experiment": "audit_tool",
+      "source": "/root/claude-code-backup-20261028/audit-2026-12-04-alvln/scripts/README.md"
+    },
+    {
+      "path": "TOOLS/d2_stop_scores.py",
+      "bytes": 3781,
+      "sha256": "13a091ff874fa2e9bf33376d875ba9686cbc2e502169caab2c5f45494efca843",
+      "category": "TOOLS",
+      "experiment": "audit_tool",
+      "source": "/root/claude-code-backup-20261028/audit-2026-12-04-alvln/scripts/d2_stop_scores.py"
+    },
+    {
+      "path": "TOOLS/replay_task73_memory.py",
+      "bytes": 4168,
+      "sha256": "b3186dd49ffb587b6da684d574366273a319ade8cd08ce5c273db4eb6f351565",
+      "category": "TOOLS",
+      "experiment": "audit_tool",
+      "source": "/root/claude-code-backup-20261028/audit-2026-12-04-alvln/scripts/replay_task73_memory.py"
+    },
+    {
+      "path": "TOOLS/stop_feature_probe.py",
+      "bytes": 8283,
+      "sha256": "85712f05388486e3c42e419b7f0000e34910b907cbc9df1db1cdcab877ac73af",
+      "category": "TOOLS",
+      "experiment": "audit_tool",
+      "source": "/root/claude-code-backup-20261028/audit-2026-12-04-alvln/scripts/stop_feature_probe.py"
+    },
+    {
+      "path": "TOOLS/stop_visibility_72.py",
+      "bytes": 5448,
+      "sha256": "e1c74e23073ec6a37a4735f16daff090b33947ab96de78c94deefbba8a5b3622",
+      "category": "TOOLS",
+      "experiment": "audit_tool",
+      "source": "/root/claude-code-backup-20261028/audit-2026-12-04-alvln/scripts/stop_visibility_72.py"
+    },
+    {
+      "path": "TOOLS/verify_manifest.py",
+      "bytes": 1145,
+      "sha256": "624f7e64a2896e396673bbf84135d7545592517f880426fa6dca2f168792143e",
+      "category": "TOOLS",
+      "experiment": "audit_tool",
+      "source": "/root/claude-code-backup-20261028/audit-2026-12-04-alvln/scripts/verify_manifest.py"
+    }
+  ],
+  "note": "SHA-256 of uploaded copies; source paths are local server paths."
+}

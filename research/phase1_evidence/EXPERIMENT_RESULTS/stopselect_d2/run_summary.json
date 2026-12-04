@@ -1,0 +1,54 @@
+{
+  "mode": "train",
+  "out": "/root/rivermind-data/uav_rgb/exp-direct-dino-stopselect-v1-20261204-225442",
+  "best_checkpoint": {
+    "path": "/root/rivermind-data/uav_rgb/exp-direct-dino-stopselect-v1-20261204-225442/best.pt",
+    "sha256": "7f826f27643c6f7b446b4a1ac9679eb1b2bc0960e87291c883301fb9fd3ad45f",
+    "epoch": 2
+  },
+  "last_checkpoint": {
+    "path": "/root/rivermind-data/uav_rgb/exp-direct-dino-stopselect-v1-20261204-225442/last.pt",
+    "sha256": "f716de10b9c5272cfb871529d520c763a6bf41dd09e0a834c0e138a6f13aa229"
+  },
+  "select_metric": "stop_auc",
+  "best_selection_score": 0.7438446245603303,
+  "best_val": {
+    "action_accuracy": 0.5191364288330078,
+    "action_macro_f1": 0.3034313295945788,
+    "stop_precision": 0.0,
+    "stop_recall": 0.0,
+    "stop_f1": 0.0,
+    "stop_auc": 0.7438446245603303
+  },
+  "denominators": {
+    "val_episodes": 15,
+    "val_frames": 1019,
+    "action_support": {
+      "SAFE_NEUTRAL": 13,
+      "FORWARD_SLOW": 700,
+      "YAW_LEFT": 159,
+      "YAW_RIGHT": 147
+    },
+    "stop_positive": 13,
+    "stop_negative": 1006
+  },
+  "epochs_run": 4,
+  "stop_reason": "early_stop",
+  "total_seconds": 825.65,
+  "gpu": {
+    "device": "NVIDIA GeForce RTX 4080 SUPER",
+    "total_mb": 32231,
+    "free_mb_at_start": 31974,
+    "used_mb_at_start": 258,
+    "min_free_gate_mb": 8000
+  },
+  "language_check": {
+    "passed": true,
+    "action_logits_change": true,
+    "stop_logits_change": true
+  },
+  "dino_sha256": "73cec8be7427c8655ceced13ce62f6e20a1fa90d1b4d4a550df17a1144081a7c",
+  "trainable_parameters": 1094149,
+  "frozen_dino_parameters": 85660416,
+  "finish_time": "2026-12-04T23:09:41+08:00"
+}

@@ -1,0 +1,240 @@
+{
+  "schema": "navlab.episode.v1",
+  "episode_id": 0,
+  "scene_id": 524509540,
+  "seed": 0,
+  "version": "3dgs-pilot-2",
+  "split": "val",
+  "split_policy": "diag-vln-eval",
+  "split_salt": "3dgs.v1",
+  "geometry_gid": "1f436164d8f93990",
+  "task_id": "44c9785d62dda1fe",
+  "task_version": "3dgs.pilot.v1",
+  "geometry_version": "3dgs.v1",
+  "appearance_version": "3dgs.v1",
+  "route": {
+    "index": 0,
+    "name": "tr_1",
+    "note": "SAGE train 轨迹 1，SAGE 路径 6.233 m，A* 6.3 m"
+  },
+  "vln": {
+    "key": "sage3d_839992/tr_1/0",
+    "route_index": 0,
+    "route_name": "tr_1",
+    "instruction_index": 0,
+    "route_key": "route:0",
+    "split": "train",
+    "type": "Add_Causality",
+    "text": "Please bring the book from the shelf over to the section illuminated by track lighting.",
+    "start_object": "shelf_1",
+    "goal_object": "track_light_8",
+    "seed": 0,
+    "start_pose": {
+      "x": 0.575,
+      "y": 0.195,
+      "z": 1.2,
+      "yaw_deg": 34.99
+    },
+    "step_budget": 75,
+    "supplied_goal_object": "track_light_8",
+    "supplied_goal_waypoint": {
+      "x": 1.425,
+      "y": 4.645,
+      "z": 1.2
+    },
+    "supplied_text": "Please bring the book from the shelf over to the section illuminated by track lighting.",
+    "supplied_instruction_key": "sage3d_839992/tr_1/0",
+    "counterfactual": "correct",
+    "blind_rgb": false
+  },
+  "waypoint": {
+    "x": 1.425,
+    "y": 4.645,
+    "z": 1.2
+  },
+  "scene": {
+    "name": "sage3d_839992",
+    "source": "SAGE-3D_InteriorGS_usdz 场景 839992（HF spatialverse/SAGE-3D_InteriorGS_usdz，NuRec usdz 经 tools/nurec_to_ply.py 转 INRIA PLY）；路线与指令来自 HF spatialverse/SAGE-3D_VLN_Data",
+    "license": "CC-BY-NC-4.0（SAGE-3D_InteriorGS_usdz；InteriorGS 使用条款：仅限非商业科研教学，不得再分发）；路线与指令来自 SAGE-3D_VLN_Data（CC-BY-4.0）。产物只用于研究，不再分发。",
+    "ply_sha256": "508ee07021f704a61bd21c31ae7ac7d22a8cab36d2214d55f990e69b46c0d366",
+    "scene_json_sha256": "57e5c3aaf8d118ce805bee92d5da92d27c9ce8988f66204f22263e890b985013",
+    "spawn": {
+      "x": 0.575,
+      "y": 0.195,
+      "z": 1.2,
+      "yaw_deg": 34.99
+    },
+    "waypoint": {
+      "x": 1.425,
+      "y": 4.645,
+      "z": 1.2
+    }
+  },
+  "dynamics_backend": "cf_sitl",
+  "dynamics_profile": "cf_sitl_v1:0f948460:lib31",
+  "dynamics_params": {
+    "dynamics": "cf_sitl",
+    "vehicle": "e1_mini",
+    "profile": "cf_sitl_v1:0f948460:lib31",
+    "params_file": "/root/claude-code-backup-20261028/code/uav_rgb/sim/dynamics/e1_mini.json",
+    "params_sha256": "b9df37544cba1157fb14487c5ad2fa2e14f2c06ad8175cf5fb5b63ad07b620d1",
+    "params_values_sha256": "0f9484603c8b597df24068b5029f8fce8529d0473122d3043835e78eff42962e",
+    "lib_version": 31,
+    "calibrated": false,
+    "firmware": "CF-Drone e7f507f",
+    "camera_mount": {
+      "xyz": [
+        0.045,
+        0.0,
+        0.015
+      ],
+      "pitch_deg": 0.0
+    },
+    "collision_envelope": {
+      "xy_half_extent": 0.084,
+      "radius_from_center": 0.102,
+      "z_min": -0.02,
+      "z_max": 0.028
+    },
+    "forward_speed_mps": 0.3,
+    "yaw_rate_rps": 0.6,
+    "altitude_assumption": "firmware_height_hold",
+    "sitl_proc": "/root/rivermind-data/uav_rgb/tmp/build-cf-sitl/cf_sitl_proc",
+    "seed": 0,
+    "takeoff_height_m": 1.2,
+    "takeoff_s": 5.89,
+    "trace_dt_s": 0.1,
+    "action_window": "until_s = t_obs + hold_s + 0.5 ms（observation 语义；SITL 时钟只在 step 里走，渲染、决策、下发同刻，等于 dispatch 语义；半步余量让窗口末刻仍在动作内）",
+    "episode_clock": "t=0 为 READY 时刻，起飞不计入"
+  },
+  "initial_body_quat_wxyz": [
+    0.9577193887439768,
+    -0.0017268238744306838,
+    -0.0003814033457971991,
+    0.28769853151286334
+  ],
+  "trace_ref": "trace.jsonl",
+  "teacher": "direct_dino",
+  "planner": null,
+  "executed_by": "teacher",
+  "dagger_round": 0,
+  "beta": 1.0,
+  "student_ckpt": null,
+  "student_ckpt_sha256": null,
+  "n_expert_executed": null,
+  "teacher_version": null,
+  "spawn_two_layer": false,
+  "hold_s": 0.5,
+  "window_from": "render_observation",
+  "actions_ref": "actions.jsonl",
+  "oracle_ref": "oracle.jsonl",
+  "depth_ref": null,
+  "depth_format": null,
+  "camera": {
+    "width": 640,
+    "height": 640,
+    "fx": 554.2562584220408,
+    "fy": 554.2562584220408,
+    "cx": 320.0,
+    "cy": 320.0,
+    "fov_deg": 60.0,
+    "mount": {
+      "xyz": [
+        0.045,
+        0.0,
+        0.015
+      ],
+      "pitch_deg": 0.0
+    }
+  },
+  "camera_source": "gsplat",
+  "frame_quality": {
+    "lapvar_min": 60.0,
+    "n_low": 1,
+    "low_frac": 0.0133
+  },
+  "renderer": {
+    "backend": "gsplat",
+    "n_gaussians": 803659,
+    "n_loaded": 807699,
+    "n_removed_by_scale": 4040,
+    "max_scale_m": 0.8,
+    "supersample": 2,
+    "width": 640,
+    "height": 640,
+    "fov_deg": 60.0,
+    "sh_degree": 3,
+    "device": "cuda",
+    "near_plane_m": 0.2,
+    "far_plane_m": 50.0,
+    "ut_eval3d": true,
+    "eps2d": 0.3,
+    "samples": 75,
+    "mean_ms": 20.682164790729683
+  },
+  "collision_proxy": {
+    "proxy_version": "3dgs.occ.v3.mesh",
+    "collision_model": "v1",
+    "source": "mesh",
+    "geometry": "/root/rivermind-data/uav_rgb/3dgs-scenes/sage3d_839992/collision_mesh.ply",
+    "n_points": 8398312,
+    "n_kept": 8398312,
+    "n_in_z_range": 667497,
+    "n_occupied_cells": 9982,
+    "z_range": [
+      1.0,
+      1.4
+    ],
+    "voxel_m": 0.1,
+    "body_radius_m": 0.102,
+    "body_half_height_m": 0.028,
+    "envelope_source": "/root/claude-code-backup-20261028/code/uav_rgb/sim/dynamics/e1_mini.json",
+    "margin_m": 0.0,
+    "dilation_cells": [
+      1,
+      0
+    ],
+    "opacity_min": 0.3,
+    "max_scale_m": null,
+    "sigma_k": 1.5,
+    "min_points": 1,
+    "ground_z": 0.0,
+    "note": "metric mesh geometry voxelised in nav frame (min_points=1), swept along segments; sensor-grade truth, not a physics contact"
+  },
+  "collision_model": "v1",
+  "validity": {
+    "camera_verified": true,
+    "physics_verified": true,
+    "episode_executed": true
+  },
+  "completed": true,
+  "dynamics_anomaly": null,
+  "num_steps": 75,
+  "requested_steps": 75,
+  "performance": {
+    "steps": 75,
+    "render_ms": {
+      "mean": 20.682164790729683,
+      "p50": 3.7234509363770485,
+      "p95": 4.123202059417963
+    },
+    "wall_s": 8.286
+  },
+  "tof_terrain_m": null,
+  "agl_model_unverified": false,
+  "agl_model_unverified_reason": [],
+  "stopped_on_collision": false,
+  "truncated_on_collision": false,
+  "stop_radius": null,
+  "stopped_on_goal": false,
+  "stop_after_safe": null,
+  "stop_on_request": true,
+  "stopped_by_agent": false,
+  "terminal_reason": "budget_exhausted",
+  "planner_failures": null,
+  "error": null,
+  "notes": [
+    "3DGS 在线渲染，无 Gazebo；位姿由 E1 MINI 固件在环（cf_sitl_proc）推进，高度由固件定高，相机位姿含 roll/pitch。",
+    "碰撞是导航系 3D 体素占据代理（不透明度筛过的高斯椭球，沿每步位移扫掠），不是真实接触真值。"
+  ]
+}
