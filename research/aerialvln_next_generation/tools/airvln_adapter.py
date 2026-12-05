@@ -127,14 +127,14 @@ def instruction_mode_episode(mode, episode, episodes, rng, min_goal_m=10.0):
             if math.dist(true_goal, goal) < min_goal_m:
                 continue
             start_gap = math.dist(sp, other["start_position"])
-            if start_gap > 5.0:
-                continue
             direction = math.atan2(goal[1] - sp[1], goal[0] - sp[0])
             diff = abs((direction - true_dir + math.pi) % (2 * math.pi) - math.pi)
             if diff < math.radians(120):
                 continue
-            if best is None or diff > best[0]:
-                best = (diff, other)
+            # larger angular difference first; smaller start gap as tie-break
+            score = (diff, -start_gap)
+            if best is None or score > best[0]:
+                best = (score, other)
         return best[1] if best else None
     raise ValueError(f"unknown instruction mode {mode}")
 
