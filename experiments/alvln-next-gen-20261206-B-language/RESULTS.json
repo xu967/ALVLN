@@ -6,8 +6,16 @@
   "branch": "research/aerialvln-next-generation-20261205",
   "config": {
     "dataset": "AerialVLN-S",
-    "input": ["rgb", "instruction"],
-    "forbidden_model_inputs": ["depth", "pose", "goal_coordinates", "expert_path"],
+    "input": [
+      "rgb",
+      "instruction"
+    ],
+    "forbidden_model_inputs": [
+      "depth",
+      "pose",
+      "goal_coordinates",
+      "expert_path"
+    ],
     "success_radius_m": 20,
     "diagnostic_pairs": {
       "total": 92434,
@@ -21,32 +29,150 @@
       "V5": "/root/rivermind-data/uav_rgb/alvln-offline-baseline-v5-token-aligned/ckpt/best.pt",
       "C3": "/root/rivermind-data/uav_rgb/alvln-nextgen-20261205-C3/ckpt/best.pt"
     },
-    "offline_eval_episodes": {"val_seen": 63, "val_unseen": 37}
+    "offline_eval_episodes": {
+      "val_seen": 63,
+      "val_unseen": 37
+    }
   },
   "metrics": {
     "input_ablation": {
-      "full": {"val_seen_acc": 0.4893, "val_seen_f1": 0.3000, "val_unseen_acc": 0.4151, "val_unseen_f1": 0.2171},
-      "text_zero": {"val_seen_acc": 0.4881, "val_seen_f1": 0.2758, "val_unseen_acc": 0.3940, "val_unseen_f1": 0.2027},
-      "image_zero": {"val_seen_acc": 0.4308, "val_seen_f1": 0.1951, "val_unseen_acc": 0.4312, "val_unseen_f1": 0.1716},
-      "chunk_text": {"val_seen_acc": 0.4904, "val_seen_f1": 0.2783, "val_unseen_acc": 0.3995, "val_unseen_f1": 0.2068},
-      "final_frame_zero": {"val_seen_acc": 0.5013, "val_seen_f1": 0.3837, "val_unseen_acc": 0.4068, "val_unseen_f1": 0.3181,
-                           "note": "invalid as history ablation; zero vector becomes an end marker, STOP P/R becomes 1.0"}
+      "full": {
+        "val_seen_acc": 0.4893,
+        "val_seen_f1": 0.3,
+        "val_unseen_acc": 0.4151,
+        "val_unseen_f1": 0.2171
+      },
+      "text_zero": {
+        "val_seen_acc": 0.4881,
+        "val_seen_f1": 0.2758,
+        "val_unseen_acc": 0.394,
+        "val_unseen_f1": 0.2027
+      },
+      "image_zero": {
+        "val_seen_acc": 0.4308,
+        "val_seen_f1": 0.1951,
+        "val_unseen_acc": 0.4312,
+        "val_unseen_f1": 0.1716
+      },
+      "chunk_text": {
+        "val_seen_acc": 0.4904,
+        "val_seen_f1": 0.2783,
+        "val_unseen_acc": 0.3995,
+        "val_unseen_f1": 0.2068
+      },
+      "final_frame_zero": {
+        "val_seen_acc": 0.5013,
+        "val_seen_f1": 0.3837,
+        "val_unseen_acc": 0.4068,
+        "val_unseen_f1": 0.3181,
+        "note": "invalid as history ablation; zero vector becomes an end marker, STOP P/R becomes 1.0"
+      },
+      "history_only": {
+        "val_seen_acc": 0.4747,
+        "val_seen_f1": 0.2666,
+        "val_unseen_acc": 0.3714,
+        "val_unseen_f1": 0.1951
+      }
     },
     "fork_counterfactual": {
       "majority_class": 0.2635,
-      "V1": {"val_seen": {"accuracy": 0.2890, "pair_both": 0.0000, "swap_change": 0.0722},
-             "val_unseen": {"accuracy": 0.3514, "pair_both": 0.0120, "swap_change": 0.1365}},
-      "V5": {"val_seen": {"accuracy": 0.2890, "pair_both": 0.0608, "swap_change": 0.3726},
-             "val_unseen": {"accuracy": 0.3735, "pair_both": 0.0602, "swap_change": 0.3133}},
-      "C3": {"val_seen": {"accuracy": 0.3346, "pair_both": 0.0418, "swap_change": 0.1635},
-             "val_unseen": {"accuracy": 0.3454, "pair_both": 0.0281, "swap_change": 0.1647}},
-      "scored_pairs": {"val_seen": 263, "val_unseen": 249}
+      "V1": {
+        "val_seen": {
+          "accuracy": 0.289,
+          "pair_both": 0.0,
+          "swap_change": 0.0722
+        },
+        "val_unseen": {
+          "accuracy": 0.3514,
+          "pair_both": 0.012,
+          "swap_change": 0.1365
+        }
+      },
+      "V5": {
+        "val_seen": {
+          "accuracy": 0.289,
+          "pair_both": 0.0608,
+          "swap_change": 0.3726
+        },
+        "val_unseen": {
+          "accuracy": 0.3735,
+          "pair_both": 0.0602,
+          "swap_change": 0.3133
+        }
+      },
+      "C3": {
+        "val_seen": {
+          "accuracy": 0.3346,
+          "pair_both": 0.0418,
+          "swap_change": 0.1635
+        },
+        "val_unseen": {
+          "accuracy": 0.3454,
+          "pair_both": 0.0281,
+          "swap_change": 0.1647
+        }
+      },
+      "scored_pairs": {
+        "val_seen": 263,
+        "val_unseen": 249
+      }
     },
     "text_probe": {
-      "clip_truncated": {"val_seen_acc": 0.3558, "val_seen_both": 0.1134, "val_unseen_acc": 0.3218, "val_unseen_both": 0.0963},
-      "clip_chunked_mean": {"val_seen_acc": 0.3371, "val_seen_both": 0.0969, "val_unseen_acc": 0.2774, "val_unseen_both": 0.0675},
-      "char_ngram": {"val_seen_acc": 0.5711, "val_seen_both": 0.3139, "val_unseen_acc": 0.2598, "val_unseen_both": 0.0682},
+      "clip_truncated": {
+        "val_seen_acc": 0.3558,
+        "val_seen_both": 0.1134,
+        "val_unseen_acc": 0.3218,
+        "val_unseen_both": 0.0963
+      },
+      "clip_chunked_mean": {
+        "val_seen_acc": 0.3371,
+        "val_seen_both": 0.0969,
+        "val_unseen_acc": 0.2774,
+        "val_unseen_both": 0.0675
+      },
+      "char_ngram": {
+        "val_seen_acc": 0.5711,
+        "val_seen_both": 0.3139,
+        "val_unseen_acc": 0.2598,
+        "val_unseen_both": 0.0682
+      },
       "instructions_over_77_tokens": 0.497
+    },
+    "fork_by_instruction_length": {
+      "val_seen": {
+        "both_short": {
+          "pairs": 66,
+          "pair_both": 0.03,
+          "individual": 0.28
+        },
+        "both_long": {
+          "pairs": 83,
+          "pair_both": 0.108,
+          "individual": 0.325
+        },
+        "mixed": {
+          "pairs": 114,
+          "pair_both": 0.044,
+          "individual": 0.268
+        }
+      },
+      "val_unseen": {
+        "both_short": {
+          "pairs": 51,
+          "pair_both": 0.059,
+          "individual": 0.392
+        },
+        "both_long": {
+          "pairs": 68,
+          "pair_both": 0.044,
+          "individual": 0.353
+        },
+        "mixed": {
+          "pairs": 130,
+          "pair_both": 0.069,
+          "individual": 0.377
+        }
+      }
     }
   },
   "findings": [
@@ -54,7 +180,9 @@
     "image removal drops val_seen accuracy by 5.9 points but raises val_unseen by 1.6",
     "swapping the instruction at a fork frame changes 7-37% of actions but both instructions are correct in at most 6% of pairs",
     "chunked mean text encoding does not beat 77-token truncation on either split",
-    "char n-gram beats CLIP pooled text on val_seen, showing the lexical signal exists but is not preserved"
+    "char n-gram beats CLIP pooled text on val_seen, showing the lexical signal exists but is not preserved",
+    "short untruncated instructions fail as often as truncated ones, so truncation is not the main cause of fork failure",
+    "using only the previous frame drops val_seen by 1.5 points and val_unseen by 4.4 points; most accuracy comes from priors and history, not the current observation"
   ],
   "limitations": [
     "single seed for each ablation",
