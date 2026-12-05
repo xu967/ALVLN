@@ -209,3 +209,21 @@
 - 随机指令改变率仍高于配对指令，帧准确率低于池化 v1 的 0.3631；文本侧适配是负迁移。
 - 整体结论：CLIP-B/32 + 小 Transformer + 8 动作这条路已到上限。六条线（池化/token、辅助头、反事实动作、容量、选模、文本微调）都试过，改变率可推高但配对指令不优于随机。
 - 下一步建议：预训练 VLM 的空间语义，或大规模真实“同起点不同目标”数据；本机不再继续调这条管线的权重。
+
+## 更新 2026-12-05 21:30（四线并行阶段启动）
+
+- 用户新指令：四条实验线 A/B/C/D 并行，统一 AerialVLN-S、只用 RGB+语言、统一 STOP 评估；暂停引入其他数据集、暂停扩大模型规模。Qwen2.5-VL 线暂停，下载进程已停（缓存 5.2 GB，未完成）。
+- 新增/修改工具：
+  - `tools/frame_counterfactual.py` 扩为 true/partner/opposite/random/empty 五条件，输出 toward/away 转向一致率；无 GeoECPT NPZ 的 episode 用 `pred_frames_replay.jsonl` 的位姿。
+  - `tools/stop_diagnosis.py`：离线 STOP 头阈值扫描、到达召回、远帧误停、末帧提前/漏停。
+  - `tools/closed_loop_analysis.py`：官方 SR、stopped SR、提前停止、错误目标停止、到达不停、转向振荡。
+  - `tools/dagger_build.py`：把闭环采集帧与几何专家动作转成 DAgger 训练行。
+  - `offline_baseline.py`：`ALVLN_W_STOP`、`ALVLN_INIT_CKPT`、`ALVLN_EXTRA_INDEX`、`ALVLN_LR`。
+  - `airvln_adapter.py`：`--instruction-mode`、`--require-control`、`--stop-threshold`、`--step-log`。
+- 已启动：
+  - C 线四臂训练，driver pid 见 `/root/rivermind-data/uav_rgb/exp-alvln-nextgen-20261205-C/driver.pid`，30 epoch，四进程并行。
+  - 闭环串行队列 `/home/ubuntu/airvln-smoke/run_queue.sh`，pid 628593：C 离线评估 → C 12 次闭环 → D 采集 → B 9 次闭环 → A 12 次闭环 → D 3 次闭环。
+  - 仿真器：Xvfb :99 + env_3，端口 41451；一次只跑一个 episode 序列。
+- 预计：C 训练 21:33 完成；C 闭环约 22:40；D 采集约 22:47；B 约 23:35；A 约 00:05；D 约 00:25。总耗时约 3 小时。
+- 停止方式：`kill 628593` 停队列；训练 driver pid 单独 kill；Unreal 进程按 `ps -eo pid,args | grep AirVLN-Linux-Shipping` 精确 pid kill。不要用模糊 pkill。
+- 已知限制：闭环只有 scene 3 的 29 条 val_seen；单次渲染不可复现，全部报 3 次均值和极差；离线准确率不等于导航成功。

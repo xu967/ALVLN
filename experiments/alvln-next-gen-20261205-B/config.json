@@ -1,0 +1,57 @@
+{
+  "branch": "research/aerialvln-next-generation-20261205",
+  "date": "2026-12-05",
+  "dataset": "AerialVLN-S",
+  "success_radius_m": 20,
+  "input": [
+    "rgb",
+    "instruction"
+  ],
+  "forbidden_model_inputs": [
+    "depth",
+    "pose",
+    "goal_coordinates",
+    "expert_path"
+  ],
+  "line": "B-stop",
+  "scene": 3,
+  "episodes": 29,
+  "repeats": 3,
+  "offline_splits": [
+    "val_seen",
+    "val_unseen"
+  ],
+  "thresholds": [
+    0.005,
+    0.01,
+    0.02,
+    0.03,
+    0.05,
+    0.08,
+    0.1,
+    0.2,
+    0.3,
+    0.4,
+    0.5,
+    0.6,
+    0.7,
+    0.8,
+    0.9,
+    0.95
+  ],
+  "closed_loop": {
+    "v5_argmax": 3,
+    "v1_stop_head": {
+      "threshold": 0.01,
+      "repeats": 3
+    },
+    "v5_stop_head": {
+      "threshold": 0.01,
+      "repeats": 3
+    }
+  },
+  "tools": [
+    "research/aerialvln_next_generation/tools/stop_diagnosis.py",
+    "research/aerialvln_next_generation/tools/closed_loop_analysis.py"
+  ]
+}

@@ -1,0 +1,50 @@
+{
+  "branch": "research/aerialvln-next-generation-20261205",
+  "date": "2026-12-05",
+  "dataset": "AerialVLN-S",
+  "success_radius_m": 20,
+  "input": [
+    "rgb",
+    "instruction"
+  ],
+  "forbidden_model_inputs": [
+    "depth",
+    "pose",
+    "goal_coordinates",
+    "expert_path"
+  ],
+  "line": "A-language",
+  "frames": "/root/rivermind-data/uav_rgb/airvln-smoke/frames_scene3",
+  "scene": 3,
+  "frames_count": 2123,
+  "episodes": 29,
+  "conditions": [
+    "true",
+    "partner",
+    "opposite",
+    "random",
+    "empty"
+  ],
+  "models": {
+    "v1": "alvln-offline-baseline",
+    "v2": "alvln-offline-baseline-v2",
+    "v3": "alvln-offline-baseline-v3-oracle-w025",
+    "v4": "alvln-offline-baseline-v4-aligned-w05",
+    "v5": "alvln-offline-baseline-v5-token-nocf",
+    "v6": "alvln-offline-baseline-v6-ft-nocf"
+  },
+  "closed_loop": {
+    "model": "v5",
+    "modes": [
+      "true",
+      "partner",
+      "opposite",
+      "empty"
+    ],
+    "episodes": 13,
+    "repeats": 3,
+    "require_control": "both"
+  },
+  "seed": 0,
+  "tool": "research/aerialvln_next_generation/tools/frame_counterfactual.py"
+}

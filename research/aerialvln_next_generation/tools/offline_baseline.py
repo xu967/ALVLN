@@ -66,10 +66,13 @@ MAX_LEN = MAX_FRAMES + 1  # 指令 token + 帧
 # 训练
 EPOCHS = int(os.environ.get("ALVLN_EPOCHS", 40))  # 默认 40；1905 个 episode-instruction，批 8，约 9500 步
 BATCH = 8
-LR = 3e-4
+LR = float(os.environ.get("ALVLN_LR", 3e-4))       # DAgger 微调时调低，避免覆盖 V1 权重
 WEIGHT_DECAY = 0.05
 GRAD_CLIP = 1.0
 SEED = int(os.environ.get("ALVLN_SEED", 20261205))
+STOP_BCE_W = float(os.environ.get("ALVLN_W_STOP", 0.2))  # 0 表示只用八类动作里的 STOP 类，独立 STOP 头不训练
+INIT_CKPT = os.environ.get("ALVLN_INIT_CKPT", "")        # 非空时从该 checkpoint 权重继续训练（DAgger）
+EXTRA_INDEX = os.environ.get("ALVLN_EXTRA_INDEX", "")    # 追加训练样本 JSONL（DAgger 采集的帧）
 CLASS_WEIGHT_POWER = 0.5  # 1/sqrt(频率) 后再归一化；STOP 只占约 1%
 
 # v2 辅助监督：几何阶段标签（相对目标方位、距离、路径进度）与配对指令反事实
@@ -539,6 +542,11 @@ def train():
     random.seed(SEED)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     rows = load_rows()
+    if EXTRA_INDEX:
+        with open(EXTRA_INDEX) as handle:
+            extra = [json.loads(line) for line in handle if line.strip()]
+        rows = rows + extra
+        log(f"extra training rows {len(extra)} from {EXTRA_INDEX}")
     text_map = load_text_map()
 
     train_rows = [r for r in rows if r["split"] == "train"]
@@ -552,6 +560,10 @@ def train():
     partners = build_partner_map(train_rows) if (AUX_ENABLE and CF_ENABLE) else {}
     log(f"counterfactual partners: {len(partners)}/{len(train_rows)} train samples")
     model = TemporalPolicy(aux=AUX_ENABLE, token_text=TOKEN_TEXT).to(device)
+    if INIT_CKPT:
+        init = torch.load(INIT_CKPT, map_location="cpu")
+        model.load_state_dict(init["model"])
+        log(f"initialized from {INIT_CKPT} (epoch {init.get('epoch')})")
     opt = torch.optim.AdamW(model.parameters(), lr=LR, weight_decay=WEIGHT_DECAY)
     steps_per_epoch = math.ceil(len(trainset) / BATCH)
     sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=LR, total_steps=EPOCHS * steps_per_epoch,
@@ -583,7 +595,7 @@ def train():
                                    weight=weights, ignore_index=-100)
             stop_target = (labels == 0).float()
             stop_mask = (labels != -100).float()
-            loss = loss + 0.2 * F.binary_cross_entropy_with_logits(
+            loss = loss + STOP_BCE_W * F.binary_cross_entropy_with_logits(
                 stop_logit, stop_target, weight=stop_mask)
             valid = ~mask
             if model.aux:
@@ -625,7 +637,8 @@ def train():
                  "select": SELECT, "token_text": TOKEN_TEXT, "text_file": TEXT_FILE,
                  "aux_weights": {"bearing": AUX_BEARING_W, "distance": AUX_DISTANCE_W,
                                  "progress": AUX_PROGRESS_W, "cf": CF_BEARING_W},
-                 "epochs": EPOCHS}, "epoch": epoch}
+                 "stop_w": STOP_BCE_W, "lr": LR, "init_ckpt": INIT_CKPT,
+                 "extra_index": EXTRA_INDEX, "epochs": EPOCHS}, "epoch": epoch}
         torch.save(state, os.path.join(OUT, "ckpt", "last.pt"))
         score = metrics["accuracy"] if SELECT == "acc" else val_loss
         better = score > best if SELECT == "acc" else score < best

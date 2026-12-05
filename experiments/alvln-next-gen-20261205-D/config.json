@@ -1,0 +1,40 @@
+{
+  "branch": "research/aerialvln-next-generation-20261205",
+  "date": "2026-12-05",
+  "dataset": "AerialVLN-S",
+  "success_radius_m": 20,
+  "input": [
+    "rgb",
+    "instruction"
+  ],
+  "forbidden_model_inputs": [
+    "depth",
+    "pose",
+    "goal_coordinates",
+    "expert_path"
+  ],
+  "line": "D-dagger",
+  "scene": 3,
+  "episodes": 29,
+  "baseline": "alvln-offline-baseline/ckpt/best.pt",
+  "capture": {
+    "frames": "/root/rivermind-data/uav_rgb/exp-alvln-nextgen-20261205-D/frames_dagger1",
+    "step_log": "/root/rivermind-data/uav_rgb/exp-alvln-nextgen-20261205-D/steps_dagger1.jsonl"
+  },
+  "fine_tune": {
+    "init_ckpt": "alvln-offline-baseline/ckpt/best.pt",
+    "epochs": 3,
+    "lr": 0.0001,
+    "aux": false,
+    "cf": false,
+    "stop_w": 0.2,
+    "seed": 20261205
+  },
+  "closed_loop": {
+    "episodes": 29,
+    "repeats": 3
+  },
+  "tools": [
+    "research/aerialvln_next_generation/tools/dagger_build.py"
+  ]
+}

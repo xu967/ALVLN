@@ -15,7 +15,10 @@
 | `test_rollout_harness.py` | 合成测试：oracle 应成功、forward 不主动 STOP、random 结束且形状一致 |
 | `test_airvln_adapter.py` | 合成测试：左右/升降符号、yaw、replay 精确到 goal、oracle 停止 |
 | `offline_baseline.py` | GeoECPT 真帧 + 冻结 CLIP + 因果 Transformer 的离线动作基线；index/features/train/eval 四阶段；`eval --counterfactual-text` 做固定帧配对指令检验；辅助头 / 配对指令 / 反事实动作监督见第 10 节 |
-| `frame_counterfactual.py` | 同一批保存的 AirSim 帧、两条指令、同一 checkpoint 的确定性反事实；排除闭环渲染噪声 |
+| `frame_counterfactual.py` | 同一批保存的 AirSim 帧、五条指令（true/partner/opposite/random/empty）、同一 checkpoint 的确定性反事实；输出左右转向是否朝向条件目标 |
+| `stop_diagnosis.py` | 专家帧上的 STOP 头阈值扫描：到达召回、远帧误停、末帧提前停止与漏停 |
+| `closed_loop_analysis.py` | 闭环官方 SR、stopped SR、提前停止、错误目标停止、到达不停、转向振荡 |
+| `dagger_build.py` | 把闭环采集帧与几何专家动作转成 DAgger 训练行 |
 | `text_goal_probe.py` | 同起点多目标单元上的 CLIP 文本检索探针；原始、投影适配与随机基线 |
 | `text_goal_adapter.py` | 77 token 注意力适配器，检验词级注意能否提取目标信息 |
 | `text_goal_finetune.py` | 微调 CLIP 文本最后一层与投影，单元级对比学习 |

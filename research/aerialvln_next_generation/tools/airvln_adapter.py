@@ -93,6 +93,72 @@ def counterfactual_partners(episodes, max_start_m=1.0, min_goal_m=10.0):
     return out
 
 
+def instruction_mode_episode(mode, episode, episodes, rng, min_goal_m=10.0):
+    """Pick the episode whose instruction is fed to the policy under a control mode."""
+    if mode == "true":
+        return episode
+    if mode == "empty":
+        return None
+    if mode == "random":
+        others = [e for e in episodes if e["episode_id"] != episode["episode_id"]]
+        return rng.choice(others) if others else episode
+    if mode == "partner":
+        best = None
+        for other in episodes:
+            if other["episode_id"] == episode["episode_id"]:
+                continue
+            if math.dist(episode["start_position"], other["start_position"]) > 1.0:
+                continue
+            gap = math.dist(episode["goals"][0]["position"], other["goals"][0]["position"])
+            if gap >= min_goal_m and (best is None or gap > best[0]):
+                best = (gap, other)
+        return best[1] if best else None
+    if mode == "opposite":
+        sp = episode["start_position"]
+        sr = episode["start_rotation"]
+        yaw = yaw_from_quaternion(*sr)
+        true_goal = episode["goals"][0]["position"]
+        true_dir = math.atan2(true_goal[1] - sp[1], true_goal[0] - sp[0])
+        best = None
+        for other in episodes:
+            if other["episode_id"] == episode["episode_id"]:
+                continue
+            goal = other["goals"][0]["position"]
+            if math.dist(true_goal, goal) < min_goal_m:
+                continue
+            start_gap = math.dist(sp, other["start_position"])
+            if start_gap > 5.0:
+                continue
+            direction = math.atan2(goal[1] - sp[1], goal[0] - sp[0])
+            diff = abs((direction - true_dir + math.pi) % (2 * math.pi) - math.pi)
+            if diff < math.radians(120):
+                continue
+            if best is None or diff > best[0]:
+                best = (diff, other)
+        return best[1] if best else None
+    raise ValueError(f"unknown instruction mode {mode}")
+
+
+def expert_action(position, yaw, goal, stop_radius=2.0, turn_deg=15.0):
+    """Geometric teacher used only to label DAgger frames at training time."""
+    dx = float(goal[0]) - position[0]
+    dy = float(goal[1]) - position[1]
+    dz = float(goal[2]) - position[2]
+    dist = math.hypot(dx, dy)
+    bearing = (math.atan2(dy, dx) - yaw + math.pi) % (2 * math.pi) - math.pi
+    if dist <= stop_radius and abs(dz) <= 1.0:
+        return 0
+    if bearing > math.radians(turn_deg):
+        return 3
+    if bearing < -math.radians(turn_deg):
+        return 2
+    if dz < -1.0:
+        return 4
+    if dz > 1.0:
+        return 5
+    return 1
+
+
 def load_split(data_root, dataset, split):
     for path in [
         os.path.join(data_root, dataset, f"{split}.json"),
@@ -310,7 +376,7 @@ class ModelPolicy:
 
     name = "model"
 
-    def __init__(self, ckpt, clip_dir, instruction, device=None):
+    def __init__(self, ckpt, clip_dir, instruction, device=None, stop_threshold=None):
         import numpy as np
         import torch
         from transformers import CLIPModel, CLIPProcessor
@@ -318,6 +384,9 @@ class ModelPolicy:
 
         self.np = np
         self.torch = torch
+        self.stop_threshold = stop_threshold
+        self.last_stop_prob = None
+        self.last_raw_action = None
         self.device = torch.device(device or ("cuda" if torch.cuda.is_available() else "cpu"))
         state = torch.load(ckpt, map_location="cpu")
         cfg = state.get("config", {})
@@ -358,8 +427,13 @@ class ModelPolicy:
             feat = self.clip.get_image_features(pixel_values=pixel).float().cpu()
         self.feats.append(feat)
         seq = torch.cat(self.feats[-512:], dim=0).unsqueeze(0).to(self.device)
-        logits, _ = self.model(seq, self.txt, txt_mask=self.txt_mask)
-        return int(logits[0, -1].argmax().item())
+        logits, stop = self.model(seq, self.txt, txt_mask=self.txt_mask)
+        action = int(logits[0, -1].argmax().item())
+        self.last_raw_action = action
+        self.last_stop_prob = float(torch.sigmoid(stop[0, -1]).item())
+        if self.stop_threshold is not None and self.last_stop_prob >= self.stop_threshold:
+            action = 0
+        return action
 
 
 class GoalOraclePolicy:
@@ -381,7 +455,8 @@ class GoalOraclePolicy:
         return 1
 
 
-def run_episode(episode, backend, policy, max_steps, save_rgb=None, save_frames=None):
+def run_episode(episode, backend, policy, max_steps, save_rgb=None, save_frames=None,
+                goal=None, partner_goal=None, step_log=None, instruction_mode=None):
     from PIL import Image
 
     obs = backend.reset(episode, max_steps=max_steps)
@@ -397,6 +472,27 @@ def run_episode(episode, backend, policy, max_steps, save_rgb=None, save_frames=
             Image.fromarray(obs["rgb"]).save(os.path.join(frame_dir, f"step_{frame_idx:04d}.png"))
     while not backend.ended:
         action = policy.act(obs)
+        if step_log is not None:
+            pos = obs["position"]
+            entry = {
+                "episode_id": episode["episode_id"],
+                "instruction_mode": instruction_mode,
+                "step": backend.steps,
+                "position": [float(v) for v in pos],
+                "yaw": float(obs["yaw"]),
+                "action": int(action),
+                "raw_action": getattr(policy, "last_raw_action", None),
+                "stop_prob": getattr(policy, "last_stop_prob", None),
+            }
+            if goal is not None:
+                entry["expert_action"] = expert_action(pos, obs["yaw"], goal)
+                entry["distance_to_goal_m"] = round(
+                    math.hypot(float(goal[0]) - pos[0], float(goal[1]) - pos[1]), 4)
+            if partner_goal is not None:
+                entry["distance_to_partner_goal_m"] = round(
+                    math.hypot(float(partner_goal[0]) - pos[0],
+                               float(partner_goal[1]) - pos[1]), 4)
+            step_log.append(entry)
         obs, done, info = backend.step(action)
         frame_idx += 1
         if frame_dir is not None and obs.get("rgb") is not None:
@@ -436,17 +532,37 @@ def main():
                         help="directory for every step's RGB; use with --policy replay for frame-matched tests")
     parser.add_argument("--score", action="store_true")
     parser.add_argument("--swap-instruction", action="store_true",
-                        help="run only episodes that have a same-start, different-goal partner "
-                             "and feed the partner's instruction to the policy")
+                        help="backward-compatible alias for --instruction-mode partner")
+    parser.add_argument("--instruction-mode",
+                        choices=["true", "partner", "opposite", "random", "empty"],
+                        default="true", help="which instruction is fed to the policy")
+    parser.add_argument("--require-control", choices=["none", "partner", "opposite", "both"],
+                        default="none",
+                        help="restrict to episodes that have the requested control instruction")
+    parser.add_argument("--stop-threshold", type=float, default=None,
+                        help="emit STOP when the independent STOP head exceeds this probability")
+    parser.add_argument("--step-log", default=None,
+                        help="JSONL with per-step pose, action, stop probability and expert action")
     args = parser.parse_args()
+    if args.swap_instruction:
+        args.instruction_mode = "partner"
 
     episodes = load_split(args.data_root, args.dataset, args.split)
     if args.scene is not None:
         episodes = [e for e in episodes if e["scene_id"] == args.scene]
-    partners = counterfactual_partners(episodes) if args.swap_instruction else {}
-    if args.swap_instruction:
+    scene_episodes = list(episodes)
+    if args.require_control in ("partner", "both"):
+        episodes = [e for e in episodes
+                    if instruction_mode_episode("partner", e, scene_episodes, random.Random(0))]
+    if args.require_control in ("opposite", "both"):
+        episodes = [e for e in episodes
+                    if instruction_mode_episode("opposite", e, scene_episodes, random.Random(0))]
+    partners = counterfactual_partners(episodes) if args.instruction_mode == "partner" else {}
+    if args.instruction_mode == "partner":
         episodes = [e for e in episodes if e["episode_id"] in partners]
     episodes = episodes[: args.episodes]
+    rng = random.Random(0)
+    step_handle = open(args.step_log, "w") if args.step_log else None
     if args.backend == "airsim":
         try:
             backend = AirSimBackend(args.host, args.port, args.vehicle, args.timeout)
@@ -461,21 +577,38 @@ def main():
     rows = []
     try:
         for episode in episodes:
+            chosen = instruction_mode_episode(args.instruction_mode, episode, episodes, rng)
+            if chosen is None and args.instruction_mode != "empty":
+                continue
+            instruction = ("" if args.instruction_mode == "empty"
+                           else chosen["instruction"]["instruction_text"])
             partner = partners.get(episode["episode_id"])
-            instruction = (partner["instruction"] if partner
-                           else episode["instruction"]["instruction_text"])
+            partner_goal = partner["goal"] if partner else None
             if args.policy == "replay":
                 policy = ReplayPolicy(episode["actions"])
             elif args.policy == "random":
                 policy = RandomPolicy(seed=0)
             elif args.policy == "model":
-                policy = ModelPolicy(args.ckpt, args.clip_dir, instruction)
+                policy = ModelPolicy(args.ckpt, args.clip_dir, instruction,
+                                     stop_threshold=args.stop_threshold)
             else:
                 policy = GoalOraclePolicy(episode["goals"][0]["position"])
+            step_entries = [] if step_handle is not None else None
             pred = run_episode(episode, backend, policy, args.max_steps, save_rgb=args.save_rgb,
-                               save_frames=args.save_frames)
+                               save_frames=args.save_frames,
+                               goal=episode["goals"][0]["position"],
+                               partner_goal=partner_goal,
+                               step_log=step_entries,
+                               instruction_mode=args.instruction_mode)
+            if step_handle is not None:
+                for entry in step_entries:
+                    step_handle.write(json.dumps(entry) + "\n")
+                step_handle.flush()
             pred["instruction_used"] = instruction
-            pred["swapped"] = partner is not None
+            pred["instruction_mode"] = args.instruction_mode
+            pred["swapped"] = chosen is not None and chosen["episode_id"] != episode["episode_id"]
+            if chosen is not None and chosen["episode_id"] != episode["episode_id"]:
+                pred["instruction_episode_id"] = chosen["episode_id"]
             if partner is not None:
                 pred.update({
                     "partner_episode_id": partner["partner_episode_id"],
@@ -493,6 +626,8 @@ def main():
                 rows.append(em.episode_metrics(episode, pred))
     finally:
         backend.close()
+        if step_handle is not None:
+            step_handle.close()
 
     if args.out:
         os.makedirs(os.path.dirname(args.out) or ".", exist_ok=True)
@@ -504,7 +639,8 @@ def main():
         "split": args.split,
         "episodes": len(predictions),
         "policy": args.policy,
-        "condition": "swap_instruction" if args.swap_instruction else "true_instruction",
+        "condition": args.instruction_mode,
+        "stop_threshold": args.stop_threshold,
         "max_steps": args.max_steps,
         "warning": "dry-run is not a simulator result" if backend.name == "dry-run" else "AirSim result; confirm scene/settings",
     }

@@ -1,0 +1,59 @@
+{
+  "branch": "research/aerialvln-next-generation-20261205",
+  "date": "2026-12-05",
+  "dataset": "AerialVLN-S",
+  "success_radius_m": 20,
+  "input": [
+    "rgb",
+    "instruction"
+  ],
+  "forbidden_model_inputs": [
+    "depth",
+    "pose",
+    "goal_coordinates",
+    "expert_path"
+  ],
+  "line": "C-multitask",
+  "seed": 20261205,
+  "epochs": 30,
+  "batch": 8,
+  "lr": 0.0003,
+  "select": "acc",
+  "threads_per_process": 4,
+  "arms": {
+    "C1": {
+      "aux": false,
+      "cf": false,
+      "stop_w": 0.0,
+      "prog_w": 0.0
+    },
+    "C2": {
+      "aux": false,
+      "cf": false,
+      "stop_w": 0.2,
+      "prog_w": 0.0
+    },
+    "C3": {
+      "aux": true,
+      "cf": false,
+      "stop_w": 0.0,
+      "prog_w": 0.1
+    },
+    "C4": {
+      "aux": true,
+      "cf": false,
+      "stop_w": 0.2,
+      "prog_w": 0.1
+    }
+  },
+  "closed_loop": {
+    "episodes": 29,
+    "repeats": 3
+  },
+  "run_dirs": [
+    "/root/rivermind-data/uav_rgb/alvln-nextgen-20261205-C1",
+    "/root/rivermind-data/uav_rgb/alvln-nextgen-20261205-C2",
+    "/root/rivermind-data/uav_rgb/alvln-nextgen-20261205-C3",
+    "/root/rivermind-data/uav_rgb/alvln-nextgen-20261205-C4"
+  ]
+}
