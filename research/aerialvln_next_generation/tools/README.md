@@ -13,6 +13,8 @@
 | `AIRVLN_ADAPTER.md` | 25 个场景、运行时软链、AirSim 环境、本机 GL/Vulkan 阻塞证据与可用主机命令 |
 | `test_rollout_harness.py` | 合成测试：oracle 应成功、forward 不主动 STOP、random 结束且形状一致 |
 | `test_airvln_adapter.py` | 合成测试：左右/升降符号、yaw、replay 精确到 goal、oracle 停止 |
+| `offline_baseline.py` | GeoECPT 真帧 + 冻结 CLIP + 因果 Transformer 的离线动作基线；index/features/train/eval 四阶段 |
+| `OFFLINE_BASELINE.md` | 上述实验的数据协议、模型、指标口径与局限 |
 
 ## 指标口径
 

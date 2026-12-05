@@ -53,6 +53,15 @@ $V/pip install 'msgpack==0.6.2'
 
 结论：**本机不能产出真实 AirVLN RGB 或官方闭环结果**。任何“本机已跑通 AerialVLN”的说法都不成立。
 
+补充排查（2026-12-05 10:20–11:00）：
+
+- 内核模块版本是 `595.99.02`（`/proc/driver/nvidia/version`），容器里能用的用户态库只有 `595.112.07`（从 Ubuntu noble pool 取的 `libnvidia-gl-595`）。
+- 用 `595.112.07` 的 `libGLX_nvidia.so` 跑 `vulkaninfo`，loader 能加载 ICD，但 `vkCreateInstance` 失败；strace 显示驱动在打开任何 `/dev/nvidia*` 之前就退出了，符合用户态/内核版本不匹配的特征，而不是缺设备节点。
+- 容器只映射了 `/dev/nvidia2`（PCI `82:00.0`），`/dev/nvidia0/1/3` 的 mknod 能建但 `open` 返回 `EPERM`（device cgroup 限制）；内核里对应 4 张 4080 SUPER。
+- 软件 Vulkan（lavapipe，`VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.json`）启动到 `Resizing viewport 1024x768` 后仍然 `Signal 11`。
+- 精确匹配的 `libnvidia-gl-595_595.99.02` 已确认在 Launchpad 上存在（`libnvidia-gl-595_595.99.02-0ubuntu0.24.04.1_amd64.deb`，139,201,124 B），正在后台断点续传；NVIDIA 官方 `.run`（423,333,820 B）在同一网络只有约 14–30 KB/s，已放弃。
+- CUDA 计算不受影响：`torch 2.5.1+cu124` 与 `torch 2.1.2+cu118` 都能识别 RTX 4080 SUPER 并完成矩阵乘；本文档的“不能”只指 UE4 渲染/GL/Vulkan。
+
 ## 4. 适配器行为
 
 `tools/airvln_adapter.py` 有两个后端：

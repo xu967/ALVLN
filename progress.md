@@ -55,3 +55,13 @@
 
 - 实际启动 env_1 三次（llvmpipe GL4.5、OpenGL、无 crash reporter），均未监听 41451；判定为本机 GL/渲染环境阻塞。
 - 已清理所有 AirVLN 进程；没有真实 AirSim RGB 或分数。
+
+## 更新 2026-12-05 11:05
+
+- 确认 GPU 计算可用：RTX 4080 SUPER，conda torch 2.5.1+cu124 与 airvln venv torch 2.1.2+cu118 都通过 CUDA 矩阵乘。
+- 新增 `tools/offline_baseline.py`，用 GeoECPT 真帧 + 冻结 CLIP 跑通第一条 GPU 离线动作基线。
+- 轨迹互斥数据：train 822 轨迹/1,905 样本/94,635 帧；val_seen 60 轨迹/63 集；val_unseen 13 轨迹/37 集。
+- 结果：val_seen acc 0.4893、macro F1 0.3000；val_unseen acc 0.4151、macro F1 0.2171；末帧 STOP 率 0.508/0.541。
+- 指令错配对照几乎不掉点（val_seen -0.68pp，val_unseen +0.02pp），说明基线没有使用指令。
+- 驱动问题定位到用户态 595.112.07 与内核 595.99.02 不匹配；精确版 deb 已确认存在，后台断点续传中，UE4 闭环仍阻塞。
+- 仍未产出真实 AirSim RGB 或官方闭环 SR。

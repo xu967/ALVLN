@@ -288,8 +288,13 @@ class GoalOraclePolicy:
         return 1
 
 
-def run_episode(episode, backend, policy, max_steps):
+def run_episode(episode, backend, policy, max_steps, save_rgb=None):
     obs = backend.reset(episode, max_steps=max_steps)
+    if save_rgb is not None and obs.get("rgb") is not None:
+        from PIL import Image
+
+        os.makedirs(save_rgb, exist_ok=True)
+        Image.fromarray(obs["rgb"]).save(os.path.join(save_rgb, f"{episode['episode_id']}_t0.png"))
     while not backend.ended:
         action = policy.act(obs)
         obs, done, info = backend.step(action)
@@ -318,6 +323,7 @@ def main():
     parser.add_argument("--vehicle", default="Drone_1")
     parser.add_argument("--timeout", type=float, default=30.0)
     parser.add_argument("--out", default=None)
+    parser.add_argument("--save-rgb", default=None, help="directory for each episode's first RGB frame (PNG)")
     parser.add_argument("--score", action="store_true")
     args = parser.parse_args()
 
@@ -342,7 +348,7 @@ def main():
                 policy = RandomPolicy(seed=0)
             else:
                 policy = GoalOraclePolicy(episode["goals"][0]["position"])
-            pred = run_episode(episode, backend, policy, args.max_steps)
+            pred = run_episode(episode, backend, policy, args.max_steps, save_rgb=args.save_rgb)
             predictions.append(pred)
             if args.score:
                 rows.append(em.episode_metrics(episode, pred))
