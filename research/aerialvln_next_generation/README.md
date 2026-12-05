@@ -70,7 +70,7 @@
 
 - 没有微调 CLIP 或训练完整导航模型；只用冻结 CLIP 跑了离线动作基线（`tools/OFFLINE_BASELINE.md`）。
 - 没有下载 35 GB 模拟器或全量 S 渲染帧；本地已有 25 个场景，已用真实 AirSim 跑专家回放与随机基线（`tools/AIRVLN_ADAPTER.md` 第 6 节）。
-- 没有在官方 split 上跑模型闭环，也没有官方 SR；专家回放的 SR 1.0 是契约验证。
+- 模型闭环只跑了 val_seen scene 3 的 29 集（SR 0.0345），没有跑 val_unseen/test，也没有官方评测服务器分数；专家回放的 SR 1.0 是契约验证。
 - 没有修改 `/root/rivermind-data/uav_rgb/downloads/AerialVLN`、`/root/rivermind-data/geoecpt_vln` 或现有 checkpoint。
 - 没有把 `test.json` 的逐样本内容用于模型选择；只做聚合与字段存在性检查。
 - 没有验证 AeroAct 的公开指标能否在本机复现；其发布数据只有 demo 规模，完整训练不可复现。

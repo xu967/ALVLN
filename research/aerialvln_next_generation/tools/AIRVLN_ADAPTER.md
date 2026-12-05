@@ -96,7 +96,9 @@ ss -ltn | grep 41451
 - `dry-run`：用官方 8 动作步长做运动学回放，不渲染。用于验证 episode 字段、动作数学、STOP/终止和评分链路。
 - `airsim`：直接 `airsim.VehicleClient`，`simSetVehiclePose(ignore_collision=True, vehicle_name='Drone_1')` 后 `simGetImages(front_0, Scene, 224×224)`。需要已经运行的 Unreal 场景和 AirSim 端口。
 
-`--policy replay` 用标注 `actions` 回放，不是模型；`--policy oracle` 用目标坐标，是诊断上界；`--policy random` 是随机基线。
+`--policy replay` 用标注 `actions` 回放，不是模型；`--policy oracle` 用目标坐标，是诊断上界；`--policy random` 是随机基线；`--policy model` 加载 `tools/offline_baseline.py` 训练出的 CLIP + 因果 Transformer checkpoint，每步只用当前 RGB 和指令，输入不含深度、位姿、目标坐标或专家路径。
+
+`--policy model` 需要同时有 torch 和 airsim 的 Python 环境；本机用 `/root/rivermind-data/uav_rgb/envs/airvln`（已补装 airsim 1.7.0 与 msgpack 0.6.2）。
 
 ## 5. dry-run 验证结果
 
@@ -131,6 +133,7 @@ python3 -I tools/airvln_adapter.py --backend dry-run --split val_unseen --policy
 | scene 14 | replay | 31 | 1.0 | 1.0 | 0.0 | 1.0 | 0.0 | 1.0 |
 | scene 17 | replay | 29 | 1.0 | 1.0 | 0.0 | 1.0 | 0.0 | 1.0 |
 | **合计** | replay | **333** | **1.0** | **1.0** | **0.0** | **1.0** | **0.0** | **1.0** |
+| scene 3 | model（离线基线 checkpoint） | 29 | 0.0345 | 0.0345 | 65.1 | 0.196 | 0.0 | 1.0 |
 | scene 3 | oracle（用目标坐标） | 3 | 1.0 | 1.0 | 1.60 | 0.224 | 0.0 | 0.333 |
 | scene 3 | random | 2 | 0.0 | 0.0 | 78.9 | 0.233 | 0.0 | 0.0 |
 
@@ -139,6 +142,7 @@ python3 -I tools/airvln_adapter.py --backend dry-run --split val_unseen --policy
 - replay 在真实渲染场景里对全部 333 条 val_seen episode 逐场景复现到 goal，NE=0，说明 S 标注的动作、步长、NED 坐标、适配器和评分器一致。这是契约验证，不是模型能力。
 - oracle 的 official SR 是 1.0，但只有 1/3 主动 STOP，其余靠 `max_steps` 结束；这正是官方 `is_end and distance<=20` 与论文“agent stops”口径的差别，不能把 official SR 当成任务完成率。
 - random 在 40 步内偏离 79 m，SR 0，说明闭环确实在执行动作，而不是原地不动。
+- model（冻结 CLIP + 因果 Transformer，离线 val_seen acc 0.4893）在 scene 3 的 29 集里 SR 1/29=0.0345，NE 65.1 m。动作分布：UP 24.5%、DOWN 24.6%、RIGHT 29.0%、LEFT 13.0%、FORWARD 7.7%、STOP 1.2%、MOVE_LEFT 0.04%。中位 81 步，29 集全部主动 STOP。离线准确率和闭环成功率之间存在断层：模型学到的是数据集动作先验和轨迹记忆，不是“看图像、读指令、走到目标”。这条数字是后续语言/记忆监督的起点，不是可交付策略。
 - 碰撞率 0 不能说明策略安全：`simSetVehiclePose(ignore_collision=True)` 绕过了碰撞求解，官方 AirVLN 用的是深度阈值。
 - 真实 RGB 已落盘：`/root/rivermind-data/uav_rgb/airvln-smoke/rgb_env3/*.png`，224×224，scene 3 的屋顶/天空画面与 scene 1 的海岸画面明显不同。
 - 渲染器交叉验证：S val_seen scene 3 的 episode `39GAF6DQW...` 起点位姿与 GeoECPT 轨迹 `32TMVRKD...` 的 `poses[0]` 逐位一致；同位置渲染帧与 GeoECPT 第 0 帧的灰度 Pearson 0.9855、32×32 分块 0.9948。几何/相机/FOV 对齐，颜色与曝光不同。详见 `GEOECPT_REUSE_AUDIT.md` 第 15 节。

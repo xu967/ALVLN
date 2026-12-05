@@ -269,6 +269,53 @@ class ReplayPolicy:
         return action
 
 
+class ModelPolicy:
+    """Closed-loop policy backed by the offline CLIP + causal Transformer checkpoint.
+
+    Input: 224x224 RGB from AirSim + instruction text. No depth, pose, goal or expert path.
+    """
+
+    name = "model"
+
+    def __init__(self, ckpt, clip_dir, instruction, device=None):
+        import numpy as np
+        import torch
+        from transformers import CLIPModel, CLIPProcessor
+        import offline_baseline as ob
+
+        self.np = np
+        self.torch = torch
+        self.device = torch.device(device or ("cuda" if torch.cuda.is_available() else "cpu"))
+        state = torch.load(ckpt, map_location="cpu")
+        cfg = state.get("config", {})
+        self.model = ob.TemporalPolicy(d=cfg.get("d", ob.D_MODEL),
+                                       layers=cfg.get("layers", ob.N_LAYERS),
+                                       heads=cfg.get("heads", ob.N_HEADS)).to(self.device).eval()
+        self.model.load_state_dict(state["model"])
+        self.clip = CLIPModel.from_pretrained(clip_dir).to(self.device).eval()
+        if self.device.type == "cuda":
+            self.clip = self.clip.half()
+        self.processor = CLIPProcessor.from_pretrained(clip_dir)
+        self.to_pixel = ob.to_pixel_values
+        self.feats = []
+        with torch.no_grad():
+            inputs = self.processor(text=[instruction], return_tensors="pt",
+                                    padding=True, truncation=True, max_length=77).to(self.device)
+            self.txt = self.clip.get_text_features(**inputs).float()
+
+    def act(self, obs):
+        torch = self.torch
+        with torch.no_grad():
+            pixel = self.to_pixel([obs["rgb"]]).to(self.device)
+            if self.device.type == "cuda":
+                pixel = pixel.half()
+            feat = self.clip.get_image_features(pixel_values=pixel).float().cpu()
+        self.feats.append(feat)
+        seq = torch.cat(self.feats[-512:], dim=0).unsqueeze(0).to(self.device)
+        logits, _ = self.model(seq, self.txt)
+        return int(logits[0, -1].argmax().item())
+
+
 class GoalOraclePolicy:
     name = "oracle_diagnostic"
 
@@ -318,7 +365,10 @@ def main():
     parser.add_argument("--episodes", type=int, default=3)
     parser.add_argument("--scene", type=int, default=None,
                         help="only episodes from this scene_id; the loaded Unreal env must match it")
-    parser.add_argument("--policy", choices=["replay", "random", "oracle"], default="replay")
+    parser.add_argument("--policy", choices=["replay", "random", "oracle", "model"], default="replay")
+    parser.add_argument("--ckpt", default="/root/rivermind-data/uav_rgb/alvln-offline-baseline/ckpt/best.pt")
+    parser.add_argument("--clip-dir", default="/root/rivermind-data/uav_rgb/baselines/clip-vit-base-patch32/"
+                                                   "3d74acf9a28c67741b2f4f2ea7635f0aaf6f0268")
     parser.add_argument("--max-steps", type=int, default=500)
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=41451)
@@ -351,6 +401,9 @@ def main():
                 policy = ReplayPolicy(episode["actions"])
             elif args.policy == "random":
                 policy = RandomPolicy(seed=0)
+            elif args.policy == "model":
+                policy = ModelPolicy(args.ckpt, args.clip_dir,
+                                     episode["instruction"]["instruction_text"])
             else:
                 policy = GoalOraclePolicy(episode["goals"][0]["position"])
             pred = run_episode(episode, backend, policy, args.max_steps, save_rgb=args.save_rgb)

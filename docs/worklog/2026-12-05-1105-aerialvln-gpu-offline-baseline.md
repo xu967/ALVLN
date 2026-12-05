@@ -73,3 +73,11 @@
 - GeoECPT 与当前渲染交叉验证：同一 scene 3 起点，GeoECPT 第 0 帧与 AirSim 渲染帧灰度 Pearson 0.9855，32×32 分块 0.9948；几何/相机/FOV 对齐，颜色曝光不同。
 - 新增真实 RGB 样例：`/root/rivermind-data/uav_rgb/airvln-smoke/rgb_env3/*.png`。
 - 仍未做：val_unseen/test、物理碰撞与真实飞控、depth 输入、训练模型的视觉闭环、多场景同时评测。
+
+## 更新 2026-12-05 12:05
+
+- 适配器新增 `--policy model`，加载离线基线 checkpoint，闭环每步只用当前 RGB + 指令；airvln venv 补装 airsim 1.7.0 与 msgpack 0.6.2。
+- 真实 scene 3、29 集、max 500 步：SR 0.0345（1/29）、OSR 0.0345、NE 65.1 m、nDTW 0.196、SDTW 0.0158，主动 STOP 率 1.0。
+- 2,441 步动作分布：UP 24.5%、DOWN 24.6%、RIGHT 29.0%、LEFT 13.0%、FORWARD 7.7%、STOP 1.2%。
+- 离线 acc 0.4893 与闭环 SR 0.0345 的断层已写进 `tools/OFFLINE_BASELINE.md` 第 8 节：自回归分布偏移、指令未被使用、颜色域差。
+- 未做：语言/子指令监督、闭环 DAgger、颜色归一化、val_unseen 与 test、物理碰撞。

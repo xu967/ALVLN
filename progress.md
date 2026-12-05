@@ -74,3 +74,10 @@
 - scene 3：goal oracle official SR 1.0 但主动 STOP 仅 1/3；随机策略 SR 0、NE 78.9 m。
 - GeoECPT 与当前 AirSim 同起点渲染帧灰度 Pearson 0.9855，几何/相机对齐，颜色曝光不同。
 - 未跑 val_unseen/test、物理碰撞、depth 输入、训练模型的视觉闭环。
+
+## 更新 2026-12-05 12:05
+
+- 适配器新增 `--policy model`，把离线基线 checkpoint 接进真实 AirSim 闭环。
+- scene 3 的 29 集：SR 0.0345（1/29）、NE 65.1 m、nDTW 0.196；29 集全部主动 STOP。
+- 动作分布由 UP/DOWN/RIGHT 主导，FORWARD 只占 7.7%，说明策略没有学会朝目标前进，也没有用指令。
+- 离线 acc 0.4893 与闭环 SR 0.0345 的差距已记录，下一步是语言/子指令监督与闭环训练数据。
