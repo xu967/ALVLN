@@ -227,3 +227,15 @@
 - 预计：C 训练 21:33 完成；C 闭环约 22:40；D 采集约 22:47；B 约 23:35；A 约 00:05；D 约 00:25。总耗时约 3 小时。
 - 停止方式：`kill 628593` 停队列；训练 driver pid 单独 kill；Unreal 进程按 `ps -eo pid,args | grep AirVLN-Linux-Shipping` 精确 pid kill。不要用模糊 pkill。
 - 已知限制：闭环只有 scene 3 的 29 条 val_seen；单次渲染不可复现，全部报 3 次均值和极差；离线准确率不等于导航成功。
+
+## 更新 2026-12-05 23:10（四线完成）
+
+- A/B/C/D 四条线全部完成并分别推送：
+  - A `91630a4`：固定帧 6 模型 ×29 集 ×2,123 帧；V1 true/empty/random 朝向率 0.277/0.258/0.256；闭环 5 集 ×4 条件 ×3 次，partner progress −0.030，empty 17.5 步停止。
+  - B `3632c2b`：离线 6 模型阈值扫描；闭环 V1 argmax SR 0.046、提前停止 0.897；V5 argmax SR 0.103；STOP 头 0.01 让 V1 SR 0、提前停止 1.0。
+  - C `dff73ec`：四臂 SR 0.046/0.069/0.115/0.080，C3 提前停止 0.713、步数 167；离线 val_seen 0.502–0.509 无区分度。
+  - D `bf707a8`：一轮 DAgger，SR 0、NE 50.0 m、提前停止 0.954、正确 STOP 0。
+- 每个实验目录含 README/HANDOVER/config.json/RESULTS.json；跨线索引在 `experiments/README.md`。
+- 统一口径：官方 20 m SR 与 stopped SR 分开；29 集分辨率 3.45 个百分点，所有结论报 3 次均值和各次值。
+- 未完成/暂停：val_unseen 闭环、多 seed、多轮 DAgger、Qwen2.5-VL 预训练线（下载已停）。
+- 环境：AirSim env_3 与 Xvfb :99 在全部运行结束后关闭；无残留训练/队列进程。
