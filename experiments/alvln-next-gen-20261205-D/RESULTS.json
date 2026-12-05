@@ -1,0 +1,183 @@
+{
+  "schema": "alvln.next_gen.results.v1",
+  "line": "D-dagger",
+  "status": "completed",
+  "date": "2026-12-05",
+  "branch": "research/aerialvln-next-generation-20261205",
+  "commit": "3632c2b702e5f1343a2bcf098c1fd3d91e9f490d",
+  "config": {
+    "branch": "research/aerialvln-next-generation-20261205",
+    "date": "2026-12-05",
+    "dataset": "AerialVLN-S",
+    "success_radius_m": 20,
+    "input": [
+      "rgb",
+      "instruction"
+    ],
+    "forbidden_model_inputs": [
+      "depth",
+      "pose",
+      "goal_coordinates",
+      "expert_path"
+    ],
+    "line": "D-dagger",
+    "scene": 3,
+    "episodes": 29,
+    "baseline": "alvln-offline-baseline/ckpt/best.pt",
+    "capture": {
+      "frames": "/root/rivermind-data/uav_rgb/exp-alvln-nextgen-20261205-D/frames_dagger1",
+      "step_log": "/root/rivermind-data/uav_rgb/exp-alvln-nextgen-20261205-D/steps_dagger1.jsonl"
+    },
+    "fine_tune": {
+      "init_ckpt": "alvln-offline-baseline/ckpt/best.pt",
+      "epochs": 3,
+      "lr": 0.0001,
+      "aux": false,
+      "cf": false,
+      "stop_w": 0.2,
+      "seed": 20261205
+    },
+    "closed_loop": {
+      "episodes": 29,
+      "repeats": 3
+    },
+    "tools": [
+      "research/aerialvln_next_generation/tools/dagger_build.py"
+    ]
+  },
+  "metrics": {
+    "capture": {
+      "backend": "airsim",
+      "split": "val_seen",
+      "episodes": 29,
+      "policy": "model",
+      "condition": "true",
+      "stop_threshold": null,
+      "max_steps": 500,
+      "warning": "AirSim result; confirm scene/settings",
+      "protocol": "official",
+      "requested": 29,
+      "scored": 29,
+      "missing": 0,
+      "duplicates": 0,
+      "missing_episode_ids": [],
+      "duplicate_episode_ids": [],
+      "sr": 0.034483,
+      "sr_scored": 0.034483,
+      "osr": 0.034483,
+      "ne": 62.950201,
+      "ndtw": 0.21824,
+      "sdtw": 0.018324,
+      "spl_gt_path": 0.043887,
+      "collision_rate": 0.0,
+      "stopped_rate": 1.0,
+      "official_success": 0.034483,
+      "paper_stop_success": 0.034483,
+      "deployment_success": 0.0
+    },
+    "dagger_data": {
+      "tag": "dagger1",
+      "episodes": 29,
+      "frames": 2312,
+      "agreement": 465,
+      "steps_total": 2312,
+      "action_counts": {
+        "4": 557,
+        "3": 720,
+        "2": 260,
+        "1": 182,
+        "5": 564,
+        "0": 29
+      },
+      "expert_action_counts": {
+        "3": 1022,
+        "4": 45,
+        "2": 1193,
+        "1": 2,
+        "5": 50
+      },
+      "agreement_rate": 0.201125
+    },
+    "train_last_epoch": null,
+    "offline": {
+      "val_seen": {
+        "episodes": 63,
+        "loss": 1.365492996715364,
+        "accuracy": 0.4846433289299868,
+        "macro_f1": 0.3049260840039213,
+        "stop_precision": 0.19148936170212766,
+        "stop_recall": 0.14285714285714285,
+        "final_step_stop_rate": 0.38095238095238093,
+        "steps": 6056
+      },
+      "val_unseen": {
+        "episodes": 37,
+        "loss": 1.6399767237740595,
+        "accuracy": 0.37506493506493505,
+        "macro_f1": 0.23111630589260246,
+        "stop_precision": 0.125,
+        "stop_recall": 0.16216216216216217,
+        "final_step_stop_rate": 0.3783783783783784,
+        "steps": 3850
+      }
+    },
+    "closed_loop": {
+      "cl_v1": {
+        "sr": 0.045977,
+        "sr_stopped": 0.045977,
+        "osr": 0.045977,
+        "ne": 61.087311,
+        "ndtw": 0.215255,
+        "spl_gt_path": 0.041364,
+        "stopped_rate": 0.942528,
+        "early_stop_rate": 0.896552,
+        "wrong_goal_stop_rate": 0.0,
+        "arrival_no_stop_rate": 0.0,
+        "final_success_no_stop_rate": 0.0,
+        "stop_correct_rate": 0.048942,
+        "turn_flips_per_100": 7.992895,
+        "steps": 101.093333,
+        "runs": 3,
+        "episodes_per_run": 29
+      },
+      "cl_D": {
+        "sr": 0.0,
+        "sr_stopped": 0.0,
+        "osr": 0.0,
+        "ne": 50.008801,
+        "ndtw": 0.229969,
+        "spl_gt_path": 0.0,
+        "stopped_rate": 0.954023,
+        "early_stop_rate": 0.954023,
+        "wrong_goal_stop_rate": 0.011494,
+        "arrival_no_stop_rate": 0.0,
+        "final_success_no_stop_rate": 0.0,
+        "stop_correct_rate": 0.0,
+        "turn_flips_per_100": 4.868682,
+        "steps": 86.503333,
+        "runs": 3,
+        "episodes_per_run": 29
+      }
+    }
+  },
+  "artifacts": {
+    "run_dir": "/root/rivermind-data/uav_rgb/alvln-nextgen-20261205-D",
+    "frames": "/root/rivermind-data/uav_rgb/exp-alvln-nextgen-20261205-D/frames_dagger1",
+    "step_log": "/root/rivermind-data/uav_rgb/exp-alvln-nextgen-20261205-D/steps_dagger1.jsonl",
+    "closed_loop_predictions": [
+      "/root/rivermind-data/uav_rgb/exp-alvln-nextgen-20261205-D/cl_D_r1.jsonl",
+      "/root/rivermind-data/uav_rgb/exp-alvln-nextgen-20261205-D/cl_D_r2.jsonl",
+      "/root/rivermind-data/uav_rgb/exp-alvln-nextgen-20261205-D/cl_D_r3.jsonl"
+    ],
+    "baseline_predictions": [
+      "/root/rivermind-data/uav_rgb/airvln-smoke/cl_v1_r1.jsonl",
+      "/root/rivermind-data/uav_rgb/airvln-smoke/cl_v1_r2.jsonl",
+      "/root/rivermind-data/uav_rgb/airvln-smoke/cl_v1_r3.jsonl"
+    ]
+  },
+  "limitations": [
+    "one DAgger round only; no iteration to convergence",
+    "expert labels come from a geometric controller that uses goal coordinates at training time only",
+    "baseline and DAgger runs use the same 29 scene-3 episodes, 3 repeats each"
+  ]
+}
