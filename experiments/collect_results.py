@@ -35,7 +35,11 @@ def load(path, default=None):
     if not os.path.exists(path):
         return default
     with open(path) as handle:
-        return json.load(handle)
+        text = handle.read()
+    start = text.find("{")
+    if start > 0:
+        text = text[start:]
+    return json.loads(text)
 
 
 def git_commit():
@@ -136,7 +140,7 @@ def stop_summary(path):
     return out
 
 
-def base(line, status, metrics, artifacts, limitations):
+def base(line, status, metrics, artifacts, limitations, resources=None, reproduce=None):
     cfg = load(os.path.join(LINES[line], "config.json"), {})
     return {
         "schema": "alvln.next_gen.results.v1",
@@ -144,10 +148,12 @@ def base(line, status, metrics, artifacts, limitations):
         "status": status,
         "date": "2026-12-05",
         "branch": cfg.get("branch"),
-        "commit": git_commit(),
+        "source_commit": git_commit(),
         "config": cfg,
         "metrics": metrics,
         "artifacts": artifacts,
+        "resources": resources,
+        "reproduce": reproduce,
         "limitations": limitations,
     }
 
@@ -161,19 +167,40 @@ def build_a():
         if value:
             fixed[m] = {"conditions": value, "paired_vs_true": paired_toward(path)}
     closed = group_means(os.path.join(DATA_DIR["A"], "closed_loop.json"))
-    status = "completed" if fixed and closed else ("partial" if fixed else "running")
-    metrics = {"fixed_frames": fixed, "closed_loop": closed}
+    path_report = load(os.path.join(DATA_DIR["A"], "instruction_path.json"))
+    path = None
+    if path_report:
+        path = {mode: {k: v for k, v in value.items() if k != "per_row"}
+                for mode, value in path_report.get("groups", {}).items()}
+    status = "completed" if fixed and closed and path else (
+        "partial" if fixed or closed else "running")
+    metrics = {"fixed_frames": fixed, "closed_loop": closed, "path": path}
     artifacts = {
         "fixed_frame_reports": sorted(glob.glob(os.path.join(DATA_DIR["A"], "frame_cf_*.json"))),
         "closed_loop_predictions": sorted(glob.glob(os.path.join(DATA_DIR["A"], "cl_A_*.jsonl"))),
+        "path_analysis": os.path.join(DATA_DIR["A"], "instruction_path.json"),
         "frame_source": "/root/rivermind-data/uav_rgb/airvln-smoke/frames_scene3",
     }
     limitations = [
-        "closed-loop path uses 13 scene-3 episodes that have both partner and opposite controls",
+        "closed-loop path uses 5 scene-3 episodes that have both partner and opposite controls",
         "single closed-loop run is not reproducible; means over 3 repeats, never best-of",
         "empty condition is scored against the true goal for reference only",
     ]
-    return base("A", status, metrics, artifacts, limitations)
+    resources = {
+        "fixed_frames": {"episodes": 29, "frames": 2123, "models": 6},
+        "closed_loop": {"episodes": 5, "conditions": 4, "repeats": 3,
+                        "simulator": "AirSim env_3, port 41451, serialized"},
+        "gpu": "RTX 4080 SUPER 32 GB, shared with training",
+    }
+    reproduce = [
+        "python3 -I tools/frame_counterfactual.py --frames .../frames_scene3 --gt ... "
+        "--scene 3 --ckpt .../best.pt --out frame_cf_v1.json",
+        "python3 -I tools/airvln_adapter.py --backend airsim --split val_seen --scene 3 "
+        "--policy model --instruction-mode true --require-control both --out cl_A_true_r1.jsonl",
+        "python3 -I tools/closed_loop_analysis.py --gt ... --scene 3 --preds ... --out closed_loop.json",
+        "python3 -I tools/instruction_path_analysis.py --gt ... --scene 3 --preds ... --out instruction_path.json",
+    ]
+    return base("A", status, metrics, artifacts, limitations, resources, reproduce)
 
 
 def build_b():
@@ -196,7 +223,19 @@ def build_b():
         "the independent STOP head is not used by the argmax closed-loop baseline",
         "wrong-goal stop uses the same-start farthest-goal partner as the other goal",
     ]
-    return base("B", status, metrics, artifacts, limitations)
+    resources = {
+        "offline": {"models": 6, "val_seen_episodes": 63, "val_unseen_episodes": 37},
+        "closed_loop": {"episodes": 29, "groups": 4, "repeats": 3,
+                        "simulator": "AirSim env_3, port 41451, serialized"},
+    }
+    reproduce = [
+        "ALVLN_OUT=... ALVLN_TEXT_FILE=text.npy python3 -I tools/stop_diagnosis.py "
+        "--ckpt .../best.pt --out stop_v1.json",
+        "python3 -I tools/closed_loop_analysis.py --gt ... --scene 3 --preds ... --out closed_loop.json",
+        "python3 -I tools/airvln_adapter.py --backend airsim --split val_seen --scene 3 "
+        "--policy model --stop-threshold 0.01 --out cl_v1t_r1.jsonl",
+    ]
+    return base("B", status, metrics, artifacts, limitations, resources, reproduce)
 
 
 def build_c():
@@ -226,7 +265,21 @@ def build_c():
         "one seed only; arm differences below seed noise are not interpretable",
         "C1 has no STOP-head loss, so its stop precision/recall are untrained diagnostics",
     ]
-    return base("C", status, metrics, artifacts, limitations)
+    resources = {
+        "training": {"processes": 4, "threads_per_process": 4, "epochs": 30,
+                     "wall_time_s": 351, "started": "2026-12-05T21:26:34+08:00",
+                     "finished": "2026-12-05T21:32:25+08:00"},
+        "closed_loop": {"episodes": 29, "arms": 4, "repeats": 3,
+                        "simulator": "AirSim env_3, port 41451, serialized"},
+    }
+    reproduce = [
+        "env ALVLN_OUT=... ALVLN_AUX=0 ALVLN_CF=0 ALVLN_W_STOP=0.0 ALVLN_EPOCHS=30 "
+        "ALVLN_SELECT=acc ALVLN_SEED=20261205 python3 -I tools/offline_baseline.py train",
+        "python3 -I tools/airvln_adapter.py --backend airsim --split val_seen --scene 3 "
+        "--policy model --ckpt .../best.pt --out cl_C1_r1.jsonl",
+        "python3 -I tools/closed_loop_analysis.py --gt ... --scene 3 --preds ... --out closed_loop.json",
+    ]
+    return base("C", status, metrics, artifacts, limitations, resources, reproduce)
 
 
 def build_d():
@@ -261,7 +314,21 @@ def build_d():
         "expert labels come from a geometric controller that uses goal coordinates at training time only",
         "baseline and DAgger runs use the same 29 scene-3 episodes, 3 repeats each",
     ]
-    return base("D", status, metrics, artifacts, limitations)
+    resources = {
+        "capture": {"episodes": 29, "steps": 2312, "frames_dir_mb": 150,
+                    "simulator": "AirSim env_3, port 41451"},
+        "training": {"epochs": 3, "wall_time_s": 28, "threads": 4},
+        "closed_loop": {"episodes": 29, "repeats": 3},
+    }
+    reproduce = [
+        "python3 -I tools/airvln_adapter.py --backend airsim --split val_seen --scene 3 "
+        "--policy model --save-frames frames_dagger1 --step-log steps_dagger1.jsonl",
+        "python3 -I tools/dagger_build.py --steps steps_dagger1.jsonl --frames frames_dagger1 "
+        "--gt ... --base-run ... --out-run ... --tag dagger1",
+        "env ALVLN_OUT=... ALVLN_INIT_CKPT=... ALVLN_EPOCHS=3 ALVLN_LR=1e-4 "
+        "ALVLN_AUX=0 ALVLN_CF=0 python3 -I tools/offline_baseline.py train",
+    ]
+    return base("D", status, metrics, artifacts, limitations, resources, reproduce)
 
 
 BUILDERS = {"A": build_a, "B": build_b, "C": build_c, "D": build_d}

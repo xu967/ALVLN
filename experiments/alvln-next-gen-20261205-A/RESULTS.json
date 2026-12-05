@@ -1,0 +1,924 @@
+{
+  "schema": "alvln.next_gen.results.v1",
+  "line": "A-language",
+  "status": "completed",
+  "date": "2026-12-05",
+  "branch": "research/aerialvln-next-generation-20261205",
+  "source_commit": "bf707a899baef10c1628468d8ef175dbaab61781",
+  "config": {
+    "branch": "research/aerialvln-next-generation-20261205",
+    "date": "2026-12-05",
+    "dataset": "AerialVLN-S",
+    "success_radius_m": 20,
+    "input": [
+      "rgb",
+      "instruction"
+    ],
+    "forbidden_model_inputs": [
+      "depth",
+      "pose",
+      "goal_coordinates",
+      "expert_path"
+    ],
+    "line": "A-language",
+    "frames": "/root/rivermind-data/uav_rgb/airvln-smoke/frames_scene3",
+    "scene": 3,
+    "frames_count": 2123,
+    "episodes": 29,
+    "conditions": [
+      "true",
+      "partner",
+      "opposite",
+      "random",
+      "empty"
+    ],
+    "models": {
+      "v1": "alvln-offline-baseline",
+      "v2": "alvln-offline-baseline-v2",
+      "v3": "alvln-offline-baseline-v3-oracle-w025",
+      "v4": "alvln-offline-baseline-v4-aligned-w05",
+      "v5": "alvln-offline-baseline-v5-token-nocf",
+      "v6": "alvln-offline-baseline-v6-ft-nocf"
+    },
+    "closed_loop": {
+      "model": "v5",
+      "modes": [
+        "true",
+        "partner",
+        "opposite",
+        "empty"
+      ],
+      "episodes": 13,
+      "repeats": 3,
+      "require_control": "both"
+    },
+    "seed": 0,
+    "tool": "research/aerialvln_next_generation/tools/frame_counterfactual.py"
+  },
+  "metrics": {
+    "fixed_frames": {
+      "v1": {
+        "conditions": {
+          "true": {
+            "episodes": 29,
+            "frames": 2123,
+            "changed_steps": 0,
+            "changed_rate": 0.0,
+            "left_rate": 0.098446,
+            "right_rate": 0.406971,
+            "forward_rate": 0.090909,
+            "stop_rate": 0.043335,
+            "turn_frames": 830,
+            "toward_rate": 0.277108,
+            "away_rate": 0.261446,
+            "turn_bias_right_minus_left": 0.308526,
+            "accuracy_vs_expert": 0.357984
+          },
+          "partner": {
+            "episodes": 16,
+            "frames": 1209,
+            "changed_steps": 90,
+            "changed_rate": 0.074442,
+            "left_rate": 0.121588,
+            "right_rate": 0.367246,
+            "forward_rate": 0.085194,
+            "stop_rate": 0.027295,
+            "turn_frames": 366,
+            "toward_rate": 0.202186,
+            "away_rate": 0.300546,
+            "turn_bias_right_minus_left": 0.245658,
+            "accuracy_vs_expert": 0.34574
+          },
+          "opposite": {
+            "episodes": 13,
+            "frames": 906,
+            "changed_steps": 90,
+            "changed_rate": 0.099338,
+            "left_rate": 0.069536,
+            "right_rate": 0.434879,
+            "forward_rate": 0.081678,
+            "stop_rate": 0.058499,
+            "turn_frames": 80,
+            "toward_rate": 0.175,
+            "away_rate": 0.2625,
+            "turn_bias_right_minus_left": 0.365342,
+            "accuracy_vs_expert": 0.336645
+          },
+          "random": {
+            "episodes": 29,
+            "frames": 2123,
+            "changed_steps": 213,
+            "changed_rate": 0.10033,
+            "left_rate": 0.097033,
+            "right_rate": 0.403203,
+            "forward_rate": 0.089967,
+            "stop_rate": 0.049458,
+            "turn_frames": 542,
+            "toward_rate": 0.256458,
+            "away_rate": 0.265683,
+            "turn_bias_right_minus_left": 0.306171,
+            "accuracy_vs_expert": 0.34244
+          },
+          "empty": {
+            "episodes": 29,
+            "frames": 2123,
+            "changed_steps": 151,
+            "changed_rate": 0.071126,
+            "left_rate": 0.066886,
+            "right_rate": 0.438059,
+            "forward_rate": 0.089025,
+            "stop_rate": 0.041451,
+            "turn_frames": 830,
+            "toward_rate": 0.257831,
+            "away_rate": 0.278313,
+            "turn_bias_right_minus_left": 0.371173,
+            "accuracy_vs_expert": 0.348092
+          }
+        },
+        "paired_vs_true": {
+          "partner": {
+            "episodes": 16,
+            "mean_toward_delta": -0.059669,
+            "wins": 6,
+            "losses": 10,
+            "ties": 0,
+            "sign_test_p": 0.45449829
+          },
+          "opposite": {
+            "episodes": 9,
+            "mean_toward_delta": -0.165533,
+            "wins": 3,
+            "losses": 6,
+            "ties": 0,
+            "sign_test_p": 0.5078125
+          },
+          "random": {
+            "episodes": 27,
+            "mean_toward_delta": -0.018808,
+            "wins": 13,
+            "losses": 14,
+            "ties": 0,
+            "sign_test_p": 1.0
+          },
+          "empty": {
+            "episodes": 29,
+            "mean_toward_delta": -0.018513,
+            "wins": 5,
+            "losses": 12,
+            "ties": 12,
+            "sign_test_p": 0.14346313
+          }
+        }
+      },
+      "v2": {
+        "conditions": {
+          "true": {
+            "episodes": 29,
+            "frames": 2123,
+            "changed_steps": 0,
+            "changed_rate": 0.0,
+            "left_rate": 0.047103,
+            "right_rate": 0.240226,
+            "forward_rate": 0.198304,
+            "stop_rate": 0.032972,
+            "turn_frames": 830,
+            "toward_rate": 0.155422,
+            "away_rate": 0.143373,
+            "turn_bias_right_minus_left": 0.193123,
+            "accuracy_vs_expert": 0.373528
+          },
+          "partner": {
+            "episodes": 16,
+            "frames": 1209,
+            "changed_steps": 120,
+            "changed_rate": 0.099256,
+            "left_rate": 0.046319,
+            "right_rate": 0.222498,
+            "forward_rate": 0.185277,
+            "stop_rate": 0.036394,
+            "turn_frames": 366,
+            "toward_rate": 0.114754,
+            "away_rate": 0.147541,
+            "turn_bias_right_minus_left": 0.176179,
+            "accuracy_vs_expert": 0.358974
+          },
+          "opposite": {
+            "episodes": 13,
+            "frames": 906,
+            "changed_steps": 104,
+            "changed_rate": 0.11479,
+            "left_rate": 0.046358,
+            "right_rate": 0.277042,
+            "forward_rate": 0.213024,
+            "stop_rate": 0.032009,
+            "turn_frames": 80,
+            "toward_rate": 0.0625,
+            "away_rate": 0.1625,
+            "turn_bias_right_minus_left": 0.230684,
+            "accuracy_vs_expert": 0.354305
+          },
+          "random": {
+            "episodes": 29,
+            "frames": 2123,
+            "changed_steps": 229,
+            "changed_rate": 0.107866,
+            "left_rate": 0.048045,
+            "right_rate": 0.240226,
+            "forward_rate": 0.20113,
+            "stop_rate": 0.041922,
+            "turn_frames": 542,
+            "toward_rate": 0.151292,
+            "away_rate": 0.143911,
+            "turn_bias_right_minus_left": 0.192181,
+            "accuracy_vs_expert": 0.352803
+          },
+          "empty": {
+            "episodes": 29,
+            "frames": 2123,
+            "changed_steps": 227,
+            "changed_rate": 0.106924,
+            "left_rate": 0.027791,
+            "right_rate": 0.281206,
+            "forward_rate": 0.21008,
+            "stop_rate": 0.033443,
+            "turn_frames": 830,
+            "toward_rate": 0.171084,
+            "away_rate": 0.159036,
+            "turn_bias_right_minus_left": 0.253415,
+            "accuracy_vs_expert": 0.374941
+          }
+        },
+        "paired_vs_true": {
+          "partner": {
+            "episodes": 16,
+            "mean_toward_delta": -0.03425,
+            "wins": 5,
+            "losses": 11,
+            "ties": 0,
+            "sign_test_p": 0.21011353
+          },
+          "opposite": {
+            "episodes": 9,
+            "mean_toward_delta": -0.109989,
+            "wins": 1,
+            "losses": 8,
+            "ties": 0,
+            "sign_test_p": 0.0390625
+          },
+          "random": {
+            "episodes": 27,
+            "mean_toward_delta": -0.000773,
+            "wins": 13,
+            "losses": 14,
+            "ties": 0,
+            "sign_test_p": 1.0
+          },
+          "empty": {
+            "episodes": 29,
+            "mean_toward_delta": 0.020267,
+            "wins": 13,
+            "losses": 5,
+            "ties": 11,
+            "sign_test_p": 0.09625244
+          }
+        }
+      },
+      "v3": {
+        "conditions": {
+          "true": {
+            "episodes": 29,
+            "frames": 2123,
+            "changed_steps": 0,
+            "changed_rate": 0.0,
+            "left_rate": 0.128121,
+            "right_rate": 0.069713,
+            "forward_rate": 0.257183,
+            "stop_rate": 0.041922,
+            "turn_frames": 830,
+            "toward_rate": 0.095181,
+            "away_rate": 0.09759,
+            "turn_bias_right_minus_left": -0.058408,
+            "accuracy_vs_expert": 0.327367
+          },
+          "partner": {
+            "episodes": 16,
+            "frames": 1209,
+            "changed_steps": 235,
+            "changed_rate": 0.194376,
+            "left_rate": 0.11249,
+            "right_rate": 0.093466,
+            "forward_rate": 0.221671,
+            "stop_rate": 0.045492,
+            "turn_frames": 366,
+            "toward_rate": 0.117486,
+            "away_rate": 0.065574,
+            "turn_bias_right_minus_left": -0.019024,
+            "accuracy_vs_expert": 0.343259
+          },
+          "opposite": {
+            "episodes": 13,
+            "frames": 906,
+            "changed_steps": 189,
+            "changed_rate": 0.208609,
+            "left_rate": 0.145695,
+            "right_rate": 0.104857,
+            "forward_rate": 0.256071,
+            "stop_rate": 0.048565,
+            "turn_frames": 80,
+            "toward_rate": 0.1125,
+            "away_rate": 0.15,
+            "turn_bias_right_minus_left": -0.040839,
+            "accuracy_vs_expert": 0.296909
+          },
+          "random": {
+            "episodes": 29,
+            "frames": 2123,
+            "changed_steps": 375,
+            "changed_rate": 0.176637,
+            "left_rate": 0.120113,
+            "right_rate": 0.070184,
+            "forward_rate": 0.260009,
+            "stop_rate": 0.049929,
+            "turn_frames": 542,
+            "toward_rate": 0.086716,
+            "away_rate": 0.079336,
+            "turn_bias_right_minus_left": -0.049929,
+            "accuracy_vs_expert": 0.316533
+          },
+          "empty": {
+            "episodes": 29,
+            "frames": 2123,
+            "changed_steps": 577,
+            "changed_rate": 0.271785,
+            "left_rate": 0.051342,
+            "right_rate": 0.241168,
+            "forward_rate": 0.147904,
+            "stop_rate": 0.042864,
+            "turn_frames": 830,
+            "toward_rate": 0.13012,
+            "away_rate": 0.163855,
+            "turn_bias_right_minus_left": 0.189826,
+            "accuracy_vs_expert": 0.31512
+          }
+        },
+        "paired_vs_true": {
+          "partner": {
+            "episodes": 16,
+            "mean_toward_delta": 0.003197,
+            "wins": 8,
+            "losses": 8,
+            "ties": 0,
+            "sign_test_p": 1.0
+          },
+          "opposite": {
+            "episodes": 9,
+            "mean_toward_delta": 0.064484,
+            "wins": 4,
+            "losses": 3,
+            "ties": 2,
+            "sign_test_p": 1.0
+          },
+          "random": {
+            "episodes": 27,
+            "mean_toward_delta": 0.017773,
+            "wins": 12,
+            "losses": 13,
+            "ties": 2,
+            "sign_test_p": 1.0
+          },
+          "empty": {
+            "episodes": 29,
+            "mean_toward_delta": 0.0421,
+            "wins": 17,
+            "losses": 6,
+            "ties": 6,
+            "sign_test_p": 0.03468966
+          }
+        }
+      },
+      "v4": {
+        "conditions": {
+          "true": {
+            "episodes": 29,
+            "frames": 2123,
+            "changed_steps": 0,
+            "changed_rate": 0.0,
+            "left_rate": 0.133773,
+            "right_rate": 0.324541,
+            "forward_rate": 0.124823,
+            "stop_rate": 0.042864,
+            "turn_frames": 830,
+            "toward_rate": 0.196386,
+            "away_rate": 0.273494,
+            "turn_bias_right_minus_left": 0.190768,
+            "accuracy_vs_expert": 0.335374
+          },
+          "partner": {
+            "episodes": 16,
+            "frames": 1209,
+            "changed_steps": 363,
+            "changed_rate": 0.300248,
+            "left_rate": 0.123242,
+            "right_rate": 0.354012,
+            "forward_rate": 0.097601,
+            "stop_rate": 0.041356,
+            "turn_frames": 366,
+            "toward_rate": 0.234973,
+            "away_rate": 0.265027,
+            "turn_bias_right_minus_left": 0.230769,
+            "accuracy_vs_expert": 0.343259
+          },
+          "opposite": {
+            "episodes": 13,
+            "frames": 906,
+            "changed_steps": 333,
+            "changed_rate": 0.36755,
+            "left_rate": 0.149007,
+            "right_rate": 0.356512,
+            "forward_rate": 0.120309,
+            "stop_rate": 0.043046,
+            "turn_frames": 80,
+            "toward_rate": 0.1875,
+            "away_rate": 0.275,
+            "turn_bias_right_minus_left": 0.207506,
+            "accuracy_vs_expert": 0.335541
+          },
+          "random": {
+            "episodes": 29,
+            "frames": 2123,
+            "changed_steps": 746,
+            "changed_rate": 0.35139,
+            "left_rate": 0.14602,
+            "right_rate": 0.32407,
+            "forward_rate": 0.104569,
+            "stop_rate": 0.05464,
+            "turn_frames": 542,
+            "toward_rate": 0.249077,
+            "away_rate": 0.238007,
+            "turn_bias_right_minus_left": 0.17805,
+            "accuracy_vs_expert": 0.31983
+          },
+          "empty": {
+            "episodes": 29,
+            "frames": 2123,
+            "changed_steps": 836,
+            "changed_rate": 0.393782,
+            "left_rate": 0.0,
+            "right_rate": 0.660857,
+            "forward_rate": 0.007065,
+            "stop_rate": 0.047103,
+            "turn_frames": 830,
+            "toward_rate": 0.342169,
+            "away_rate": 0.338554,
+            "turn_bias_right_minus_left": 0.660857,
+            "accuracy_vs_expert": 0.326425
+          }
+        },
+        "paired_vs_true": {
+          "partner": {
+            "episodes": 16,
+            "mean_toward_delta": 0.019498,
+            "wins": 9,
+            "losses": 6,
+            "ties": 1,
+            "sign_test_p": 0.60723877
+          },
+          "opposite": {
+            "episodes": 9,
+            "mean_toward_delta": -0.041274,
+            "wins": 4,
+            "losses": 5,
+            "ties": 0,
+            "sign_test_p": 1.0
+          },
+          "random": {
+            "episodes": 27,
+            "mean_toward_delta": 0.099364,
+            "wins": 16,
+            "losses": 10,
+            "ties": 1,
+            "sign_test_p": 0.32693958
+          },
+          "empty": {
+            "episodes": 29,
+            "mean_toward_delta": 0.139727,
+            "wins": 22,
+            "losses": 3,
+            "ties": 4,
+            "sign_test_p": 0.00015652
+          }
+        }
+      },
+      "v5": {
+        "conditions": {
+          "true": {
+            "episodes": 29,
+            "frames": 2123,
+            "changed_steps": 0,
+            "changed_rate": 0.0,
+            "left_rate": 0.058408,
+            "right_rate": 0.211022,
+            "forward_rate": 0.181347,
+            "stop_rate": 0.012718,
+            "turn_frames": 830,
+            "toward_rate": 0.146988,
+            "away_rate": 0.136145,
+            "turn_bias_right_minus_left": 0.152614,
+            "accuracy_vs_expert": 0.367405
+          },
+          "partner": {
+            "episodes": 16,
+            "frames": 1209,
+            "changed_steps": 264,
+            "changed_rate": 0.218362,
+            "left_rate": 0.061208,
+            "right_rate": 0.187758,
+            "forward_rate": 0.136476,
+            "stop_rate": 0.02316,
+            "turn_frames": 366,
+            "toward_rate": 0.117486,
+            "away_rate": 0.147541,
+            "turn_bias_right_minus_left": 0.126551,
+            "accuracy_vs_expert": 0.320099
+          },
+          "opposite": {
+            "episodes": 13,
+            "frames": 906,
+            "changed_steps": 167,
+            "changed_rate": 0.184327,
+            "left_rate": 0.067329,
+            "right_rate": 0.222958,
+            "forward_rate": 0.200883,
+            "stop_rate": 0.009934,
+            "turn_frames": 80,
+            "toward_rate": 0.075,
+            "away_rate": 0.225,
+            "turn_bias_right_minus_left": 0.155629,
+            "accuracy_vs_expert": 0.334437
+          },
+          "random": {
+            "episodes": 29,
+            "frames": 2123,
+            "changed_steps": 429,
+            "changed_rate": 0.202073,
+            "left_rate": 0.089496,
+            "right_rate": 0.190768,
+            "forward_rate": 0.180405,
+            "stop_rate": 0.014602,
+            "turn_frames": 542,
+            "toward_rate": 0.175277,
+            "away_rate": 0.125461,
+            "turn_bias_right_minus_left": 0.101272,
+            "accuracy_vs_expert": 0.351861
+          },
+          "empty": {
+            "episodes": 29,
+            "frames": 2123,
+            "changed_steps": 832,
+            "changed_rate": 0.391898,
+            "left_rate": 0.006123,
+            "right_rate": 0.080075,
+            "forward_rate": 0.152614,
+            "stop_rate": 0.157796,
+            "turn_frames": 830,
+            "toward_rate": 0.043373,
+            "away_rate": 0.03494,
+            "turn_bias_right_minus_left": 0.073952,
+            "accuracy_vs_expert": 0.277909
+          }
+        },
+        "paired_vs_true": {
+          "partner": {
+            "episodes": 16,
+            "mean_toward_delta": -0.021812,
+            "wins": 6,
+            "losses": 10,
+            "ties": 0,
+            "sign_test_p": 0.45449829
+          },
+          "opposite": {
+            "episodes": 9,
+            "mean_toward_delta": -0.185286,
+            "wins": 2,
+            "losses": 7,
+            "ties": 0,
+            "sign_test_p": 0.1796875
+          },
+          "random": {
+            "episodes": 27,
+            "mean_toward_delta": 0.020281,
+            "wins": 15,
+            "losses": 12,
+            "ties": 0,
+            "sign_test_p": 0.70110804
+          },
+          "empty": {
+            "episodes": 29,
+            "mean_toward_delta": -0.112082,
+            "wins": 1,
+            "losses": 26,
+            "ties": 2,
+            "sign_test_p": 4.2e-07
+          }
+        }
+      },
+      "v6": {
+        "conditions": {
+          "true": {
+            "episodes": 29,
+            "frames": 2123,
+            "changed_steps": 0,
+            "changed_rate": 0.0,
+            "left_rate": 0.021196,
+            "right_rate": 0.183231,
+            "forward_rate": 0.189826,
+            "stop_rate": 0.03674,
+            "turn_frames": 830,
+            "toward_rate": 0.089157,
+            "away_rate": 0.119277,
+            "turn_bias_right_minus_left": 0.162035,
+            "accuracy_vs_expert": 0.327367
+          },
+          "partner": {
+            "episodes": 16,
+            "frames": 1209,
+            "changed_steps": 336,
+            "changed_rate": 0.277916,
+            "left_rate": 0.027295,
+            "right_rate": 0.162117,
+            "forward_rate": 0.172043,
+            "stop_rate": 0.046319,
+            "turn_frames": 366,
+            "toward_rate": 0.071038,
+            "away_rate": 0.092896,
+            "turn_bias_right_minus_left": 0.134822,
+            "accuracy_vs_expert": 0.317618
+          },
+          "opposite": {
+            "episodes": 13,
+            "frames": 906,
+            "changed_steps": 445,
+            "changed_rate": 0.49117,
+            "left_rate": 0.025386,
+            "right_rate": 0.190949,
+            "forward_rate": 0.200883,
+            "stop_rate": 0.043046,
+            "turn_frames": 80,
+            "toward_rate": 0.175,
+            "away_rate": 0.125,
+            "turn_bias_right_minus_left": 0.165563,
+            "accuracy_vs_expert": 0.268212
+          },
+          "random": {
+            "episodes": 29,
+            "frames": 2123,
+            "changed_steps": 715,
+            "changed_rate": 0.336788,
+            "left_rate": 0.021667,
+            "right_rate": 0.194536,
+            "forward_rate": 0.180405,
+            "stop_rate": 0.045219,
+            "turn_frames": 542,
+            "toward_rate": 0.097786,
+            "away_rate": 0.107011,
+            "turn_bias_right_minus_left": 0.172869,
+            "accuracy_vs_expert": 0.314649
+          },
+          "empty": {
+            "episodes": 29,
+            "frames": 2123,
+            "changed_steps": 726,
+            "changed_rate": 0.341969,
+            "left_rate": 0.031559,
+            "right_rate": 0.180876,
+            "forward_rate": 0.227037,
+            "stop_rate": 0.053698,
+            "turn_frames": 830,
+            "toward_rate": 0.075904,
+            "away_rate": 0.112048,
+            "turn_bias_right_minus_left": 0.149317,
+            "accuracy_vs_expert": 0.299105
+          }
+        },
+        "paired_vs_true": {
+          "partner": {
+            "episodes": 16,
+            "mean_toward_delta": -0.01312,
+            "wins": 8,
+            "losses": 6,
+            "ties": 2,
+            "sign_test_p": 0.79052734
+          },
+          "opposite": {
+            "episodes": 9,
+            "mean_toward_delta": 0.191072,
+            "wins": 6,
+            "losses": 2,
+            "ties": 1,
+            "sign_test_p": 0.2890625
+          },
+          "random": {
+            "episodes": 27,
+            "mean_toward_delta": 0.019964,
+            "wins": 12,
+            "losses": 11,
+            "ties": 4,
+            "sign_test_p": 1.0
+          },
+          "empty": {
+            "episodes": 29,
+            "mean_toward_delta": -0.008719,
+            "wins": 10,
+            "losses": 9,
+            "ties": 10,
+            "sign_test_p": 1.0
+          }
+        }
+      }
+    },
+    "closed_loop": {
+      "cl_A_true": {
+        "sr": 0.133333,
+        "sr_stopped": 0.133333,
+        "osr": 0.266667,
+        "ne": 41.491285,
+        "ndtw": 0.229447,
+        "spl_gt_path": 0.086043,
+        "stopped_rate": 1.0,
+        "early_stop_rate": 0.866667,
+        "wrong_goal_stop_rate": 0.066667,
+        "arrival_no_stop_rate": 0.0,
+        "final_success_no_stop_rate": 0.0,
+        "stop_correct_rate": 0.133333,
+        "turn_flips_per_100": 0.637447,
+        "steps": 66.933333,
+        "runs": 3,
+        "episodes_per_run": 5
+      },
+      "cl_A_partner": {
+        "sr": 0.133333,
+        "sr_stopped": 0.133333,
+        "osr": 0.133333,
+        "ne": 47.614156,
+        "ndtw": 0.198811,
+        "spl_gt_path": 0.144995,
+        "stopped_rate": 1.0,
+        "early_stop_rate": 0.866667,
+        "wrong_goal_stop_rate": 0.0,
+        "arrival_no_stop_rate": 0.0,
+        "final_success_no_stop_rate": 0.0,
+        "stop_correct_rate": 0.133333,
+        "turn_flips_per_100": 0.303147,
+        "steps": 63.6,
+        "runs": 3,
+        "episodes_per_run": 5
+      },
+      "cl_A_opposite": {
+        "sr": 0.266667,
+        "sr_stopped": 0.266667,
+        "osr": 0.333333,
+        "ne": 44.685321,
+        "ndtw": 0.207662,
+        "spl_gt_path": 0.304897,
+        "stopped_rate": 1.0,
+        "early_stop_rate": 0.733333,
+        "wrong_goal_stop_rate": 0.0,
+        "arrival_no_stop_rate": 0.0,
+        "final_success_no_stop_rate": 0.0,
+        "stop_correct_rate": 0.266667,
+        "turn_flips_per_100": 4.129447,
+        "steps": 88.6,
+        "runs": 3,
+        "episodes_per_run": 5
+      },
+      "cl_A_empty": {
+        "sr": 0.0,
+        "sr_stopped": 0.0,
+        "osr": 0.0,
+        "ne": 51.640963,
+        "ndtw": 0.265267,
+        "spl_gt_path": 0.0,
+        "stopped_rate": 1.0,
+        "early_stop_rate": 1.0,
+        "wrong_goal_stop_rate": 0.0,
+        "arrival_no_stop_rate": 0.0,
+        "final_success_no_stop_rate": 0.0,
+        "stop_correct_rate": 0.0,
+        "turn_flips_per_100": 0.0,
+        "steps": 17.466667,
+        "runs": 3,
+        "episodes_per_run": 5
+      }
+    },
+    "path": {
+      "true": {
+        "rows": 15,
+        "episodes_per_run": 5,
+        "steps": 66.9333,
+        "stopped_rate": 1.0,
+        "initial_distance_m": 47.1188,
+        "final_distance_to_instructed_goal_m": 41.4913,
+        "min_distance_to_instructed_goal_m": 37.0586,
+        "progress": 0.13239,
+        "final_distance_to_true_goal_m": 41.4913,
+        "toward_rate": 0.205212,
+        "away_rate": 0.035831,
+        "turn_frames": 307
+      },
+      "partner": {
+        "rows": 15,
+        "episodes_per_run": 5,
+        "steps": 63.6,
+        "stopped_rate": 1.0,
+        "initial_distance_m": 48.0375,
+        "final_distance_to_instructed_goal_m": 50.0372,
+        "min_distance_to_instructed_goal_m": 44.1001,
+        "progress": -0.030278,
+        "final_distance_to_true_goal_m": 47.6142,
+        "toward_rate": 0.1673,
+        "away_rate": 0.034221,
+        "turn_frames": 263
+      },
+      "opposite": {
+        "rows": 15,
+        "episodes_per_run": 5,
+        "steps": 88.6,
+        "stopped_rate": 1.0,
+        "initial_distance_m": 19.7864,
+        "final_distance_to_instructed_goal_m": 33.9982,
+        "min_distance_to_instructed_goal_m": 17.7908,
+        "progress": -0.957453,
+        "final_distance_to_true_goal_m": 44.6853,
+        "toward_rate": 0.214286,
+        "away_rate": 0.162162,
+        "turn_frames": 518
+      },
+      "empty": {
+        "rows": 15,
+        "episodes_per_run": 5,
+        "steps": 17.4667,
+        "stopped_rate": 1.0,
+        "initial_distance_m": 47.1188,
+        "final_distance_to_instructed_goal_m": 51.641,
+        "min_distance_to_instructed_goal_m": 47.1188,
+        "progress": -0.097279,
+        "final_distance_to_true_goal_m": 51.641,
+        "toward_rate": 0.0,
+        "away_rate": 0.0,
+        "turn_frames": 0
+      }
+    }
+  },
+  "artifacts": {
+    "fixed_frame_reports": [
+      "/root/rivermind-data/uav_rgb/exp-alvln-nextgen-20261205-A/frame_cf_v1.json",
+      "/root/rivermind-data/uav_rgb/exp-alvln-nextgen-20261205-A/frame_cf_v1_test.json",
+      "/root/rivermind-data/uav_rgb/exp-alvln-nextgen-20261205-A/frame_cf_v2.json",
+      "/root/rivermind-data/uav_rgb/exp-alvln-nextgen-20261205-A/frame_cf_v3.json",
+      "/root/rivermind-data/uav_rgb/exp-alvln-nextgen-20261205-A/frame_cf_v4.json",
+      "/root/rivermind-data/uav_rgb/exp-alvln-nextgen-20261205-A/frame_cf_v5.json",
+      "/root/rivermind-data/uav_rgb/exp-alvln-nextgen-20261205-A/frame_cf_v6.json"
+    ],
+    "closed_loop_predictions": [
+      "/root/rivermind-data/uav_rgb/exp-alvln-nextgen-20261205-A/cl_A_empty_r1.jsonl",
+      "/root/rivermind-data/uav_rgb/exp-alvln-nextgen-20261205-A/cl_A_empty_r2.jsonl",
+      "/root/rivermind-data/uav_rgb/exp-alvln-nextgen-20261205-A/cl_A_empty_r3.jsonl",
+      "/root/rivermind-data/uav_rgb/exp-alvln-nextgen-20261205-A/cl_A_opposite_r1.jsonl",
+      "/root/rivermind-data/uav_rgb/exp-alvln-nextgen-20261205-A/cl_A_opposite_r2.jsonl",
+      "/root/rivermind-data/uav_rgb/exp-alvln-nextgen-20261205-A/cl_A_opposite_r3.jsonl",
+      "/root/rivermind-data/uav_rgb/exp-alvln-nextgen-20261205-A/cl_A_partner_r1.jsonl",
+      "/root/rivermind-data/uav_rgb/exp-alvln-nextgen-20261205-A/cl_A_partner_r2.jsonl",
+      "/root/rivermind-data/uav_rgb/exp-alvln-nextgen-20261205-A/cl_A_partner_r3.jsonl",
+      "/root/rivermind-data/uav_rgb/exp-alvln-nextgen-20261205-A/cl_A_true_r1.jsonl",
+      "/root/rivermind-data/uav_rgb/exp-alvln-nextgen-20261205-A/cl_A_true_r2.jsonl",
+      "/root/rivermind-data/uav_rgb/exp-alvln-nextgen-20261205-A/cl_A_true_r3.jsonl"
+    ],
+    "path_analysis": "/root/rivermind-data/uav_rgb/exp-alvln-nextgen-20261205-A/instruction_path.json",
+    "frame_source": "/root/rivermind-data/uav_rgb/airvln-smoke/frames_scene3"
+  },
+  "resources": {
+    "fixed_frames": {
+      "episodes": 29,
+      "frames": 2123,
+      "models": 6
+    },
+    "closed_loop": {
+      "episodes": 5,
+      "conditions": 4,
+      "repeats": 3,
+      "simulator": "AirSim env_3, port 41451, serialized"
+    },
+    "gpu": "RTX 4080 SUPER 32 GB, shared with training"
+  },
+  "reproduce": [
+    "python3 -I tools/frame_counterfactual.py --frames .../frames_scene3 --gt ... --scene 3 --ckpt .../best.pt --out frame_cf_v1.json",
+    "python3 -I tools/airvln_adapter.py --backend airsim --split val_seen --scene 3 --policy model --instruction-mode true --require-control both --out cl_A_true_r1.jsonl",
+    "python3 -I tools/closed_loop_analysis.py --gt ... --scene 3 --preds ... --out closed_loop.json",
+    "python3 -I tools/instruction_path_analysis.py --gt ... --scene 3 --preds ... --out instruction_path.json"
+  ],
+  "limitations": [
+    "closed-loop path uses 5 scene-3 episodes that have both partner and opposite controls",
+    "single closed-loop run is not reproducible; means over 3 repeats, never best-of",
+    "empty condition is scored against the true goal for reference only"
+  ]
+}

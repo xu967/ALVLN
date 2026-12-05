@@ -557,7 +557,8 @@ def main():
     if args.require_control in ("opposite", "both"):
         episodes = [e for e in episodes
                     if instruction_mode_episode("opposite", e, scene_episodes, random.Random(0))]
-    partners = counterfactual_partners(episodes) if args.instruction_mode == "partner" else {}
+    partners = (counterfactual_partners(scene_episodes)
+                if args.instruction_mode == "partner" else {})
     if args.instruction_mode == "partner":
         episodes = [e for e in episodes if e["episode_id"] in partners]
     episodes = episodes[: args.episodes]
@@ -577,7 +578,7 @@ def main():
     rows = []
     try:
         for episode in episodes:
-            chosen = instruction_mode_episode(args.instruction_mode, episode, episodes, rng)
+            chosen = instruction_mode_episode(args.instruction_mode, episode, scene_episodes, rng)
             if chosen is None and args.instruction_mode != "empty":
                 continue
             instruction = ("" if args.instruction_mode == "empty"
