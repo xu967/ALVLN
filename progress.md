@@ -258,3 +258,10 @@
 - 字符 n-gram 基线 val_seen 0.5711 / 0.3139，val_unseen 0.2598；方向词信号在文本里，但 CLIP 池化没有保住。
 - 49.7% 指令超过 77 token 被截断；train 有 12 条导航无关随笔文本（scene 4）。
 - 新增 `TRAINING_AND_DATA_AUDIT_20261206.md`：现有训练 1,905 样本/822 轨迹，40 epoch 9,560 step，6 分 27 秒；val loss 第 5 epoch 起上升。
+
+## 更新 2026-12-06 01:25（全量接入钩子）
+
+- `offline_baseline.py` 支持多渲染根、official/internal 两套轨迹划分、内部 dev、`MAX_FRAMES`、排除清单与输入消融；训练日志记录轨迹数、监督步数与峰值显存。
+- `dagger_build.py` 新增官方动作教师：最近专家位姿动作，20 m 内才停，远离专家时回退几何并计数。
+- 新增 `fork_counterfactual.py`，在分叉帧上固定图像换指令，已在 63 对覆盖 val_seen 上冒烟通过。
+- 默认 index 与旧产物一致（1,905/63/37）；official 比 internal 多 105 条共享轨迹。

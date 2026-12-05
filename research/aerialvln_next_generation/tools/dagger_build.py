@@ -14,6 +14,7 @@ output run directory contains:
 The policy's own action is logged separately; it is not the training label.
 """
 import argparse
+import collections
 import json
 import math
 import os
@@ -32,6 +33,36 @@ def link_or_copy(src, dst):
     os.symlink(os.path.abspath(src), dst)
 
 
+def expert_poses(episode):
+    """Official action replay: poses[t] is the pre-action pose (same as NPZ)."""
+    import airvln_adapter as aa
+    sp = episode["start_position"]
+    yaw = aa.yaw_from_quaternion(*episode["start_rotation"])
+    pose = [float(sp[0]), float(sp[1]), float(sp[2]), yaw]
+    poses = [pose[:]]
+    for action in episode["actions"][:-1]:
+        pose = aa.apply_action(pose, int(action))
+        poses.append(pose[:])
+    return poses
+
+
+def official_label(pos, yaw, poses, actions, goal, stop_radius, fallback_m):
+    """Nearest expert pose -> official action; STOP only inside the success radius."""
+    import airvln_adapter as aa
+    best, best_d = 0, float("inf")
+    for j, p in enumerate(poses):
+        d = math.dist(pos, p[:3])
+        if d < best_d:
+            best, best_d = j, d
+    action = int(actions[best])
+    near_goal = math.hypot(float(goal[0]) - pos[0], float(goal[1]) - pos[1]) <= stop_radius
+    if action == 0 and not near_goal:
+        return aa.expert_action(pos, yaw, goal, stop_radius=2.0), best, best_d, "stop_outside_radius"
+    if best_d > fallback_m:
+        return aa.expert_action(pos, yaw, goal, stop_radius=2.0), best, best_d, "far_from_expert"
+    return action, best, best_d, "official"
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--steps", required=True)
@@ -43,6 +74,9 @@ def main():
     parser.add_argument("--tag", default="dagger1")
     parser.add_argument("--clip-dir", default=ob.CLIP_DIR)
     parser.add_argument("--batch", type=int, default=64)
+    parser.add_argument("--teacher", choices=["geometric", "official"], default="geometric")
+    parser.add_argument("--stop-radius", type=float, default=20.0)
+    parser.add_argument("--fallback-m", type=float, default=25.0)
     args = parser.parse_args()
 
     import torch
@@ -112,16 +146,31 @@ def main():
         poses = np.array([[p[0], p[1], p[2], 0.0, 0.0,
                            math.sin(y / 2.0), math.cos(y / 2.0)]
                           for p, y in zip(positions, yaws)], dtype=np.float32)
-        actions = np.array([e["expert_action"] for e in entries], dtype=np.int64)
+        if args.teacher == "official":
+            eposes = expert_poses(episode)
+            labels, sources = [], []
+            for e in entries:
+                lab, idx, dist, src = official_label(
+                    e["position"], e["yaw"], eposes, episode["actions"],
+                    episode["goals"][0]["position"], args.stop_radius, args.fallback_m)
+                labels.append(lab)
+                sources.append(src)
+                meta.setdefault("nearest_expert_m", []).append(round(dist, 3))
+            actions = np.array(labels, dtype=np.int64)
+            meta["teacher"] = "official"
+            meta["label_sources"] = dict(collections.Counter(sources))
+        else:
+            actions = np.array([e["expert_action"] for e in entries], dtype=np.int64)
+            meta["teacher"] = "geometric"
         np.savez(os.path.join(out, "npz", traj + ".npz"), poses=poses, actions=actions)
 
-        for e in entries:
+        for e, lab in zip(entries, actions):
             meta["steps_total"] += 1
-            meta["agreement"] += int(e["action"] == e["expert_action"])
+            meta["agreement"] += int(e["action"] == int(lab))
             meta["action_counts"][str(e["action"])] = meta["action_counts"].get(
                 str(e["action"]), 0) + 1
-            meta["expert_action_counts"][str(e["expert_action"])] = (
-                meta["expert_action_counts"].get(str(e["expert_action"]), 0) + 1)
+            meta["expert_action_counts"][str(int(lab))] = (
+                meta["expert_action_counts"].get(str(int(lab)), 0) + 1)
         extra_rows.append({
             "episode_id": eid,
             "trajectory_id": traj,
@@ -144,6 +193,11 @@ def main():
     with open(os.path.join(out, "index", "samples.jsonl"), "w") as handle:
         for row in base_rows + extra_rows:
             handle.write(json.dumps(row) + "\n")
+    if "nearest_expert_m" in meta:
+        arr = meta.pop("nearest_expert_m")
+        meta["nearest_expert_m"] = {"mean": round(float(np.mean(arr)), 3),
+                                    "p95": round(float(np.percentile(arr, 95)), 3),
+                                    "max": round(float(np.max(arr)), 3)}
     meta["agreement_rate"] = round(meta["agreement"] / max(meta["steps_total"], 1), 6)
     with open(os.path.join(out, "dagger_meta.json"), "w") as handle:
         json.dump(meta, handle, indent=2)

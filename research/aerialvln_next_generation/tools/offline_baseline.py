@@ -42,15 +42,23 @@ from PIL import Image
 # ============================================================== 配置区
 # 路径
 S_DIR = "/root/rivermind-data/scratch_audit/nextgen/variants"          # AerialVLN-S 标注
-GEO_ROOT = "/root/rivermind-data/geoecpt_vln/compact_rgbd"             # 1886 条轨迹 NPZ
+# 可给多个根，用 os.pathsep 分隔；后渲染的轨迹补在 GeoECPT 后面
+GEO_ROOT = os.environ.get("ALVLN_GEO_ROOT",
+                          "/root/rivermind-data/geoecpt_vln/compact_rgbd")  # NPZ 根目录
 CLIP_DIR = ("/root/rivermind-data/uav_rgb/baselines/clip-vit-base-patch32/"
             "3d74acf9a28c67741b2f4f2ea7635f0aaf6f0268")                # 本地 CLIP ViT-B/32
 OUT = os.environ.get("ALVLN_OUT", "/root/rivermind-data/uav_rgb/alvln-offline-baseline")  # 产物放数据盘
 
 # 数据
-MAX_FRAMES = 512          # 轨迹最长 345 步；512 够覆盖全部，再长就只取前 512
+MAX_FRAMES = int(os.environ.get("ALVLN_MAX_FRAMES", 512))  # 全量 S 最长 514 步，全量训练时设 520
 VAL_SEEN_SPLIT = "val_seen"
 VAL_UNSEEN_SPLIT = "val_unseen"
+# official: 官方口径，train 全量（含与 val_seen 共享的轨迹）；internal: 轨迹互斥 + 内部 dev
+PROTOCOL = os.environ.get("ALVLN_PROTOCOL", "internal")
+DEV_FRAC = float(os.environ.get("ALVLN_DEV_FRAC", 0.0))   # >0 时从 train 按轨迹划内部 dev
+DEV_SEED = int(os.environ.get("ALVLN_DEV_SEED", 20261206))
+EXCLUDE_IDS = os.environ.get("ALVLN_EXCLUDE_IDS", "")     # JSON 列表，排除的 episode_id
+INPUT_ABLATION = os.environ.get("ALVLN_INPUT_ABLATION", "none")  # none/text/image/last_frame
 
 # 特征
 IMG_BATCH = 96            # CLIP B/32 224px，fp16；4080 上约 1.6 GB 峰值
@@ -111,8 +119,9 @@ def load_split(split):
 
 def geo_paths():
     out = {}
-    for path in glob.glob(os.path.join(GEO_ROOT, "env_*", "*.npz")):
-        out[os.path.basename(path)[:-4]] = path
+    for root in GEO_ROOT.split(os.pathsep):
+        for path in glob.glob(os.path.join(root, "env_*", "*.npz")):
+            out.setdefault(os.path.basename(path)[:-4], path)
     return out
 
 
@@ -124,10 +133,17 @@ def build_index():
     val_unseen = load_split(VAL_UNSEEN_SPLIT)
     seen_traj = {e["trajectory_id"] for e in val_seen}
     unseen_traj = {e["trajectory_id"] for e in val_unseen}
+    exclude = set()
+    if EXCLUDE_IDS:
+        with open(EXCLUDE_IDS) as handle:
+            exclude = set(json.load(handle))
+        log(f"excluded episode ids {len(exclude)} from {EXCLUDE_IDS}")
     rows = []
 
     def add(episodes, split, allowed):
-        kept = [e for e in episodes if e["trajectory_id"] in allowed and e["trajectory_id"] in geo]
+        kept = [e for e in episodes
+                if e["trajectory_id"] in allowed and e["trajectory_id"] in geo
+                and e["episode_id"] not in exclude]
         for e in kept:
             rows.append({
                 "episode_id": e["episode_id"],
@@ -142,8 +158,33 @@ def build_index():
             })
         return kept
 
-    train_ok = set(geo) - seen_traj - unseen_traj
-    add(train, "train", train_ok)
+    if PROTOCOL == "official":
+        train_ok = set(geo)
+    else:
+        train_ok = set(geo) - seen_traj - unseen_traj
+    # 内部 dev：按 trajectory 确定性分组，只从可训练轨迹里划
+    dev_traj = set()
+    if DEV_FRAC > 0:
+        import hashlib
+        candidates = sorted({e["trajectory_id"] for e in train if e["trajectory_id"] in train_ok})
+        for tid in candidates:
+            h = hashlib.sha256(f"{DEV_SEED}:{tid}".encode()).hexdigest()
+            if int(h[:8], 16) / 0xFFFFFFFF < DEV_FRAC:
+                dev_traj.add(tid)
+        log(f"internal dev trajectories {len(dev_traj)}/{len(candidates)}")
+    for e in train:
+        if e["trajectory_id"] in train_ok and e["trajectory_id"] in geo and e["episode_id"] not in exclude:
+            rows.append({
+                "episode_id": e["episode_id"],
+                "trajectory_id": e["trajectory_id"],
+                "scene_id": int(e["scene_id"]),
+                "split": "internal_dev" if e["trajectory_id"] in dev_traj else "train",
+                "instruction": e["instruction"]["instruction_text"],
+                "npz": geo[e["trajectory_id"]],
+                "n_actions": len(e["actions"]),
+                "goal": e["goals"][0]["position"],
+                "start_position": e["start_position"],
+            })
     add(val_seen, "val_seen", set(geo))
     add(val_unseen, "val_unseen", set(geo))
 
@@ -159,7 +200,13 @@ def build_index():
 
     summary = {
         "schema": "alvln.offline_baseline.index.v1",
-        "note": "trajectory-disjoint: GeoECPT trajectories in val_seen/val_unseen are excluded from train",
+        "protocol": PROTOCOL,
+        "dev_frac": DEV_FRAC,
+        "max_frames": MAX_FRAMES,
+        "input_ablation": INPUT_ABLATION,
+        "note": ("official: all train trajectories included (may overlap val_seen)"
+                 if PROTOCOL == "official" else
+                 "trajectory-disjoint: trajectories in val_seen/val_unseen are excluded from train"),
         "episodes": dict(per_split),
         "trajectories": {k: len(v) for k, v in traj_per_split.items()},
         "train_episodes_per_trajectory": dict(collections.Counter(counts[k] for k in counts if k[0] == "train").most_common()),
@@ -466,13 +513,25 @@ class SampleSet:
             self.cache[path] = (np.load(path), actions, poses)
         feats, actions, poses = self.cache[path]
         t = min(len(feats), len(actions))
+        feats_t = feats[:t].astype(np.float32)
+        if INPUT_ABLATION == "image":
+            feats_t = np.zeros_like(feats_t)
+        elif INPUT_ABLATION == "last_frame" and len(feats_t):
+            feats_t = feats_t.copy()
+            feats_t[-1] = 0.0
         if isinstance(entry, tuple):
-            txt = torch.from_numpy(np.asarray(entry[0], dtype=np.float32))
+            txt_np = np.asarray(entry[0], dtype=np.float32)
+            if INPUT_ABLATION == "text":
+                txt_np = np.zeros_like(txt_np)
+            txt = torch.from_numpy(txt_np)
             txt_mask = torch.from_numpy(np.asarray(entry[1], dtype=bool))
         else:
-            txt = torch.from_numpy(np.asarray(entry, dtype=np.float32))
+            txt_np = np.asarray(entry, dtype=np.float32)
+            if INPUT_ABLATION == "text":
+                txt_np = np.zeros_like(txt_np)
+            txt = torch.from_numpy(txt_np)
             txt_mask = None
-        return (torch.from_numpy(feats[:t].astype(np.float32)), txt, actions[:t],
+        return (torch.from_numpy(feats_t), txt, actions[:t],
                 poses[:t], row, txt_mask)
 
 
@@ -554,10 +613,15 @@ def train():
     text_map = load_text_map()
 
     train_rows = [r for r in rows if r["split"] == "train"]
-    val_rows = [r for r in rows if r["split"] == "val_seen"]
+    dev_rows = [r for r in rows if r["split"] == "internal_dev"]
+    select_split = "internal_dev" if dev_rows else "val_seen"
+    val_rows = dev_rows if dev_rows else [r for r in rows if r["split"] == "val_seen"]
     trainset = SampleSet(train_rows, text_map)
     valset = SampleSet(val_rows, text_map)
-    log(f"train samples {len(trainset)} val_seen {len(valset)}")
+    trajs = {r["trajectory_id"] for r in train_rows}
+    valid_steps = sum(min(r["n_actions"], MAX_FRAMES) for r in train_rows)
+    log(f"train samples {len(trainset)} trajectories {len(trajs)} valid_steps {valid_steps} "
+        f"select_split {select_split} ({len(valset)}) protocol {PROTOCOL}")
 
     weights, counts = class_weights(trainset)
     log(f"action counts {dict(enumerate(counts))} weights {weights.tolist()}")
@@ -642,13 +706,19 @@ def train():
                  "aux_weights": {"bearing": AUX_BEARING_W, "distance": AUX_DISTANCE_W,
                                  "progress": AUX_PROGRESS_W, "cf": CF_BEARING_W},
                  "stop_w": STOP_BCE_W, "lr": LR, "init_ckpt": INIT_CKPT,
-                 "extra_index": EXTRA_INDEX, "epochs": EPOCHS}, "epoch": epoch}
+                 "extra_index": EXTRA_INDEX, "epochs": EPOCHS,
+                 "protocol": PROTOCOL, "max_frames": MAX_FRAMES,
+                 "dev_frac": DEV_FRAC, "select_split": select_split,
+                 "input_ablation": INPUT_ABLATION,
+                 "exclude_ids": EXCLUDE_IDS}, "epoch": epoch}
         torch.save(state, os.path.join(OUT, "ckpt", "last.pt"))
         score = metrics["accuracy"] if SELECT == "acc" else val_loss
         better = score > best if SELECT == "acc" else score < best
         if better:
             best = score
             torch.save(state, os.path.join(OUT, "ckpt", "best.pt"))
+    if torch.cuda.is_available():
+        log(f"gpu peak memory {torch.cuda.max_memory_allocated() / 2**30:.2f} GiB")
     log("training done")
 
 
