@@ -102,7 +102,7 @@ STOP 的定义是动作 0，终止 episode。STOP 不产生位移；`makeActions
 ## 5. 版本差异对 STOP 的影响
 
 - [Observed] S 的路径更短：S train 路径长中位数 287 m，原始 train 477 m；S 的 20 m 环带占路径比例更高（15.3% 对 11.4%），首次进入更晚但剩余动作数并不更少。S val_seen 的环带占比最高（18.3%），且 27.3% 的 episode 在环带内还剩 >=20 个动作。
-- [Observed] S val_seen 有 305/333 个 episode 与 train 共享同一路径与动作，只是指令不同。它的 STOP 统计与动作统计不能当作未见路径泛化。S val_unseen 与 train 路径重叠为 0，应作为主验证集。
+- [Observed] S val_seen 有 305/333 个 episode 与 train 共享同一 `trajectory_id`（因而是同一路径与动作），321/333 个 episode 的 `reference_path` 在 train 中出现，只是指令不同。它的 STOP 统计与动作统计不能当作未见路径泛化。S val_unseen 与 train 路径重叠为 0，应作为主验证集。
 - [Observed] S val_unseen 含 354 条原始 test episode；S test 含 552 条原始 test episode。若用原始 test 预训练，再评 S val_unseen，会泄漏。S test 本身没有 `actions / goals / reference_path`，不能计算 STOP 标签。
 - [Observed] Verified 把原始 train 的 16,386 集减到 16,273，删除了仅 STOP 轨迹与非法动作；动作分布几乎不变，但左右立即反向的 episode 从 24.6% 降到 6.5%，上下反向从 3,214 次降到 1,649 次。`reference_path` 全部与原始不同，至少 roll/pitch 被置零，部分轨迹长度变化；动作仍与各自 reference path 一致。
 - [Inferred] Verified 的 STOP 几何仍然退化（最终距离 0），但动作更平滑，适合做动作监督的对照。由于 reference path 改变，不能默认可与原始 RGB 帧逐帧对齐；在确认渲染对齐前，不要把 Verified 动作和原始观测混训。

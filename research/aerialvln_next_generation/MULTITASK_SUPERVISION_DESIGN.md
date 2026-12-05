@@ -8,7 +8,7 @@
 2. [Observed] AerialVLN-S train 共 1,171,047 步，FORWARD 44.61%，左右转合计 29.67%，升降合计 21.55%，左右平移合计 3.30%，STOP 0.86%。动作类别极不均衡，但 STOP 与平移并非少到不可学习。
 3. [Observed] 连续相同动作合并收益明确：S train 的 run 数仅为步数的 0.352；按每个 run 最多 3 步截断后，token 数为步数的 0.509，平均 58.9 token/episode，96.7% 的 episode 不超过 128 token。动作段建模可行，但必须能无损展开回逐步动作。
 4. [Observed] 原始 AerialVLN train 只有 204 个非法动作 8/9，集中在 6 个 episode；S 与两个 Verified 版本均为 0。另有 6 条 S train 轨迹只含 STOP，原始 train 有 9 条。训练前应过滤这些退化样本。
-5. [Observed] S val_seen 有 305/333（91.6%）个 episode 与 train 中某个 episode 共享同一 `trajectory_id`、完全相同的 `actions / reference_path / goals`，只是 instruction 文本不同；321/333 episode 的 `reference_path` 在 train 中出现。原始 val_seen 与 train 的 trajectory_id 重叠为 0，但 path 级仍有 232 个唯一 path、241/1,818 episode（13.3%）重叠；S 把 path 重叠推到 308/319（96.4%）。S 的 val_seen 实质是“同路径换指令”split，不能当作未见路径泛化集。S val_unseen 与 train 路径重叠为 0，应作为主要选择集。
+5. [Observed] S val_seen 有 305/333（91.6%）个 episode 与 train 中某个 episode 共享同一 `trajectory_id`、完全相同的 `actions / reference_path / goals`，只是 instruction 文本不同；321/333 episode 的 `reference_path` 在 train 中出现。原始 val_seen 与 train 的 trajectory_id 重叠为 0，但 path 级仍有 232 个唯一 path、241/1,818 episode（13.3%）重叠；S 把 path 重叠推到 308/319（96.6%），对应 321/333 episode（96.4%）。S 的 val_seen 实质是“同路径换指令”split，不能当作未见路径泛化集。S val_unseen 与 train 路径重叠为 0，应作为主要选择集。
 6. [Observed] 指令是过程描述而非目标短语：S train 平均 81.8 词、6.34 句，66.4% 含顺序标记，91.1%/90.3% 含 left/right，76.8% 含 stop/land，92.1% 含空间关系；按“多句 + 顺序/转向线索”判定的过程型指令占 92.97%，目标短语型代理仅 0.87%。
 7. [Inferred] 因此“整句指令 + 整条轨迹所有图像”的 CLIP 正样本会强迫大量无关帧匹配从句，并且同一轨迹对应 2 至 3 条不同指令，同轨迹样本不能作为对比负例。可用的图文监督主要是 episode 级匹配与几何派生的弱监督，不能声称有帧级或词级对齐。
 8. [Observed] STOP 在全部有标注 episode 中都是最后一步，`goals[0].position` 与 `reference_path[-1]` 逐样本完全相等（误差 0）。专家 STOP 误差退化，注解无法提供“停在 20 m 外”的负例，也不能提供目标可见性或语义完成标签。

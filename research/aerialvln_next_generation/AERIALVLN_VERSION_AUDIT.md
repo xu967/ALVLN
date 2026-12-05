@@ -209,7 +209,7 @@
 
 [Observed] episode_id 级 split 重叠为 0。`trajectory_id` 级重叠只有 S 与 S-Verified 的 train & val_seen：293 个共享 trajectory_id，其余版本与其他 split 对为 0。S 的这 293 个 trajectory_id 对应的 (start, goal) 路径完全相同。示例：trajectory_id `3INZSNUD98OT7VBYZHMJEREAW239DN` 同时出现在 S train 的 `3A4TN5196TGF3TKWN0K2WLP4HDACHP` 与 S val_seen 的 `3GU1KF0O4RZO65QESDWCUALDLI8PBM`，两条 start/goal 完全相同，instruction 不同。
 
-[Observed] path 级 train & val_seen 重叠：原始 232 个 unique path，对应 241/1,818 个 val_seen episode（13.3%）；S 308 个 unique path，对应 321/333 个 val_seen episode（96.4%）；Verified 226 个 path，235/1,802 个 episode（13.0%）；S-Verified 306 个 path，318/332 个 episode（95.8%）。
+[Observed] path 级 train & val_seen 重叠：原始 232 个 unique path，对应 241/1,818 个 val_seen episode（13.3%）；S 308/319 个 unique path（96.6%），对应 321/333 个 val_seen episode（96.4%）；Verified 226 个 path，235/1,802 个 episode（13.0%）；S-Verified 306 个 path，318/332 个 episode（95.8%）。
 
 [Inferred] S 的 val_seen 几乎是 S train 路径的另一种指令表述。把它当作独立的 seen 验证集会高估泛化，路径级泄漏比原始版本严重得多。
 
@@ -305,7 +305,7 @@
 
 [Observed] AeroAct 的 README 第 63-67 行明确使用 `aerialvln-s` 数据目录与 `train_merged_triple.json` 等 S 派生文件；AeroAct 是当前可比性较强的近期工作。论文 Table 3 的 S 数字与本地 S 的 instruction 数完全一致（train 10,113、val_seen 333、val_unseen 531），test 差 1。
 
-[Inferred] 复现公开数字应使用官方 AerialVLN-S，而不是 Verified。S 的路径更短、动作更少，训练与评测成本低，且与 AeroAct 等近期论文的 split 对齐。需要同时声明两个限制：S val_unseen 含原始 test 标签；S val_seen 与 S train 路径重叠 96.4%。若复现 ICCV 2023 的长路径基线，则使用原始 AerialVLN，并接受论文 Path 列不可由发布 JSON 复算的事实。
+[Inferred] 复现公开数字应使用官方 AerialVLN-S，而不是 Verified。S 的路径更短、动作更少，训练与评测成本低，且与 AeroAct 等近期论文的 split 对齐。需要同时声明两个限制：S val_unseen 含原始 test 标签；S val_seen 与 S train 的路径重叠为 episode 级 96.4%、path 级 96.6%。若复现 ICCV 2023 的长路径基线，则使用原始 AerialVLN，并接受论文 Path 列不可由发布 JSON 复算的事实。
 
 [Inferred] Verified 不适合作为公开 benchmark 复现的首选，因为 instruction、actions、goals 都被改写，已发表模型的训练分布与评测目标不一致；本地也没有找到基于 Verified 的已发表基线。
 
@@ -362,7 +362,7 @@ python3 -I EVIDENCE/scripts/add_file_integrity.py
 1. [Observed] AGENT_CONTEXT 第 27 行称 `instruction` 是 Python dict 的字符串形式、`goals` 是 list 字符串、`actions` 是整数 list 字符串。本地与 HF 文件实际是原生 JSON 对象/数组。若官方 S3 原版使用字符串编码，本地镜像已把它重写为等价 JSON；实时 S3 未验证。
 2. [Observed] AGENT_CONTEXT 第 34 行说 path 差异需用 `reference_path` 去重复核。本次复算得到 6,199/760/916，仍然不是 5,460/606/770；`reference_path` 去重与 start/goal 去重完全相同。Table 3 的 Path 列是 `Instr./3`，不是发布 episode 的轨迹去重。
 3. [Observed] AGENT_CONTEXT 第 55 行称 S train 的 9,941/9,941 instruction 全同。按来源拆分后，原始 train 来源的 9,941 条全同；原始 val_seen 来源的 172 条中有 1 条差一个字符（`flys` 对 `fly`，尾空格不同）。原句对共享 ID 整体不成立。
-4. [Observed] AGENT_CONTEXT 未列出 val_unseen 与 test 共享全部 scene（8/8 或 5/5），也未列出 S val_seen 与 S train 的路径重叠 96.4%。这两项会直接影响验证协议。
+4. [Observed] AGENT_CONTEXT 未列出 val_unseen 与 test 共享全部 scene（8/8 或 5/5），也未列出 S val_seen 与 S train 的路径重叠（episode 级 96.4%，path 级 96.6%）。这两项会直接影响验证协议。
 5. [Observed] AGENT_CONTEXT 未列出 Verified 的 goal 位移超过 1 m 的 episode 数（train 368、val_seen 66、val_unseen 54），也未列出 S-Verified 的 314/12/2。这会改变 NE 与成功判定的语义。
 
 ### 9.3 未验证事项
