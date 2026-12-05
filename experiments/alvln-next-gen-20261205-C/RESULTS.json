@@ -1,0 +1,1723 @@
+{
+  "schema": "alvln.next_gen.results.v1",
+  "line": "C-multitask",
+  "status": "completed",
+  "date": "2026-12-05",
+  "branch": "research/aerialvln-next-generation-20261205",
+  "source_commit": "91630a41330c4d4a6c8dcab977f11832421c107f",
+  "config": {
+    "branch": "research/aerialvln-next-generation-20261205",
+    "date": "2026-12-05",
+    "dataset": "AerialVLN-S",
+    "success_radius_m": 20,
+    "input": [
+      "rgb",
+      "instruction"
+    ],
+    "forbidden_model_inputs": [
+      "depth",
+      "pose",
+      "goal_coordinates",
+      "expert_path"
+    ],
+    "line": "C-multitask",
+    "seed": 20261205,
+    "epochs": 30,
+    "batch": 8,
+    "lr": 0.0003,
+    "select": "acc",
+    "threads_per_process": 4,
+    "arms": {
+      "C1": {
+        "aux": false,
+        "cf": false,
+        "stop_w": 0.0,
+        "prog_w": 0.0
+      },
+      "C2": {
+        "aux": false,
+        "cf": false,
+        "stop_w": 0.2,
+        "prog_w": 0.0
+      },
+      "C3": {
+        "aux": true,
+        "cf": false,
+        "stop_w": 0.0,
+        "prog_w": 0.1
+      },
+      "C4": {
+        "aux": true,
+        "cf": false,
+        "stop_w": 0.2,
+        "prog_w": 0.1
+      }
+    },
+    "closed_loop": {
+      "episodes": 29,
+      "repeats": 3
+    },
+    "run_dirs": [
+      "/root/rivermind-data/uav_rgb/alvln-nextgen-20261205-C1",
+      "/root/rivermind-data/uav_rgb/alvln-nextgen-20261205-C2",
+      "/root/rivermind-data/uav_rgb/alvln-nextgen-20261205-C3",
+      "/root/rivermind-data/uav_rgb/alvln-nextgen-20261205-C4"
+    ]
+  },
+  "metrics": {
+    "arms": {
+      "C1": {
+        "run_dir": "/root/rivermind-data/uav_rgb/alvln-nextgen-20261205-C1",
+        "offline": {
+          "val_seen": {
+            "episodes": 63,
+            "loss": 2.9251585195934964,
+            "accuracy": 0.5046235138705416,
+            "macro_f1": 0.33945561101790567,
+            "stop_precision": 0.008425890463423975,
+            "stop_recall": 0.3492063492063492,
+            "final_step_stop_rate": 0.12698412698412698,
+            "steps": 6056
+          },
+          "val_unseen": {
+            "episodes": 37,
+            "loss": 3.3286718742267505,
+            "accuracy": 0.3550649350649351,
+            "macro_f1": 0.21662927627610037,
+            "stop_precision": 0.010820559062218215,
+            "stop_recall": 0.32432432432432434,
+            "final_step_stop_rate": 0.21621621621621623,
+            "steps": 3850
+          }
+        },
+        "stop_offline": {
+          "val_seen": {
+            "episodes": 63,
+            "frames": 6056,
+            "stop_prob_auc_arrival": 0.484507,
+            "argmax_stop": {
+              "arrival_recall": 0.046117,
+              "false_stop_rate": 0.004969,
+              "precision": 0.59375,
+              "f1": 0.085586,
+              "final_stop_rate": 0.126984,
+              "final_early_stop_rate": 0.0,
+              "final_missed_stop_rate": 0.873016
+            },
+            "best_f1_threshold": 0.005,
+            "best_f1": 0.239535,
+            "sweep": [
+              {
+                "threshold": 0.005,
+                "arrival_recall": 1.0,
+                "false_stop_rate": 1.0,
+                "precision": 0.136063,
+                "f1": 0.239535,
+                "final_stop_rate": 1.0,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.0
+              },
+              {
+                "threshold": 0.01,
+                "arrival_recall": 1.0,
+                "false_stop_rate": 1.0,
+                "precision": 0.136063,
+                "f1": 0.239535,
+                "final_stop_rate": 1.0,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.0
+              },
+              {
+                "threshold": 0.02,
+                "arrival_recall": 1.0,
+                "false_stop_rate": 1.0,
+                "precision": 0.136063,
+                "f1": 0.239535,
+                "final_stop_rate": 1.0,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.0
+              },
+              {
+                "threshold": 0.03,
+                "arrival_recall": 1.0,
+                "false_stop_rate": 1.0,
+                "precision": 0.136063,
+                "f1": 0.239535,
+                "final_stop_rate": 1.0,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.0
+              },
+              {
+                "threshold": 0.05,
+                "arrival_recall": 1.0,
+                "false_stop_rate": 1.0,
+                "precision": 0.136063,
+                "f1": 0.239535,
+                "final_stop_rate": 1.0,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.0
+              },
+              {
+                "threshold": 0.08,
+                "arrival_recall": 0.997573,
+                "false_stop_rate": 0.998089,
+                "precision": 0.136003,
+                "f1": 0.239371,
+                "final_stop_rate": 1.0,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.0
+              },
+              {
+                "threshold": 0.1,
+                "arrival_recall": 0.991505,
+                "false_stop_rate": 0.995031,
+                "precision": 0.135647,
+                "f1": 0.238645,
+                "final_stop_rate": 1.0,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.0
+              },
+              {
+                "threshold": 0.2,
+                "arrival_recall": 0.941748,
+                "false_stop_rate": 0.936544,
+                "precision": 0.136716,
+                "f1": 0.238769,
+                "final_stop_rate": 1.0,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.0
+              },
+              {
+                "threshold": 0.3,
+                "arrival_recall": 0.817961,
+                "false_stop_rate": 0.810398,
+                "precision": 0.137159,
+                "f1": 0.234925,
+                "final_stop_rate": 0.857143,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.142857
+              },
+              {
+                "threshold": 0.4,
+                "arrival_recall": 0.609223,
+                "false_stop_rate": 0.625191,
+                "precision": 0.133051,
+                "f1": 0.218403,
+                "final_stop_rate": 0.507937,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.492063
+              },
+              {
+                "threshold": 0.5,
+                "arrival_recall": 0.408981,
+                "false_stop_rate": 0.434633,
+                "precision": 0.129069,
+                "f1": 0.196215,
+                "final_stop_rate": 0.349206,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.650794
+              },
+              {
+                "threshold": 0.6,
+                "arrival_recall": 0.212379,
+                "false_stop_rate": 0.25841,
+                "precision": 0.114604,
+                "f1": 0.148873,
+                "final_stop_rate": 0.111111,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.888889
+              },
+              {
+                "threshold": 0.7,
+                "arrival_recall": 0.083738,
+                "false_stop_rate": 0.122706,
+                "precision": 0.097046,
+                "f1": 0.089902,
+                "final_stop_rate": 0.015873,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.984127
+              },
+              {
+                "threshold": 0.8,
+                "arrival_recall": 0.014563,
+                "false_stop_rate": 0.034786,
+                "precision": 0.061856,
+                "f1": 0.023576,
+                "final_stop_rate": 0.0,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 1.0
+              },
+              {
+                "threshold": 0.9,
+                "arrival_recall": 0.002427,
+                "false_stop_rate": 0.002102,
+                "precision": 0.153846,
+                "f1": 0.004779,
+                "final_stop_rate": 0.0,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 1.0
+              },
+              {
+                "threshold": 0.95,
+                "arrival_recall": 0.0,
+                "false_stop_rate": 0.0,
+                "precision": 0.0,
+                "f1": 0.0,
+                "final_stop_rate": 0.0,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 1.0
+              }
+            ]
+          },
+          "val_unseen": {
+            "episodes": 37,
+            "frames": 3850,
+            "stop_prob_auc_arrival": 0.437427,
+            "argmax_stop": {
+              "arrival_recall": 0.056921,
+              "false_stop_rate": 0.015925,
+              "precision": 0.473118,
+              "f1": 0.101617,
+              "final_stop_rate": 0.216216,
+              "final_early_stop_rate": 0.0,
+              "final_missed_stop_rate": 0.783784
+            },
+            "best_f1_threshold": 0.1,
+            "best_f1": 0.335147,
+            "sweep": [
+              {
+                "threshold": 0.005,
+                "arrival_recall": 1.0,
+                "false_stop_rate": 1.0,
+                "precision": 0.200779,
+                "f1": 0.334415,
+                "final_stop_rate": 1.0,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.0
+              },
+              {
+                "threshold": 0.01,
+                "arrival_recall": 1.0,
+                "false_stop_rate": 1.0,
+                "precision": 0.200779,
+                "f1": 0.334415,
+                "final_stop_rate": 1.0,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.0
+              },
+              {
+                "threshold": 0.02,
+                "arrival_recall": 1.0,
+                "false_stop_rate": 1.0,
+                "precision": 0.200779,
+                "f1": 0.334415,
+                "final_stop_rate": 1.0,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.0
+              },
+              {
+                "threshold": 0.03,
+                "arrival_recall": 1.0,
+                "false_stop_rate": 1.0,
+                "precision": 0.200779,
+                "f1": 0.334415,
+                "final_stop_rate": 1.0,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.0
+              },
+              {
+                "threshold": 0.05,
+                "arrival_recall": 1.0,
+                "false_stop_rate": 0.99935,
+                "precision": 0.200884,
+                "f1": 0.33456,
+                "final_stop_rate": 1.0,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.0
+              },
+              {
+                "threshold": 0.08,
+                "arrival_recall": 0.998706,
+                "false_stop_rate": 0.99675,
+                "precision": 0.201094,
+                "f1": 0.334779,
+                "final_stop_rate": 1.0,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.0
+              },
+              {
+                "threshold": 0.1,
+                "arrival_recall": 0.996119,
+                "false_stop_rate": 0.991875,
+                "precision": 0.201465,
+                "f1": 0.335147,
+                "final_stop_rate": 0.972973,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.027027
+              },
+              {
+                "threshold": 0.2,
+                "arrival_recall": 0.884864,
+                "false_stop_rate": 0.899903,
+                "precision": 0.198089,
+                "f1": 0.32371,
+                "final_stop_rate": 0.864865,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.135135
+              },
+              {
+                "threshold": 0.3,
+                "arrival_recall": 0.610608,
+                "false_stop_rate": 0.722782,
+                "precision": 0.175074,
+                "f1": 0.272125,
+                "final_stop_rate": 0.675676,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.324324
+              },
+              {
+                "threshold": 0.4,
+                "arrival_recall": 0.412678,
+                "false_stop_rate": 0.500812,
+                "precision": 0.171505,
+                "f1": 0.242309,
+                "final_stop_rate": 0.486486,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.513514
+              },
+              {
+                "threshold": 0.5,
+                "arrival_recall": 0.231565,
+                "false_stop_rate": 0.302242,
+                "precision": 0.161407,
+                "f1": 0.190223,
+                "final_stop_rate": 0.324324,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.675676
+              },
+              {
+                "threshold": 0.6,
+                "arrival_recall": 0.116429,
+                "false_stop_rate": 0.144621,
+                "precision": 0.168224,
+                "f1": 0.137615,
+                "final_stop_rate": 0.0,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 1.0
+              },
+              {
+                "threshold": 0.7,
+                "arrival_recall": 0.045278,
+                "false_stop_rate": 0.059474,
+                "precision": 0.16055,
+                "f1": 0.070636,
+                "final_stop_rate": 0.0,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 1.0
+              },
+              {
+                "threshold": 0.8,
+                "arrival_recall": 0.0,
+                "false_stop_rate": 0.01235,
+                "precision": 0.0,
+                "f1": 0.0,
+                "final_stop_rate": 0.0,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 1.0
+              },
+              {
+                "threshold": 0.9,
+                "arrival_recall": 0.0,
+                "false_stop_rate": 0.001625,
+                "precision": 0.0,
+                "f1": 0.0,
+                "final_stop_rate": 0.0,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 1.0
+              },
+              {
+                "threshold": 0.95,
+                "arrival_recall": 0.0,
+                "false_stop_rate": 0.0,
+                "precision": 0.0,
+                "f1": 0.0,
+                "final_stop_rate": 0.0,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 1.0
+              }
+            ]
+          }
+        },
+        "closed_loop": {
+          "sr": 0.045977,
+          "sr_stopped": 0.045977,
+          "osr": 0.16092,
+          "ne": 50.251198,
+          "ndtw": 0.185214,
+          "spl_gt_path": 0.038139,
+          "stopped_rate": 0.942529,
+          "early_stop_rate": 0.896551,
+          "wrong_goal_stop_rate": 0.034483,
+          "arrival_no_stop_rate": 0.022989,
+          "final_success_no_stop_rate": 0.0,
+          "stop_correct_rate": 0.049956,
+          "turn_flips_per_100": 8.101982,
+          "steps": 122.416667,
+          "runs": 3,
+          "episodes_per_run": 29
+        }
+      },
+      "C2": {
+        "run_dir": "/root/rivermind-data/uav_rgb/alvln-nextgen-20261205-C2",
+        "offline": {
+          "val_seen": {
+            "episodes": 63,
+            "loss": 1.3644704061841209,
+            "accuracy": 0.5021466314398944,
+            "macro_f1": 0.318545616986897,
+            "stop_precision": 0.2222222222222222,
+            "stop_recall": 0.09523809523809523,
+            "final_step_stop_rate": 0.3333333333333333,
+            "steps": 6056
+          },
+          "val_unseen": {
+            "episodes": 37,
+            "loss": 1.6403308333577336,
+            "accuracy": 0.40285714285714286,
+            "macro_f1": 0.22758149193347518,
+            "stop_precision": 0.14473684210526316,
+            "stop_recall": 0.2972972972972973,
+            "final_step_stop_rate": 0.43243243243243246,
+            "steps": 3850
+          }
+        },
+        "stop_offline": {
+          "val_seen": {
+            "episodes": 63,
+            "frames": 6056,
+            "stop_prob_auc_arrival": 0.810466,
+            "argmax_stop": {
+              "arrival_recall": 0.101942,
+              "false_stop_rate": 0.010512,
+              "precision": 0.604317,
+              "f1": 0.174455,
+              "final_stop_rate": 0.333333,
+              "final_early_stop_rate": 0.0,
+              "final_missed_stop_rate": 0.666667
+            },
+            "best_f1_threshold": 0.005,
+            "best_f1": 0.417437,
+            "sweep": [
+              {
+                "threshold": 0.005,
+                "arrival_recall": 0.383495,
+                "false_stop_rate": 0.071483,
+                "precision": 0.457971,
+                "f1": 0.417437,
+                "final_stop_rate": 0.730159,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.269841
+              },
+              {
+                "threshold": 0.01,
+                "arrival_recall": 0.274272,
+                "false_stop_rate": 0.046254,
+                "precision": 0.482906,
+                "f1": 0.349845,
+                "final_stop_rate": 0.587302,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.412698
+              },
+              {
+                "threshold": 0.02,
+                "arrival_recall": 0.208738,
+                "false_stop_rate": 0.029625,
+                "precision": 0.525994,
+                "f1": 0.298871,
+                "final_stop_rate": 0.507937,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.492063
+              },
+              {
+                "threshold": 0.03,
+                "arrival_recall": 0.161408,
+                "false_stop_rate": 0.023509,
+                "precision": 0.519531,
+                "f1": 0.246296,
+                "final_stop_rate": 0.460317,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.539683
+              },
+              {
+                "threshold": 0.05,
+                "arrival_recall": 0.126214,
+                "false_stop_rate": 0.016055,
+                "precision": 0.553191,
+                "f1": 0.205534,
+                "final_stop_rate": 0.380952,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.619048
+              },
+              {
+                "threshold": 0.08,
+                "arrival_recall": 0.10801,
+                "false_stop_rate": 0.011659,
+                "precision": 0.593333,
+                "f1": 0.182752,
+                "final_stop_rate": 0.349206,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.650794
+              },
+              {
+                "threshold": 0.1,
+                "arrival_recall": 0.09466,
+                "false_stop_rate": 0.008983,
+                "precision": 0.624,
+                "f1": 0.164384,
+                "final_stop_rate": 0.31746,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.68254
+              },
+              {
+                "threshold": 0.2,
+                "arrival_recall": 0.048544,
+                "false_stop_rate": 0.003631,
+                "precision": 0.677966,
+                "f1": 0.0906,
+                "final_stop_rate": 0.174603,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.825397
+              },
+              {
+                "threshold": 0.3,
+                "arrival_recall": 0.037621,
+                "false_stop_rate": 0.001911,
+                "precision": 0.756098,
+                "f1": 0.071676,
+                "final_stop_rate": 0.111111,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.888889
+              },
+              {
+                "threshold": 0.4,
+                "arrival_recall": 0.032767,
+                "false_stop_rate": 0.001338,
+                "precision": 0.794118,
+                "f1": 0.062937,
+                "final_stop_rate": 0.095238,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.904762
+              },
+              {
+                "threshold": 0.5,
+                "arrival_recall": 0.025485,
+                "false_stop_rate": 0.001147,
+                "precision": 0.777778,
+                "f1": 0.049354,
+                "final_stop_rate": 0.095238,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.904762
+              },
+              {
+                "threshold": 0.6,
+                "arrival_recall": 0.018204,
+                "false_stop_rate": 0.000765,
+                "precision": 0.789474,
+                "f1": 0.035587,
+                "final_stop_rate": 0.079365,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.920635
+              },
+              {
+                "threshold": 0.7,
+                "arrival_recall": 0.012136,
+                "false_stop_rate": 0.000382,
+                "precision": 0.833333,
+                "f1": 0.023923,
+                "final_stop_rate": 0.063492,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.936508
+              },
+              {
+                "threshold": 0.8,
+                "arrival_recall": 0.012136,
+                "false_stop_rate": 0.000191,
+                "precision": 0.909091,
+                "f1": 0.023952,
+                "final_stop_rate": 0.063492,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.936508
+              },
+              {
+                "threshold": 0.9,
+                "arrival_recall": 0.008495,
+                "false_stop_rate": 0.0,
+                "precision": 1.0,
+                "f1": 0.016847,
+                "final_stop_rate": 0.047619,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.952381
+              },
+              {
+                "threshold": 0.95,
+                "arrival_recall": 0.003641,
+                "false_stop_rate": 0.0,
+                "precision": 1.0,
+                "f1": 0.007255,
+                "final_stop_rate": 0.031746,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.968254
+              }
+            ]
+          },
+          "val_unseen": {
+            "episodes": 37,
+            "frames": 3850,
+            "stop_prob_auc_arrival": 0.678993,
+            "argmax_stop": {
+              "arrival_recall": 0.165589,
+              "false_stop_rate": 0.051024,
+              "precision": 0.449123,
+              "f1": 0.241966,
+              "final_stop_rate": 0.432432,
+              "final_early_stop_rate": 0.0,
+              "final_missed_stop_rate": 0.567568
+            },
+            "best_f1_threshold": 0.005,
+            "best_f1": 0.36746,
+            "sweep": [
+              {
+                "threshold": 0.005,
+                "arrival_recall": 0.429495,
+                "false_stop_rate": 0.228144,
+                "precision": 0.321083,
+                "f1": 0.36746,
+                "final_stop_rate": 0.675676,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.324324
+              },
+              {
+                "threshold": 0.01,
+                "arrival_recall": 0.35705,
+                "false_stop_rate": 0.161846,
+                "precision": 0.356589,
+                "f1": 0.35682,
+                "final_stop_rate": 0.648649,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.351351
+              },
+              {
+                "threshold": 0.02,
+                "arrival_recall": 0.267788,
+                "false_stop_rate": 0.109197,
+                "precision": 0.381215,
+                "f1": 0.31459,
+                "final_stop_rate": 0.621622,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.378378
+              },
+              {
+                "threshold": 0.03,
+                "arrival_recall": 0.23674,
+                "false_stop_rate": 0.090023,
+                "precision": 0.397826,
+                "f1": 0.296837,
+                "final_stop_rate": 0.594595,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.405405
+              },
+              {
+                "threshold": 0.05,
+                "arrival_recall": 0.186287,
+                "false_stop_rate": 0.066623,
+                "precision": 0.412607,
+                "f1": 0.256684,
+                "final_stop_rate": 0.432432,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.567568
+              },
+              {
+                "threshold": 0.08,
+                "arrival_recall": 0.139715,
+                "false_stop_rate": 0.047774,
+                "precision": 0.423529,
+                "f1": 0.210117,
+                "final_stop_rate": 0.378378,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.621622
+              },
+              {
+                "threshold": 0.1,
+                "arrival_recall": 0.119017,
+                "false_stop_rate": 0.042574,
+                "precision": 0.412556,
+                "f1": 0.184739,
+                "final_stop_rate": 0.378378,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.621622
+              },
+              {
+                "threshold": 0.2,
+                "arrival_recall": 0.081501,
+                "false_stop_rate": 0.024049,
+                "precision": 0.459854,
+                "f1": 0.138462,
+                "final_stop_rate": 0.378378,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.621622
+              },
+              {
+                "threshold": 0.3,
+                "arrival_recall": 0.062096,
+                "false_stop_rate": 0.01885,
+                "precision": 0.45283,
+                "f1": 0.109215,
+                "final_stop_rate": 0.297297,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.702703
+              },
+              {
+                "threshold": 0.4,
+                "arrival_recall": 0.051746,
+                "false_stop_rate": 0.01495,
+                "precision": 0.465116,
+                "f1": 0.093132,
+                "final_stop_rate": 0.297297,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.702703
+              },
+              {
+                "threshold": 0.5,
+                "arrival_recall": 0.043984,
+                "false_stop_rate": 0.01365,
+                "precision": 0.447368,
+                "f1": 0.080094,
+                "final_stop_rate": 0.297297,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.702703
+              },
+              {
+                "threshold": 0.6,
+                "arrival_recall": 0.031048,
+                "false_stop_rate": 0.010075,
+                "precision": 0.436364,
+                "f1": 0.057971,
+                "final_stop_rate": 0.216216,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.783784
+              },
+              {
+                "threshold": 0.7,
+                "arrival_recall": 0.02458,
+                "false_stop_rate": 0.0078,
+                "precision": 0.44186,
+                "f1": 0.046569,
+                "final_stop_rate": 0.189189,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.810811
+              },
+              {
+                "threshold": 0.8,
+                "arrival_recall": 0.018111,
+                "false_stop_rate": 0.006175,
+                "precision": 0.424242,
+                "f1": 0.034739,
+                "final_stop_rate": 0.135135,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.864865
+              },
+              {
+                "threshold": 0.9,
+                "arrival_recall": 0.009056,
+                "false_stop_rate": 0.004875,
+                "precision": 0.318182,
+                "f1": 0.01761,
+                "final_stop_rate": 0.054054,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.945946
+              },
+              {
+                "threshold": 0.95,
+                "arrival_recall": 0.006468,
+                "false_stop_rate": 0.0026,
+                "precision": 0.384615,
+                "f1": 0.012723,
+                "final_stop_rate": 0.054054,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.945946
+              }
+            ]
+          }
+        },
+        "closed_loop": {
+          "sr": 0.068966,
+          "sr_stopped": 0.068966,
+          "osr": 0.114942,
+          "ne": 51.416224,
+          "ndtw": 0.244996,
+          "spl_gt_path": 0.164446,
+          "stopped_rate": 0.931034,
+          "early_stop_rate": 0.862069,
+          "wrong_goal_stop_rate": 0.011494,
+          "arrival_no_stop_rate": 0.0,
+          "final_success_no_stop_rate": 0.0,
+          "stop_correct_rate": 0.074286,
+          "turn_flips_per_100": 2.838274,
+          "steps": 90.78,
+          "runs": 3,
+          "episodes_per_run": 29
+        }
+      },
+      "C3": {
+        "run_dir": "/root/rivermind-data/uav_rgb/alvln-nextgen-20261205-C3",
+        "offline": {
+          "val_seen": {
+            "episodes": 63,
+            "loss": 2.7509848465995184,
+            "accuracy": 0.5085865257595773,
+            "macro_f1": 0.3415115989569591,
+            "stop_precision": 0.006316620607974733,
+            "stop_recall": 0.25396825396825395,
+            "final_step_stop_rate": 0.1746031746031746,
+            "steps": 6056
+          },
+          "val_unseen": {
+            "episodes": 37,
+            "loss": 3.05699575913919,
+            "accuracy": 0.3488311688311688,
+            "macro_f1": 0.21445799414464603,
+            "stop_precision": 0.002982107355864811,
+            "stop_recall": 0.08108108108108109,
+            "final_step_stop_rate": 0.2972972972972973,
+            "steps": 3850
+          }
+        },
+        "stop_offline": {
+          "val_seen": {
+            "episodes": 63,
+            "frames": 6056,
+            "stop_prob_auc_arrival": 0.428393,
+            "argmax_stop": {
+              "arrival_recall": 0.044903,
+              "false_stop_rate": 0.004778,
+              "precision": 0.596774,
+              "f1": 0.083521,
+              "final_stop_rate": 0.174603,
+              "final_early_stop_rate": 0.0,
+              "final_missed_stop_rate": 0.825397
+            },
+            "best_f1_threshold": 0.005,
+            "best_f1": 0.239535,
+            "sweep": [
+              {
+                "threshold": 0.005,
+                "arrival_recall": 1.0,
+                "false_stop_rate": 1.0,
+                "precision": 0.136063,
+                "f1": 0.239535,
+                "final_stop_rate": 1.0,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.0
+              },
+              {
+                "threshold": 0.01,
+                "arrival_recall": 1.0,
+                "false_stop_rate": 1.0,
+                "precision": 0.136063,
+                "f1": 0.239535,
+                "final_stop_rate": 1.0,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.0
+              },
+              {
+                "threshold": 0.02,
+                "arrival_recall": 1.0,
+                "false_stop_rate": 1.0,
+                "precision": 0.136063,
+                "f1": 0.239535,
+                "final_stop_rate": 1.0,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.0
+              },
+              {
+                "threshold": 0.03,
+                "arrival_recall": 1.0,
+                "false_stop_rate": 1.0,
+                "precision": 0.136063,
+                "f1": 0.239535,
+                "final_stop_rate": 1.0,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.0
+              },
+              {
+                "threshold": 0.05,
+                "arrival_recall": 0.998786,
+                "false_stop_rate": 0.999809,
+                "precision": 0.135943,
+                "f1": 0.239314,
+                "final_stop_rate": 1.0,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.0
+              },
+              {
+                "threshold": 0.08,
+                "arrival_recall": 0.993932,
+                "false_stop_rate": 0.998089,
+                "precision": 0.135574,
+                "f1": 0.238602,
+                "final_stop_rate": 1.0,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.0
+              },
+              {
+                "threshold": 0.1,
+                "arrival_recall": 0.987864,
+                "false_stop_rate": 0.994457,
+                "precision": 0.135283,
+                "f1": 0.237977,
+                "final_stop_rate": 1.0,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.0
+              },
+              {
+                "threshold": 0.2,
+                "arrival_recall": 0.915049,
+                "false_stop_rate": 0.938838,
+                "precision": 0.133074,
+                "f1": 0.232357,
+                "final_stop_rate": 0.952381,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.047619
+              },
+              {
+                "threshold": 0.3,
+                "arrival_recall": 0.752427,
+                "false_stop_rate": 0.809251,
+                "precision": 0.12773,
+                "f1": 0.218387,
+                "final_stop_rate": 0.730159,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.269841
+              },
+              {
+                "threshold": 0.4,
+                "arrival_recall": 0.535194,
+                "false_stop_rate": 0.625765,
+                "precision": 0.118708,
+                "f1": 0.194316,
+                "final_stop_rate": 0.460317,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.539683
+              },
+              {
+                "threshold": 0.5,
+                "arrival_recall": 0.331311,
+                "false_stop_rate": 0.431957,
+                "precision": 0.107777,
+                "f1": 0.162645,
+                "final_stop_rate": 0.253968,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.746032
+              },
+              {
+                "threshold": 0.6,
+                "arrival_recall": 0.158981,
+                "false_stop_rate": 0.254969,
+                "precision": 0.08942,
+                "f1": 0.11446,
+                "final_stop_rate": 0.031746,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.968254
+              },
+              {
+                "threshold": 0.7,
+                "arrival_recall": 0.058252,
+                "false_stop_rate": 0.121177,
+                "precision": 0.070381,
+                "f1": 0.063745,
+                "final_stop_rate": 0.0,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 1.0
+              },
+              {
+                "threshold": 0.8,
+                "arrival_recall": 0.01335,
+                "false_stop_rate": 0.036124,
+                "precision": 0.055,
+                "f1": 0.021484,
+                "final_stop_rate": 0.0,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 1.0
+              },
+              {
+                "threshold": 0.9,
+                "arrival_recall": 0.003641,
+                "false_stop_rate": 0.003823,
+                "precision": 0.130435,
+                "f1": 0.007084,
+                "final_stop_rate": 0.0,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 1.0
+              },
+              {
+                "threshold": 0.95,
+                "arrival_recall": 0.0,
+                "false_stop_rate": 0.0,
+                "precision": 0.0,
+                "f1": 0.0,
+                "final_stop_rate": 0.0,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 1.0
+              }
+            ]
+          },
+          "val_unseen": {
+            "episodes": 37,
+            "frames": 3850,
+            "stop_prob_auc_arrival": 0.415355,
+            "argmax_stop": {
+              "arrival_recall": 0.071151,
+              "false_stop_rate": 0.027299,
+              "precision": 0.395683,
+              "f1": 0.120614,
+              "final_stop_rate": 0.297297,
+              "final_early_stop_rate": 0.0,
+              "final_missed_stop_rate": 0.702703
+            },
+            "best_f1_threshold": 0.005,
+            "best_f1": 0.334415,
+            "sweep": [
+              {
+                "threshold": 0.005,
+                "arrival_recall": 1.0,
+                "false_stop_rate": 1.0,
+                "precision": 0.200779,
+                "f1": 0.334415,
+                "final_stop_rate": 1.0,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.0
+              },
+              {
+                "threshold": 0.01,
+                "arrival_recall": 1.0,
+                "false_stop_rate": 1.0,
+                "precision": 0.200779,
+                "f1": 0.334415,
+                "final_stop_rate": 1.0,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.0
+              },
+              {
+                "threshold": 0.02,
+                "arrival_recall": 1.0,
+                "false_stop_rate": 1.0,
+                "precision": 0.200779,
+                "f1": 0.334415,
+                "final_stop_rate": 1.0,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.0
+              },
+              {
+                "threshold": 0.03,
+                "arrival_recall": 1.0,
+                "false_stop_rate": 1.0,
+                "precision": 0.200779,
+                "f1": 0.334415,
+                "final_stop_rate": 1.0,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.0
+              },
+              {
+                "threshold": 0.05,
+                "arrival_recall": 1.0,
+                "false_stop_rate": 1.0,
+                "precision": 0.200779,
+                "f1": 0.334415,
+                "final_stop_rate": 1.0,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.0
+              },
+              {
+                "threshold": 0.08,
+                "arrival_recall": 0.990944,
+                "false_stop_rate": 0.99805,
+                "precision": 0.199635,
+                "f1": 0.332321,
+                "final_stop_rate": 0.945946,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.054054
+              },
+              {
+                "threshold": 0.1,
+                "arrival_recall": 0.979301,
+                "false_stop_rate": 0.989275,
+                "precision": 0.199158,
+                "f1": 0.331001,
+                "final_stop_rate": 0.945946,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.054054
+              },
+              {
+                "threshold": 0.2,
+                "arrival_recall": 0.786546,
+                "false_stop_rate": 0.885603,
+                "precision": 0.182418,
+                "f1": 0.296152,
+                "final_stop_rate": 0.783784,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.216216
+              },
+              {
+                "threshold": 0.3,
+                "arrival_recall": 0.557568,
+                "false_stop_rate": 0.681833,
+                "precision": 0.170423,
+                "f1": 0.261054,
+                "final_stop_rate": 0.486486,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.513514
+              },
+              {
+                "threshold": 0.4,
+                "arrival_recall": 0.359638,
+                "false_stop_rate": 0.456289,
+                "precision": 0.165279,
+                "f1": 0.226477,
+                "final_stop_rate": 0.351351,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.648649
+              },
+              {
+                "threshold": 0.5,
+                "arrival_recall": 0.204398,
+                "false_stop_rate": 0.275593,
+                "precision": 0.157058,
+                "f1": 0.177628,
+                "final_stop_rate": 0.081081,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.918919
+              },
+              {
+                "threshold": 0.6,
+                "arrival_recall": 0.10608,
+                "false_stop_rate": 0.143971,
+                "precision": 0.15619,
+                "f1": 0.126348,
+                "final_stop_rate": 0.081081,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.918919
+              },
+              {
+                "threshold": 0.7,
+                "arrival_recall": 0.021992,
+                "false_stop_rate": 0.064998,
+                "precision": 0.078341,
+                "f1": 0.034343,
+                "final_stop_rate": 0.0,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 1.0
+              },
+              {
+                "threshold": 0.8,
+                "arrival_recall": 0.003881,
+                "false_stop_rate": 0.022099,
+                "precision": 0.042254,
+                "f1": 0.007109,
+                "final_stop_rate": 0.0,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 1.0
+              },
+              {
+                "threshold": 0.9,
+                "arrival_recall": 0.0,
+                "false_stop_rate": 0.0026,
+                "precision": 0.0,
+                "f1": 0.0,
+                "final_stop_rate": 0.0,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 1.0
+              },
+              {
+                "threshold": 0.95,
+                "arrival_recall": 0.0,
+                "false_stop_rate": 0.000325,
+                "precision": 0.0,
+                "f1": 0.0,
+                "final_stop_rate": 0.0,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 1.0
+              }
+            ]
+          }
+        },
+        "closed_loop": {
+          "sr": 0.114943,
+          "sr_stopped": 0.103448,
+          "osr": 0.229885,
+          "ne": 50.512485,
+          "ndtw": 0.180076,
+          "spl_gt_path": 0.082658,
+          "stopped_rate": 0.816092,
+          "early_stop_rate": 0.712644,
+          "wrong_goal_stop_rate": 0.0,
+          "arrival_no_stop_rate": 0.034483,
+          "final_success_no_stop_rate": 0.011494,
+          "stop_correct_rate": 0.125797,
+          "turn_flips_per_100": 6.46646,
+          "steps": 167.446667,
+          "runs": 3,
+          "episodes_per_run": 29
+        }
+      },
+      "C4": {
+        "run_dir": "/root/rivermind-data/uav_rgb/alvln-nextgen-20261205-C4",
+        "offline": {
+          "val_seen": {
+            "episodes": 63,
+            "loss": 1.3553774375764152,
+            "accuracy": 0.5049537648612946,
+            "macro_f1": 0.3164364505499224,
+            "stop_precision": 0.20833333333333334,
+            "stop_recall": 0.07936507936507936,
+            "final_step_stop_rate": 0.3333333333333333,
+            "steps": 6056
+          },
+          "val_unseen": {
+            "episodes": 37,
+            "loss": 1.629225179955766,
+            "accuracy": 0.4124675324675325,
+            "macro_f1": 0.23336845899924952,
+            "stop_precision": 0.16923076923076924,
+            "stop_recall": 0.2972972972972973,
+            "final_step_stop_rate": 0.43243243243243246,
+            "steps": 3850
+          }
+        },
+        "stop_offline": {
+          "val_seen": {
+            "episodes": 63,
+            "frames": 6056,
+            "stop_prob_auc_arrival": 0.813922,
+            "argmax_stop": {
+              "arrival_recall": 0.098301,
+              "false_stop_rate": 0.009939,
+              "precision": 0.609023,
+              "f1": 0.169279,
+              "final_stop_rate": 0.333333,
+              "final_early_stop_rate": 0.0,
+              "final_missed_stop_rate": 0.666667
+            },
+            "best_f1_threshold": 0.005,
+            "best_f1": 0.421471,
+            "sweep": [
+              {
+                "threshold": 0.005,
+                "arrival_recall": 0.385922,
+                "false_stop_rate": 0.070145,
+                "precision": 0.464234,
+                "f1": 0.421471,
+                "final_stop_rate": 0.68254,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.31746
+              },
+              {
+                "threshold": 0.01,
+                "arrival_recall": 0.282767,
+                "false_stop_rate": 0.048356,
+                "precision": 0.479424,
+                "f1": 0.355725,
+                "final_stop_rate": 0.587302,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.412698
+              },
+              {
+                "threshold": 0.02,
+                "arrival_recall": 0.214806,
+                "false_stop_rate": 0.030008,
+                "precision": 0.52994,
+                "f1": 0.305699,
+                "final_stop_rate": 0.555556,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.444444
+              },
+              {
+                "threshold": 0.03,
+                "arrival_recall": 0.173544,
+                "false_stop_rate": 0.022936,
+                "precision": 0.543726,
+                "f1": 0.263109,
+                "final_stop_rate": 0.444444,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.555556
+              },
+              {
+                "threshold": 0.05,
+                "arrival_recall": 0.115291,
+                "false_stop_rate": 0.015482,
+                "precision": 0.539773,
+                "f1": 0.19,
+                "final_stop_rate": 0.365079,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.634921
+              },
+              {
+                "threshold": 0.08,
+                "arrival_recall": 0.093447,
+                "false_stop_rate": 0.01013,
+                "precision": 0.592308,
+                "f1": 0.161426,
+                "final_stop_rate": 0.301587,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.698413
+              },
+              {
+                "threshold": 0.1,
+                "arrival_recall": 0.083738,
+                "false_stop_rate": 0.008601,
+                "precision": 0.605263,
+                "f1": 0.147122,
+                "final_stop_rate": 0.269841,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.730159
+              },
+              {
+                "threshold": 0.2,
+                "arrival_recall": 0.053398,
+                "false_stop_rate": 0.005352,
+                "precision": 0.611111,
+                "f1": 0.098214,
+                "final_stop_rate": 0.15873,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.84127
+              },
+              {
+                "threshold": 0.3,
+                "arrival_recall": 0.041262,
+                "false_stop_rate": 0.002867,
+                "precision": 0.693878,
+                "f1": 0.077892,
+                "final_stop_rate": 0.142857,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.857143
+              },
+              {
+                "threshold": 0.4,
+                "arrival_recall": 0.031553,
+                "false_stop_rate": 0.001147,
+                "precision": 0.8125,
+                "f1": 0.060748,
+                "final_stop_rate": 0.095238,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.904762
+              },
+              {
+                "threshold": 0.5,
+                "arrival_recall": 0.025485,
+                "false_stop_rate": 0.000573,
+                "precision": 0.875,
+                "f1": 0.049528,
+                "final_stop_rate": 0.079365,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.920635
+              },
+              {
+                "threshold": 0.6,
+                "arrival_recall": 0.021845,
+                "false_stop_rate": 0.000382,
+                "precision": 0.9,
+                "f1": 0.042654,
+                "final_stop_rate": 0.079365,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.920635
+              },
+              {
+                "threshold": 0.7,
+                "arrival_recall": 0.015777,
+                "false_stop_rate": 0.0,
+                "precision": 1.0,
+                "f1": 0.031063,
+                "final_stop_rate": 0.079365,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.920635
+              },
+              {
+                "threshold": 0.8,
+                "arrival_recall": 0.008495,
+                "false_stop_rate": 0.0,
+                "precision": 1.0,
+                "f1": 0.016847,
+                "final_stop_rate": 0.047619,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.952381
+              },
+              {
+                "threshold": 0.9,
+                "arrival_recall": 0.004854,
+                "false_stop_rate": 0.0,
+                "precision": 1.0,
+                "f1": 0.009662,
+                "final_stop_rate": 0.031746,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.968254
+              },
+              {
+                "threshold": 0.95,
+                "arrival_recall": 0.003641,
+                "false_stop_rate": 0.0,
+                "precision": 1.0,
+                "f1": 0.007255,
+                "final_stop_rate": 0.031746,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.968254
+              }
+            ]
+          },
+          "val_unseen": {
+            "episodes": 37,
+            "frames": 3850,
+            "stop_prob_auc_arrival": 0.666987,
+            "argmax_stop": {
+              "arrival_recall": 0.150065,
+              "false_stop_rate": 0.052974,
+              "precision": 0.415771,
+              "f1": 0.220532,
+              "final_stop_rate": 0.432432,
+              "final_early_stop_rate": 0.0,
+              "final_missed_stop_rate": 0.567568
+            },
+            "best_f1_threshold": 0.005,
+            "best_f1": 0.389694,
+            "sweep": [
+              {
+                "threshold": 0.005,
+                "arrival_recall": 0.469599,
+                "false_stop_rate": 0.236269,
+                "precision": 0.333028,
+                "f1": 0.389694,
+                "final_stop_rate": 0.756757,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.243243
+              },
+              {
+                "threshold": 0.01,
+                "arrival_recall": 0.350582,
+                "false_stop_rate": 0.166071,
+                "precision": 0.346547,
+                "f1": 0.348553,
+                "final_stop_rate": 0.648649,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.351351
+              },
+              {
+                "threshold": 0.02,
+                "arrival_recall": 0.262613,
+                "false_stop_rate": 0.116672,
+                "precision": 0.36121,
+                "f1": 0.30412,
+                "final_stop_rate": 0.459459,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.540541
+              },
+              {
+                "threshold": 0.03,
+                "arrival_recall": 0.210867,
+                "false_stop_rate": 0.094898,
+                "precision": 0.358242,
+                "f1": 0.265472,
+                "final_stop_rate": 0.459459,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.540541
+              },
+              {
+                "threshold": 0.05,
+                "arrival_recall": 0.166882,
+                "false_stop_rate": 0.072798,
+                "precision": 0.365439,
+                "f1": 0.22913,
+                "final_stop_rate": 0.459459,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.540541
+              },
+              {
+                "threshold": 0.08,
+                "arrival_recall": 0.131953,
+                "false_stop_rate": 0.054924,
+                "precision": 0.376384,
+                "f1": 0.195402,
+                "final_stop_rate": 0.432432,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.567568
+              },
+              {
+                "threshold": 0.1,
+                "arrival_recall": 0.111255,
+                "false_stop_rate": 0.045824,
+                "precision": 0.378855,
+                "f1": 0.172,
+                "final_stop_rate": 0.378378,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.621622
+              },
+              {
+                "threshold": 0.2,
+                "arrival_recall": 0.072445,
+                "false_stop_rate": 0.027299,
+                "precision": 0.4,
+                "f1": 0.122673,
+                "final_stop_rate": 0.378378,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.621622
+              },
+              {
+                "threshold": 0.3,
+                "arrival_recall": 0.055627,
+                "false_stop_rate": 0.018525,
+                "precision": 0.43,
+                "f1": 0.098511,
+                "final_stop_rate": 0.378378,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.621622
+              },
+              {
+                "threshold": 0.4,
+                "arrival_recall": 0.046572,
+                "false_stop_rate": 0.012025,
+                "precision": 0.493151,
+                "f1": 0.085106,
+                "final_stop_rate": 0.297297,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.702703
+              },
+              {
+                "threshold": 0.5,
+                "arrival_recall": 0.046572,
+                "false_stop_rate": 0.009425,
+                "precision": 0.553846,
+                "f1": 0.085919,
+                "final_stop_rate": 0.297297,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.702703
+              },
+              {
+                "threshold": 0.6,
+                "arrival_recall": 0.041397,
+                "false_stop_rate": 0.00715,
+                "precision": 0.592593,
+                "f1": 0.077388,
+                "final_stop_rate": 0.297297,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.702703
+              },
+              {
+                "threshold": 0.7,
+                "arrival_recall": 0.037516,
+                "false_stop_rate": 0.0065,
+                "precision": 0.591837,
+                "f1": 0.07056,
+                "final_stop_rate": 0.243243,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.756757
+              },
+              {
+                "threshold": 0.8,
+                "arrival_recall": 0.033635,
+                "false_stop_rate": 0.0065,
+                "precision": 0.565217,
+                "f1": 0.063492,
+                "final_stop_rate": 0.216216,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.783784
+              },
+              {
+                "threshold": 0.9,
+                "arrival_recall": 0.027167,
+                "false_stop_rate": 0.00455,
+                "precision": 0.6,
+                "f1": 0.05198,
+                "final_stop_rate": 0.216216,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.783784
+              },
+              {
+                "threshold": 0.95,
+                "arrival_recall": 0.011643,
+                "false_stop_rate": 0.002925,
+                "precision": 0.5,
+                "f1": 0.022756,
+                "final_stop_rate": 0.027027,
+                "final_early_stop_rate": 0.0,
+                "final_missed_stop_rate": 0.972973
+              }
+            ]
+          }
+        },
+        "closed_loop": {
+          "sr": 0.08046,
+          "sr_stopped": 0.08046,
+          "osr": 0.172414,
+          "ne": 52.255838,
+          "ndtw": 0.218106,
+          "spl_gt_path": 0.103736,
+          "stopped_rate": 0.954023,
+          "early_stop_rate": 0.873563,
+          "wrong_goal_stop_rate": 0.011494,
+          "arrival_no_stop_rate": 0.0,
+          "final_success_no_stop_rate": 0.0,
+          "stop_correct_rate": 0.085568,
+          "turn_flips_per_100": 3.641109,
+          "steps": 92.826667,
+          "runs": 3,
+          "episodes_per_run": 29
+        }
+      }
+    }
+  },
+  "artifacts": {
+    "run_dirs": [
+      "/root/rivermind-data/uav_rgb/alvln-nextgen-20261205-C1",
+      "/root/rivermind-data/uav_rgb/alvln-nextgen-20261205-C2",
+      "/root/rivermind-data/uav_rgb/alvln-nextgen-20261205-C3",
+      "/root/rivermind-data/uav_rgb/alvln-nextgen-20261205-C4"
+    ],
+    "closed_loop_predictions": [
+      "/root/rivermind-data/uav_rgb/exp-alvln-nextgen-20261205-C/cl_C1_r1.jsonl",
+      "/root/rivermind-data/uav_rgb/exp-alvln-nextgen-20261205-C/cl_C1_r2.jsonl",
+      "/root/rivermind-data/uav_rgb/exp-alvln-nextgen-20261205-C/cl_C1_r3.jsonl",
+      "/root/rivermind-data/uav_rgb/exp-alvln-nextgen-20261205-C/cl_C2_r1.jsonl",
+      "/root/rivermind-data/uav_rgb/exp-alvln-nextgen-20261205-C/cl_C2_r2.jsonl",
+      "/root/rivermind-data/uav_rgb/exp-alvln-nextgen-20261205-C/cl_C2_r3.jsonl",
+      "/root/rivermind-data/uav_rgb/exp-alvln-nextgen-20261205-C/cl_C3_r1.jsonl",
+      "/root/rivermind-data/uav_rgb/exp-alvln-nextgen-20261205-C/cl_C3_r2.jsonl",
+      "/root/rivermind-data/uav_rgb/exp-alvln-nextgen-20261205-C/cl_C3_r3.jsonl",
+      "/root/rivermind-data/uav_rgb/exp-alvln-nextgen-20261205-C/cl_C4_r1.jsonl",
+      "/root/rivermind-data/uav_rgb/exp-alvln-nextgen-20261205-C/cl_C4_r2.jsonl",
+      "/root/rivermind-data/uav_rgb/exp-alvln-nextgen-20261205-C/cl_C4_r3.jsonl"
+    ]
+  },
+  "resources": {
+    "training": {
+      "processes": 4,
+      "threads_per_process": 4,
+      "epochs": 30,
+      "wall_time_s": 351,
+      "started": "2026-12-05T21:26:34+08:00",
+      "finished": "2026-12-05T21:32:25+08:00"
+    },
+    "closed_loop": {
+      "episodes": 29,
+      "arms": 4,
+      "repeats": 3,
+      "simulator": "AirSim env_3, port 41451, serialized"
+    }
+  },
+  "reproduce": [
+    "env ALVLN_OUT=... ALVLN_AUX=0 ALVLN_CF=0 ALVLN_W_STOP=0.0 ALVLN_EPOCHS=30 ALVLN_SELECT=acc ALVLN_SEED=20261205 python3 -I tools/offline_baseline.py train",
+    "python3 -I tools/airvln_adapter.py --backend airsim --split val_seen --scene 3 --policy model --ckpt .../best.pt --out cl_C1_r1.jsonl",
+    "python3 -I tools/closed_loop_analysis.py --gt ... --scene 3 --preds ... --out closed_loop.json"
+  ],
+  "limitations": [
+    "model selection uses val_seen single-step accuracy, not closed-loop success",
+    "one seed only; arm differences below seed noise are not interpretable",
+    "C1 has no STOP-head loss, so its stop precision/recall are untrained diagnostics"
+  ]
+}
