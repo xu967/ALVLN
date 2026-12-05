@@ -57,6 +57,8 @@ def main():
     parser.add_argument("--max-start-m", type=float, default=1.0)
     parser.add_argument("--min-goal-m", type=float, default=10.0)
     parser.add_argument("--seed", type=int, default=0, help="random-instruction control seed")
+    parser.add_argument("--text-ft", default=None,
+                        help="fine-tuned CLIP text checkpoint from text_goal_finetune.py")
     parser.add_argument("--out", default=None)
     args = parser.parse_args()
 
@@ -73,6 +75,10 @@ def main():
                               token_text=token_text).to(device).eval()
     model.load_state_dict(state["model"])
     clip = CLIPModel.from_pretrained(args.clip_dir).to(device).eval()
+    if args.text_ft:
+        state = torch.load(args.text_ft, map_location="cpu")
+        clip.text_model.load_state_dict(state["text_model"])
+        clip.text_projection.load_state_dict(state["text_projection"])
     if device.type == "cuda":
         clip = clip.half()
     processor = CLIPProcessor.from_pretrained(args.clip_dir)

@@ -16,6 +16,10 @@
 | `test_airvln_adapter.py` | 合成测试：左右/升降符号、yaw、replay 精确到 goal、oracle 停止 |
 | `offline_baseline.py` | GeoECPT 真帧 + 冻结 CLIP + 因果 Transformer 的离线动作基线；index/features/train/eval 四阶段；`eval --counterfactual-text` 做固定帧配对指令检验；辅助头 / 配对指令 / 反事实动作监督见第 10 节 |
 | `frame_counterfactual.py` | 同一批保存的 AirSim 帧、两条指令、同一 checkpoint 的确定性反事实；排除闭环渲染噪声 |
+| `text_goal_probe.py` | 同起点多目标单元上的 CLIP 文本检索探针；原始、投影适配与随机基线 |
+| `text_goal_adapter.py` | 77 token 注意力适配器，检验词级注意能否提取目标信息 |
+| `text_goal_finetune.py` | 微调 CLIP 文本最后一层与投影，单元级对比学习 |
+| `text_ft_features.py` | 用微调后的文本编码器重抽 `text_ft.npy` |
 | `OFFLINE_BASELINE.md` | 上述实验的数据协议、模型、指标口径、闭环结果与渲染噪声局限 |
 
 ## 指标口径

@@ -248,3 +248,23 @@ scene 3、29 集、每个模型 3 次，全部本集指令：
 对后续的影响见 `docs/worklog/2026-12-05-1400-aerialvln-instruction-supervision.md` 的 15:20 小节：需要跨 episode 的指令-目标对比监督或预训练 VLM，而不是继续调反事实权重。
 
 产物：`airvln-smoke/frame_cf_{v1,token_nocf,v3-oracle-w025,v4-aligned-w05}_control.json`。
+
+## 12. 文本-目标适配（2026-12-05 15:40）
+
+同起点、不同目标的单元里，文本能否区分目的地？
+
+| 方法 | 留出单元检索准确率 |
+|---|---:|
+| 随机基线 | 0.2883 |
+| 原始 CLIP 最近邻 | 0.3232 |
+| 小投影对比适配 | 0.3688 |
+| token 注意力适配 | 0.3042 |
+| 微调文本最后一层（25 epoch） | 0.4677 |
+
+- 4,049 对同起点不同轨迹的指令，文本余弦与目标距离的 Pearson -0.0216、Spearman -0.0128；池化向量几乎不含目标信息。
+- 微调只解冻 CLIP 文本最后一层、final norm 与 text projection，1,245 个训练对，in-batch 负样本；30 epoch 的曲线是 0.4068 → 0.4106 → 0.4259 → 0.4373 → 0.4677 → 0.4449。
+- 46.8% 是单元级检索，仍意味着一半以上配对检索错误，不能直接当导航能力。
+- 已生成 `feats/text_ft.npy`（2,005×512），策略侧用 `ALVLN_TEXT_FILE=text_ft.npy` 读取；v6 的 `-ft-nocf`、`-ft-cf`、`-ft-aligned` 已启动。
+- 关键检验不是改变率，而是配对指令是否比同场景随机指令造成更多改变；对照工具见第 11 节。
+
+产物：`airvln-smoke/text_goal_{probe,adapter,finetune,finetune30}.json`、`text_goal_finetune30.pt`、`feats/text_ft.npy`。

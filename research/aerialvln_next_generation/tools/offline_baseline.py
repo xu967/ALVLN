@@ -84,6 +84,7 @@ ORACLE_W = float(os.environ.get("ALVLN_W_ORACLE", 0.5))
 ORACLE_MASK = os.environ.get("ALVLN_ORACLE_MASK", "all")        # all / first8 / aligned
 SELECT = os.environ.get("ALVLN_SELECT", "loss")                 # loss / acc
 TOKEN_TEXT = os.environ.get("ALVLN_TOKEN_TEXT", "0") == "1"     # 77 个 CLIP 文本 token，不做池化
+TEXT_FILE = os.environ.get("ALVLN_TEXT_FILE", "text.npy")       # 可换成微调文本编码器抽出的 text_ft.npy
 TEXT_LEN = 77
 
 ACTION_NAMES = {0: "STOP", 1: "FORWARD", 2: "LEFT", 3: "RIGHT",
@@ -184,7 +185,7 @@ def load_text_map(token_text=None):
         arr = np.load(os.path.join(OUT, "feats", "text_tokens.npy"))
         mask = np.load(os.path.join(OUT, "feats", "text_token_mask.npy"))
         return {eid: (arr[i], mask[i]) for i, eid in enumerate(ids)}
-    vecs = np.load(os.path.join(OUT, "feats", "text.npy"))
+    vecs = np.load(os.path.join(OUT, "feats", TEXT_FILE))
     return {eid: vecs[i] for i, eid in enumerate(ids)}
 
 
@@ -621,7 +622,7 @@ def train():
                  "heads": N_HEADS, "max_len": MAX_LEN, "aux": AUX_ENABLE,
                  "cf": CF_ENABLE, "seed": SEED,
                  "oracle_cf": ORACLE_CF, "oracle_w": ORACLE_W, "oracle_mask": ORACLE_MASK,
-                 "select": SELECT, "token_text": TOKEN_TEXT,
+                 "select": SELECT, "token_text": TOKEN_TEXT, "text_file": TEXT_FILE,
                  "aux_weights": {"bearing": AUX_BEARING_W, "distance": AUX_DISTANCE_W,
                                  "progress": AUX_PROGRESS_W, "cf": CF_BEARING_W},
                  "epochs": EPOCHS}, "epoch": epoch}

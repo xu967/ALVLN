@@ -45,6 +45,15 @@
 
 详见 `docs/worklog/2026-12-05-1400-aerialvln-instruction-supervision.md` 与 `tools/OFFLINE_BASELINE.md` 第 11 节。
 
+## 更新 2026-12-05 15:40（文本-目标适配）
+
+1. **CLIP 文本的目标信号很弱**：4,049 对同起点不同轨迹指令，文本余弦与目标距离的 Pearson -0.0216；同起点多目标单元上的最近邻检索，随机 28.8%、原始 CLIP 32.3%、小投影适配 36.9%。
+2. **微调文本编码器有效但有限**：只解冻 CLIP 文本最后一层与投影，30 epoch 留出检索峰值 46.8%（epoch 25），仍有一半以上配对检索错误。
+3. **已生成适配特征** `feats/text_ft.npy`（2,005×512），并启动 v6 策略（`-ft-nocf`、`-ft-cf`、`-ft-aligned`）。关键检验是配对指令是否比同场景随机指令造成更多改变，而不是改变率本身。
+4. token 注意力适配器没有学起来（30.4%），池化投影比它好；说明瓶颈不在池化方式，而在文本编码器本身。
+
+详见 `docs/worklog/2026-12-05-1540-aerialvln-text-goal-adaptation.md` 与 `tools/OFFLINE_BASELINE.md` 第 12 节。
+
 ## 0. 直接回答
 
 ### Q1. 服务器实际拥有哪个 AerialVLN 版本？
