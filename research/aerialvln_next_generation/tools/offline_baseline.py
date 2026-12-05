@@ -732,10 +732,17 @@ def train():
                  "exclude_ids": EXCLUDE_IDS}, "epoch": epoch}
         torch.save(state, os.path.join(OUT, "ckpt", "last.pt"))
         score = metrics["accuracy"] if SELECT == "acc" else val_loss
-        better = score > best if SELECT == "acc" else score < best
+        if SELECT == "none":
+            better = False   # 官方口径：轮数事先固定，不用 val 选模
+        elif SELECT == "acc":
+            better = score > best
+        else:
+            better = score < best
         if better:
             best = score
             torch.save(state, os.path.join(OUT, "ckpt", "best.pt"))
+    if SELECT == "none":
+        torch.save(state, os.path.join(OUT, "ckpt", "best.pt"))
     if torch.cuda.is_available():
         log(f"gpu peak memory {torch.cuda.max_memory_allocated() / 2**30:.2f} GiB")
     log("training done")
