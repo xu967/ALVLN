@@ -239,3 +239,14 @@
 - 统一口径：官方 20 m SR 与 stopped SR 分开；29 集分辨率 3.45 个百分点，所有结论报 3 次均值和各次值。
 - 未完成/暂停：val_unseen 闭环、多 seed、多轮 DAgger、Qwen2.5-VL 预训练线（下载已停）。
 - 环境：AirSim env_3 与 Xvfb :99 在全部运行结束后关闭；无残留训练/队列进程。
+
+## 更新 2026-12-06 01:05（第二轮启动：数据底账与渲染计划）
+
+- 新增 `research/aerialvln_next_generation/ROUND2_PLAN_20261206.md`，按三条线组织：A 全量 S 数据与训练、B 语言诊断与新架构、C DAgger 重构。
+- S 全量底账：train 10,113 指令/4,406 轨迹/1,171,047 指令加权步；val_seen 333/320/32,699；val_unseen 531/197/57,220；test 770/336/0。
+- GeoECPT 覆盖 train 19.9%（878 条），并集待渲染 4,051 条轨迹、432,206 步，约 7.5 GB。
+- train 与 val_seen 共享 293 条 trajectory；内部开发集必须按 trajectory 分组。
+- 新增工具：`full_data_audit.py`、`render_trajectories.py`、`language_diagnostic_set.py`。
+- 语言诊断集：同起点、共同前缀、随后分叉的配对 92,434 对；同目标不同表达 10,601 对。
+- F 线跨场景队列仍在跑（scene 10 完成，scene 12 进行中），结束后先写 F，再启动渲染校验与批量渲染。
+- 渲染门槛：3 条已覆盖轨迹的位姿、动作、图像校验通过后才批量。
