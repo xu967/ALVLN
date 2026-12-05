@@ -98,3 +98,33 @@
 - 发现闭环渲染噪声：同指令重跑 24/29 集动作不同，首帧平均像素差 0.575/255；交换组的动作分歧不能归因于指令。
 - 结论：现有模型基本不读指令；单次闭环不能用于条件对比，协议已写入 `EVALUATION_PROTOCOL.md` 第 10 节。
 - 产出：`tools/counterfactual_analysis.py`、`tools/offline_baseline.py` 的 `--counterfactual-text`、`eval/counterfactual_text.json`、`counterfactual_scene3.json`。
+
+## 更新 2026-12-05 12:45
+
+- 并行实验矩阵（4 个训练同时跑，共用同一份 GeoECPT 特征，各自独立 OUT，v1 原产物未覆盖）：
+  - `alvln-offline-baseline-v2`：aux + 配对指令 CF，seed 20261205（12:37 启动）
+  - `-v2-nocf`：aux、无 CF，seed 20261205（隔离 CF 的作用）
+  - `-v2-seed2`：aux + CF，seed 20261206（种子方差）
+  - `-v1-seed2`：无 aux，seed 20261206（基线种子方差）
+- 新增 `ALVLN_AUX`、`ALVLN_CF`、`ALVLN_SEED`、`ALVLN_OUT` 环境变量；checkpoint config 记录 aux/cf/seed。
+- 修回一处兼容性：动作头接 LayerNorm、STOP 头保持原始输入，v1 checkpoint 的 STOP P/R 复算与之前完全一致。
+- 适配器新增 `--save-frames`；scene 3 专家回放正在保存 29 集逐帧 RGB 到 `airvln-smoke/frames_scene3`，用于帧匹配反事实。
+- 新增 `tools/frame_counterfactual.py`：同一批保存帧、两条指令、同一 checkpoint，确定性比较逐帧 argmax 与准确率。
+
+## 更新 2026-12-05 13:42
+
+- 并行瓶颈定位：6 个训练同时跑时 GPU 利用率只有 9%，每个 Python 进程默认 49 个 OMP 线程，线程数远超 88 核；限制 `OMP_NUM_THREADS=4` 后利用率回到 32%。
+- v2（aux+CF）结果：val_seen acc 0.4828、val_unseen 0.4135；GeoECPT 固定帧指令改变率仍为 1.07%，真实渲染帧从 7.44% 升到 9.93%，动作准确率 0.3631→0.3540。辅助头学到方位（MAE 58.5°/48.7°）但没有改变动作头。
+- 新增 v3：配对指令 + 几何控制器生成动作标签，直接对动作头做反事实交叉熵。两个权重 0.25 / 1.0。
+- 当前 7 个训练并行：v2-nocf、v2-seed2、v1-seed2 收尾；v2-cfonly、v2-cfstrong、v3-oracle-w025、v3-oracle-w100 新跑。
+- v2-light 已撤销，理由：辅助头不改动作时低权重版本边际信息最低。
+
+## 更新 2026-12-05 14:05
+
+- 8 个配置全部跑完：v1 seed2、v2、v2-nocf、v2-seed2、v2-cfonly、v2-cfstrong、v3-oracle-w025、v3-oracle-w100。
+- 关键结果：指令敏感性有剂量响应。真实渲染帧 1,209 帧上，v1 7.44%、v1-seed2 4.30%、v2 9.93%、cfstrong 17.12%、v3-w025 19.35%、v3-w100 23.57%。
+- 代价：渲染帧准确率从 v1 的 0.3631 降到 cfstrong 0.3027、v3-w025 0.3433；v3-w100 的 GeoECPT val_acc 0.2825。
+- 辅助头单独存在（v2、v2-nocf）不改变动作：GeoECPT 固定帧改变率仍 1.07%，但方位 MAE 58°。trunk 对指令的相对响应约 5.1%，动作头可以在正交子空间忽略它。
+- 反事实动作标签分布：LEFT 45.4%、RIGHT 42.8%、DOWN 7.6%、UP 3.0%、FORWARD 1.2%、STOP 0%，转向占 88.4%，是 v3-w100 准确率崩塌的主要嫌疑。
+- 所有 best.pt 都在第 5–6 epoch（验证损失最低），后段准确率更高但损失更大；模型选择准则需要改。
+- 文档：`docs/worklog/2026-12-05-1400-aerialvln-instruction-supervision.md`、`tools/OFFLINE_BASELINE.md` 第 10 节、`tools/AIRVLN_ADAPTER.md`、`EVALUATION_PROTOCOL.md`、`HANDOVER.md`、`README.md`。

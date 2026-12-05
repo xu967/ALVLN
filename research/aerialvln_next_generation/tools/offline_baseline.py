@@ -45,7 +45,7 @@ S_DIR = "/root/rivermind-data/scratch_audit/nextgen/variants"          # AerialV
 GEO_ROOT = "/root/rivermind-data/geoecpt_vln/compact_rgbd"             # 1886 条轨迹 NPZ
 CLIP_DIR = ("/root/rivermind-data/uav_rgb/baselines/clip-vit-base-patch32/"
             "3d74acf9a28c67741b2f4f2ea7635f0aaf6f0268")                # 本地 CLIP ViT-B/32
-OUT = "/root/rivermind-data/uav_rgb/alvln-offline-baseline"            # 产物放数据盘
+OUT = os.environ.get("ALVLN_OUT", "/root/rivermind-data/uav_rgb/alvln-offline-baseline")  # 产物放数据盘
 
 # 数据
 MAX_FRAMES = 512          # 轨迹最长 345 步；512 够覆盖全部，再长就只取前 512
@@ -69,8 +69,18 @@ BATCH = 8
 LR = 3e-4
 WEIGHT_DECAY = 0.05
 GRAD_CLIP = 1.0
-SEED = 20261205
+SEED = int(os.environ.get("ALVLN_SEED", 20261205))
 CLASS_WEIGHT_POWER = 0.5  # 1/sqrt(频率) 后再归一化；STOP 只占约 1%
+
+# v2 辅助监督：几何阶段标签（相对目标方位、距离、路径进度）与配对指令反事实
+AUX_ENABLE = os.environ.get("ALVLN_AUX", "1") == "1"
+CF_ENABLE = os.environ.get("ALVLN_CF", "1") == "1"
+AUX_BEARING_W = float(os.environ.get("ALVLN_W_BEARING", 0.2))   # 固定帧 1.07% 的指令敏感性说明动作头几乎不用语言
+AUX_DISTANCE_W = float(os.environ.get("ALVLN_W_DIST", 0.1))
+AUX_PROGRESS_W = float(os.environ.get("ALVLN_W_PROG", 0.1))
+CF_BEARING_W = float(os.environ.get("ALVLN_W_CF", 0.2))         # 同帧、配对指令、配对目标的方位损失
+ORACLE_CF = os.environ.get("ALVLN_ORACLE_CF", "0") == "1"       # 配对指令下用几何控制器生成动作标签
+ORACLE_W = float(os.environ.get("ALVLN_W_ORACLE", 0.5))
 
 ACTION_NAMES = {0: "STOP", 1: "FORWARD", 2: "LEFT", 3: "RIGHT",
                 4: "UP", 5: "DOWN", 6: "MOVE_LEFT", 7: "MOVE_RIGHT"}
@@ -119,6 +129,8 @@ def build_index():
                 "instruction": e["instruction"]["instruction_text"],
                 "npz": geo[e["trajectory_id"]],
                 "n_actions": len(e["actions"]),
+                "goal": e["goals"][0]["position"],
+                "start_position": e["start_position"],
             })
         return kept
 
@@ -172,6 +184,81 @@ CLIP_STD = torch.tensor([0.26862954, 0.26130258, 0.27577711]).view(1, 3, 1, 1)
 def to_pixel_values(images):
     x = torch.from_numpy(np.stack(images)).permute(0, 3, 1, 2).float().div_(255.0)
     return (x - CLIP_MEAN) / CLIP_STD
+
+
+def pose_yaw(poses):
+    """Yaw from quaternions stored as [x, y, z, qx, qy, qz, qw]."""
+    qx, qy, qz, qw = poses[:, 3], poses[:, 4], poses[:, 5], poses[:, 6]
+    return np.arctan2(2.0 * (qw * qz + qx * qy), 1.0 - 2.0 * (qy * qy + qz * qz))
+
+
+def aux_labels(poses, goal):
+    """Per-frame supervision: sin/cos of goal bearing, log distance, path progress.
+
+    Labels come from the expert poses and are used only in training; the policy
+    never receives poses, goals or coordinates as input.
+    """
+    yaw = pose_yaw(poses)
+    dx = float(goal[0]) - poses[:, 0]
+    dy = float(goal[1]) - poses[:, 1]
+    bearing = np.arctan2(dy, dx) - yaw
+    bearing = (bearing + np.pi) % (2 * np.pi) - np.pi
+    dist = np.hypot(dx, dy)
+    steps = np.linalg.norm(np.diff(poses[:, :3], axis=0), axis=1)
+    cum = np.concatenate([[0.0], np.cumsum(steps)])
+    progress = cum / cum[-1] if cum[-1] > 0 else np.zeros_like(cum)
+    return np.stack([np.sin(bearing), np.cos(bearing), np.log1p(dist), progress],
+                    axis=1).astype(np.float32)
+
+
+def oracle_actions(poses, goal, stop_radius=2.0, turn_deg=15.0):
+    """Greedy 8-action labels toward a goal, used only on counterfactual samples.
+
+    Same action semantics as the AirSim adapter: x/y in meters, z down, yaw in
+    radians, UP decreases z. This is a training-time teacher; inference never
+    sees poses or goals.
+    """
+    yaw = pose_yaw(poses)
+    dx = float(goal[0]) - poses[:, 0]
+    dy = float(goal[1]) - poses[:, 1]
+    dz = float(goal[2]) - poses[:, 2]
+    bearing = (np.arctan2(dy, dx) - yaw + np.pi) % (2 * np.pi) - np.pi
+    dist = np.hypot(dx, dy)
+    turn = np.radians(turn_deg)
+    acts = np.full(len(poses), 1, dtype=np.int64)
+    acts[bearing > turn] = 3          # RIGHT
+    acts[bearing < -turn] = 2         # LEFT
+    aligned = np.abs(bearing) <= turn
+    acts[aligned & (dz < -1.0)] = 4   # goal above -> UP
+    acts[aligned & (dz > 1.0)] = 5    # goal below -> DOWN
+    acts[(dist <= stop_radius) & (np.abs(dz) <= 1.0)] = 0
+    return acts
+
+
+def build_partner_map(rows, max_start_m=1.0, min_goal_m=10.0):
+    """Same-start, different-goal counterfactual instruction for each sample."""
+    cells = collections.defaultdict(list)
+    for r in rows:
+        sp = r["start_position"]
+        cells[(r["scene_id"], round(sp[0] / 2), round(sp[1] / 2), round(sp[2] / 2))].append(r)
+    out = {}
+    for group in cells.values():
+        for a in group:
+            best = None
+            for b in group:
+                if b["episode_id"] == a["episode_id"]:
+                    continue
+                if math.dist(a["start_position"], b["start_position"]) > max_start_m:
+                    continue
+                gap = math.dist(a["goal"], b["goal"])
+                if gap < min_goal_m:
+                    continue
+                if best is None or gap > best[0]:
+                    best = (gap, b)
+            if best is not None:
+                out[a["episode_id"]] = {"episode_id": best[1]["episode_id"],
+                                        "goal": best[1]["goal"], "gap_m": float(best[0])}
+    return out
 
 
 def extract_features():
@@ -230,7 +317,7 @@ def extract_features():
 # ------------------------------------------------------------------ model
 class TemporalPolicy(nn.Module):
     def __init__(self, d=D_MODEL, layers=N_LAYERS, heads=N_HEADS, dropout=DROPOUT,
-                 n_actions=8, max_len=MAX_LEN):
+                 n_actions=8, max_len=MAX_LEN, aux=False):
         super().__init__()
         self.img_proj = nn.Linear(512, d)
         self.txt_proj = nn.Linear(512, d)
@@ -242,8 +329,13 @@ class TemporalPolicy(nn.Module):
         self.norm = nn.LayerNorm(d)
         self.action_head = nn.Linear(d, n_actions)
         self.stop_head = nn.Linear(d, 1)
+        self.aux = aux
+        if aux:
+            self.bearing_head = nn.Linear(d, 2)   # sin/cos of goal bearing
+            self.dist_head = nn.Linear(d, 1)      # log1p(2D distance to goal)
+            self.progress_head = nn.Linear(d, 1)  # fraction of expert path covered
 
-    def forward(self, img, txt, key_padding_mask=None):
+    def forward(self, img, txt, key_padding_mask=None, return_aux=False):
         b, t, _ = img.shape
         x = torch.cat([self.txt_proj(txt).unsqueeze(1), self.img_proj(img)], dim=1)
         x = self.drop(x + self.pos.weight[: t + 1].unsqueeze(0))
@@ -253,7 +345,16 @@ class TemporalPolicy(nn.Module):
             key_padding_mask = torch.cat(
                 [torch.zeros(b, 1, dtype=torch.bool, device=x.device), key_padding_mask], dim=1)
         h = self.encoder(x, mask=causal, src_key_padding_mask=key_padding_mask)
-        return self.action_head(self.norm(h[:, 1:])), self.stop_head(h[:, 1:]).squeeze(-1)
+        raw = h[:, 1:]
+        # 保持 v1 的路径：动作头接 LayerNorm，STOP 头接原始输出；否则旧 checkpoint 的 STOP 指标会变
+        logits, stop = self.action_head(self.norm(raw)), self.stop_head(raw).squeeze(-1)
+        if return_aux:
+            if not self.aux:
+                raise RuntimeError("checkpoint has no auxiliary heads")
+            normed = self.norm(raw)
+            return logits, stop, (self.bearing_head(normed), self.dist_head(normed).squeeze(-1),
+                                  self.progress_head(normed).squeeze(-1))
+        return logits, stop
 
 
 class SampleSet:
@@ -273,25 +374,57 @@ class SampleSet:
         if path not in self.cache:
             with np.load(row["npz"], allow_pickle=True) as z:
                 actions = torch.from_numpy(z["actions"].astype(np.int64))
-            self.cache[path] = (np.load(path), actions)
-        feats, actions = self.cache[path]
+                poses = z["poses"].astype(np.float32)
+            self.cache[path] = (np.load(path), actions, poses)
+        feats, actions, poses = self.cache[path]
         t = min(len(feats), len(actions))
         return (torch.from_numpy(feats[:t].astype(np.float32)),
-                torch.from_numpy(np.asarray(txt, dtype=np.float32)), actions[:t], row)
+                torch.from_numpy(np.asarray(txt, dtype=np.float32)), actions[:t],
+                poses[:t], row)
 
 
-def collate(batch):
+def collate(batch, partners=None):
     lengths = [len(x[0]) for x in batch]
     tmax = max(lengths)
     imgs = torch.zeros(len(batch), tmax, 512)
     txts = torch.stack([x[1] for x in batch])
     labels = torch.full((len(batch), tmax), -100, dtype=torch.long)
-    for i, (feats, _, actions, _) in enumerate(batch):
+    aux = torch.zeros(len(batch), tmax, 4)
+    aux_partner = torch.zeros(len(batch), tmax, 4) if partners is not None else None
+    partner_mask = torch.zeros(len(batch), dtype=torch.bool)
+    oracle = torch.full((len(batch), tmax), -100, dtype=torch.long)
+    rows = []
+    for i, (feats, _, actions, poses, row) in enumerate(batch):
         n = min(len(feats), len(actions), tmax)
         imgs[i, :n] = feats[:n]
         labels[i, :n] = actions[:n]
+        if n:
+            aux[i, :n] = torch.from_numpy(aux_labels(poses[:n], row["goal"]))
+            partner = partners.get(row["episode_id"]) if partners is not None else None
+            if partner is not None:
+                aux_partner[i, :n] = torch.from_numpy(aux_labels(poses[:n], partner["goal"]))
+                oracle[i, :n] = torch.from_numpy(oracle_actions(poses[:n], partner["goal"]))
+                partner_mask[i] = True
+        rows.append(row)
     mask = labels == -100
-    return imgs, txts, labels, mask
+    return imgs, txts, labels, mask, aux, aux_partner, partner_mask, oracle, rows
+
+
+def aux_losses(pred, target, valid):
+    bearing, dist, progress = pred
+    bearing = F.normalize(bearing, dim=-1)
+    per_bearing = ((bearing - target[..., :2]) ** 2).sum(-1)
+    denom = valid.sum().clamp_min(1)
+    loss_b = (per_bearing * valid).sum() / denom
+    loss_d = (F.smooth_l1_loss(dist, target[..., 2], reduction="none") * valid).sum() / denom
+    loss_p = (((progress - target[..., 3]) ** 2) * valid).sum() / denom
+    return AUX_BEARING_W * loss_b + AUX_DISTANCE_W * loss_d + AUX_PROGRESS_W * loss_p
+
+
+def bearing_loss(pred, target, valid):
+    pred = F.normalize(pred, dim=-1)
+    per = ((pred - target) ** 2).sum(-1)
+    return (per * valid).sum() / valid.sum().clamp_min(1)
 
 
 def class_weights(samples):
@@ -322,7 +455,9 @@ def train():
 
     weights, counts = class_weights(trainset)
     log(f"action counts {dict(enumerate(counts))} weights {weights.tolist()}")
-    model = TemporalPolicy().to(device)
+    partners = build_partner_map(train_rows) if (AUX_ENABLE and CF_ENABLE) else {}
+    log(f"counterfactual partners: {len(partners)}/{len(train_rows)} train samples")
+    model = TemporalPolicy(aux=AUX_ENABLE).to(device)
     opt = torch.optim.AdamW(model.parameters(), lr=LR, weight_decay=WEIGHT_DECAY)
     steps_per_epoch = math.ceil(len(trainset) / BATCH)
     sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=LR, total_steps=EPOCHS * steps_per_epoch,
@@ -337,15 +472,41 @@ def train():
         total, seen = 0.0, 0
         for start in range(0, len(order), BATCH):
             batch = [trainset.get(i) for i in order[start:start + BATCH]]
-            imgs, txts, labels, mask = collate(batch)
-            imgs, txts, labels, mask = imgs.to(device), txts.to(device), labels.to(device), mask.to(device)
-            logits, stop_logit = model(imgs, txts, key_padding_mask=mask)
+            (imgs, txts, labels, mask, aux, aux_partner, partner_mask,
+             oracle, rows) = collate(batch, partners)
+            imgs, txts, labels = imgs.to(device), txts.to(device), labels.to(device)
+            mask, aux = mask.to(device), aux.to(device)
+            aux_partner, partner_mask = aux_partner.to(device), partner_mask.to(device)
+            oracle = oracle.to(device)
+            if model.aux:
+                logits, stop_logit, aux_pred = model(imgs, txts, key_padding_mask=mask, return_aux=True)
+            else:
+                logits, stop_logit = model(imgs, txts, key_padding_mask=mask)
             loss = F.cross_entropy(logits.reshape(-1, 8), labels.reshape(-1),
                                    weight=weights, ignore_index=-100)
             stop_target = (labels == 0).float()
             stop_mask = (labels != -100).float()
             loss = loss + 0.2 * F.binary_cross_entropy_with_logits(
                 stop_logit, stop_target, weight=stop_mask)
+            valid = ~mask
+            if model.aux:
+                loss = loss + aux_losses(aux_pred, aux, valid)
+                if partner_mask.any():
+                    txt_partner = torch.zeros_like(txts)
+                    for i, row in enumerate(rows):
+                        partner = partners.get(row["episode_id"])
+                        if partner is not None:
+                            txt_partner[i] = torch.from_numpy(
+                                text_map[partner["episode_id"]].astype(np.float32)).to(device)
+                    logits_cf, _, aux_cf = model(imgs, txt_partner, key_padding_mask=mask,
+                                                 return_aux=True)
+                    cf_valid = valid & partner_mask.unsqueeze(1)
+                    loss = loss + CF_BEARING_W * bearing_loss(
+                        aux_cf[0], aux_partner[..., :2], cf_valid)
+                    if ORACLE_CF:
+                        loss = loss + ORACLE_W * F.cross_entropy(
+                            logits_cf.reshape(-1, 8), oracle.reshape(-1),
+                            weight=weights, ignore_index=-100)
             opt.zero_grad(set_to_none=True)
             loss.backward()
             nn.utils.clip_grad_norm_(model.parameters(), GRAD_CLIP)
@@ -359,7 +520,12 @@ def train():
             f"acc {metrics['accuracy']:.4f} macro_f1 {metrics['macro_f1']:.4f} "
             f"stop_p {metrics['stop_precision']:.3f} stop_r {metrics['stop_recall']:.3f}")
         state = {"model": model.state_dict(), "config": {"d": D_MODEL, "layers": N_LAYERS,
-                 "heads": N_HEADS, "max_len": MAX_LEN}, "epoch": epoch}
+                 "heads": N_HEADS, "max_len": MAX_LEN, "aux": AUX_ENABLE,
+                 "cf": CF_ENABLE, "seed": SEED,
+                 "oracle_cf": ORACLE_CF, "oracle_w": ORACLE_W,
+                 "aux_weights": {"bearing": AUX_BEARING_W, "distance": AUX_DISTANCE_W,
+                                 "progress": AUX_PROGRESS_W, "cf": CF_BEARING_W},
+                 "epochs": EPOCHS}, "epoch": epoch}
         torch.save(state, os.path.join(OUT, "ckpt", "last.pt"))
         if val_loss < best:
             best = val_loss
@@ -378,11 +544,17 @@ def evaluate_model(model, dataset, device, weights=None):
     per_class_total = collections.Counter()
     per_class_pred = collections.Counter()
     final_stop_hit = final_stop_total = 0
+    aux_sum = {"bearing_deg": 0.0, "dist_m": 0.0, "progress": 0.0}
+    aux_count = 0
     for start in range(0, len(dataset), BATCH):
         batch = [dataset.get(i) for i in range(start, min(start + BATCH, len(dataset)))]
-        imgs, txts, labels, mask = collate(batch)
+        imgs, txts, labels, mask, aux, _, _, _, _ = collate(batch)
         imgs, txts, labels, mask = imgs.to(device), txts.to(device), labels.to(device), mask.to(device)
-        logits, stop_logit = model(imgs, txts, key_padding_mask=mask)
+        aux = aux.to(device)
+        if model.aux:
+            logits, stop_logit, aux_pred = model(imgs, txts, key_padding_mask=mask, return_aux=True)
+        else:
+            logits, stop_logit = model(imgs, txts, key_padding_mask=mask)
         loss = F.cross_entropy(logits.reshape(-1, 8), labels.reshape(-1),
                                weight=weights, ignore_index=-100)
         total += float(loss) * len(batch)
@@ -398,6 +570,16 @@ def evaluate_model(model, dataset, device, weights=None):
             per_class_pred[c] += int((valid & (pred == c)).sum())
             for p in range(8):
                 confusion[c][p] += int(((labels == c) & (pred == p) & valid).sum())
+        if model.aux:
+            ang_p = torch.atan2(aux_pred[0][..., 0], aux_pred[0][..., 1])
+            ang_t = torch.atan2(aux[..., 0], aux[..., 1])
+            diff = (ang_p - ang_t + math.pi) % (2 * math.pi) - math.pi
+            aux_sum["bearing_deg"] += float((diff.abs() * valid).sum()) * 180.0 / math.pi
+            dp = torch.expm1(aux_pred[1])
+            dt = torch.expm1(aux[..., 2])
+            aux_sum["dist_m"] += float(((dp - dt).abs() * valid).sum())
+            aux_sum["progress"] += float(((aux_pred[2] - aux[..., 3]).abs() * valid).sum())
+            aux_count += int(valid.sum())
         stop_p = (torch.sigmoid(stop_logit) > 0.5) & valid
         stop_t = (labels == 0) & valid
         tp += int((stop_p & stop_t).sum())
@@ -429,6 +611,12 @@ def evaluate_model(model, dataset, device, weights=None):
         "confusion": {"rows_true_cols_pred": confusion, "labels": [ACTION_NAMES[c] for c in range(8)]},
         "steps": total_steps,
     }
+    if model.aux and aux_count:
+        metrics["aux"] = {
+            "bearing_mae_deg": round(aux_sum["bearing_deg"] / aux_count, 4),
+            "distance_mae_m": round(aux_sum["dist_m"] / aux_count, 4),
+            "progress_mae": round(aux_sum["progress"] / aux_count, 6),
+        }
     return total / max(seen, 1), metrics
 
 
@@ -449,7 +637,7 @@ def counterfactual_text(ckpt_path):
     state = torch.load(ckpt_path, map_location="cpu")
     cfg = state.get("config", {})
     model = TemporalPolicy(d=cfg.get("d", D_MODEL), layers=cfg.get("layers", N_LAYERS),
-                           heads=cfg.get("heads", N_HEADS)).to(device).eval()
+                           heads=cfg.get("heads", N_HEADS), aux=cfg.get("aux", False)).to(device).eval()
     model.load_state_dict(state["model"])
 
     report = {"schema": "alvln.offline_baseline.counterfactual_text.v1", "ckpt": ckpt_path,
@@ -536,7 +724,7 @@ def evaluate(ckpt_path, shuffle_text=False):
     state = torch.load(ckpt_path, map_location="cpu")
     cfg = state.get("config", {})
     model = TemporalPolicy(d=cfg.get("d", D_MODEL), layers=cfg.get("layers", N_LAYERS),
-                           heads=cfg.get("heads", N_HEADS)).to(device)
+                           heads=cfg.get("heads", N_HEADS), aux=cfg.get("aux", False)).to(device)
     model.load_state_dict(state["model"])
     report = {"schema": "alvln.offline_baseline.eval.v1", "ckpt": ckpt_path,
               "note": "offline single-step action metrics; NOT closed-loop SR",

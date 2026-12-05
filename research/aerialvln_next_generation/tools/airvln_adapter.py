@@ -323,7 +323,8 @@ class ModelPolicy:
         cfg = state.get("config", {})
         self.model = ob.TemporalPolicy(d=cfg.get("d", ob.D_MODEL),
                                        layers=cfg.get("layers", ob.N_LAYERS),
-                                       heads=cfg.get("heads", ob.N_HEADS)).to(self.device).eval()
+                                       heads=cfg.get("heads", ob.N_HEADS),
+                                       aux=cfg.get("aux", False)).to(self.device).eval()
         self.model.load_state_dict(state["model"])
         self.clip = CLIPModel.from_pretrained(clip_dir).to(self.device).eval()
         if self.device.type == "cuda":
@@ -368,16 +369,26 @@ class GoalOraclePolicy:
         return 1
 
 
-def run_episode(episode, backend, policy, max_steps, save_rgb=None):
+def run_episode(episode, backend, policy, max_steps, save_rgb=None, save_frames=None):
+    from PIL import Image
+
     obs = backend.reset(episode, max_steps=max_steps)
     if save_rgb is not None and obs.get("rgb") is not None:
-        from PIL import Image
-
         os.makedirs(save_rgb, exist_ok=True)
         Image.fromarray(obs["rgb"]).save(os.path.join(save_rgb, f"{episode['episode_id']}_t0.png"))
+    frame_dir = None
+    frame_idx = 0
+    if save_frames is not None:
+        frame_dir = os.path.join(save_frames, episode["episode_id"])
+        os.makedirs(frame_dir, exist_ok=True)
+        if obs.get("rgb") is not None:
+            Image.fromarray(obs["rgb"]).save(os.path.join(frame_dir, f"step_{frame_idx:04d}.png"))
     while not backend.ended:
         action = policy.act(obs)
         obs, done, info = backend.step(action)
+        frame_idx += 1
+        if frame_dir is not None and obs.get("rgb") is not None:
+            Image.fromarray(obs["rgb"]).save(os.path.join(frame_dir, f"step_{frame_idx:04d}.png"))
     return {
         "episode_id": episode["episode_id"],
         "positions": backend.positions,
@@ -409,6 +420,8 @@ def main():
     parser.add_argument("--timeout", type=float, default=30.0)
     parser.add_argument("--out", default=None)
     parser.add_argument("--save-rgb", default=None, help="directory for each episode's first RGB frame (PNG)")
+    parser.add_argument("--save-frames", default=None,
+                        help="directory for every step's RGB; use with --policy replay for frame-matched tests")
     parser.add_argument("--score", action="store_true")
     parser.add_argument("--swap-instruction", action="store_true",
                         help="run only episodes that have a same-start, different-goal partner "
@@ -447,7 +460,8 @@ def main():
                 policy = ModelPolicy(args.ckpt, args.clip_dir, instruction)
             else:
                 policy = GoalOraclePolicy(episode["goals"][0]["position"])
-            pred = run_episode(episode, backend, policy, args.max_steps, save_rgb=args.save_rgb)
+            pred = run_episode(episode, backend, policy, args.max_steps, save_rgb=args.save_rgb,
+                               save_frames=args.save_frames)
             pred["instruction_used"] = instruction
             pred["swapped"] = partner is not None
             if partner is not None:
