@@ -31,6 +31,7 @@
 | `EVALUATION_PROTOCOL.md` | 官方/项目/真机三套环境与指标协议 | AirVLN 评估代码、项目 3DGS/CF-SITL |
 | `SOURCE_REFERENCES.md` | 论文、数据、代码、哈希、commit、行号 | 原始来源 |
 | `INDEPENDENT_REVIEW.md` | 独立复核的 10 项结论、冲突/缺口与修复状态 | 本轮证据与文档快照 |
+| `tools/` | 官方指标评分器、mock 闭环 harness 与合成测试；`tools/README.md` 说明口径 | 合成测试 |
 | `EVIDENCE/` | 机器可读统计、检查脚本、字段说明；`EVIDENCE/README.md` 给复现顺序 | 本轮脚本输出 |
 
 ## 2. 建议阅读顺序

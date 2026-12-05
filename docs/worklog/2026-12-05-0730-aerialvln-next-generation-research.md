@@ -141,3 +141,36 @@
 - 转换器把 `short_trajectory` 定义为 `<3` 步；S train 的 6 条与 stop-only 重合，是否与 stop-only 重复计数需要下一轮统一。
 - `quality.original_test_overlap` 对 S test 也标 552 条；test 不做训练，只作审计字段。
 - `source.revision` 对 S 硬编码；换 S-Verified 时需要改参数或扩展数据源表。
+
+## 更新 2026-12-05 09:50
+
+### 做了什么
+
+- 新增 `tools/eval_metrics.py`：官方风格 SR/OSR/NE/nDTW/SDTW 评分器，另列 paper-stop 与 deployment 两种诊断口径；缺失预测按失败计入分母，并单独给 `sr_scored`。
+- 新增 `tools/rollout_harness.py`：mock 三维点世界 + random/forward/oracle 策略，验证 reset→8 动作 step→终止→预测记录→指标评分链路。
+- 新增 `tools/test_eval_metrics.py`、`tools/test_rollout_harness.py`：覆盖完美轨迹、远停、碰撞、超时、缺失预测、oracle 成功与 forward 不主动 STOP。
+- 新增 `tools/README.md`：明确 mock 不是 AerialVLN benchmark，oracle 使用目标坐标、只是诊断上界。
+- 更新 `README.md` 文档索引与 `HANDOVER.md` 完成清单。
+
+### 没做什么
+
+- 没有接 Unreal/AirSim、3DGS 或 CF-SITL；mock 只验证接口与指标，不含 RGB、深度、碰撞网格、风扰。
+- 没有训练任何策略；oracle 是诊断上界，不是模型结果。
+- 没有把 mock SR 写成 AerialVLN 或 AeroAct 对比数字。
+- 没有对真实预测文件跑评分；S val 的预测还不存在。
+
+### 验证到哪一步
+
+| 项 | 结果 |
+| --- | --- |
+| `test_eval_metrics.py` | 通过：完美/远停/碰撞/超时/缺失预测 |
+| `test_rollout_harness.py` | 通过：oracle 成功、forward 不 STOP、random 形状一致 |
+| `test_convert_alvln.py` | 通过：非法动作与重复 ID |
+| mock oracle 5 集 | SR 1.0、OSR 1.0、NE 1.32 m（仅诊断，不是 benchmark） |
+| mock forward 3 集 | SR 0.333、OSR 0.667（超时/碰撞口径演示，不是模型结果） |
+
+### 风险与遗留
+
+- 官方 eval 的 maxAction 时序有边界歧义：本 mock 把达到 max_steps 视为 ended；接真实 AirVLN 时要按 `env.py` 的实际循环确认 `is_end` 是否被置真。
+- 评分器把 `positions` 视为动作后位姿；若未来适配器给的是动作前状态，需要显式转换，不能用同一份预测直接评分。
+- nDTW 是精确 DTW，长轨迹会慢；S val_unseen 531 集可接受，全量 test 不建议在纯 Python 里跑。

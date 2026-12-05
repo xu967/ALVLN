@@ -38,3 +38,9 @@
 - 新增可运行的 AerialVLN-S 统一 schema 转换器与合成测试，生成 `unified_schema_manifest.json` 和一条 schema 示例。
 - S 全量转换 status=pass；train/val_seen/val_unseen/test 为 10,113/333/531/770。
 - 未提交完整 JSONL，未训练，未渲染 RGB。
+
+## 更新 2026-12-05 09:50
+
+- 新增官方指标评分器 `tools/eval_metrics.py` 与 mock 闭环 `tools/rollout_harness.py`，合成测试全部通过。
+- mock oracle 5 集 SR 1.0 仅用于接口验证，不是 AerialVLN benchmark。
+- 未接 Unreal/3DGS/CF-SITL，未训练。

@@ -218,6 +218,7 @@
 - GeoECPT 1,886 NPZ/384,722 帧的全量元数据、对齐、位姿-动作、STOP、图像/深度抽样、与 S 的覆盖/泄漏审计。
 - 统一数据 schema、监督可行性、STOP 标签、两套候选架构、评估协议。
 - 可运行的 S 转换器 `EVIDENCE/scripts/convert_alvln.py`，已生成 `unified_schema_manifest.json` 与一条 schema 示例；合成测试覆盖非法动作与跨 split 重复 ID。
+- 官方指标评分器 `tools/eval_metrics.py` 与 mock 闭环 `tools/rollout_harness.py`，合成测试覆盖完美轨迹、远停、碰撞、超时、缺失预测与 oracle/forward/random 策略。
 - 机器可读证据与复现脚本。
 
 ### 未完成
