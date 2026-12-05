@@ -246,7 +246,15 @@ def main():
         plan = json.load(handle)
     entries = plan.get(str(args.scene), [])
     if not entries:
-        raise SystemExit(f"scene {args.scene} not in plan")
+        out_dir = os.path.join(args.out, f"env_{args.scene}")
+        os.makedirs(out_dir, exist_ok=True)
+        tag = os.path.splitext(os.path.basename(args.plan))[0]
+        with open(os.path.join(out_dir, f"render_summary_{tag}.json"), "w") as handle:
+            json.dump({"scene": args.scene, "entries": 0, "counts": {},
+                       "steps_rendered": 0, "seconds": 0,
+                       "plan": os.path.basename(args.plan)}, handle, indent=2)
+        log(f"scene {args.scene} not in plan; nothing to do")
+        return
     if args.limit:
         entries = entries[:args.limit]
     out_dir = os.path.join(args.out, f"env_{args.scene}")
@@ -276,8 +284,10 @@ def main():
             log(f"scene {args.scene}: {i}/{len(entries)} trajs, ok={counts['ok']} skip={counts['skip']} "
                 f"failed={counts['failed']}, {steps} steps, {rate:.1f} steps/s")
     summary = {"scene": args.scene, "entries": len(entries), "counts": dict(counts),
-               "steps_rendered": steps, "seconds": round(time.time() - t_start, 1)}
-    with open(os.path.join(out_dir, "render_summary.json"), "w") as handle:
+               "steps_rendered": steps, "seconds": round(time.time() - t_start, 1),
+               "plan": os.path.basename(args.plan)}
+    tag = os.path.splitext(os.path.basename(args.plan))[0]
+    with open(os.path.join(out_dir, f"render_summary_{tag}.json"), "w") as handle:
         json.dump(summary, handle, indent=2)
     log(json.dumps(summary))
 
