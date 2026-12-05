@@ -17,12 +17,12 @@ mkdir -p "$OUT"
 echo $$ > "$OUT/queue.pid"
 
 log() { echo "[$(date -Is)] $*" >> "$LOG"; }
-airpids() { ps -eo pid=,args= | awk '/AirVLN-Linux-Shipping/ && $0 !~ /awk/ {print $1}'; }
+port_pid() { ss -ltnp 2>/dev/null | grep ":41451 " | sed -n 's/.*pid=\([0-9]*\).*/\1/p' | head -1; }
 
 kill_airsim() {
   local p
-  p=$(airpids)
-  [ -n "$p" ] && kill $p 2>/dev/null
+  p=$(port_pid)
+  [ -n "$p" ] && kill "$p" 2>/dev/null
   for _ in $(seq 1 30); do
     ss -ltn 2>/dev/null | grep -q ':41451' || break
     sleep 2
