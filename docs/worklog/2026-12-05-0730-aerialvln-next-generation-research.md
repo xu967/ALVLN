@@ -107,3 +107,37 @@
 - 复核时文档被并发修改，复核报告的行号以 09:27 快照为准；修复后的行号可能偏移。
 - 90,082 帧是 `T_actions` 求和，不是实际 JPEG 文件字节计数；若 NPZ 帧与 action 长度不一致，需以 `geoecpt_metadata_audit.json.n_meta_len_mismatch=0` 为前提。
 - 复核建议的 `requirements.txt`/`run_all.sh` 未补；下一轮若要外部一键复现，需要补依赖清单。
+
+## 更新 2026-12-05 09:43
+
+### 做了什么
+
+- 新增 `EVIDENCE/scripts/convert_alvln.py`，按 `UNIFIED_DATA_SCHEMA.md` 把 AerialVLN-S 转成统一 episode 记录；支持 `--manifest`、`--sample`、可选 `--out-jsonl` 与 `--max-episodes`。
+- 在 S 全量上跑通：train 10,113 / val_seen 333 / val_unseen 531 / test 770，`status=pass`，0 个硬错误。
+- 输出 `EVIDENCE/json/unified_schema_manifest.json` 与 `EVIDENCE/samples/unified_episode_sample.json`；manifest 含动作分布、长度分位、质量标记与 split 重叠。
+- 新增 `EVIDENCE/scripts/test_convert_alvln.py`，用合成数据覆盖非法动作与跨 split 重复 episode_id；测试通过。
+- 更新 `UNIFIED_DATA_SCHEMA.md` 的实现状态、`EVIDENCE/README.md` 的复现命令、`README.md` 的证据索引与 `HANDOVER.md` 的完成清单。
+
+### 没做什么
+
+- 没有把完整 JSONL 提交进仓库；10k episode/1.17M 步的标注表只用于本地转换，避免仓库膨胀。
+- 没有对 test 逐样本生成训练记录；test 只做计数与标签不可用标记。
+- 没有渲染 RGB，也没有把转换结果接入训练；本轮只到格式与校验。
+- 没有对原始 AerialVLN 做全量转换；只做了 50 episode 的 smoke，验证 fallback 路径。
+
+### 验证到哪一步
+
+| 项 | 结果 |
+| --- | --- |
+| S 全量转换 | 通过：status=pass，hard_errors=[] |
+| S 计数 | train 10,113 / val_seen 333 / val_unseen 531 / test 770 |
+| 质量标记 | train 6 stop-only/短轨迹；val_seen 321 path overlap、305 trajectory overlap；val_unseen 354 original test overlap |
+| JSONL smoke | 通过：max-episodes 5 时 20 行（4 split × 5） |
+| 合成测试 | 通过：`test_convert_alvln: OK` |
+| 原始 AerialVLN smoke | 通过：50 episode/split，status=pass（这批前 50 条无非法动作） |
+
+### 风险与遗留
+
+- 转换器把 `short_trajectory` 定义为 `<3` 步；S train 的 6 条与 stop-only 重合，是否与 stop-only 重复计数需要下一轮统一。
+- `quality.original_test_overlap` 对 S test 也标 552 条；test 不做训练，只作审计字段。
+- `source.revision` 对 S 硬编码；换 S-Verified 时需要改参数或扩展数据源表。

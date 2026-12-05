@@ -32,3 +32,9 @@
 - 独立复核 G2 完成，修复 90,082 帧字段、文件完整性范围、11 条 path-unseen 与 STOP 措辞。
 - 分支已推送：`research/aerialvln-next-generation-20261205`，远端 commit `fe7dd26`（复核提交；研究内容提交 `1c1ca4c`）。
 - 远端 `HANDOVER.md`、`INDEPENDENT_REVIEW.md`、`EVIDENCE/json/geoecpt_clean_frames.json` 已用 GitHub contents API 核实存在。
+
+## 更新 2026-12-05 09:43
+
+- 新增可运行的 AerialVLN-S 统一 schema 转换器与合成测试，生成 `unified_schema_manifest.json` 和一条 schema 示例。
+- S 全量转换 status=pass；train/val_seen/val_unseen/test 为 10,113/333/531/770。
+- 未提交完整 JSONL，未训练，未渲染 RGB。

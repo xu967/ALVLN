@@ -18,6 +18,8 @@
 | `json/geoecpt_clean_frames.json` | `scripts/geoecpt_clean_frames.py` | clean 归属到单一 S split 的轨迹/episode/帧数，含 792 traj / 90,082 frames |
 | `json/supervision_feasibility.json` | `scripts/supervision_stats.py`、`supervision_supplement.py` | 动作/指令/STOP/记忆标签的可得性与统计 |
 | `json/papers.json` | 手工整理（Agent B） | 论文清单、代码 commit、数据版本、未验证项 |
+| `json/unified_schema_manifest.json` | `scripts/convert_alvln.py` | S 转换后的计数、动作/长度分布、质量标记、split 重叠 |
+| `samples/unified_episode_sample.json` | `scripts/convert_alvln.py` | 一条 val_seen episode 的统一 schema 示例 |
 
 ## 复现顺序
 
@@ -36,6 +38,13 @@ python3 -I EVIDENCE/scripts/geoecpt_image_depth_audit.py
 python3 -I EVIDENCE/scripts/geoecpt_s_variant_overlap.py
 python3 -I EVIDENCE/scripts/supervision_stats.py
 python3 -I EVIDENCE/scripts/supervision_supplement.py
+python3 -I EVIDENCE/scripts/geoecpt_clean_frames.py
+
+# 统一 schema 转换与合成测试
+python3 -I EVIDENCE/scripts/convert_alvln.py \
+  --data-root /root/rivermind-data/scratch_audit/nextgen/variants \
+  --dataset AerialVLN-S
+python3 -I EVIDENCE/scripts/test_convert_alvln.py
 ```
 
 脚本内的数据根是 `/root/rivermind-data/...`，在别的机器上要改成自己的路径。`build_episode_cache.py` 会把 episode 缓存写到 `/tmp/aerialvln_audit/episode_cache.pkl`，其余版本脚本读取该缓存；先跑缓存脚本，再跑统计脚本。

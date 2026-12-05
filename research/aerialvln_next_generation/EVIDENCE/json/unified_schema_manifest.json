@@ -1,0 +1,244 @@
+{
+  "schema": "alvln.unified_manifest.v1",
+  "dataset": "AerialVLN-S",
+  "data_root": "/root/rivermind-data/scratch_audit/nextgen/variants",
+  "created_at": "2026-12-05T00:00:00Z",
+  "source_files": {
+    "train": {
+      "path": "/root/rivermind-data/scratch_audit/nextgen/variants/AerialVLN-S_train.json",
+      "bytes": 115905924,
+      "sha256": "64a06ef2228579e6e19f688d1eaa3fd3a407d8913fad38ce74e133e0b9336dee"
+    },
+    "val_seen": {
+      "path": "/root/rivermind-data/scratch_audit/nextgen/variants/AerialVLN-S_val_seen.json",
+      "bytes": 3263489,
+      "sha256": "29b52c9b7a5554376410f5d1d0631f563b29df730c20fb1b7adc23f36c004ac3"
+    },
+    "val_unseen": {
+      "path": "/root/rivermind-data/scratch_audit/nextgen/variants/AerialVLN-S_val_unseen.json",
+      "bytes": 5666794,
+      "sha256": "e364ca423fa27422857e101ad3705f6b14dbdac5c7e49bbeafee3d5ab2ed7504"
+    },
+    "test": {
+      "path": "/root/rivermind-data/scratch_audit/nextgen/variants/AerialVLN-S_test.json",
+      "bytes": 560721,
+      "sha256": "a0658d366b67cebcf49b1e5a02cb6009491861edb3064fa721ce7e392994c3ca"
+    }
+  },
+  "splits": {
+    "train": {
+      "episodes": 10113,
+      "labels_available": true,
+      "action_steps": 1171047,
+      "action_length": {
+        "min": 1,
+        "median": 106,
+        "mean": 115.796,
+        "max": 514,
+        "p50": 106,
+        "p90": 193,
+        "p95": 224
+      },
+      "instruction_words": {
+        "min": 7,
+        "median": 68,
+        "max": 7380,
+        "p50": 68,
+        "p90": 130,
+        "p95": 158
+      },
+      "action_vocab": {
+        "0": 10113,
+        "1": 522437,
+        "2": 170282,
+        "3": 177146,
+        "4": 128848,
+        "5": 123532,
+        "6": 19681,
+        "7": 19008
+      },
+      "quality_counts": {
+        "short_trajectory": 6,
+        "stop_only_trajectory": 6
+      },
+      "scenes": [
+        "2",
+        "3",
+        "4",
+        "5",
+        "8",
+        "10",
+        "11",
+        "12",
+        "14",
+        "17",
+        "20",
+        "22"
+      ]
+    },
+    "val_seen": {
+      "episodes": 333,
+      "labels_available": true,
+      "action_steps": 32699,
+      "action_length": {
+        "min": 24,
+        "median": 87,
+        "mean": 98.195,
+        "max": 275,
+        "p50": 87,
+        "p90": 163,
+        "p95": 190
+      },
+      "instruction_words": {
+        "min": 9,
+        "median": 67,
+        "max": 343,
+        "p50": 67,
+        "p90": 132,
+        "p95": 161
+      },
+      "action_vocab": {
+        "0": 333,
+        "1": 13665,
+        "2": 5706,
+        "3": 5710,
+        "4": 3282,
+        "5": 3248,
+        "6": 381,
+        "7": 374
+      },
+      "quality_counts": {
+        "path_overlap_with_train": 321,
+        "trajectory_overlap_with_train": 305
+      },
+      "scenes": [
+        "2",
+        "3",
+        "5",
+        "8",
+        "10",
+        "12",
+        "14",
+        "17"
+      ]
+    },
+    "val_unseen": {
+      "episodes": 531,
+      "labels_available": true,
+      "action_steps": 57220,
+      "action_length": {
+        "min": 70,
+        "median": 102,
+        "mean": 107.759,
+        "max": 245,
+        "p50": 102,
+        "p90": 157,
+        "p95": 164
+      },
+      "instruction_words": {
+        "min": 10,
+        "median": 71,
+        "max": 440,
+        "p50": 71,
+        "p90": 131,
+        "p95": 165
+      },
+      "action_vocab": {
+        "0": 531,
+        "1": 25975,
+        "2": 9612,
+        "3": 10779,
+        "4": 4467,
+        "5": 4275,
+        "6": 770,
+        "7": 811
+      },
+      "quality_counts": {
+        "original_test_overlap": 354
+      },
+      "scenes": [
+        "7",
+        "9",
+        "13",
+        "21",
+        "24"
+      ]
+    },
+    "test": {
+      "episodes": 770,
+      "labels_available": false,
+      "action_steps": 0,
+      "action_length": {
+        "min": null,
+        "median": null,
+        "mean": null,
+        "max": null
+      },
+      "instruction_words": {
+        "min": 17,
+        "median": 70.0,
+        "max": 432,
+        "p50": 70,
+        "p90": 129,
+        "p95": 149
+      },
+      "action_vocab": {},
+      "quality_counts": {
+        "original_test_overlap": 552
+      },
+      "scenes": [
+        "7",
+        "9",
+        "13",
+        "21",
+        "24"
+      ]
+    }
+  },
+  "split_overlap": {
+    "train__val_seen": {
+      "episode_ids": 0,
+      "trajectory_ids": 293,
+      "reference_paths": 308
+    },
+    "train__val_unseen": {
+      "episode_ids": 0,
+      "trajectory_ids": 0,
+      "reference_paths": 0
+    },
+    "val_seen__val_unseen": {
+      "episode_ids": 0,
+      "trajectory_ids": 0,
+      "reference_paths": 0
+    },
+    "test__train": {
+      "episode_ids": 0,
+      "trajectory_ids": 0,
+      "reference_paths": 0
+    },
+    "test__val_seen": {
+      "episode_ids": 0,
+      "trajectory_ids": 0,
+      "reference_paths": 0
+    },
+    "test__val_unseen": {
+      "episode_ids": 0,
+      "trajectory_ids": 0,
+      "reference_paths": 0
+    }
+  },
+  "quality_summary": {
+    "illegal_action": 0,
+    "stop_only_trajectory": 6,
+    "short_trajectory": 6,
+    "last_action_not_stop": 0,
+    "path_length_mismatch": 0,
+    "missing_instruction": 0,
+    "multi_goal": 0,
+    "original_test_overlap": 906,
+    "path_overlap_with_train": 321,
+    "trajectory_overlap_with_train": 305
+  },
+  "hard_errors": [],
+  "status": "pass"
+}

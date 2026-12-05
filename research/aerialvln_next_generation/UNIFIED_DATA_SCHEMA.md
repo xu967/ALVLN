@@ -226,7 +226,25 @@
 6. 训练入口启动时重跑轻量校验（主键唯一、动作范围、split 隔离），失败即停。
 7. 任何过滤/重划 split 都生成新 `version`，不覆盖原始表。
 
-## 11. 待确认
+## 11. 实现状态（2026-12-05）
+
+已提供 `EVIDENCE/scripts/convert_alvln.py`，把 AerialVLN-S 转成上述记录格式：
+
+```bash
+python3 -I EVIDENCE/scripts/convert_alvln.py \
+  --data-root /root/rivermind-data/scratch_audit/nextgen/variants \
+  --dataset AerialVLN-S \
+  --manifest EVIDENCE/json/unified_schema_manifest.json \
+  --sample EVIDENCE/samples/unified_episode_sample.json
+```
+
+- 已在 S 的 train/val_seen/val_unseen/test 上跑通，`status=pass`，0 个硬错误。
+- 计数：train 10,113 / val_seen 333 / val_unseen 531 / test 770；action steps 1,171,047 / 32,699 / 57,220。
+- 质量标记：S train 6 条 stop-only/短轨迹；val_seen 321 条 path 与 train 重叠、305 条共享 trajectory；val_unseen 354 条原始 test 重叠；test 552 条原始 test 重叠。它们写入 `quality` 字段，不阻断转换，但训练/选模必须处理。
+- `EVIDENCE/scripts/test_convert_alvln.py` 覆盖非法动作与跨 split 重复 episode_id 两个硬错误；当前通过。
+- 完整 JSONL 默认不写入仓库，避免把 10k episode/1.17M 步的标注表提交进 git；需要时用 `--out-jsonl` 输出到数据盘。
+
+## 12. 待确认
 
 - 官方 `reference_path` 第 4 分量是 yaw 弧度还是角度；需要从 AirVLN 读取代码确认。
 - 官方 test 是否提供评估服务器、是否接受 8 动作轨迹；需要 Agent F 核对。

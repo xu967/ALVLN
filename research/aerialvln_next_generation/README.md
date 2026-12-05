@@ -60,6 +60,8 @@
 | `expert_stop_geometry.json` | 专家终点距离、20 m 环带、S train/val_seen 的 trajectory/path 重叠 |
 | `supervision_feasibility.json` | 动作/指令/STOP/记忆标签的可得性与统计 |
 | `papers.json` | 论文清单、代码 commit、数据版本、未验证项 |
+| `unified_schema_manifest.json` | S 转换后的计数、动作/长度分布、质量标记、split 重叠 |
+| `samples/unified_episode_sample.json` | 一条 val_seen episode 的统一 schema 示例 |
 
 脚本在 `EVIDENCE/scripts/`。所有脚本只读原始数据，输出写到 `EVIDENCE/`。复现时用绝对路径与 `python3 -I`，避免工作目录漂移。
 
