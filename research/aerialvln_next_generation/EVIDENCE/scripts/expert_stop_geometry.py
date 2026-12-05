@@ -123,6 +123,7 @@ out["s_split_overlap"] = {
     "train_unique_reference_path": len(train_paths),
     "val_seen_unique_reference_path": len(val_paths),
     "shared_reference_path": len(train_paths & val_paths),
+    "val_seen_path_unseen_reference_path": len(val_paths - train_paths),
     "val_seen_reference_path_in_train_frac": round(len(train_paths & val_paths) / len(val_paths), 6),
     "val_seen_episodes_on_shared_reference_path": sum(1 for e in s_val if path_hash(e) in train_paths),
     "note": "S val_seen is episode-disjoint but not path-disjoint from S train.",

@@ -30,6 +30,7 @@
 | `ARCHITECTURE_CANDIDATES.md` | 方案 A/B/C 的张量流、记忆、损失、资源、消融 | 现有 DirectVLN、AeroAct、S 长度统计 |
 | `EVALUATION_PROTOCOL.md` | 官方/项目/真机三套环境与指标协议 | AirVLN 评估代码、项目 3DGS/CF-SITL |
 | `SOURCE_REFERENCES.md` | 论文、数据、代码、哈希、commit、行号 | 原始来源 |
+| `INDEPENDENT_REVIEW.md` | 独立复核的 10 项结论、冲突/缺口与修复状态 | 本轮证据与文档快照 |
 | `EVIDENCE/` | 机器可读统计、检查脚本、字段说明；`EVIDENCE/README.md` 给复现顺序 | 本轮脚本输出 |
 
 ## 2. 建议阅读顺序
@@ -55,6 +56,7 @@
 | `geoecpt_stop_audit.json` | 最后 STOP 与 goal 距离、短轨迹、异常终止 |
 | `geoecpt_image_depth_audit.json` | 抽样 JPEG 解码、尺寸、相邻帧哈希、深度形状 |
 | `geoecpt_s_variant_overlap.json` | GeoECPT 与 S 的 episode/trajectory/split 覆盖 |
+| `geoecpt_clean_frames.json` | clean 归属到单一 S split 的轨迹/episode/帧数（S train 792 traj / 90,082 frames） |
 | `expert_stop_geometry.json` | 专家终点距离、20 m 环带、S train/val_seen 的 trajectory/path 重叠 |
 | `supervision_feasibility.json` | 动作/指令/STOP/记忆标签的可得性与统计 |
 | `papers.json` | 论文清单、代码 commit、数据版本、未验证项 |

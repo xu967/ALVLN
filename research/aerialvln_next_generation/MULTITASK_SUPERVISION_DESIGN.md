@@ -37,7 +37,7 @@
 - AerialVLN 与 S 的 test 分别有 4,830 与 770 个 episode，只有 `episode_id / trajectory_id / scene_id / start_position / start_rotation / instruction`，不能用于动作或 STOP 监督。论文 Table 3 写 S test 为 771，HF 文件实测 770，差异需在版本报告中保留。
 - [Observed] S 与原始共享 episode 的 actions/goals/reference_path/scene/trajectory 逐字一致；instruction 只有 1 条拼写修正（`flys`→`fly`）。S 是重新划分的 benchmark，不是改写轨迹的版本。[Observed] 本文复核了 Verified 的 train：16,273/16,273 条 `reference_path` 都与原始不同（至少 roll/pitch 被置零，部分长度变化），动作与各自 `reference_path` 仍一致；共享底稿另记录 13,106 条 instruction 与 6,913 条动作序列被改动。[Observed 本文 + 共享底稿] S-Verified 的 8,044 条 instruction 与 4,454 条动作改动来自共享底稿，本文未逐条复核。动作与 reference path 是否和原始 RGB 帧逐帧对齐未验证，不能默认可混用。
 - [Observed] S val_unseen 含 354 条原始 test episode，S test 含 552 条原始 test episode。若用原始 test 做任何预训练或调参，再评 S val_unseen，会构成跨版本泄漏；本文的统计不涉及这些样本的标签使用。
-- [Observed] S val_seen 的 305/333 episode 共享 trajectory、321/333 episode 共享 `reference_path`，见摘要第 5 条；S-Verified val_seen 仍有 305/332。所有“泛化”结论应优先使用 S val_unseen。val_seen 可用于指令改写鲁棒性或拟合检查，但不应作为主要模型选择依据。
+- [Observed] S val_seen 的 305/333 episode 共享 trajectory、321/333 episode 共享 `reference_path`，见摘要第 5 条；S-Verified val_seen 仍有 305/332（由共享 trajectory 数派生，JSON 未单独序列化该分母）。所有“泛化”结论应优先使用 S val_unseen。val_seen 可用于指令改写鲁棒性或拟合检查，但不应作为主要模型选择依据。
 
 ## 2. 动作预测监督
 

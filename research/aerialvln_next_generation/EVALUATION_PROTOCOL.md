@@ -55,7 +55,7 @@
 - `[Observed]` `makeActions` 在动作前检查 `action == STOP or step >= maxAction`，满足就把 `is_end=True`（`$AIR/src/vlnce_src/env.py:600-601,630-631`）。
 - `[Observed]` STOP 不自增 `step`，也不追加轨迹点；移动动作结束后 `step += 1` 并追加 pose（`:626-639`）。
 - `[Observed]` 评估循环最多执行 500 次 `makeActions`（`train.py:1172`）。由于 `step` 从 0 开始，且 `is_end` 只在动作前检查，跑到最后一次时 `step` 才到 500，循环已经结束，`is_end` 通常不会被 `step >= maxAction` 置真。
-- `[Inferred]` 因此在官方 eval 的正常路径中，**不喊 STOP 的 episode 即使最后停在 20 m 内，Success 通常仍为 0**；这正是论文“agent stops within 20 meters”的字面行为。例外是碰撞或超步先把 `is_end` 置真（见 2.2），此时不喊 STOP 也可能计成功。它与“经过目标但没停”的区别一致：OSR 可能为 1，SR 为 0。
+- `[Inferred]` 因此在官方 eval 的正常路径中（未触发碰撞、未达到 maxAction），不喊 STOP 时 `is_end` 为假，**即使最后停在 20 m 内，Success=0**；这正是论文“agent stops within 20 meters”的字面行为。若碰撞或超步先把 `is_end` 置真（见 2.2），不喊 STOP 也可能计成功。它与“经过目标但没停”的区别一致：OSR 可能为 1，SR 为 0。
 - `[Observed]` 碰撞也会把 `is_end` 置真（`$AIR/src/vlnce_src/env.py:494-506`），所以“终止”不一定来自 STOP。见 2.2 的风险。
 
 ### 1.4 指标实现

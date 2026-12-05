@@ -92,7 +92,7 @@
 
 | 归属 | 轨迹数 | 帧数 | 说明 |
 |---|---:|---:|---|
-| S train | 792 | 90,082 | 可直接用于 S train，占 GeoECPT 帧 23.4% |
+| S train | 792 | 90,082 | 可直接用于 S train，占 GeoECPT 帧 23.4%；字段见 `geoecpt_clean_frames.json` |
 | S val_seen | 4 | 396 | 太少 |
 | S val_unseen | 13 | 1,367 | 太少 |
 | S test | 18 | 1,811 | 太少 |

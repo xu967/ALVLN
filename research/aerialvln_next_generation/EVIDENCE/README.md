@@ -15,6 +15,7 @@
 | `json/geoecpt_stop_audit.json` | `scripts/geoecpt_stop_audit.py` | 最后 STOP 与 goal 距离、短轨迹、异常终止 |
 | `json/geoecpt_image_depth_audit.json` | `scripts/geoecpt_image_depth_audit.py` | 抽样 JPEG 解码、尺寸、相邻帧哈希、深度形状与饱和 |
 | `json/geoecpt_s_variant_overlap.json` | `scripts/geoecpt_s_variant_overlap.py` | GeoECPT 与 S 的 episode/trajectory/split 覆盖、clean 归属 |
+| `json/geoecpt_clean_frames.json` | `scripts/geoecpt_clean_frames.py` | clean 归属到单一 S split 的轨迹/episode/帧数，含 792 traj / 90,082 frames |
 | `json/supervision_feasibility.json` | `scripts/supervision_stats.py`、`supervision_supplement.py` | 动作/指令/STOP/记忆标签的可得性与统计 |
 | `json/papers.json` | 手工整理（Agent B） | 论文清单、代码 commit、数据版本、未验证项 |
 

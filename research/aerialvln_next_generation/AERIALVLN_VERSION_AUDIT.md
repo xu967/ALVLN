@@ -33,7 +33,7 @@
 | test.json | 3,548,819 | `703916b1b75225fafcc1cae7a81f386e4f6e1b21c410df1b60bed46185c4f02a` | git blob `454eb32e...` | 是 |
 | train_vocab.txt | 89,101 | `583a33a44f978c1d75437a54d5028ecc95ab3a7565c9352282a2c119c228ba17` | git blob `e081a38e...` | 是 |
 
-[Observed] test.json 与 train_vocab.txt 不在 HF 的 LFS 列表中，HF 文件树给出的是 git blob SHA-1；本地 `git hash-object` 与文件树 `oid` 一致。`version_audit.json` 的 `file_integrity.all_present_files_match_hf_tree` 为 `true`。
+[Observed] test.json 与 train_vocab.txt 不在 HF 的 LFS 列表中，HF 文件树给出的是 git blob SHA-1；本地 `git hash-object` 与文件树 `oid` 一致。`version_audit.json` 的 `file_integrity.all_present_files_match_hf_tree` 为 `true`，但该字段只覆盖 5 个数据文件（train/val_seen/val_unseen/test/train_vocab），不覆盖 README.md 与 .gitattributes。本地 README.md 为 3,325 B、.gitattributes 为 32,148 B，与 manifest 的 3,137 B、2,653 B 不同；这两个辅助文件不是 split 注解，不影响版本结论。不能把本句表述为“整个 downloads/AerialVLN 目录与 HF 逐字节一致”。
 
 [Observed] 三个变体集的 12 个 JSON 也逐个匹配各自 HF 文件树：LFS 文件用 SHA-256，非 LFS 文件用 git blob SHA-1。S train 为 `64a06ef2...`，Verified train 为 `cde8ff42...`，S-Verified train 为 `7cf45d18...`。完整值见 JSON 的 `file_integrity.files`。
 

@@ -371,7 +371,7 @@
 
 | 可无泄漏归入 | 轨迹数 | episode 数 | 帧数 |
 |---|---:|---:|---:|
-| S train | 792 | 1,853 | 90,082 |
+| S train | 792 | 1,853 | 90,082（`geoecpt_clean_frames.json`） |
 | S val_seen | 4 | 4 | 396 |
 | S val_unseen | 13 | 37 | 1,367 |
 | S test | 18 | 48 | 1,811 |

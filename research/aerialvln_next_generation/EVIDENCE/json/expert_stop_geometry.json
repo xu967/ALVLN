@@ -298,6 +298,7 @@
     "train_unique_reference_path": 3840,
     "val_seen_unique_reference_path": 319,
     "shared_reference_path": 308,
+    "val_seen_path_unseen_reference_path": 11,
     "val_seen_reference_path_in_train_frac": 0.965517,
     "val_seen_episodes_on_shared_reference_path": 321,
     "note": "S val_seen is episode-disjoint but not path-disjoint from S train."
