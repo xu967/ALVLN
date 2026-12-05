@@ -399,7 +399,8 @@ class TemporalPolicy(nn.Module):
             self.dist_head = nn.Linear(d, 1)      # log1p(2D distance to goal)
             self.progress_head = nn.Linear(d, 1)  # fraction of expert path covered
 
-    def forward(self, img, txt, key_padding_mask=None, txt_mask=None, return_aux=False):
+    def forward(self, img, txt, key_padding_mask=None, txt_mask=None, return_aux=False,
+                return_state=False):
         b, t, _ = img.shape
         if self.token_text:
             length = txt.shape[1]
@@ -431,7 +432,10 @@ class TemporalPolicy(nn.Module):
             h = self.encoder(x, mask=causal, src_key_padding_mask=key_padding_mask)
             raw = h[:, 1:]
         # 保持 v1 的路径：动作头接 LayerNorm，STOP 头接原始输出；否则旧 checkpoint 的 STOP 指标会变
-        logits, stop = self.action_head(self.norm(raw)), self.stop_head(raw).squeeze(-1)
+        normed = self.norm(raw)
+        logits, stop = self.action_head(normed), self.stop_head(raw).squeeze(-1)
+        if return_state:
+            return logits, stop, normed
         if return_aux:
             if not self.aux:
                 raise RuntimeError("checkpoint has no auxiliary heads")

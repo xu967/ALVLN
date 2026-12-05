@@ -1,0 +1,27 @@
+{
+  "branch": "research/aerialvln-next-generation-20261205",
+  "date": "2026-12-05",
+  "dataset": "AerialVLN-S",
+  "success_radius_m": 20,
+  "line": "F-cross-scene",
+  "val_seen_scenes": [
+    10,
+    12,
+    5
+  ],
+  "val_unseen_scenes": [
+    13,
+    24
+  ],
+  "models": {
+    "v5": "alvln-offline-baseline-v5-token-nocf",
+    "c3": "alvln-nextgen-20261205-C3"
+  },
+  "repeats": 2,
+  "max_steps": 500,
+  "no_tuning": true,
+  "note": "val_unseen scenes are never used for model selection",
+  "tools": [
+    "research/aerialvln_next_generation/tools/closed_loop_analysis.py"
+  ]
+}

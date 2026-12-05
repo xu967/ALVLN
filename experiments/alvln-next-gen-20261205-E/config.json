@@ -1,0 +1,52 @@
+{
+  "branch": "research/aerialvln-next-generation-20261205",
+  "date": "2026-12-05",
+  "dataset": "AerialVLN-S",
+  "success_radius_m": 20,
+  "line": "E-diagnostics",
+  "scene": 3,
+  "episodes": 29,
+  "baselines": {
+    "oracle": {
+      "max_steps": 500,
+      "repeats": 3,
+      "note": "uses goal coordinates, diagnostic ceiling only"
+    },
+    "forward": {
+      "max_steps": 200,
+      "repeats": 3,
+      "note": "goal blind, never stops"
+    },
+    "random": {
+      "max_steps": 200,
+      "repeats": 3,
+      "note": "goal blind, never stops"
+    }
+  },
+  "probes": {
+    "models": [
+      "v1",
+      "v5",
+      "c3"
+    ],
+    "splits": [
+      "val_seen",
+      "val_unseen"
+    ],
+    "targets": [
+      "bearing",
+      "log_distance",
+      "progress",
+      "arrival"
+    ],
+    "folds": 5,
+    "features": [
+      "policy_state",
+      "clip_image"
+    ]
+  },
+  "tools": [
+    "research/aerialvln_next_generation/tools/state_probe.py",
+    "research/aerialvln_next_generation/tools/closed_loop_analysis.py"
+  ]
+}

@@ -353,6 +353,15 @@ class RandomPolicy:
         return self.rng.choice([1, 2, 3, 4, 5, 6, 7])
 
 
+class ForwardPolicy:
+    """Goal-blind baseline: always fly forward, never stop."""
+
+    name = "forward"
+
+    def act(self, obs):
+        return 1
+
+
 class ReplayPolicy:
     name = "replay"
 
@@ -517,7 +526,8 @@ def main():
     parser.add_argument("--episodes", type=int, default=3)
     parser.add_argument("--scene", type=int, default=None,
                         help="only episodes from this scene_id; the loaded Unreal env must match it")
-    parser.add_argument("--policy", choices=["replay", "random", "oracle", "model"], default="replay")
+    parser.add_argument("--policy", choices=["replay", "random", "forward", "oracle", "model"],
+                        default="replay")
     parser.add_argument("--ckpt", default="/root/rivermind-data/uav_rgb/alvln-offline-baseline/ckpt/best.pt")
     parser.add_argument("--clip-dir", default="/root/rivermind-data/uav_rgb/baselines/clip-vit-base-patch32/"
                                                    "3d74acf9a28c67741b2f4f2ea7635f0aaf6f0268")
@@ -589,6 +599,8 @@ def main():
                 policy = ReplayPolicy(episode["actions"])
             elif args.policy == "random":
                 policy = RandomPolicy(seed=0)
+            elif args.policy == "forward":
+                policy = ForwardPolicy()
             elif args.policy == "model":
                 policy = ModelPolicy(args.ckpt, args.clip_dir, instruction,
                                      stop_threshold=args.stop_threshold)
