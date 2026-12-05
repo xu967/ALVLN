@@ -42,10 +42,11 @@ $V/pip install 'msgpack==0.6.2'
 | ubuntu + Xvfb + `-RenderOffscreen -vulkan` | 启动到 `Drone_1`、`Resizing viewport` 后 `Signal 11` 段错误 |
 | ubuntu + Xvfb + `-windowed -opengl` | 进程存活但 90–120 s 内不监听 `41451`，CPU 约 0.9%，挂起 |
 | ubuntu + 无 Xvfb + `-RenderOffscreen -vulkan` | `Signal 11` 段错误 |
+| ubuntu + Xvfb + llvmpipe GL4.5 + `-windowed -opengl -nocrashreporter -noexceptionhandler -ForceRes` | 120 s 仍不监听 `41451`；主进程 26 线程等待子进程，子进程单线程 poll，CPU <1% |
 
 根因证据：
 
-- `vulkaninfo --summary` 只列出 `llvmpipe (LLVM 20.1.2)`，没有 NVIDIA 设备。
+- `glxinfo -B` 在 Xvfb 下报告 llvmpipe、OpenGL core 4.5；`vulkaninfo --summary` 只列出 `llvmpipe (LLVM 20.1.2)`，没有 NVIDIA 设备。
 - `/usr/lib/x86_64-linux-gnu/libGLX_nvidia.so.580.119.02` 是 0 字节；`/etc/vulkan/icd.d/nvidia_icd.json` 也是 0 字节。
 - `nvidia-smi` 能看到 RTX 4080 SUPER，但容器没有可用的 NVIDIA GL/Vulkan 用户态库，只有内核驱动。
 - 因此 UE4 4.27 要么落到 llvmpipe，软件 Vulkan 段错误；要么 OpenGL/Xvfb 挂起。不是场景资产或 Python 客户端的问题。

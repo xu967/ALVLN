@@ -50,3 +50,8 @@
 - 补齐运行时 25 个 AirVLN env 软链；新增 AirVLN/AirSim 适配器与测试。
 - dry-run expert replay 在 S val_seen 333 / val_unseen 531 上 SR 1.0、NE 0，证明动作-路径-评分对齐。
 - 真实 AirSim 启动在本机阻塞：无可用 NVIDIA GL/Vulkan 用户态库，UE4 段错误或挂起；未产出真实 RGB/闭环结果。
+
+## 更新 2026-12-05 10:15
+
+- 实际启动 env_1 三次（llvmpipe GL4.5、OpenGL、无 crash reporter），均未监听 41451；判定为本机 GL/渲染环境阻塞。
+- 已清理所有 AirVLN 进程；没有真实 AirSim RGB 或分数。

@@ -211,3 +211,34 @@
 - AirSim 适配器直接 set pose，不经过官方 `AirVLNENV` 的 batch/场景管理；正式 benchmark 应与官方代码对齐。
 - `simGetCollisionInfo` 与官方 depth threshold 不是同一碰撞口径，正式结果必须注明。
 - 需要下一步在可用主机上跑 random/oracle 的真实 RGB 闭环，确认 224×224/FOV 90/时间戳，再把模型接进来。
+
+## 更新 2026-12-05 10:15
+
+### 做了什么
+
+- 按用户要求实际启动 env_1 三次，均未到 AirSim 端口：
+  - Xvfb + llvmpipe + OpenGL 4.5/GLSL 450 + `-windowed -ResX=1024 -ResY=768`：3 分 25 秒不监听 41451。
+  - 同上加 `-nocrashreporter -noexceptionhandler -nosplash -ForceRes`：120 秒不监听 41451。
+  - 检查线程：主进程 26 线程、等待子进程；子进程单线程 poll，CPU <1%，RSS 约 40 MB。
+- 用 `glxinfo -B` 确认 Xvfb 下 llvmpipe 支持 OpenGL core 4.5；说明不是 GL 版本过低。
+- 结束后按 PGID 杀掉所有 AirVLN 进程，确认无残留；没有产生 AirSim RGB 或分数。
+
+### 没做什么
+
+- 没有继续等待更长时间；两次 2–3 分钟无端口、CPU 近 0，判断为启动挂起而不是慢加载。
+- 没有修改 UE4 二进制或安装新的 GL 驱动；本机 NVIDIA GL/Vulkan 用户态库是 0 字节，安装驱动超出本轮范围。
+- 没有用 mock 结果冒充真实 AirSim 结果。
+
+### 验证到哪一步
+
+| 项 | 结果 |
+| --- | --- |
+| llvmpipe OpenGL | glxinfo 报 core 4.5，满足 UE4 4.27 的版本要求 |
+| env_1 启动 | 到 `Drone_1`/`Resizing viewport` 后挂起或段错误，未监听 41451 |
+| AirSim 连接 | 未发生，因为端口未开 |
+| 进程清理 | 完成，`pgrep AirVLN` 为空 |
+
+### 风险与遗留
+
+- 本机无法完成真实 AirVLN 闭环；需要换到有可用 NVIDIA GL/Vulkan 用户态库的宿主，或由平台方修复 `/usr/lib/.../libGLX_nvidia.so.*` 与 `/etc/vulkan/icd.d/nvidia_icd.json`。
+- 在有 GL 的宿主上，先跑 `tools/airvln_adapter.py --backend airsim --policy random --episodes 1`，确认 224×224/FOV 90/时间戳，再接模型。
