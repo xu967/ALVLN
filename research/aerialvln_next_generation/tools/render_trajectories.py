@@ -98,13 +98,13 @@ def load_canonical(s_dir):
 
 
 class Renderer:
-    def __init__(self, host="127.0.0.1", port=41451, vehicle="Drone_1", quality=85):
+    def __init__(self, host="127.0.0.1", port=41451, vehicle="Drone_1", quality=85, timeout=120.0):
         import airsim
 
         self.airsim = airsim
         self.vehicle = vehicle
         self.quality = quality
-        self.client = airsim.VehicleClient(ip=host, port=port, timeout_value=30.0)
+        self.client = airsim.VehicleClient(ip=host, port=port, timeout_value=timeout)
         self.client.confirmConnection()
 
     def set_pose(self, x, y, z, yaw):
@@ -233,10 +233,13 @@ def main():
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=41451)
     parser.add_argument("--vehicle", default="Drone_1")
+    parser.add_argument("--timeout", type=float, default=120.0,
+                        help="AirSim RPC timeout; new areas can stream for >30 s")
     args = parser.parse_args()
 
     canonical = load_canonical(args.s_dir)
-    renderer = Renderer(args.host, args.port, args.vehicle, quality=args.quality)
+    renderer = Renderer(args.host, args.port, args.vehicle, quality=args.quality,
+                        timeout=args.timeout)
 
     if args.validate:
         validate(renderer, os.path.join(args.out, "validate"), canonical, args.geo_root, args.scene)
@@ -262,6 +265,7 @@ def main():
 
     counts = collections.Counter()
     steps = 0
+    consecutive_failures = 0
     t_start = time.time()
     for i, entry in enumerate(entries, 1):
         tid = entry["trajectory_id"]
@@ -274,7 +278,12 @@ def main():
         except Exception as exc:  # noqa: BLE001
             log(f"FAIL {tid}: {exc!r}")
             counts["failed"] += 1
+            consecutive_failures += 1
+            if consecutive_failures >= 5:
+                log("5 consecutive failures; abort scene for restart")
+                raise SystemExit(3)
             continue
+        consecutive_failures = 0
         counts[status] += 1
         if status == "ok":
             steps += len(rec["actions"])

@@ -1,0 +1,71 @@
+{
+  "schema": "alvln.next_gen.results.v1",
+  "line": "B-language",
+  "status": "partial",
+  "date": "2026-12-06",
+  "branch": "research/aerialvln-next-generation-20261205",
+  "config": {
+    "dataset": "AerialVLN-S",
+    "input": ["rgb", "instruction"],
+    "forbidden_model_inputs": ["depth", "pose", "goal_coordinates", "expert_path"],
+    "success_radius_m": 20,
+    "diagnostic_pairs": {
+      "total": 92434,
+      "val_seen": 2615,
+      "val_unseen": 1668,
+      "same_goal_pairs": 10601,
+      "fork_median_step": 4
+    },
+    "models": {
+      "V1": "/root/rivermind-data/uav_rgb/alvln-offline-baseline/ckpt/best.pt",
+      "V5": "/root/rivermind-data/uav_rgb/alvln-offline-baseline-v5-token-aligned/ckpt/best.pt",
+      "C3": "/root/rivermind-data/uav_rgb/alvln-nextgen-20261205-C3/ckpt/best.pt"
+    },
+    "offline_eval_episodes": {"val_seen": 63, "val_unseen": 37}
+  },
+  "metrics": {
+    "input_ablation": {
+      "full": {"val_seen_acc": 0.4893, "val_seen_f1": 0.3000, "val_unseen_acc": 0.4151, "val_unseen_f1": 0.2171},
+      "text_zero": {"val_seen_acc": 0.4881, "val_seen_f1": 0.2758, "val_unseen_acc": 0.3940, "val_unseen_f1": 0.2027},
+      "image_zero": {"val_seen_acc": 0.4308, "val_seen_f1": 0.1951, "val_unseen_acc": 0.4312, "val_unseen_f1": 0.1716},
+      "chunk_text": {"val_seen_acc": 0.4904, "val_seen_f1": 0.2783, "val_unseen_acc": 0.3995, "val_unseen_f1": 0.2068},
+      "final_frame_zero": {"val_seen_acc": 0.5013, "val_seen_f1": 0.3837, "val_unseen_acc": 0.4068, "val_unseen_f1": 0.3181,
+                           "note": "invalid as history ablation; zero vector becomes an end marker, STOP P/R becomes 1.0"}
+    },
+    "fork_counterfactual": {
+      "majority_class": 0.2635,
+      "V1": {"val_seen": {"accuracy": 0.2890, "pair_both": 0.0000, "swap_change": 0.0722},
+             "val_unseen": {"accuracy": 0.3514, "pair_both": 0.0120, "swap_change": 0.1365}},
+      "V5": {"val_seen": {"accuracy": 0.2890, "pair_both": 0.0608, "swap_change": 0.3726},
+             "val_unseen": {"accuracy": 0.3735, "pair_both": 0.0602, "swap_change": 0.3133}},
+      "C3": {"val_seen": {"accuracy": 0.3346, "pair_both": 0.0418, "swap_change": 0.1635},
+             "val_unseen": {"accuracy": 0.3454, "pair_both": 0.0281, "swap_change": 0.1647}},
+      "scored_pairs": {"val_seen": 263, "val_unseen": 249}
+    },
+    "text_probe": {
+      "clip_truncated": {"val_seen_acc": 0.3558, "val_seen_both": 0.1134, "val_unseen_acc": 0.3218, "val_unseen_both": 0.0963},
+      "clip_chunked_mean": {"val_seen_acc": 0.3371, "val_seen_both": 0.0969, "val_unseen_acc": 0.2774, "val_unseen_both": 0.0675},
+      "char_ngram": {"val_seen_acc": 0.5711, "val_seen_both": 0.3139, "val_unseen_acc": 0.2598, "val_unseen_both": 0.0682},
+      "instructions_over_77_tokens": 0.497
+    }
+  },
+  "findings": [
+    "text removal changes val_seen accuracy by 0.12 percentage points and val_unseen by 2.1",
+    "image removal drops val_seen accuracy by 5.9 points but raises val_unseen by 1.6",
+    "swapping the instruction at a fork frame changes 7-37% of actions but both instructions are correct in at most 6% of pairs",
+    "chunked mean text encoding does not beat 77-token truncation on either split",
+    "char n-gram beats CLIP pooled text on val_seen, showing the lexical signal exists but is not preserved"
+  ],
+  "limitations": [
+    "single seed for each ablation",
+    "offline evaluation covers 63 val_seen and 37 val_unseen episodes, not the official 333/531",
+    "fork evaluation covers only rendered trajectories: 263/400 val_seen and 249/400 val_unseen",
+    "the final-frame-zero arm is an injected end marker, not a history ablation",
+    "offline and fork metrics are not closed-loop success"
+  ],
+  "reproduce": [
+    "ALVLN_OUT=... ALVLN_INPUT_ABLATION=text ALVLN_AUX=0 ALVLN_CF=0 ALVLN_EPOCHS=40 python3 -I tools/offline_baseline.py train",
+    "python3 -I tools/fork_counterfactual.py --split val_seen --samples 400 --ckpt ... --out fork_v5_val_seen.json",
+    "python3 -I tools/chunk_text_probe.py --out /root/rivermind-data/uav_rgb/alvln-diagnostics"
+  ]
+}

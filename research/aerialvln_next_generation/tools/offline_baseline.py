@@ -532,6 +532,11 @@ class SampleSet:
         elif INPUT_ABLATION == "last_frame" and len(feats_t):
             feats_t = feats_t.copy()
             feats_t[-1] = 0.0
+        elif INPUT_ABLATION == "history" and len(feats_t):
+            # 只保留历史帧：当前位置用上一帧，第一步全零
+            shifted = np.zeros_like(feats_t)
+            shifted[1:] = feats_t[:-1]
+            feats_t = shifted
         if isinstance(entry, tuple):
             txt_np = np.asarray(entry[0], dtype=np.float32)
             if INPUT_ABLATION == "text":

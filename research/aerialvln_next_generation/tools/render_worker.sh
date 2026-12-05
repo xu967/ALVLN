@@ -47,12 +47,17 @@ start_scene() {
 
 for s in $SCENES; do
   [ -f "$OUT/env_$s/render_summary_$(basename "$PLAN" .json).json" ] && { log "scene $s $TAG done"; continue; }
-  start_scene "$s" || { log "stop: scene $s failed"; break; }
-  timeout 21600 $PY -I "$REPO/tools/render_trajectories.py" --scene "$s" \
-    --plan "$PLAN" --out "$OUT" --port "$PORT" >> "$OUT/render_${TAG}_s${s}_p${PORT}.log" 2>&1
-  code=$?
-  log "scene $s $TAG exit=$code"
-  [ $code -ne 0 ] && { log "stop on failure"; break; }
+  ok=0
+  for attempt in 1 2 3; do
+    start_scene "$s" || { log "scene $s failed to start (attempt $attempt)"; continue; }
+    timeout 21600 $PY -I "$REPO/tools/render_trajectories.py" --scene "$s" \
+      --plan "$PLAN" --out "$OUT" --port "$PORT" --timeout 120 >> "$OUT/render_${TAG}_s${s}_p${PORT}.log" 2>&1
+    code=$?
+    log "scene $s $TAG attempt $attempt exit=$code"
+    if [ $code -eq 0 ]; then ok=1; break; fi
+    kill_port
+  done
+  [ $ok -eq 0 ] && { log "stop on repeated failure"; break; }
   kill_port
 done
 echo "done $(date -Is)" > "$OUT/WORKER_${TAG}_${PORT}_DONE"
