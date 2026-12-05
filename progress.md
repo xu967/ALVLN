@@ -26,3 +26,9 @@
 - 训练方案 A 的最小版本，并做记忆/STOP/辅助任务/CLIP 适配消融。
 - 验证 8→4 动作映射后的部署成功率。
 - 核实 AerialVLN 原始许可与镜像许可的合规边界。
+
+## 更新 2026-12-05 09:30
+
+- 独立复核 G2 完成，修复 90,082 帧字段、文件完整性范围、11 条 path-unseen 与 STOP 措辞。
+- 分支已推送：`research/aerialvln-next-generation-20261205`，远端 commit `fe7dd26`（复核提交；研究内容提交 `1c1ca4c`）。
+- 远端 `HANDOVER.md`、`INDEPENDENT_REVIEW.md`、`EVIDENCE/json/geoecpt_clean_frames.json` 已用 GitHub contents API 核实存在。

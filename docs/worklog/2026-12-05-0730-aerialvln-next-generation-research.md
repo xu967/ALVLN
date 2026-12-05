@@ -69,3 +69,41 @@
 - GeoECPT 是 20% 原始 AerialVLN 样本，不是 S；clean S-train 只有 90,082 帧，不能支撑 S 全量训练。
 - AeroAct 发布数据只有 demo；sample_weight 被 collator 丢弃，论文 λ 与代码不一致。
 - 8→4 动作映射会丢掉约 24.9% 专家动作，部署成功率与公开 SR 的转换关系未知。
+
+## 更新 2026-12-05 09:30
+
+### 做了什么
+
+- 独立复核 Agent G2 完成 10 项复核，输出 `INDEPENDENT_REVIEW.md`（99 行，9 项 Verified，1 项 Missing evidence）。
+- 按复核清单修复：
+  - `AERIALVLN_VERSION_AUDIT.md` 限定 `all_present_files_match_hf_tree` 只覆盖 5 个数据文件，记录 README.md/.gitattributes 与 manifest 的差异。
+  - 新增 `EVIDENCE/scripts/geoecpt_clean_frames.py` 与 `EVIDENCE/json/geoecpt_clean_frames.json`，机器可读给出 S train 792 traj / 1,853 ep / 90,082 frames。
+  - `expert_stop_geometry.json` 增加 `val_seen_path_unseen_reference_path=11`。
+  - `MULTITASK_SUPERVISION_DESIGN.md` 标注 S-Verified 305/332 为派生值。
+  - `EVALUATION_PROTOCOL.md` 改写“不喊 STOP 通常仍为 0”的措辞，明确碰撞/超步例外。
+- 推送分支并核验远端：`git ls-remote` 返回 `fe7dd26`；GitHub contents API 能读到 `HANDOVER.md`、`INDEPENDENT_REVIEW.md`、`EVIDENCE/json/geoecpt_clean_frames.json`。
+
+### 没做什么
+
+- 没有重跑 90,082 帧的逐帧渲染验证；该数字来自 NPZ 的 `T_actions` 与 clean 轨迹清单求和。
+- 没有修复复核建议中的“补 requirements.txt/run_all.sh”；本轮脚本可单独运行，依赖说明写在 `EVIDENCE/README.md`。
+- 没有在提交前重新跑全部 13 个脚本；只重跑了 `expert_stop_geometry.py` 与新增的 `geoecpt_clean_frames.py`，其余脚本输出沿用本轮已落盘 JSON。
+- 没有把 `INDEPENDENT_REVIEW.md` 的 10 项结论再人工逐条复核一遍；主 Agent 只按复核清单修复了明确项。
+
+### 验证到哪一步
+
+| 项 | 结果 |
+| --- | --- |
+| 独立复核 | 完成：10 项，9 Verified，1 Missing evidence（90,082 帧缺字段） |
+| 90,082 帧字段 | 已补：`geoecpt_clean_frames.json.by_split.train.frames=90082` |
+| 11 条 path-unseen | 已补：`expert_stop_geometry.json.s_split_overlap.val_seen_path_unseen_reference_path=11` |
+| 推送 | 通过：`fe4fa44..fe7dd26` 到 `origin/research/aerialvln-next-generation-20261205` |
+| 远端 HANDOVER | 通过：GitHub contents API 返回 23,155 B |
+| 远端 INDEPENDENT_REVIEW | 通过：GitHub contents API 返回 13,108 B |
+| 远端 geoecpt_clean_frames.json | 通过：GitHub contents API 返回 76,575 B |
+
+### 风险与遗留
+
+- 复核时文档被并发修改，复核报告的行号以 09:27 快照为准；修复后的行号可能偏移。
+- 90,082 帧是 `T_actions` 求和，不是实际 JPEG 文件字节计数；若 NPZ 帧与 action 长度不一致，需以 `geoecpt_metadata_audit.json.n_meta_len_mismatch=0` 为前提。
+- 复核建议的 `requirements.txt`/`run_all.sh` 未补；下一轮若要外部一键复现，需要补依赖清单。
