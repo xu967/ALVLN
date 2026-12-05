@@ -1,0 +1,373 @@
+#!/usr/bin/env python3
+"""Adapter for AerialVLN episode annotations and the official AirSim simulator.
+
+Backends:
+  dry-run: kinematic point world using the official 8-action step sizes; no RGB.
+  airsim:  direct AirSim VehicleClient; set pose + simGetImages at 224x224.
+
+The adapter does not train and does not modify AerialVLN. The AirSim backend is
+the only one that can produce real observations; it requires a running Unreal
+environment and a working AirSim client. The dry-run backend is a contract test.
+
+Usage:
+  python3 -I tools/airvln_adapter.py --backend dry-run --split val_seen \
+    --policy replay --episodes 3 --out /tmp/pred.jsonl --score
+
+  /root/rivermind-data/uav_rgb/envs/airvln-adapter/bin/python tools/airvln_adapter.py \
+    --backend airsim --split val_seen --policy random --episodes 1 \
+    --port 41451 --out /tmp/airsim_pred.jsonl
+"""
+import argparse
+import json
+import math
+import os
+import random
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import eval_metrics as em  # noqa: E402
+
+FORWARD_M = 5.0
+UP_DOWN_M = 2.0
+LATERAL_M = 5.0
+TURN_RAD = math.radians(15.0)
+SPLITS = ["train", "val_seen", "val_unseen", "test"]
+
+
+def yaw_from_quaternion(w, x, y, z):
+    return math.atan2(2.0 * (w * z + x * y), 1.0 - 2.0 * (y * y + z * z))
+
+
+def apply_action(pose, action):
+    x, y, z, yaw = pose
+    if action == 0:
+        return [x, y, z, yaw]
+    if action == 1:
+        return [x + FORWARD_M * math.cos(yaw), y + FORWARD_M * math.sin(yaw), z, yaw]
+    if action == 2:
+        return [x, y, z, yaw - TURN_RAD]
+    if action == 3:
+        return [x, y, z, yaw + TURN_RAD]
+    if action == 4:
+        return [x, y, z - UP_DOWN_M, yaw]
+    if action == 5:
+        return [x, y, z + UP_DOWN_M, yaw]
+    if action == 6:
+        return [x + LATERAL_M * math.sin(yaw), y - LATERAL_M * math.cos(yaw), z, yaw]
+    if action == 7:
+        return [x - LATERAL_M * math.sin(yaw), y + LATERAL_M * math.cos(yaw), z, yaw]
+    raise ValueError(f"illegal action {action}")
+
+
+def load_split(data_root, dataset, split):
+    for path in [
+        os.path.join(data_root, dataset, f"{split}.json"),
+        os.path.join(data_root, f"{dataset}_{split}.json"),
+        os.path.join(data_root, f"{split}.json"),
+    ]:
+        if os.path.exists(path):
+            with open(path) as handle:
+                return json.load(handle)["episodes"]
+    raise FileNotFoundError(f"no {split}.json under {data_root}/{dataset}")
+
+
+class DryRunBackend:
+    name = "dry-run"
+
+    def __init__(self, bounds=1000.0):
+        self.bounds = bounds
+        self.episode = None
+        self.pose = None
+        self.positions = []
+        self.actions = []
+        self.steps = 0
+        self.stopped = False
+        self.ended = False
+        self.collision = False
+        self.max_steps = 500
+
+    def reset(self, episode, max_steps=500):
+        self.episode = episode
+        self.max_steps = max_steps
+        sp = episode["start_position"]
+        sr = episode["start_rotation"]
+        yaw = yaw_from_quaternion(*sr)
+        self.pose = [float(sp[0]), float(sp[1]), float(sp[2]), yaw]
+        self.positions = [self.pose[:3]]
+        self.actions = []
+        self.steps = 0
+        self.stopped = False
+        self.ended = False
+        self.collision = False
+        return self.obs()
+
+    def obs(self):
+        return {
+            "rgb": None,
+            "instruction": self.episode["instruction"]["instruction_text"],
+            "position": self.pose[:3],
+            "yaw": self.pose[3],
+            "steps": self.steps,
+        }
+
+    def step(self, action):
+        if self.ended:
+            raise RuntimeError("step after end")
+        self.actions.append(action)
+        if action == 0:
+            self.stopped = True
+            self.ended = True
+        else:
+            self.pose = apply_action(self.pose, action)
+            self.positions.append(self.pose[:3])
+            if any(abs(v) > self.bounds for v in self.pose[:3]):
+                self.collision = True
+                self.ended = True
+        self.steps += 1
+        if not self.ended and self.steps >= self.max_steps:
+            self.ended = True
+        return self.obs(), self.ended, {"stopped": self.stopped, "collision": self.collision}
+
+    def close(self):
+        pass
+
+
+class AirSimBackend:
+    name = "airsim"
+
+    def __init__(self, host="127.0.0.1", port=41451, vehicle="Drone_1", timeout=30.0):
+        import airsim  # lazy
+        import numpy as np  # lazy
+
+        self.airsim = airsim
+        self.np = np
+        self.vehicle = vehicle
+        self.client = airsim.VehicleClient(ip=host, port=port, timeout_value=timeout)
+        self.client.confirmConnection()
+        self.episode = None
+        self.pose = None
+        self.positions = []
+        self.actions = []
+        self.steps = 0
+        self.stopped = False
+        self.ended = False
+        self.collision = False
+        self.max_steps = 500
+
+    def _set_pose(self, pose):
+        self.client.simSetVehiclePose(
+            self.airsim.Pose(
+                self.airsim.Vector3r(float(pose[0]), float(pose[1]), float(pose[2])),
+                self.airsim.to_quaternion(0.0, 0.0, float(pose[3])),
+            ),
+            ignore_collision=True,
+            vehicle_name=self.vehicle,
+        )
+
+    def _set_start_pose(self, position, rotation_wxyz):
+        self.client.simSetVehiclePose(
+            self.airsim.Pose(
+                self.airsim.Vector3r(float(position[0]), float(position[1]), float(position[2])),
+                self.airsim.Quaternionr(
+                    x_val=float(rotation_wxyz[1]),
+                    y_val=float(rotation_wxyz[2]),
+                    z_val=float(rotation_wxyz[3]),
+                    w_val=float(rotation_wxyz[0]),
+                ),
+            ),
+            ignore_collision=True,
+            vehicle_name=self.vehicle,
+        )
+
+    def _get_rgb(self):
+        responses = self.client.simGetImages(
+            [self.airsim.ImageRequest("front_0", self.airsim.ImageType.Scene, False, False)],
+            vehicle_name=self.vehicle,
+        )
+        response = responses[0]
+        raw = self.np.frombuffer(response.image_data_uint8, dtype=self.np.uint8)
+        if raw.size != response.height * response.width * 3:
+            raise RuntimeError(f"unexpected RGB size {raw.size} for {response.height}x{response.width}")
+        return raw.reshape(response.height, response.width, 3).copy()
+
+    def reset(self, episode, max_steps=500):
+        self.episode = episode
+        self.max_steps = max_steps
+        sp = episode["start_position"]
+        sr = episode["start_rotation"]
+        self.pose = [float(sp[0]), float(sp[1]), float(sp[2]), yaw_from_quaternion(*sr)]
+        self._set_start_pose(sp, sr)
+        self.positions = [self.pose[:3]]
+        self.actions = []
+        self.steps = 0
+        self.stopped = False
+        self.ended = False
+        self.collision = False
+        return self.obs()
+
+    def obs(self):
+        return {
+            "rgb": self._get_rgb(),
+            "instruction": self.episode["instruction"]["instruction_text"],
+            "position": self.pose[:3],
+            "yaw": self.pose[3],
+            "steps": self.steps,
+        }
+
+    def step(self, action):
+        if self.ended:
+            raise RuntimeError("step after end")
+        self.actions.append(action)
+        if action == 0:
+            self.stopped = True
+            self.ended = True
+        else:
+            self.pose = apply_action(self.pose, action)
+            self._set_pose(self.pose)
+            self.positions.append(self.pose[:3])
+            try:
+                self.collision = bool(self.client.simGetCollisionInfo(vehicle_name=self.vehicle).has_collided)
+            except Exception:
+                self.collision = False
+            if self.collision:
+                self.ended = True
+        self.steps += 1
+        if not self.ended and self.steps >= self.max_steps:
+            self.ended = True
+        return self.obs(), self.ended, {"stopped": self.stopped, "collision": self.collision}
+
+    def close(self):
+        try:
+            self.client.close()
+        except Exception:
+            pass
+
+
+class RandomPolicy:
+    name = "random"
+
+    def __init__(self, seed=0):
+        self.rng = random.Random(seed)
+
+    def act(self, obs):
+        return self.rng.choice([1, 2, 3, 4, 5, 6, 7])
+
+
+class ReplayPolicy:
+    name = "replay"
+
+    def __init__(self, actions):
+        self.actions = list(actions)
+        self.index = 0
+
+    def act(self, obs):
+        if self.index >= len(self.actions):
+            return 0
+        action = self.actions[self.index]
+        self.index += 1
+        return action
+
+
+class GoalOraclePolicy:
+    name = "oracle_diagnostic"
+
+    def __init__(self, goal, stop_radius=1.5):
+        self.goal = goal
+        self.stop_radius = stop_radius
+
+    def act(self, obs):
+        dx = self.goal[0] - obs["position"][0]
+        dy = self.goal[1] - obs["position"][1]
+        if math.hypot(dx, dy) <= self.stop_radius:
+            return 0
+        target = math.atan2(dy, dx)
+        diff = (target - obs["yaw"] + math.pi) % (2 * math.pi) - math.pi
+        if abs(diff) > math.radians(10):
+            return 3 if diff > 0 else 2
+        return 1
+
+
+def run_episode(episode, backend, policy, max_steps):
+    obs = backend.reset(episode, max_steps=max_steps)
+    while not backend.ended:
+        action = policy.act(obs)
+        obs, done, info = backend.step(action)
+    return {
+        "episode_id": episode["episode_id"],
+        "positions": backend.positions,
+        "actions": backend.actions,
+        "stopped": backend.stopped,
+        "ended": backend.ended,
+        "collision": backend.collision,
+        "stable_termination": None if not backend.stopped else True,
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--backend", choices=["dry-run", "airsim"], default="dry-run")
+    parser.add_argument("--data-root", default="/root/rivermind-data/scratch_audit/nextgen/variants")
+    parser.add_argument("--dataset", default="AerialVLN-S")
+    parser.add_argument("--split", choices=SPLITS, default="val_seen")
+    parser.add_argument("--episodes", type=int, default=3)
+    parser.add_argument("--policy", choices=["replay", "random", "oracle"], default="replay")
+    parser.add_argument("--max-steps", type=int, default=500)
+    parser.add_argument("--host", default="127.0.0.1")
+    parser.add_argument("--port", type=int, default=41451)
+    parser.add_argument("--vehicle", default="Drone_1")
+    parser.add_argument("--timeout", type=float, default=30.0)
+    parser.add_argument("--out", default=None)
+    parser.add_argument("--score", action="store_true")
+    args = parser.parse_args()
+
+    episodes = load_split(args.data_root, args.dataset, args.split)[: args.episodes]
+    if args.backend == "airsim":
+        try:
+            backend = AirSimBackend(args.host, args.port, args.vehicle, args.timeout)
+        except Exception as exc:
+            print(f"cannot connect to AirSim: {exc}", file=sys.stderr)
+            print("start the Unreal scene and confirm AirSim is listening on the requested port", file=sys.stderr)
+            return 2
+    else:
+        backend = DryRunBackend()
+
+    predictions = []
+    rows = []
+    try:
+        for episode in episodes:
+            if args.policy == "replay":
+                policy = ReplayPolicy(episode["actions"])
+            elif args.policy == "random":
+                policy = RandomPolicy(seed=0)
+            else:
+                policy = GoalOraclePolicy(episode["goals"][0]["position"])
+            pred = run_episode(episode, backend, policy, args.max_steps)
+            predictions.append(pred)
+            if args.score:
+                rows.append(em.episode_metrics(episode, pred))
+    finally:
+        backend.close()
+
+    if args.out:
+        os.makedirs(os.path.dirname(args.out) or ".", exist_ok=True)
+        with open(args.out, "w") as handle:
+            for row in predictions:
+                handle.write(json.dumps(row) + "\n")
+    summary = {
+        "backend": backend.name,
+        "split": args.split,
+        "episodes": len(predictions),
+        "policy": args.policy,
+        "max_steps": args.max_steps,
+        "warning": "dry-run is not a simulator result" if backend.name == "dry-run" else "AirSim result; confirm scene/settings",
+    }
+    if args.score:
+        summary.update(em.aggregate(rows, [e["episode_id"] for e in episodes], set(), [], "official"))
+        summary.pop("per_episode", None)
+    print(json.dumps(summary, indent=2))
+    return 0 if summary.get("missing", 0) == 0 else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

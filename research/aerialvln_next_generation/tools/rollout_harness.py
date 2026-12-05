@@ -75,11 +75,11 @@ class MockAerialVLNEnv:
         elif action == 5:
             self.z += UP_DOWN_M
         elif action == 6:
-            self.x -= LATERAL_M * math.sin(self.yaw)
-            self.y += LATERAL_M * math.cos(self.yaw)
-        elif action == 7:
             self.x += LATERAL_M * math.sin(self.yaw)
             self.y -= LATERAL_M * math.cos(self.yaw)
+        elif action == 7:
+            self.x -= LATERAL_M * math.sin(self.yaw)
+            self.y += LATERAL_M * math.cos(self.yaw)
         else:
             raise ValueError(f"illegal action {action}")
         self.positions.append([self.x, self.y, self.z])

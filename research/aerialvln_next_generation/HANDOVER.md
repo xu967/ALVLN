@@ -219,7 +219,8 @@
 - 统一数据 schema、监督可行性、STOP 标签、两套候选架构、评估协议。
 - 可运行的 S 转换器 `EVIDENCE/scripts/convert_alvln.py`，已生成 `unified_schema_manifest.json` 与一条 schema 示例；合成测试覆盖非法动作与跨 split 重复 ID。
 - 官方指标评分器 `tools/eval_metrics.py` 与 mock 闭环 `tools/rollout_harness.py`，合成测试覆盖完美轨迹、远停、碰撞、超时、缺失预测与 oracle/forward/random 策略。
-- 机器可读证据与复现脚本。
+- AirVLN/AirSim 适配器 `tools/airvln_adapter.py`：dry-run 回放 S val_seen 333 集与 val_unseen 531 集均为 SR 1.0/NE 0，证明动作-路径-评分链路对齐；真实 AirSim 后端因本机无可用 NVIDIA GL/Vulkan 用户态库而阻塞，证据见 `tools/AIRVLN_ADAPTER.md`。
+- 已补齐运行时 25 个 env 软链；机器可读证据与复现脚本。
 
 ### 未完成
 

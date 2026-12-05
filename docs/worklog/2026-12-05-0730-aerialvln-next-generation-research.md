@@ -174,3 +174,40 @@
 - 官方 eval 的 maxAction 时序有边界歧义：本 mock 把达到 max_steps 视为 ended；接真实 AirVLN 时要按 `env.py` 的实际循环确认 `is_end` 是否被置真。
 - 评分器把 `positions` 视为动作后位姿；若未来适配器给的是动作前状态，需要显式转换，不能用同一份预测直接评分。
 - nDTW 是精确 DTW，长轨迹会慢；S val_unseen 531 集可接受，全量 test 不建议在纯 Python 里跑。
+
+## 更新 2026-12-05 10:05
+
+### 做了什么
+
+- 检查 25 个 AirVLN Unreal 场景；运行时 `airvln-runtime-ubuntu/ENVs` 原本缺 `[6,7,9,13,15,18,21,24]` 8 个软链，已补齐到 25 个。
+- 新建 AirSim venv `/root/rivermind-data/uav_rgb/envs/airvln-adapter`，安装 `airsim==1.7.0`、`msgpack-rpc-python`、`msgpack==0.6.2`；未 pin msgpack 0.6.2 时 `confirmConnection` 会因 `encoding` 参数失败。
+- 新增 `tools/airvln_adapter.py` 与 `tools/test_airvln_adapter.py`：dry-run/AirSim 双后端，replay/random/oracle 三种策略。
+- 修正 MOVE_LEFT/MOVE_RIGHT 的横向符号；修正后 S val_seen 333 集与 val_unseen 531 集 expert replay 均为 SR 1.0、OSR 1.0、NE 0、nDTW 1.0、SDTW 1.0。
+- 新增 `tools/AIRVLN_ADAPTER.md`，记录启动命令、环境依赖与本机阻塞证据。
+- 更新 `tools/README.md`、`README.md`、`HANDOVER.md`。
+
+### 没做什么
+
+- 没有产出真实 AirSim RGB 或官方闭环结果。本机 UE4 无法启动：root 被拒绝；ubuntu + Xvfb + Vulkan 段错误；ubuntu + Xvfb + OpenGL 挂起；无 Xvfb + Vulkan 段错误。
+- 没有修改 AirVLN 原始代码或数据；只新增运行时软链和 AirSim venv。
+- 没有把 dry-run replay SR 1.0 当成模型成功率；它只证明标注、动作步长与评分器对齐。
+- 没有接 depth 或官方碰撞阈值；AirSim 后端的 collision 用 `simGetCollisionInfo`，与官方深度阈值不同。
+- 没有在 test 上运行；test 无 goals/actions。
+
+### 验证到哪一步
+
+| 项 | 结果 |
+| --- | --- |
+| 运行时 env 软链 | 25/25 存在 |
+| `test_airvln_adapter.py` | 通过：符号、yaw、replay 到 goal、oracle 停止 |
+| dry-run replay val_seen 333 | SR 1.0 / OSR 1.0 / NE 0 / nDTW 1.0 / SDTW 1.0 |
+| dry-run replay val_unseen 531 | SR 1.0 / OSR 1.0 / NE 0 / nDTW 1.0 / SDTW 1.0 |
+| AirSim 真实启动 | 失败：本机无可用 NVIDIA GL/Vulkan 用户态库；日志见 `/home/ubuntu/airvln-smoke/*.log` |
+| AirSim 客户端 | 可 import/confirm 路径走到连接拒绝；场景未监听 41451 |
+
+### 风险与遗留
+
+- 在可用 GPU/GL 主机上仍需确认 UE4 版本、Vulkan/OpenGL 后端、场景加载时间与 `ApiServerPort`；本机只验证了失败模式。
+- AirSim 适配器直接 set pose，不经过官方 `AirVLNENV` 的 batch/场景管理；正式 benchmark 应与官方代码对齐。
+- `simGetCollisionInfo` 与官方 depth threshold 不是同一碰撞口径，正式结果必须注明。
+- 需要下一步在可用主机上跑 random/oracle 的真实 RGB 闭环，确认 224×224/FOV 90/时间戳，再把模型接进来。

@@ -44,3 +44,9 @@
 - 新增官方指标评分器 `tools/eval_metrics.py` 与 mock 闭环 `tools/rollout_harness.py`，合成测试全部通过。
 - mock oracle 5 集 SR 1.0 仅用于接口验证，不是 AerialVLN benchmark。
 - 未接 Unreal/3DGS/CF-SITL，未训练。
+
+## 更新 2026-12-05 10:05
+
+- 补齐运行时 25 个 AirVLN env 软链；新增 AirVLN/AirSim 适配器与测试。
+- dry-run expert replay 在 S val_seen 333 / val_unseen 531 上 SR 1.0、NE 0，证明动作-路径-评分对齐。
+- 真实 AirSim 启动在本机阻塞：无可用 NVIDIA GL/Vulkan 用户态库，UE4 段错误或挂起；未产出真实 RGB/闭环结果。
