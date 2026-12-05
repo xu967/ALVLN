@@ -1,0 +1,34 @@
+{
+  "line": "C-dagger",
+  "date": "2026-12-06",
+  "dataset": "AerialVLN-S",
+  "success_radius_m": 20,
+  "teacher": {
+    "policy": "official_actions",
+    "nearest_pose_label": true,
+    "stop_radius_m": 20.0,
+    "fallback_geometric_m": 25.0
+  },
+  "collection": {
+    "trajectories": "train only",
+    "exclude_splits": ["val_seen", "val_unseen"],
+    "record": ["rgb", "pose", "student_action", "teacher_action", "distance_to_goal"]
+  },
+  "training": {
+    "init": "V1 baseline",
+    "selection": "internal_dev",
+    "rounds": 2
+  },
+  "evaluation": {
+    "trajectories": "val_seen trajectories not used in collection",
+    "repeats": 3,
+    "metrics": ["official_sr", "stopped_sr", "strict_sr", "stop_precision", "stop_recall",
+                "stop_f1", "ne", "spl", "early_stop", "wrong_goal_stop", "turn_flips_per_100"]
+  },
+  "forbidden_model_inputs": ["depth", "pose", "goal_coordinates", "expert_path"],
+  "notes": [
+    "teacher uses privileged goal/path only for supervision",
+    "student inference never receives pose or goal",
+    "same-scene overlap is allowed by the official protocol; trajectory-level leakage is not"
+  ]
+}

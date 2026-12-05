@@ -1,0 +1,31 @@
+{
+  "line": "B-language",
+  "date": "2026-12-06",
+  "dataset": "AerialVLN-S",
+  "success_radius_m": 20,
+  "diagnostic_set": {
+    "same_start_max_m": 0.5,
+    "divergent_goal_min_m": 10.0,
+    "pairs_total": 92434,
+    "pairs_val_seen": 2615,
+    "pairs_val_unseen": 1668,
+    "same_goal_pairs": 10601,
+    "fork_median_step": 4
+  },
+  "text_encoder": {
+    "model": "CLIP ViT-B/32 text encoder, frozen",
+    "max_tokens": 77,
+    "instructions_over_77": 0.497,
+    "p95_tokens": 176
+  },
+  "evaluation": {
+    "fork_frame_fixed_image": true,
+    "paired_bootstrap": true,
+    "splits": ["val_seen", "val_unseen"]
+  },
+  "forbidden_model_inputs": ["depth", "pose", "goal_coordinates", "expert_path"],
+  "notes": [
+    "random and empty text are controls, not valid goal labels",
+    "offline fork accuracy is not closed-loop success"
+  ]
+}

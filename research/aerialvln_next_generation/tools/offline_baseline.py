@@ -57,6 +57,7 @@ VAL_UNSEEN_SPLIT = "val_unseen"
 PROTOCOL = os.environ.get("ALVLN_PROTOCOL", "internal")
 DEV_FRAC = float(os.environ.get("ALVLN_DEV_FRAC", 0.0))   # >0 时从 train 按轨迹划内部 dev
 DEV_SEED = int(os.environ.get("ALVLN_DEV_SEED", 20261206))
+TRAIN_FRAC = float(os.environ.get("ALVLN_TRAIN_FRAC", 1.0))  # 数据规模对照，按轨迹哈希嵌套取前 f
 EXCLUDE_IDS = os.environ.get("ALVLN_EXCLUDE_IDS", "")     # JSON 列表，排除的 episode_id
 INPUT_ABLATION = os.environ.get("ALVLN_INPUT_ABLATION", "none")  # none/text/image/last_frame
 
@@ -172,8 +173,19 @@ def build_index():
             if int(h[:8], 16) / 0xFFFFFFFF < DEV_FRAC:
                 dev_traj.add(tid)
         log(f"internal dev trajectories {len(dev_traj)}/{len(candidates)}")
+    # 数据规模对照：dev 固定，train 按轨迹哈希排序后取前 TRAIN_FRAC 比例，保证嵌套
+    subset_ok = set(train_ok)
+    if TRAIN_FRAC < 1.0:
+        import hashlib
+        candidates = sorted({e["trajectory_id"] for e in train
+                             if e["trajectory_id"] in train_ok and e["trajectory_id"] not in dev_traj})
+        order = sorted(candidates, key=lambda t: hashlib.sha256(
+            f"subset:{DEV_SEED}:{t}".encode()).hexdigest())
+        keep_n = max(1, int(round(TRAIN_FRAC * len(order))))
+        subset_ok = set(order[:keep_n]) | dev_traj
+        log(f"train subset {TRAIN_FRAC:.2f}: {keep_n}/{len(order)} train trajectories")
     for e in train:
-        if e["trajectory_id"] in train_ok and e["trajectory_id"] in geo and e["episode_id"] not in exclude:
+        if e["trajectory_id"] in subset_ok and e["trajectory_id"] in geo and e["episode_id"] not in exclude:
             rows.append({
                 "episode_id": e["episode_id"],
                 "trajectory_id": e["trajectory_id"],
@@ -202,6 +214,7 @@ def build_index():
         "schema": "alvln.offline_baseline.index.v1",
         "protocol": PROTOCOL,
         "dev_frac": DEV_FRAC,
+        "train_frac": TRAIN_FRAC,
         "max_frames": MAX_FRAMES,
         "input_ablation": INPUT_ABLATION,
         "note": ("official: all train trajectories included (may overlap val_seen)"
@@ -708,7 +721,8 @@ def train():
                  "stop_w": STOP_BCE_W, "lr": LR, "init_ckpt": INIT_CKPT,
                  "extra_index": EXTRA_INDEX, "epochs": EPOCHS,
                  "protocol": PROTOCOL, "max_frames": MAX_FRAMES,
-                 "dev_frac": DEV_FRAC, "select_split": select_split,
+                 "dev_frac": DEV_FRAC, "train_frac": TRAIN_FRAC,
+                 "select_split": select_split,
                  "input_ablation": INPUT_ABLATION,
                  "exclude_ids": EXCLUDE_IDS}, "epoch": epoch}
         torch.save(state, os.path.join(OUT, "ckpt", "last.pt"))
@@ -916,7 +930,8 @@ def evaluate(ckpt_path, shuffle_text=False, tag=""):
     model.load_state_dict(state["model"])
     report = {"schema": "alvln.offline_baseline.eval.v1", "ckpt": ckpt_path,
               "note": "offline single-step action metrics; NOT closed-loop SR",
-              "shuffle_text": shuffle_text}
+              "shuffle_text": shuffle_text, "protocol": PROTOCOL}
+    train_trajs = {r["trajectory_id"] for r in rows if r["split"] == "train"}
     for split in ("val_seen", "val_unseen"):
         subset = [r for r in rows if r["split"] == split]
         split_text = text_map
@@ -929,7 +944,14 @@ def evaluate(ckpt_path, shuffle_text=False, tag=""):
             split_text.update(dict(zip(ids, vals)))
         ds = SampleSet(subset, split_text)
         loss, metrics = evaluate_model(model, ds, device)
-        report[split] = {"episodes": len(ds), "loss": loss, **metrics}
+        shared = sum(1 for r in subset if r["trajectory_id"] in train_trajs)
+        report[split] = {"episodes": len(ds), "loss": loss, **metrics,
+                         "instructions_shared_with_train": shared}
+        disjoint = [r for r in subset if r["trajectory_id"] not in train_trajs]
+        if disjoint:
+            dds = SampleSet(disjoint, split_text)
+            dl, dm = evaluate_model(model, dds, device)
+            report[split + "_disjoint"] = {"episodes": len(dds), "loss": dl, **dm}
         log(f"{split}: episodes {len(ds)} acc {metrics['accuracy']:.4f} "
             f"macro_f1 {metrics['macro_f1']:.4f} stop_p {metrics['stop_precision']:.3f} "
             f"stop_r {metrics['stop_recall']:.3f} final_stop {metrics['final_step_stop_rate']:.3f}")

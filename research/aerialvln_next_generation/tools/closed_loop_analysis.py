@@ -97,6 +97,11 @@ def analyse_file(path, gt_by_id, partners):
                                    and min_ne <= em.SUCCESS_RADIUS_M),
             "final_success_no_stop": int((not stopped) and ne is not None
                                          and ne <= em.SUCCESS_RADIUS_M),
+            "strict_success": int(stopped and not collision and ne is not None
+                                  and ne <= em.SUCCESS_RADIUS_M),
+            "passed_near": int(min_ne is not None and min_ne <= em.SUCCESS_RADIUS_M
+                               and ne is not None and ne > em.SUCCESS_RADIUS_M),
+            "timeout_no_stop": int((not stopped) and (not collision)),
             "ndtw": m["ndtw"],
             "spl_gt_path": m["spl_gt_path"],
             "path_length_m": m["path_length_m"],
@@ -130,6 +135,18 @@ def analyse_file(path, gt_by_id, partners):
         "stop_correct_rate": round(
             sum(r["success_stopped"] for r in per)
             / max(sum(r["stopped"] for r in per), 1), 6),
+        "strict_sr": mean("strict_success"),
+        "stop_precision": round(
+            sum(r["strict_success"] for r in per)
+            / max(sum(r["stopped"] for r in per), 1), 6),
+        "stop_recall": round(
+            sum(r["strict_success"] for r in per)
+            / max(sum(1 for r in per if r["osr"]), 1), 6),
+        "stop_f1": round(
+            2 * sum(r["strict_success"] for r in per)
+            / max(sum(r["stopped"] for r in per) + sum(1 for r in per if r["osr"]), 1), 6),
+        "passed_near_rate": mean("passed_near"),
+        "timeout_no_stop_rate": mean("timeout_no_stop"),
         "turn_flips_per_100": mean("turn_flips_per_100"),
         "lateral_flips_per_100": round(
             sum(r["lateral_flips"] for r in per) * 100.0

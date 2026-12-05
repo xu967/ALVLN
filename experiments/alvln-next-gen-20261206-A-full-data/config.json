@@ -1,0 +1,32 @@
+{
+  "line": "A-full-data",
+  "date": "2026-12-06",
+  "dataset": "AerialVLN-S",
+  "input": ["rgb", "instruction", "executed_actions"],
+  "forbidden_model_inputs": ["depth", "pose", "goal_coordinates", "expert_path"],
+  "success_radius_m": 20,
+  "rendering": {
+    "camera": {"width": 224, "height": 224, "fov_degrees": 90, "name": "front_0", "x_offset_m": 0.5},
+    "jpeg_quality": 85,
+    "pose_convention": "NED, poses[t] pre-action, quaternion pure yaw",
+    "simulator": "AirSim ComputerVision, one Unreal scene at a time, port 41451",
+    "plan": {
+      "val_trajectories": 444,
+      "val_steps": 45388,
+      "train_trajectories": 3291,
+      "train_steps": 386818
+    }
+  },
+  "protocols": {
+    "official": "all train trajectories, may overlap val_seen",
+    "internal": "val trajectories excluded, 15% trajectory-grouped dev"
+  },
+  "scale": [0.10, 0.25, 0.50, 1.00],
+  "seeds": [20261205],
+  "max_frames": 520,
+  "notes": [
+    "train has 3 instructions on 1 trajectory of 514 steps; 512 would truncate",
+    "12 essay instructions in scene 4 excluded via ALVLN_EXCLUDE_IDS when requested",
+    "6 only-STOP instructions kept and reported separately"
+  ]
+}
