@@ -39,6 +39,13 @@ import torch.nn as nn
 import torch.nn.functional as F
 from PIL import Image
 
+# 多进程训练时默认线程数会让 collate 慢 10 倍以上；每个进程限 2 线程
+torch.set_num_threads(int(os.environ.get("ALVLN_THREADS", 2)))
+try:
+    torch.set_num_interop_threads(1)
+except RuntimeError:
+    pass
+
 # ============================================================== 配置区
 # 路径
 S_DIR = "/root/rivermind-data/scratch_audit/nextgen/variants"          # AerialVLN-S 标注
@@ -57,6 +64,7 @@ VAL_UNSEEN_SPLIT = "val_unseen"
 PROTOCOL = os.environ.get("ALVLN_PROTOCOL", "internal")
 DEV_FRAC = float(os.environ.get("ALVLN_DEV_FRAC", 0.0))   # >0 时从 train 按轨迹划内部 dev
 DEV_SEED = int(os.environ.get("ALVLN_DEV_SEED", 20261206))
+SELECT_MAX = int(os.environ.get("ALVLN_SELECT_MAX", 0))  # >0 时每轮只用前 N 条 dev 选模，最终评估仍用全量
 TRAIN_FRAC = float(os.environ.get("ALVLN_TRAIN_FRAC", 1.0))  # 数据规模对照，按轨迹哈希嵌套取前 f
 EXCLUDE_IDS = os.environ.get("ALVLN_EXCLUDE_IDS", "")     # JSON 列表，排除的 episode_id
 INPUT_ABLATION = os.environ.get("ALVLN_INPUT_ABLATION", "none")  # none/text/image/last_frame
@@ -634,6 +642,8 @@ def train():
     dev_rows = [r for r in rows if r["split"] == "internal_dev"]
     select_split = "internal_dev" if dev_rows else "val_seen"
     val_rows = dev_rows if dev_rows else [r for r in rows if r["split"] == "val_seen"]
+    if SELECT_MAX > 0 and len(val_rows) > SELECT_MAX:
+        val_rows = val_rows[:SELECT_MAX]
     trainset = SampleSet(train_rows, text_map)
     valset = SampleSet(val_rows, text_map)
     trajs = {r["trajectory_id"] for r in train_rows}

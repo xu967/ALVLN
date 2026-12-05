@@ -7,6 +7,10 @@ REPO=/root/rivermind-data/scratch_audit/nextgen/repo_next/research/aerialvln_nex
 B=/root/rivermind-data/uav_rgb
 MASTER=$B/alvln-s-full-internal
 cd "$REPO"
+export ALVLN_MAX_FRAMES=520
+export ALVLN_THREADS=2
+export OMP_NUM_THREADS=2
+export ALVLN_SELECT_MAX=400
 
 while [ ! -f "$MASTER/PREPARE_DONE" ]; do sleep 120; done
 

@@ -72,9 +72,10 @@ def stratified_sample(pairs, n, seed):
 def load_model(ckpt, device):
     state = torch.load(ckpt, map_location="cpu")
     cfg = state.get("config", {})
+    max_len = int(state["model"]["pos.weight"].shape[0])
     model = ob.TemporalPolicy(d=cfg.get("d", 384), layers=cfg.get("layers", 4),
                               heads=cfg.get("heads", 8), aux=cfg.get("aux", False),
-                              token_text=cfg.get("token_text", False))
+                              token_text=cfg.get("token_text", False), max_len=max_len)
     model.load_state_dict(state["model"])
     model.to(device).eval()
     log(f"model epoch {state.get('epoch')} token_text {cfg.get('token_text', False)}")

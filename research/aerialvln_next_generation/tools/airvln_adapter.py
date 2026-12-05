@@ -400,11 +400,13 @@ class ModelPolicy:
         state = torch.load(ckpt, map_location="cpu")
         cfg = state.get("config", {})
         self.token_text = cfg.get("token_text", False)
+        self.max_len = int(state["model"]["pos.weight"].shape[0])
         self.model = ob.TemporalPolicy(d=cfg.get("d", ob.D_MODEL),
                                        layers=cfg.get("layers", ob.N_LAYERS),
                                        heads=cfg.get("heads", ob.N_HEADS),
                                        aux=cfg.get("aux", False),
-                                       token_text=self.token_text).to(self.device).eval()
+                                       token_text=self.token_text,
+                                       max_len=self.max_len).to(self.device).eval()
         self.model.load_state_dict(state["model"])
         self.clip = CLIPModel.from_pretrained(clip_dir).to(self.device).eval()
         if self.device.type == "cuda":
@@ -435,7 +437,7 @@ class ModelPolicy:
                 pixel = pixel.half()
             feat = self.clip.get_image_features(pixel_values=pixel).float().cpu()
         self.feats.append(feat)
-        seq = torch.cat(self.feats[-512:], dim=0).unsqueeze(0).to(self.device)
+        seq = torch.cat(self.feats[-(self.max_len - 1):], dim=0).unsqueeze(0).to(self.device)
         logits, stop = self.model(seq, self.txt, txt_mask=self.txt_mask)
         action = int(logits[0, -1].argmax().item())
         self.last_raw_action = action
