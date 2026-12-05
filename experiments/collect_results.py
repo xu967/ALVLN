@@ -22,12 +22,16 @@ LINES = {
     "B": os.path.join(EXP, "alvln-next-gen-20261205-B"),
     "C": os.path.join(EXP, "alvln-next-gen-20261205-C"),
     "D": os.path.join(EXP, "alvln-next-gen-20261205-D"),
+    "E": os.path.join(EXP, "alvln-next-gen-20261205-E"),
+    "F": os.path.join(EXP, "alvln-next-gen-20261205-F"),
 }
 DATA_DIR = {
     "A": os.path.join(DATA, "exp-alvln-nextgen-20261205-A"),
     "B": os.path.join(DATA, "exp-alvln-nextgen-20261205-B"),
     "C": os.path.join(DATA, "exp-alvln-nextgen-20261205-C"),
     "D": os.path.join(DATA, "exp-alvln-nextgen-20261205-D"),
+    "E": os.path.join(DATA, "exp-alvln-nextgen-20261205-E"),
+    "F": os.path.join(DATA, "exp-alvln-nextgen-20261205-F"),
 }
 
 
@@ -331,7 +335,94 @@ def build_d():
     return base("D", status, metrics, artifacts, limitations, resources, reproduce)
 
 
-BUILDERS = {"A": build_a, "B": build_b, "C": build_c, "D": build_d}
+def build_e():
+    baselines = group_means(os.path.join(DATA_DIR["E"], "closed_loop.json"))
+    probes = {}
+    for model in ("v1", "v5", "c3"):
+        data = load(os.path.join(DATA_DIR["E"], f"probe_{model}.json"))
+        if data:
+            probes[model] = {"episodes": data.get("episodes"), "frames": data.get("frames"),
+                             "folds": data.get("folds"), "probes": data.get("probes")}
+    status = "completed" if baselines and len(probes) == 3 else (
+        "partial" if baselines or probes else "running")
+    metrics = {"baselines": baselines, "probes": probes}
+    artifacts = {
+        "baseline_predictions": sorted(glob.glob(os.path.join(DATA_DIR["E"], "*_r*.jsonl"))),
+        "probe_reports": sorted(glob.glob(os.path.join(DATA_DIR["E"], "probe_*.json"))),
+    }
+    resources = {
+        "baselines": {"episodes": 29, "policies": 3, "repeats": 3,
+                      "simulator": "AirSim env_3, port 41451, serialized"},
+        "probes": {"episodes": 73, "frames": 9906, "folds": 5, "models": 3},
+    }
+    reproduce = [
+        "python3 -I tools/airvln_adapter.py --backend airsim --split val_seen --scene 3 "
+        "--policy oracle --max-steps 500 --out oracle_r1.jsonl --score",
+        "python3 -I tools/airvln_adapter.py --backend airsim --split val_seen --scene 3 "
+        "--policy forward --max-steps 200 --out forward_r1.jsonl --score",
+        "ALVLN_OUT=... python3 -I tools/state_probe.py --ckpt .../best.pt "
+        "--splits val_seen,val_unseen --out probe_v1.json",
+    ]
+    limitations = [
+        "oracle uses goal coordinates and is a diagnostic ceiling, not a deployable model",
+        "forward/random have no STOP action and a 200-step cap, below the model's 500 steps",
+        "probes are linear on the final layer only; no per-layer or nonlinear probe",
+    ]
+    return base("E", status, metrics, artifacts, limitations, resources, reproduce)
+
+
+def build_f():
+    per_scene = {}
+    for path in sorted(glob.glob(os.path.join(DATA_DIR["F"], "analysis_*.json"))):
+        name = os.path.basename(path)[len("analysis_"):-len(".json")]
+        data = load(path)
+        if not data:
+            continue
+        per_scene[name] = group_means(path)
+    # Weighted aggregate across scenes, per model and split.
+    aggregate = {}
+    for key, groups in per_scene.items():
+        split = "val_unseen" if key.startswith("val_unseen") else "val_seen"
+        for group, value in (groups or {}).items():
+            model = group.split("_s")[0].replace("cl_", "")
+            entry = aggregate.setdefault(f"{split}:{model}", {"episodes": 0,
+                                                               "sr_sum": 0.0, "ne_sum": 0.0})
+            n = value.get("episodes_per_run") or 0
+            entry["episodes"] += n
+            entry["sr_sum"] += value.get("sr", 0.0) * n
+            entry["ne_sum"] += value.get("ne", 0.0) * n
+    agg = {}
+    for key, value in aggregate.items():
+        n = max(value["episodes"], 1)
+        agg[key] = {"episodes": value["episodes"],
+                    "sr_weighted": round(value["sr_sum"] / n, 6),
+                    "ne_weighted": round(value["ne_sum"] / n, 4)}
+    status = "completed" if os.path.exists(os.path.join(DATA_DIR["F"], "CROSS_DONE")) else (
+        "partial" if per_scene else "running")
+    metrics = {"per_scene": per_scene, "aggregate": agg}
+    artifacts = {
+        "predictions": sorted(glob.glob(os.path.join(DATA_DIR["F"], "cl_*.jsonl"))),
+        "analysis": sorted(glob.glob(os.path.join(DATA_DIR["F"], "analysis_*.json"))),
+    }
+    resources = {
+        "scenes": {"val_seen": [10, 12, 5], "val_unseen": [13, 24]},
+        "models": 2, "repeats": 2, "simulator": "AirSim, one scene at a time, port 41451",
+    }
+    reproduce = [
+        "python3 -I tools/airvln_adapter.py --backend airsim --split val_seen --scene 10 "
+        "--policy model --ckpt .../best.pt --out cl_v5_s10_r1.jsonl --score",
+        "python3 -I tools/closed_loop_analysis.py --gt ... --scene 10 --preds ... --out analysis.json",
+    ]
+    limitations = [
+        "only 3 of 8 val_seen scenes and 2 of 5 val_unseen scenes",
+        "two repeats per model per scene; scene-level SR noise is not resolved",
+        "val_unseen scenes were never used for model selection but also never inspected",
+    ]
+    return base("F", status, metrics, artifacts, limitations, resources, reproduce)
+
+
+BUILDERS = {"A": build_a, "B": build_b, "C": build_c, "D": build_d,
+            "E": build_e, "F": build_f}
 
 
 def main():

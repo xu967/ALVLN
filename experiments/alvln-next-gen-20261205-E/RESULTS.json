@@ -1,0 +1,220 @@
+{
+  "schema": "alvln.next_gen.results.v1",
+  "line": "E-diagnostics",
+  "status": "completed",
+  "date": "2026-12-05",
+  "branch": "research/aerialvln-next-generation-20261205",
+  "source_commit": "649479eb02340884ec6431c4bf651b9b0c732b52",
+  "config": {
+    "branch": "research/aerialvln-next-generation-20261205",
+    "date": "2026-12-05",
+    "dataset": "AerialVLN-S",
+    "success_radius_m": 20,
+    "line": "E-diagnostics",
+    "scene": 3,
+    "episodes": 29,
+    "baselines": {
+      "oracle": {
+        "max_steps": 500,
+        "repeats": 3,
+        "note": "uses goal coordinates, diagnostic ceiling only"
+      },
+      "forward": {
+        "max_steps": 200,
+        "repeats": 3,
+        "note": "goal blind, never stops"
+      },
+      "random": {
+        "max_steps": 200,
+        "repeats": 3,
+        "note": "goal blind, never stops"
+      }
+    },
+    "probes": {
+      "models": [
+        "v1",
+        "v5",
+        "c3"
+      ],
+      "splits": [
+        "val_seen",
+        "val_unseen"
+      ],
+      "targets": [
+        "bearing",
+        "log_distance",
+        "progress",
+        "arrival"
+      ],
+      "folds": 5,
+      "features": [
+        "policy_state",
+        "clip_image"
+      ]
+    },
+    "tools": [
+      "research/aerialvln_next_generation/tools/state_probe.py",
+      "research/aerialvln_next_generation/tools/closed_loop_analysis.py"
+    ]
+  },
+  "metrics": {
+    "baselines": {
+      "oracle": {
+        "sr": 1.0,
+        "sr_stopped": 0.586207,
+        "osr": 1.0,
+        "ne": 1.633162,
+        "ndtw": 0.348458,
+        "spl_gt_path": 1.679873,
+        "stopped_rate": 0.586207,
+        "early_stop_rate": 0.0,
+        "wrong_goal_stop_rate": 0.0,
+        "arrival_no_stop_rate": 0.413793,
+        "final_success_no_stop_rate": 0.413793,
+        "stop_correct_rate": 1.0,
+        "turn_flips_per_100": 0.0,
+        "steps": 217.97,
+        "runs": 3,
+        "episodes_per_run": 29
+      },
+      "forward": {
+        "sr": 0.0,
+        "sr_stopped": 0.0,
+        "osr": 0.068966,
+        "ne": 1008.043761,
+        "ndtw": 0.0,
+        "spl_gt_path": 0.0,
+        "stopped_rate": 0.0,
+        "early_stop_rate": 0.0,
+        "wrong_goal_stop_rate": 0.0,
+        "arrival_no_stop_rate": 0.068966,
+        "final_success_no_stop_rate": 0.0,
+        "stop_correct_rate": 0.0,
+        "turn_flips_per_100": 0.0,
+        "steps": 200.0,
+        "runs": 3,
+        "episodes_per_run": 29
+      },
+      "random": {
+        "sr": 0.0,
+        "sr_stopped": 0.0,
+        "osr": 0.241379,
+        "ne": 152.850055,
+        "ndtw": 0.001618,
+        "spl_gt_path": 0.0,
+        "stopped_rate": 0.0,
+        "early_stop_rate": 0.0,
+        "wrong_goal_stop_rate": 0.0,
+        "arrival_no_stop_rate": 0.241379,
+        "final_success_no_stop_rate": 0.0,
+        "stop_correct_rate": 0.0,
+        "turn_flips_per_100": 4.0,
+        "steps": 200.0,
+        "runs": 3,
+        "episodes_per_run": 29
+      }
+    },
+    "probes": {
+      "v1": {
+        "episodes": 73,
+        "frames": 9906,
+        "folds": 5,
+        "probes": {
+          "state": {
+            "bearing_mae_deg": 57.9614,
+            "log_distance_r2": 0.225413,
+            "progress_mae": 0.124678,
+            "arrival_auc": 0.758865
+          },
+          "clip": {
+            "bearing_mae_deg": 61.4767,
+            "log_distance_r2": 0.023727,
+            "progress_mae": 0.258186,
+            "arrival_auc": 0.707449
+          }
+        }
+      },
+      "v5": {
+        "episodes": 73,
+        "frames": 9906,
+        "folds": 5,
+        "probes": {
+          "state": {
+            "bearing_mae_deg": 57.5324,
+            "log_distance_r2": 0.294283,
+            "progress_mae": 0.120946,
+            "arrival_auc": 0.785576
+          },
+          "clip": {
+            "bearing_mae_deg": 61.4767,
+            "log_distance_r2": 0.023727,
+            "progress_mae": 0.258186,
+            "arrival_auc": 0.707449
+          }
+        }
+      },
+      "c3": {
+        "episodes": 73,
+        "frames": 9906,
+        "folds": 5,
+        "probes": {
+          "state": {
+            "bearing_mae_deg": 60.8672,
+            "log_distance_r2": 0.253914,
+            "progress_mae": 0.123313,
+            "arrival_auc": 0.736839
+          },
+          "clip": {
+            "bearing_mae_deg": 61.4767,
+            "log_distance_r2": 0.023727,
+            "progress_mae": 0.258186,
+            "arrival_auc": 0.707449
+          }
+        }
+      }
+    }
+  },
+  "artifacts": {
+    "baseline_predictions": [
+      "/root/rivermind-data/uav_rgb/exp-alvln-nextgen-20261205-E/forward_r1.jsonl",
+      "/root/rivermind-data/uav_rgb/exp-alvln-nextgen-20261205-E/forward_r2.jsonl",
+      "/root/rivermind-data/uav_rgb/exp-alvln-nextgen-20261205-E/forward_r3.jsonl",
+      "/root/rivermind-data/uav_rgb/exp-alvln-nextgen-20261205-E/oracle_r1.jsonl",
+      "/root/rivermind-data/uav_rgb/exp-alvln-nextgen-20261205-E/oracle_r2.jsonl",
+      "/root/rivermind-data/uav_rgb/exp-alvln-nextgen-20261205-E/oracle_r3.jsonl",
+      "/root/rivermind-data/uav_rgb/exp-alvln-nextgen-20261205-E/random_r1.jsonl",
+      "/root/rivermind-data/uav_rgb/exp-alvln-nextgen-20261205-E/random_r2.jsonl",
+      "/root/rivermind-data/uav_rgb/exp-alvln-nextgen-20261205-E/random_r3.jsonl"
+    ],
+    "probe_reports": [
+      "/root/rivermind-data/uav_rgb/exp-alvln-nextgen-20261205-E/probe_c3.json",
+      "/root/rivermind-data/uav_rgb/exp-alvln-nextgen-20261205-E/probe_v1.json",
+      "/root/rivermind-data/uav_rgb/exp-alvln-nextgen-20261205-E/probe_v1_test.json",
+      "/root/rivermind-data/uav_rgb/exp-alvln-nextgen-20261205-E/probe_v5.json"
+    ]
+  },
+  "resources": {
+    "baselines": {
+      "episodes": 29,
+      "policies": 3,
+      "repeats": 3,
+      "simulator": "AirSim env_3, port 41451, serialized"
+    },
+    "probes": {
+      "episodes": 73,
+      "frames": 9906,
+      "folds": 5,
+      "models": 3
+    }
+  },
+  "reproduce": [
+    "python3 -I tools/airvln_adapter.py --backend airsim --split val_seen --scene 3 --policy oracle --max-steps 500 --out oracle_r1.jsonl --score",
+    "python3 -I tools/airvln_adapter.py --backend airsim --split val_seen --scene 3 --policy forward --max-steps 200 --out forward_r1.jsonl --score",
+    "ALVLN_OUT=... python3 -I tools/state_probe.py --ckpt .../best.pt --splits val_seen,val_unseen --out probe_v1.json"
+  ],
+  "limitations": [
+    "oracle uses goal coordinates and is a diagnostic ceiling, not a deployable model",
+    "forward/random have no STOP action and a 200-step cap, below the model's 500 steps",
+    "probes are linear on the final layer only; no per-layer or nonlinear probe"
+  ]
+}
