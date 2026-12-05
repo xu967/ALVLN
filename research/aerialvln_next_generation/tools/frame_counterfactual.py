@@ -18,6 +18,7 @@ import glob
 import json
 import math
 import os
+import random
 import sys
 
 import numpy as np
@@ -55,6 +56,7 @@ def main():
     parser.add_argument("--clip-dir", default=ob.CLIP_DIR)
     parser.add_argument("--max-start-m", type=float, default=1.0)
     parser.add_argument("--min-goal-m", type=float, default=10.0)
+    parser.add_argument("--seed", type=int, default=0, help="random-instruction control seed")
     parser.add_argument("--out", default=None)
     args = parser.parse_args()
 
@@ -64,9 +66,11 @@ def main():
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     state = torch.load(args.ckpt, map_location="cpu")
     cfg = state.get("config", {})
+    token_text = cfg.get("token_text", False)
     model = ob.TemporalPolicy(d=cfg.get("d", ob.D_MODEL), layers=cfg.get("layers", ob.N_LAYERS),
                               heads=cfg.get("heads", ob.N_HEADS),
-                              aux=cfg.get("aux", False)).to(device).eval()
+                              aux=cfg.get("aux", False),
+                              token_text=token_text).to(device).eval()
     model.load_state_dict(state["model"])
     clip = CLIPModel.from_pretrained(args.clip_dir).to(device).eval()
     if device.type == "cuda":
@@ -79,6 +83,7 @@ def main():
     by_id = {e["episode_id"]: e for e in episodes}
 
     rows = []
+    rng = random.Random(args.seed)
     for eid in sorted(os.listdir(args.frames)):
         directory = os.path.join(args.frames, eid)
         if not os.path.isdir(directory):
@@ -92,6 +97,12 @@ def main():
         frames = load_frames(directory)[: len(episode["actions"])]
         if not frames:
             continue
+        others = [e for e in episodes if e["scene_id"] == episode["scene_id"]
+                  and e["episode_id"] not in (eid, best[1]["episode_id"])]
+        rand_ep = rng.choice(others) if others else episode
+        instructions = [episode["instruction"]["instruction_text"],
+                        best[1]["instruction"]["instruction_text"],
+                        rand_ep["instruction"]["instruction_text"]]
         with torch.no_grad():
             pixel = ob.to_pixel_values(frames).to(device)
             if device.type == "cuda":
@@ -100,43 +111,62 @@ def main():
             for start in range(0, len(frames), ob.IMG_BATCH):
                 feats.append(clip.get_image_features(pixel_values=pixel[start:start + ob.IMG_BATCH]))
             feats = torch.cat(feats).float().unsqueeze(0)
-            texts = processor(text=[episode["instruction"]["instruction_text"],
-                                    best[1]["instruction"]["instruction_text"]],
-                              return_tensors="pt", padding=True, truncation=True,
-                              max_length=77).to(device)
-            txt = clip.get_text_features(**texts).float()
-            logits_a, _ = model(feats, txt[0:1])
-            logits_b, _ = model(feats, txt[1:2])
+            if token_text:
+                texts = processor(text=instructions, return_tensors="pt", padding="max_length",
+                                  truncation=True, max_length=77).to(device)
+                txt = clip.text_model(input_ids=texts["input_ids"],
+                                      attention_mask=texts["attention_mask"]).last_hidden_state.float()
+                txt_mask = texts["attention_mask"].bool()
+                logits_a = model(feats, txt[0:1], txt_mask=txt_mask[0:1])[0]
+                logits_b = model(feats, txt[1:2], txt_mask=txt_mask[1:2])[0]
+                logits_r = model(feats, txt[2:3], txt_mask=txt_mask[2:3])[0]
+            else:
+                texts = processor(text=instructions, return_tensors="pt", padding=True,
+                                  truncation=True, max_length=77).to(device)
+                txt = clip.get_text_features(**texts).float()
+                logits_a = model(feats, txt[0:1])[0]
+                logits_b = model(feats, txt[1:2])[0]
+                logits_r = model(feats, txt[2:3])[0]
         pred_a = logits_a[0].argmax(-1).cpu().numpy()
         pred_b = logits_b[0].argmax(-1).cpu().numpy()
+        pred_r = logits_r[0].argmax(-1).cpu().numpy()
         actions = np.asarray(episode["actions"])[: len(frames)]
         changed = int((pred_a != pred_b).sum())
+        changed_random = int((pred_a != pred_r).sum())
         rows.append({
             "episode_id": eid,
             "partner_episode_id": best[1]["episode_id"],
+            "random_episode_id": rand_ep["episode_id"],
             "goal_gap_m": round(best[0], 4),
             "frames": len(frames),
             "changed_steps": changed,
             "changed_rate": round(changed / len(frames), 6),
+            "changed_random_steps": changed_random,
+            "changed_random_rate": round(changed_random / len(frames), 6),
             "first_divergence_step": (int(np.argmax(pred_a != pred_b))
                                       if changed else None),
             "accuracy_true": round(float((pred_a == actions).mean()), 6),
             "accuracy_partner": round(float((pred_b == actions).mean()), 6),
+            "accuracy_random": round(float((pred_r == actions).mean()), 6),
         })
 
     frames_total = sum(r["frames"] for r in rows)
     changed_total = sum(r["changed_steps"] for r in rows)
+    changed_random_total = sum(r["changed_random_steps"] for r in rows)
     summary = {
         "schema": "alvln.frame_counterfactual.v1",
         "ckpt": args.ckpt,
         "frames_dir": args.frames,
-        "note": "fixed AirSim frames from expert replay; same features, two instructions",
+        "note": "fixed AirSim frames from expert replay; same features, three instructions",
         "episodes": len(rows),
         "frames": frames_total,
         "changed_steps": changed_total,
         "changed_rate": round(changed_total / max(frames_total, 1), 6),
+        "changed_random_steps": changed_random_total,
+        "changed_random_rate": round(changed_random_total / max(frames_total, 1), 6),
         "accuracy_true": round(sum(r["accuracy_true"] * r["frames"] for r in rows) / max(frames_total, 1), 6),
         "accuracy_partner": round(sum(r["accuracy_partner"] * r["frames"] for r in rows) / max(frames_total, 1), 6),
+        "accuracy_random": round(sum(r["accuracy_random"] * r["frames"] for r in rows) / max(frames_total, 1), 6),
         "per_episode": rows,
     }
     if args.out:

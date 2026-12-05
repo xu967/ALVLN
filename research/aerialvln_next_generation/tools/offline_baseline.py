@@ -57,8 +57,8 @@ IMG_BATCH = 96            # CLIP B/32 224px，fp16；4080 上约 1.6 GB 峰值
 JPEG_WORKERS = 12         # 解码是 CPU 瓶颈，12 线程够喂满 GPU
 
 # 模型
-D_MODEL = 384             # 特征 512 -> 384；再宽在这个数据量上只会过拟合
-N_LAYERS = 4
+D_MODEL = int(os.environ.get("ALVLN_D", 384))   # 特征 512 -> 384；再宽在这个数据量上只会过拟合
+N_LAYERS = int(os.environ.get("ALVLN_LAYERS", 4))
 N_HEADS = 8
 DROPOUT = 0.1
 MAX_LEN = MAX_FRAMES + 1  # 指令 token + 帧
@@ -81,6 +81,10 @@ AUX_PROGRESS_W = float(os.environ.get("ALVLN_W_PROG", 0.1))
 CF_BEARING_W = float(os.environ.get("ALVLN_W_CF", 0.2))         # 同帧、配对指令、配对目标的方位损失
 ORACLE_CF = os.environ.get("ALVLN_ORACLE_CF", "0") == "1"       # 配对指令下用几何控制器生成动作标签
 ORACLE_W = float(os.environ.get("ALVLN_W_ORACLE", 0.5))
+ORACLE_MASK = os.environ.get("ALVLN_ORACLE_MASK", "all")        # all / first8 / aligned
+SELECT = os.environ.get("ALVLN_SELECT", "loss")                 # loss / acc
+TOKEN_TEXT = os.environ.get("ALVLN_TOKEN_TEXT", "0") == "1"     # 77 个 CLIP 文本 token，不做池化
+TEXT_LEN = 77
 
 ACTION_NAMES = {0: "STOP", 1: "FORWARD", 2: "LEFT", 3: "RIGHT",
                 4: "UP", 5: "DOWN", 6: "MOVE_LEFT", 7: "MOVE_RIGHT"}
@@ -169,6 +173,33 @@ def build_index():
 def load_rows():
     with open(os.path.join(OUT, "index", "samples.jsonl")) as handle:
         return [json.loads(line) for line in handle]
+
+
+def load_text_map(token_text=None):
+    """episode_id -> pooled vector, or (77x512 tokens, mask) when token text is used."""
+    token_text = TOKEN_TEXT if token_text is None else token_text
+    with open(os.path.join(OUT, "feats", "text_ids.json")) as handle:
+        ids = json.load(handle)
+    if token_text:
+        arr = np.load(os.path.join(OUT, "feats", "text_tokens.npy"))
+        mask = np.load(os.path.join(OUT, "feats", "text_token_mask.npy"))
+        return {eid: (arr[i], mask[i]) for i, eid in enumerate(ids)}
+    vecs = np.load(os.path.join(OUT, "feats", "text.npy"))
+    return {eid: vecs[i] for i, eid in enumerate(ids)}
+
+
+def text_pair(entry, device=None):
+    """Turn a pooled vector or (tokens, mask) entry into batched tensors."""
+    if isinstance(entry, tuple):
+        tokens = torch.from_numpy(np.asarray(entry[0], dtype=np.float32)).unsqueeze(0)
+        mask = torch.from_numpy(np.asarray(entry[1], dtype=bool)).unsqueeze(0)
+    else:
+        tokens = torch.from_numpy(np.asarray(entry, dtype=np.float32)).unsqueeze(0)
+        mask = None
+    if device is not None:
+        tokens = tokens.to(device)
+        mask = mask.to(device) if mask is not None else None
+    return tokens, mask
 
 
 def _decode_jpeg(payload):
@@ -314,14 +345,43 @@ def extract_features():
             log(f"image features {n}/{len(by_traj)}")
 
 
+def extract_token_features():
+    """Last-layer CLIP text tokens (77 x 512) for every sample, no pooling."""
+    ensure_dirs()
+    from transformers import CLIPModel, CLIPProcessor
+
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    model = CLIPModel.from_pretrained(CLIP_DIR).to(device).eval()
+    processor = CLIPProcessor.from_pretrained(CLIP_DIR)
+    rows = load_rows()
+    tokens, masks = [], []
+    with torch.no_grad():
+        for start in range(0, len(rows), 128):
+            batch = [r["instruction"] for r in rows[start:start + 128]]
+            inputs = processor(text=batch, return_tensors="pt", padding="max_length",
+                               truncation=True, max_length=TEXT_LEN).to(device)
+            out = model.text_model(input_ids=inputs["input_ids"],
+                                   attention_mask=inputs["attention_mask"]).last_hidden_state
+            tokens.append(out.cpu().numpy().astype(np.float16))
+            masks.append(inputs["attention_mask"].cpu().numpy().astype(bool))
+    np.save(os.path.join(OUT, "feats", "text_tokens.npy"), np.concatenate(tokens))
+    np.save(os.path.join(OUT, "feats", "text_token_mask.npy"), np.concatenate(masks))
+    with open(os.path.join(OUT, "feats", "text_ids.json"), "w") as handle:
+        json.dump([r["episode_id"] for r in rows], handle)
+    log(f"token features {np.concatenate(tokens).shape}")
+
+
 # ------------------------------------------------------------------ model
 class TemporalPolicy(nn.Module):
     def __init__(self, d=D_MODEL, layers=N_LAYERS, heads=N_HEADS, dropout=DROPOUT,
-                 n_actions=8, max_len=MAX_LEN, aux=False):
+                 n_actions=8, max_len=MAX_LEN, aux=False, token_text=False):
         super().__init__()
         self.img_proj = nn.Linear(512, d)
         self.txt_proj = nn.Linear(512, d)
         self.pos = nn.Embedding(max_len, d)
+        self.token_text = token_text
+        if token_text:
+            self.text_pos = nn.Embedding(TEXT_LEN, d)
         self.drop = nn.Dropout(dropout)
         layer = nn.TransformerEncoderLayer(d, heads, 4 * d, dropout, norm_first=True,
                                            batch_first=True, activation="gelu")
@@ -335,17 +395,37 @@ class TemporalPolicy(nn.Module):
             self.dist_head = nn.Linear(d, 1)      # log1p(2D distance to goal)
             self.progress_head = nn.Linear(d, 1)  # fraction of expert path covered
 
-    def forward(self, img, txt, key_padding_mask=None, return_aux=False):
+    def forward(self, img, txt, key_padding_mask=None, txt_mask=None, return_aux=False):
         b, t, _ = img.shape
-        x = torch.cat([self.txt_proj(txt).unsqueeze(1), self.img_proj(img)], dim=1)
-        x = self.drop(x + self.pos.weight[: t + 1].unsqueeze(0))
-        causal = torch.triu(torch.ones(t + 1, t + 1, device=x.device, dtype=torch.bool), diagonal=1)
-        if key_padding_mask is not None:
-            # 帧 mask 长度 t；前面多一个指令 token，永远有效
-            key_padding_mask = torch.cat(
-                [torch.zeros(b, 1, dtype=torch.bool, device=x.device), key_padding_mask], dim=1)
-        h = self.encoder(x, mask=causal, src_key_padding_mask=key_padding_mask)
-        raw = h[:, 1:]
+        if self.token_text:
+            length = txt.shape[1]
+            x = torch.cat([self.txt_proj(txt) + self.text_pos.weight[:length].unsqueeze(0),
+                           self.img_proj(img) + self.pos.weight[:t].unsqueeze(0)], dim=1)
+            x = self.drop(x)
+            total = length + t
+            mask = torch.zeros(total, total, dtype=torch.bool, device=x.device)
+            mask[:length, length:] = True          # text tokens never see frames
+            mask[length:, length:] = torch.triu(
+                torch.ones(t, t, dtype=torch.bool, device=x.device), diagonal=1)
+            parts = []
+            parts.append(~txt_mask.bool() if txt_mask is not None
+                         else torch.zeros(b, length, dtype=torch.bool, device=x.device))
+            parts.append(key_padding_mask.bool() if key_padding_mask is not None
+                         else torch.zeros(b, t, dtype=torch.bool, device=x.device))
+            pad = torch.cat(parts, dim=1)
+            h = self.encoder(x, mask=mask, src_key_padding_mask=pad)
+            raw = h[:, length:]
+        else:
+            x = torch.cat([self.txt_proj(txt).unsqueeze(1), self.img_proj(img)], dim=1)
+            x = self.drop(x + self.pos.weight[: t + 1].unsqueeze(0))
+            causal = torch.triu(torch.ones(t + 1, t + 1, device=x.device, dtype=torch.bool),
+                                diagonal=1)
+            if key_padding_mask is not None:
+                # 帧 mask 长度 t；前面多一个指令 token，永远有效
+                key_padding_mask = torch.cat(
+                    [torch.zeros(b, 1, dtype=torch.bool, device=x.device), key_padding_mask], dim=1)
+            h = self.encoder(x, mask=causal, src_key_padding_mask=key_padding_mask)
+            raw = h[:, 1:]
         # 保持 v1 的路径：动作头接 LayerNorm，STOP 头接原始输出；否则旧 checkpoint 的 STOP 指标会变
         logits, stop = self.action_head(self.norm(raw)), self.stop_head(raw).squeeze(-1)
         if return_aux:
@@ -370,7 +450,7 @@ class SampleSet:
         return len(self.rows)
 
     def get(self, i):
-        row, path, txt = self.rows[i]
+        row, path, entry = self.rows[i]
         if path not in self.cache:
             with np.load(row["npz"], allow_pickle=True) as z:
                 actions = torch.from_numpy(z["actions"].astype(np.int64))
@@ -378,9 +458,14 @@ class SampleSet:
             self.cache[path] = (np.load(path), actions, poses)
         feats, actions, poses = self.cache[path]
         t = min(len(feats), len(actions))
-        return (torch.from_numpy(feats[:t].astype(np.float32)),
-                torch.from_numpy(np.asarray(txt, dtype=np.float32)), actions[:t],
-                poses[:t], row)
+        if isinstance(entry, tuple):
+            txt = torch.from_numpy(np.asarray(entry[0], dtype=np.float32))
+            txt_mask = torch.from_numpy(np.asarray(entry[1], dtype=bool))
+        else:
+            txt = torch.from_numpy(np.asarray(entry, dtype=np.float32))
+            txt_mask = None
+        return (torch.from_numpy(feats[:t].astype(np.float32)), txt, actions[:t],
+                poses[:t], row, txt_mask)
 
 
 def collate(batch, partners=None):
@@ -394,7 +479,7 @@ def collate(batch, partners=None):
     partner_mask = torch.zeros(len(batch), dtype=torch.bool)
     oracle = torch.full((len(batch), tmax), -100, dtype=torch.long)
     rows = []
-    for i, (feats, _, actions, poses, row) in enumerate(batch):
+    for i, (feats, _, actions, poses, row, _) in enumerate(batch):
         n = min(len(feats), len(actions), tmax)
         imgs[i, :n] = feats[:n]
         labels[i, :n] = actions[:n]
@@ -403,11 +488,22 @@ def collate(batch, partners=None):
             partner = partners.get(row["episode_id"]) if partners is not None else None
             if partner is not None:
                 aux_partner[i, :n] = torch.from_numpy(aux_labels(poses[:n], partner["goal"]))
-                oracle[i, :n] = torch.from_numpy(oracle_actions(poses[:n], partner["goal"]))
+                o = oracle_actions(poses[:n], partner["goal"])
+                if ORACLE_MASK == "first8":
+                    o[8:] = -100
+                elif ORACLE_MASK == "aligned":
+                    yaw = pose_yaw(poses[:n])
+                    bearing = (np.arctan2(float(partner["goal"][1]) - poses[:n, 1],
+                                          float(partner["goal"][0]) - poses[:n, 0])
+                               - yaw + np.pi) % (2 * np.pi) - np.pi
+                    o[np.abs(bearing) > np.radians(60)] = -100
+                oracle[i, :n] = torch.from_numpy(o)
                 partner_mask[i] = True
         rows.append(row)
     mask = labels == -100
-    return imgs, txts, labels, mask, aux, aux_partner, partner_mask, oracle, rows
+    txt_mask = (torch.stack([x[5] for x in batch])
+                if batch[0][5] is not None else None)
+    return imgs, txts, labels, mask, aux, aux_partner, partner_mask, oracle, rows, txt_mask
 
 
 def aux_losses(pred, target, valid):
@@ -442,10 +538,7 @@ def train():
     random.seed(SEED)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     rows = load_rows()
-    text_vecs = np.load(os.path.join(OUT, "feats", "text.npy"))
-    with open(os.path.join(OUT, "feats", "text_ids.json")) as handle:
-        text_ids = json.load(handle)
-    text_map = {eid: text_vecs[i] for i, eid in enumerate(text_ids)}
+    text_map = load_text_map()
 
     train_rows = [r for r in rows if r["split"] == "train"]
     val_rows = [r for r in rows if r["split"] == "val_seen"]
@@ -457,14 +550,14 @@ def train():
     log(f"action counts {dict(enumerate(counts))} weights {weights.tolist()}")
     partners = build_partner_map(train_rows) if (AUX_ENABLE and CF_ENABLE) else {}
     log(f"counterfactual partners: {len(partners)}/{len(train_rows)} train samples")
-    model = TemporalPolicy(aux=AUX_ENABLE).to(device)
+    model = TemporalPolicy(aux=AUX_ENABLE, token_text=TOKEN_TEXT).to(device)
     opt = torch.optim.AdamW(model.parameters(), lr=LR, weight_decay=WEIGHT_DECAY)
     steps_per_epoch = math.ceil(len(trainset) / BATCH)
     sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=LR, total_steps=EPOCHS * steps_per_epoch,
                                                 pct_start=0.1)
     weights = weights.to(device)
 
-    best = 1e9
+    best = -1.0 if SELECT == "acc" else 1e9
     for epoch in range(1, EPOCHS + 1):
         model.train()
         order = list(range(len(trainset)))
@@ -473,15 +566,18 @@ def train():
         for start in range(0, len(order), BATCH):
             batch = [trainset.get(i) for i in order[start:start + BATCH]]
             (imgs, txts, labels, mask, aux, aux_partner, partner_mask,
-             oracle, rows) = collate(batch, partners)
+             oracle, rows, txt_mask) = collate(batch, partners)
             imgs, txts, labels = imgs.to(device), txts.to(device), labels.to(device)
             mask, aux = mask.to(device), aux.to(device)
             aux_partner, partner_mask = aux_partner.to(device), partner_mask.to(device)
             oracle = oracle.to(device)
+            if txt_mask is not None:
+                txt_mask = txt_mask.to(device)
             if model.aux:
-                logits, stop_logit, aux_pred = model(imgs, txts, key_padding_mask=mask, return_aux=True)
+                logits, stop_logit, aux_pred = model(imgs, txts, key_padding_mask=mask,
+                                                     txt_mask=txt_mask, return_aux=True)
             else:
-                logits, stop_logit = model(imgs, txts, key_padding_mask=mask)
+                logits, stop_logit = model(imgs, txts, key_padding_mask=mask, txt_mask=txt_mask)
             loss = F.cross_entropy(logits.reshape(-1, 8), labels.reshape(-1),
                                    weight=weights, ignore_index=-100)
             stop_target = (labels == 0).float()
@@ -496,10 +592,12 @@ def train():
                     for i, row in enumerate(rows):
                         partner = partners.get(row["episode_id"])
                         if partner is not None:
+                            entry = text_map[partner["episode_id"]]
+                            vec = entry[0] if isinstance(entry, tuple) else entry
                             txt_partner[i] = torch.from_numpy(
-                                text_map[partner["episode_id"]].astype(np.float32)).to(device)
+                                np.asarray(vec, dtype=np.float32)).to(device)
                     logits_cf, _, aux_cf = model(imgs, txt_partner, key_padding_mask=mask,
-                                                 return_aux=True)
+                                                 txt_mask=txt_mask, return_aux=True)
                     cf_valid = valid & partner_mask.unsqueeze(1)
                     loss = loss + CF_BEARING_W * bearing_loss(
                         aux_cf[0], aux_partner[..., :2], cf_valid)
@@ -522,13 +620,16 @@ def train():
         state = {"model": model.state_dict(), "config": {"d": D_MODEL, "layers": N_LAYERS,
                  "heads": N_HEADS, "max_len": MAX_LEN, "aux": AUX_ENABLE,
                  "cf": CF_ENABLE, "seed": SEED,
-                 "oracle_cf": ORACLE_CF, "oracle_w": ORACLE_W,
+                 "oracle_cf": ORACLE_CF, "oracle_w": ORACLE_W, "oracle_mask": ORACLE_MASK,
+                 "select": SELECT, "token_text": TOKEN_TEXT,
                  "aux_weights": {"bearing": AUX_BEARING_W, "distance": AUX_DISTANCE_W,
                                  "progress": AUX_PROGRESS_W, "cf": CF_BEARING_W},
                  "epochs": EPOCHS}, "epoch": epoch}
         torch.save(state, os.path.join(OUT, "ckpt", "last.pt"))
-        if val_loss < best:
-            best = val_loss
+        score = metrics["accuracy"] if SELECT == "acc" else val_loss
+        better = score > best if SELECT == "acc" else score < best
+        if better:
+            best = score
             torch.save(state, os.path.join(OUT, "ckpt", "best.pt"))
     log("training done")
 
@@ -548,13 +649,16 @@ def evaluate_model(model, dataset, device, weights=None):
     aux_count = 0
     for start in range(0, len(dataset), BATCH):
         batch = [dataset.get(i) for i in range(start, min(start + BATCH, len(dataset)))]
-        imgs, txts, labels, mask, aux, _, _, _, _ = collate(batch)
+        imgs, txts, labels, mask, aux, _, _, _, _, txt_mask = collate(batch)
         imgs, txts, labels, mask = imgs.to(device), txts.to(device), labels.to(device), mask.to(device)
         aux = aux.to(device)
+        if txt_mask is not None:
+            txt_mask = txt_mask.to(device)
         if model.aux:
-            logits, stop_logit, aux_pred = model(imgs, txts, key_padding_mask=mask, return_aux=True)
+            logits, stop_logit, aux_pred = model(imgs, txts, key_padding_mask=mask,
+                                                 txt_mask=txt_mask, return_aux=True)
         else:
-            logits, stop_logit = model(imgs, txts, key_padding_mask=mask)
+            logits, stop_logit = model(imgs, txts, key_padding_mask=mask, txt_mask=txt_mask)
         loss = F.cross_entropy(logits.reshape(-1, 8), labels.reshape(-1),
                                weight=weights, ignore_index=-100)
         total += float(loss) * len(batch)
@@ -620,7 +724,7 @@ def evaluate_model(model, dataset, device, weights=None):
     return total / max(seen, 1), metrics
 
 
-def counterfactual_text(ckpt_path):
+def counterfactual_text(ckpt_path, tag=""):
     """Same frames, two instructions: the episode's own vs a same-start different-goal partner.
 
     Unlike a random shuffle, the partner instruction is a plausible command for
@@ -630,14 +734,12 @@ def counterfactual_text(ckpt_path):
     """
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     rows = load_rows()
-    text_vecs = np.load(os.path.join(OUT, "feats", "text.npy"))
-    with open(os.path.join(OUT, "feats", "text_ids.json")) as handle:
-        text_ids = json.load(handle)
-    text_map = {eid: text_vecs[i] for i, eid in enumerate(text_ids)}
     state = torch.load(ckpt_path, map_location="cpu")
     cfg = state.get("config", {})
+    text_map = load_text_map(cfg.get("token_text", False))
     model = TemporalPolicy(d=cfg.get("d", D_MODEL), layers=cfg.get("layers", N_LAYERS),
-                           heads=cfg.get("heads", N_HEADS), aux=cfg.get("aux", False)).to(device).eval()
+                           heads=cfg.get("heads", N_HEADS), aux=cfg.get("aux", False),
+                           token_text=cfg.get("token_text", False)).to(device).eval()
     model.load_state_dict(state["model"])
 
     report = {"schema": "alvln.offline_baseline.counterfactual_text.v1", "ckpt": ckpt_path,
@@ -675,11 +777,11 @@ def counterfactual_text(ckpt_path):
                 actions = z["actions"].astype(np.int64)
             t = min(len(feats), len(actions))
             img = torch.from_numpy(feats[:t]).unsqueeze(0).to(device)
-            txt_a = torch.from_numpy(text_map[a["episode_id"]].astype(np.float32)).unsqueeze(0).to(device)
-            txt_b = torch.from_numpy(text_map[best[1]["episode_id"]].astype(np.float32)).unsqueeze(0).to(device)
+            txt_a, mask_a = text_pair(text_map[a["episode_id"]], device)
+            txt_b, mask_b = text_pair(text_map[best[1]["episode_id"]], device)
             with torch.no_grad():
-                logits_a, _ = model(img, txt_a)
-                logits_b, _ = model(img, txt_b)
+                logits_a, _ = model(img, txt_a, txt_mask=mask_a)
+                logits_b, _ = model(img, txt_b, txt_mask=mask_b)
             pred_a = logits_a[0].argmax(-1).cpu().numpy()
             pred_b = logits_b[0].argmax(-1).cpu().numpy()
             n_changed = int((pred_a != pred_b).sum())
@@ -708,23 +810,21 @@ def counterfactual_text(ckpt_path):
         }
         log(f"counterfactual {split}: episodes {len(per_episode)} frames {frames} "
             f"changed {changed} ({changed / max(frames, 1):.4f})")
-    path = os.path.join(OUT, "eval", "counterfactual_text.json")
+    path = os.path.join(OUT, "eval", f"counterfactual_text{tag}.json")
     with open(path, "w") as handle:
         json.dump(report, handle, indent=2)
     log(f"counterfactual report {path}")
 
 
-def evaluate(ckpt_path, shuffle_text=False):
+def evaluate(ckpt_path, shuffle_text=False, tag=""):
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     rows = load_rows()
-    text_vecs = np.load(os.path.join(OUT, "feats", "text.npy"))
-    with open(os.path.join(OUT, "feats", "text_ids.json")) as handle:
-        text_ids = json.load(handle)
-    text_map = {eid: text_vecs[i] for i, eid in enumerate(text_ids)}
     state = torch.load(ckpt_path, map_location="cpu")
     cfg = state.get("config", {})
+    text_map = load_text_map(cfg.get("token_text", False))
     model = TemporalPolicy(d=cfg.get("d", D_MODEL), layers=cfg.get("layers", N_LAYERS),
-                           heads=cfg.get("heads", N_HEADS), aux=cfg.get("aux", False)).to(device)
+                           heads=cfg.get("heads", N_HEADS), aux=cfg.get("aux", False),
+                           token_text=cfg.get("token_text", False)).to(device)
     model.load_state_dict(state["model"])
     report = {"schema": "alvln.offline_baseline.eval.v1", "ckpt": ckpt_path,
               "note": "offline single-step action metrics; NOT closed-loop SR",
@@ -745,7 +845,7 @@ def evaluate(ckpt_path, shuffle_text=False):
         log(f"{split}: episodes {len(ds)} acc {metrics['accuracy']:.4f} "
             f"macro_f1 {metrics['macro_f1']:.4f} stop_p {metrics['stop_precision']:.3f} "
             f"stop_r {metrics['stop_recall']:.3f} final_stop {metrics['final_step_stop_rate']:.3f}")
-    name = "report_shuffle.json" if shuffle_text else "report.json"
+    name = ("report_shuffle" if shuffle_text else "report") + tag + ".json"
     path = os.path.join(OUT, "eval", name)
     with open(path, "w") as handle:
         json.dump(report, handle, indent=2)
@@ -754,23 +854,26 @@ def evaluate(ckpt_path, shuffle_text=False):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("stage", choices=["index", "features", "train", "eval", "all"])
+    parser.add_argument("stage", choices=["index", "features", "features_tokens", "train", "eval", "all"])
     parser.add_argument("--ckpt", default=os.path.join(OUT, "ckpt", "best.pt"))
     parser.add_argument("--shuffle-text", action="store_true",
                         help="把同一 split 内的指令特征随机错配，检验模型是否真的用了语言")
     parser.add_argument("--counterfactual-text", action="store_true",
                         help="同起点不同目标的配对指令，在固定帧上比较逐帧 argmax 是否变化")
+    parser.add_argument("--tag", default="", help="报告文件名后缀，例如 _last")
     args = parser.parse_args()
     if args.stage in ("index", "all"):
         build_index()
     if args.stage in ("features", "all"):
         extract_features()
+    if args.stage in ("features_tokens", "all"):
+        extract_token_features()
     if args.stage in ("train", "all"):
         train()
     if args.stage in ("eval", "all"):
-        evaluate(args.ckpt, shuffle_text=args.shuffle_text)
+        evaluate(args.ckpt, shuffle_text=args.shuffle_text, tag=args.tag)
         if args.counterfactual_text:
-            counterfactual_text(args.ckpt)
+            counterfactual_text(args.ckpt, tag=args.tag)
 
 
 if __name__ == "__main__":

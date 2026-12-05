@@ -321,10 +321,12 @@ class ModelPolicy:
         self.device = torch.device(device or ("cuda" if torch.cuda.is_available() else "cpu"))
         state = torch.load(ckpt, map_location="cpu")
         cfg = state.get("config", {})
+        self.token_text = cfg.get("token_text", False)
         self.model = ob.TemporalPolicy(d=cfg.get("d", ob.D_MODEL),
                                        layers=cfg.get("layers", ob.N_LAYERS),
                                        heads=cfg.get("heads", ob.N_HEADS),
-                                       aux=cfg.get("aux", False)).to(self.device).eval()
+                                       aux=cfg.get("aux", False),
+                                       token_text=self.token_text).to(self.device).eval()
         self.model.load_state_dict(state["model"])
         self.clip = CLIPModel.from_pretrained(clip_dir).to(self.device).eval()
         if self.device.type == "cuda":
@@ -332,10 +334,20 @@ class ModelPolicy:
         self.processor = CLIPProcessor.from_pretrained(clip_dir)
         self.to_pixel = ob.to_pixel_values
         self.feats = []
+        self.txt_mask = None
         with torch.no_grad():
-            inputs = self.processor(text=[instruction], return_tensors="pt",
-                                    padding=True, truncation=True, max_length=77).to(self.device)
-            self.txt = self.clip.get_text_features(**inputs).float()
+            if self.token_text:
+                inputs = self.processor(text=[instruction], return_tensors="pt",
+                                        padding="max_length", truncation=True,
+                                        max_length=77).to(self.device)
+                self.txt = self.clip.text_model(
+                    input_ids=inputs["input_ids"],
+                    attention_mask=inputs["attention_mask"]).last_hidden_state.float()
+                self.txt_mask = inputs["attention_mask"].bool()
+            else:
+                inputs = self.processor(text=[instruction], return_tensors="pt",
+                                        padding=True, truncation=True, max_length=77).to(self.device)
+                self.txt = self.clip.get_text_features(**inputs).float()
 
     def act(self, obs):
         torch = self.torch
@@ -346,7 +358,7 @@ class ModelPolicy:
             feat = self.clip.get_image_features(pixel_values=pixel).float().cpu()
         self.feats.append(feat)
         seq = torch.cat(self.feats[-512:], dim=0).unsqueeze(0).to(self.device)
-        logits, _ = self.model(seq, self.txt)
+        logits, _ = self.model(seq, self.txt, txt_mask=self.txt_mask)
         return int(logits[0, -1].argmax().item())
 
 

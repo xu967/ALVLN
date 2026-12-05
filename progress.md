@@ -128,3 +128,41 @@
 - 反事实动作标签分布：LEFT 45.4%、RIGHT 42.8%、DOWN 7.6%、UP 3.0%、FORWARD 1.2%、STOP 0%，转向占 88.4%，是 v3-w100 准确率崩塌的主要嫌疑。
 - 所有 best.pt 都在第 5–6 epoch（验证损失最低），后段准确率更高但损失更大；模型选择准则需要改。
 - 文档：`docs/worklog/2026-12-05-1400-aerialvln-instruction-supervision.md`、`tools/OFFLINE_BASELINE.md` 第 10 节、`tools/AIRVLN_ADAPTER.md`、`EVALUATION_PROTOCOL.md`、`HANDOVER.md`、`README.md`。
+
+## 更新 2026-12-05 14:30
+
+- 新文档 `research/aerialvln_next_generation/EXPERIMENT_PLAN_20261205.md`：6 条假设、本批 8 个配置、5 条决策规则、下一阶段候选。
+- 新增 token 级文本：`offline_baseline.py features_tokens` 抽出 2005×77×512 文本 token；模型支持 77 个文本 token + 交叉注意力（text 只看 text，frame 看全部 text 与历史 frame）。
+- 新增容量与选模开关：`ALVLN_D`、`ALVLN_LAYERS`、`ALVLN_SELECT=loss|acc`、`ALVLN_TOKEN_TEXT`。
+- 本批并行 8 个训练：
+  - 池化文本：v5-aligned-w03、v5-aligned-w05-seed2、v5-wide-aligned（d=512/6 层）、v5-small-aligned（d=256/2 层）、v5-accsel-aligned（按 acc 选模）
+  - token 文本：v5-token-aligned、v5-token-cf、v5-token-nocf
+- 闭环重复仍在跑 v1/v3-w025 各 3 次；结束后用 `analyze_cl.py` 统计 SR/NE 极差与动作分布。
+
+## 更新 2026-12-05 14:40
+
+- 闭环重复完成：scene 3、29 集、v1 与 v3-w025 各 3 次。
+- SR：v1 0.0345/0.0690/0.0345（均值 0.046），v3 0.0690/0.0345/0.1034（均值 0.069）。
+- NE：v1 均值 61.1 m，v3 均值 49.7 m；逐集配对后 v3 更近 17/29，符号检验 p=0.458，中位差 5.0 m，均值差被少数漂远 episode 拉动。
+- v3 步数 1,643–1,765，v1 2,710–3,102；v3 更早 STOP，NE 更低来自少漂移，不是更准确接近目标。
+- 结论：指令敏感性没有转化为可检测的导航提升；下一阶段按计划转向闭环数据或域适配。
+- 已启动 v4-aligned-w05 的 3 次闭环重复。
+
+## 更新 2026-12-05 15:10
+
+- v4-aligned-w05 闭环 3 次：SR 0.0/0.0345/0.0，NE 均值 53.0 m，转向占比 0.475–0.496。逐集配对比 v1 更近 18/28，p=0.185；与 v3 无差异。
+- 结论：指令改变率与闭环 SR/NE 不共变；v4 的转向行为被 88.4% 转向标签带偏，SR 最低。
+- token 文本（77 token）：token-nocf val_seen 0.5048、val_unseen 0.4374、渲染帧改变率 21.8%、准确率 0.3615；池化 v1 为 0.4893/0.4151/7.4%/0.3631。表示层是瓶颈之一。
+- 已启动 token-nocf seed2、token-nocf accsel、token-cf seed2。
+- 待补：同场景随机指令对照，区分文本扰动与目标语义。
+
+## 更新 2026-12-05 15:20
+
+- 随机指令对照完成：配对指令与同场景随机指令造成的改变率相当。
+  - v1：7.44% 对 8.44%
+  - token-nocf：21.84% 对 19.69%
+  - v3-w025：19.35% 对 19.44%
+  - v4-aligned-w05：30.02% 对 33.75%
+- 结论：改变率衡量文本扰动敏感性，不是目标条件化。之前“指令敏感性”的表述已在 README/HANDOVER/文档中修正。
+- 仍成立：token 文本把 val_seen 0.4893→0.5048、val_unseen 0.4151→0.4374，渲染帧准确率持平。
+- 方向调整：继续加反事实权重无意义；转向跨 episode 指令-目标对比监督或预训练 VLM。
