@@ -4,7 +4,7 @@
   "status": "completed",
   "date": "2026-12-05",
   "branch": "research/aerialvln-next-generation-20261205",
-  "commit": "46272cc0654d54168e8fe5a4e83ba3e361dbeaaa",
+  "source_commit": "dd2ed9a595799b0d90f46959ecfaabe635cc6349",
   "config": {
     "branch": "research/aerialvln-next-generation-20261205",
     "date": "2026-12-05",
@@ -2321,6 +2321,24 @@
       "/root/rivermind-data/uav_rgb/exp-alvln-nextgen-20261205-B/steps_v5t_r3.jsonl"
     ]
   },
+  "resources": {
+    "offline": {
+      "models": 6,
+      "val_seen_episodes": 63,
+      "val_unseen_episodes": 37
+    },
+    "closed_loop": {
+      "episodes": 29,
+      "groups": 4,
+      "repeats": 3,
+      "simulator": "AirSim env_3, port 41451, serialized"
+    }
+  },
+  "reproduce": [
+    "ALVLN_OUT=... ALVLN_TEXT_FILE=text.npy python3 -I tools/stop_diagnosis.py --ckpt .../best.pt --out stop_v1.json",
+    "python3 -I tools/closed_loop_analysis.py --gt ... --scene 3 --preds ... --out closed_loop.json",
+    "python3 -I tools/airvln_adapter.py --backend airsim --split val_seen --scene 3 --policy model --stop-threshold 0.01 --out cl_v1t_r1.jsonl"
+  ],
   "limitations": [
     "offline early stop is measured on the expert path, not on the policy's own states",
     "the independent STOP head is not used by the argmax closed-loop baseline",

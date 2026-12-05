@@ -4,7 +4,7 @@
   "status": "completed",
   "date": "2026-12-05",
   "branch": "research/aerialvln-next-generation-20261205",
-  "commit": "3632c2b702e5f1343a2bcf098c1fd3d91e9f490d",
+  "source_commit": "dd2ed9a595799b0d90f46959ecfaabe635cc6349",
   "config": {
     "branch": "research/aerialvln-next-generation-20261205",
     "date": "2026-12-05",
@@ -175,6 +175,28 @@
       "/root/rivermind-data/uav_rgb/airvln-smoke/cl_v1_r3.jsonl"
     ]
   },
+  "resources": {
+    "capture": {
+      "episodes": 29,
+      "steps": 2312,
+      "frames_dir_mb": 150,
+      "simulator": "AirSim env_3, port 41451"
+    },
+    "training": {
+      "epochs": 3,
+      "wall_time_s": 28,
+      "threads": 4
+    },
+    "closed_loop": {
+      "episodes": 29,
+      "repeats": 3
+    }
+  },
+  "reproduce": [
+    "python3 -I tools/airvln_adapter.py --backend airsim --split val_seen --scene 3 --policy model --save-frames frames_dagger1 --step-log steps_dagger1.jsonl",
+    "python3 -I tools/dagger_build.py --steps steps_dagger1.jsonl --frames frames_dagger1 --gt ... --base-run ... --out-run ... --tag dagger1",
+    "env ALVLN_OUT=... ALVLN_INIT_CKPT=... ALVLN_EPOCHS=3 ALVLN_LR=1e-4 ALVLN_AUX=0 ALVLN_CF=0 python3 -I tools/offline_baseline.py train"
+  ],
   "limitations": [
     "one DAgger round only; no iteration to convergence",
     "expert labels come from a geometric controller that uses goal coordinates at training time only",
