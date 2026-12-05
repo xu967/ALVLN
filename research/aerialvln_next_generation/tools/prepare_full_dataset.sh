@@ -35,7 +35,8 @@ log "index official full"
 mkdir -p "$OFFICIAL/index"
 ALVLN_OUT=$OFFICIAL ALVLN_PROTOCOL=official ALVLN_DEV_FRAC=0 \
   $PY -I tools/offline_baseline.py index >> "$LOG" 2>&1
-ln -sfn "$MASTER/feats" "$OFFICIAL/feats"
+rm -rf "$OFFICIAL/feats"
+ln -s "$MASTER/feats" "$OFFICIAL/feats"
 
 for f in 0.10 0.25 0.50; do
   OUT=$DATA/alvln-s-sub-$f
@@ -43,7 +44,8 @@ for f in 0.10 0.25 0.50; do
   mkdir -p "$OUT/index"
   ALVLN_OUT=$OUT ALVLN_PROTOCOL=internal ALVLN_DEV_FRAC=0.15 ALVLN_TRAIN_FRAC=$f \
     $PY -I tools/offline_baseline.py index >> "$LOG" 2>&1
-  ln -sfn "$MASTER/feats" "$OUT/feats"
+  rm -rf "$OUT/feats"
+  ln -s "$MASTER/feats" "$OUT/feats"
 done
 
 echo "done $(date -Is)" > "$MASTER/PREPARE_DONE"

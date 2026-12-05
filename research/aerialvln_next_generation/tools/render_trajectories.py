@@ -279,8 +279,8 @@ def main():
             log(f"FAIL {tid}: {exc!r}")
             counts["failed"] += 1
             consecutive_failures += 1
-            if consecutive_failures >= 5:
-                log("5 consecutive failures; abort scene for restart")
+            if i >= 20 and counts["failed"] / i > 0.9:
+                log(f"failure rate {counts['failed']}/{i} > 0.9; abort scene for restart")
                 raise SystemExit(3)
             continue
         consecutive_failures = 0

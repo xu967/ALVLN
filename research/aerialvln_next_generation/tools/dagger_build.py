@@ -75,6 +75,8 @@ def main():
     parser.add_argument("--clip-dir", default=ob.CLIP_DIR)
     parser.add_argument("--batch", type=int, default=64)
     parser.add_argument("--teacher", choices=["geometric", "official"], default="geometric")
+    parser.add_argument("--exclude-val", action="store_true",
+                        help="drop captured episodes whose trajectory appears in val_seen/val_unseen")
     parser.add_argument("--stop-radius", type=float, default=20.0)
     parser.add_argument("--fallback-m", type=float, default=25.0)
     args = parser.parse_args()
@@ -85,7 +87,14 @@ def main():
 
     with open(args.gt) as handle:
         episodes = {e["episode_id"]: e for e in json.load(handle)["episodes"]
-                    if e["scene_id"] == args.scene}
+                    if args.scene < 0 or e["scene_id"] == args.scene}
+    val_trajs = set()
+    if args.exclude_val:
+        for split in ("val_seen", "val_unseen"):
+            path = os.path.join(os.path.dirname(args.gt), f"AerialVLN-S_{split}.json")
+            if os.path.exists(path):
+                with open(path) as handle:
+                    val_trajs |= {e["trajectory_id"] for e in json.load(handle)["episodes"]}
 
     steps = {}
     with open(args.steps) as handle:
@@ -120,6 +129,8 @@ def main():
     for eid in sorted(steps):
         episode = episodes.get(eid)
         if episode is None:
+            continue
+        if args.exclude_val and episode["trajectory_id"] in val_trajs:
             continue
         entries = steps[eid]
         frame_dir = os.path.join(args.frames, eid)

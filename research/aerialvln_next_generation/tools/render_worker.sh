@@ -38,7 +38,7 @@ start_scene() {
   runuser -u ubuntu -- setsid nohup "$script" \
     > "/home/ubuntu/airvln-smoke/env_${s}_p${PORT}.log" 2>&1 < /dev/null &
   for _ in $(seq 1 90); do
-    ss -ltn 2>/dev/null | grep -q ":$PORT " && { log "scene $s up on $PORT"; return 0; }
+    ss -ltn 2>/dev/null | grep -q ":$PORT " && { sleep 12; log "scene $s up on $PORT"; return 0; }
     sleep 5
   done
   log "scene $s NO_PORT on $PORT"
