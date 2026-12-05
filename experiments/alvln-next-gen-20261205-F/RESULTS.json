@@ -1,0 +1,320 @@
+{
+  "schema": "alvln.next_gen.results.v1",
+  "line": "F-cross-scene",
+  "status": "completed",
+  "date": "2026-12-05",
+  "branch": "research/aerialvln-next-generation-20261205",
+  "source_commit": "ed26587b79c9851e7309f06a2698b3a34394614e",
+  "config": {
+    "branch": "research/aerialvln-next-generation-20261205",
+    "date": "2026-12-05",
+    "dataset": "AerialVLN-S",
+    "success_radius_m": 20,
+    "line": "F-cross-scene",
+    "val_seen_scenes": [
+      10,
+      12,
+      5
+    ],
+    "val_unseen_scenes": [
+      13,
+      24
+    ],
+    "models": {
+      "v5": "alvln-offline-baseline-v5-token-nocf",
+      "c3": "alvln-nextgen-20261205-C3"
+    },
+    "repeats": 2,
+    "max_steps": 500,
+    "no_tuning": true,
+    "note": "val_unseen scenes are never used for model selection",
+    "tools": [
+      "research/aerialvln_next_generation/tools/closed_loop_analysis.py"
+    ]
+  },
+  "metrics": {
+    "per_scene": {
+      "val_seen_s10_c3": {
+        "cl_c3_s10": {
+          "sr": 0.024691,
+          "sr_stopped": 0.024691,
+          "osr": 0.08642,
+          "ne": 130.63607,
+          "ndtw": 0.032503,
+          "spl_gt_path": 0.051947,
+          "stopped_rate": 0.654321,
+          "early_stop_rate": 0.62963,
+          "wrong_goal_stop_rate": 0.0,
+          "arrival_no_stop_rate": 0.024691,
+          "final_success_no_stop_rate": 0.0,
+          "stop_correct_rate": 0.037736,
+          "turn_flips_per_100": 2.999031,
+          "steps": 230.83,
+          "runs": 1,
+          "episodes_per_run": 81
+        }
+      },
+      "val_seen_s10_v5": {
+        "cl_v5_s10": {
+          "sr": 0.012346,
+          "sr_stopped": 0.012346,
+          "osr": 0.104938,
+          "ne": 121.384405,
+          "ndtw": 0.069748,
+          "spl_gt_path": 0.014796,
+          "stopped_rate": 1.0,
+          "early_stop_rate": 0.987654,
+          "wrong_goal_stop_rate": 0.006173,
+          "arrival_no_stop_rate": 0.0,
+          "final_success_no_stop_rate": 0.0,
+          "stop_correct_rate": 0.012346,
+          "turn_flips_per_100": 1.527805,
+          "steps": 81.62,
+          "runs": 2,
+          "episodes_per_run": 81
+        }
+      },
+      "val_seen_s12_c3": {
+        "cl_c3_s12": {
+          "sr": 0.0,
+          "sr_stopped": 0.0,
+          "osr": 0.170213,
+          "ne": 113.598397,
+          "ndtw": 0.039792,
+          "spl_gt_path": 0.0,
+          "stopped_rate": 0.234043,
+          "early_stop_rate": 0.234043,
+          "wrong_goal_stop_rate": 0.021277,
+          "arrival_no_stop_rate": 0.106383,
+          "final_success_no_stop_rate": 0.0,
+          "stop_correct_rate": 0.0,
+          "turn_flips_per_100": 0.576551,
+          "steps": 401.79,
+          "runs": 1,
+          "episodes_per_run": 47
+        }
+      },
+      "val_seen_s12_v5": {
+        "cl_v5_s12": {
+          "sr": 0.042554,
+          "sr_stopped": 0.042554,
+          "osr": 0.117021,
+          "ne": 108.245045,
+          "ndtw": 0.082812,
+          "spl_gt_path": 0.043856,
+          "stopped_rate": 1.0,
+          "early_stop_rate": 0.957446,
+          "wrong_goal_stop_rate": 0.0,
+          "arrival_no_stop_rate": 0.0,
+          "final_success_no_stop_rate": 0.0,
+          "stop_correct_rate": 0.042554,
+          "turn_flips_per_100": 0.32784,
+          "steps": 89.315,
+          "runs": 2,
+          "episodes_per_run": 47
+        }
+      },
+      "val_seen_s5_c3": {
+        "cl_c3_s5": {
+          "sr": 0.01087,
+          "sr_stopped": 0.01087,
+          "osr": 0.065218,
+          "ne": 128.271382,
+          "ndtw": 0.06656,
+          "spl_gt_path": 0.012979,
+          "stopped_rate": 0.804348,
+          "early_stop_rate": 0.793478,
+          "wrong_goal_stop_rate": 0.032608,
+          "arrival_no_stop_rate": 0.01087,
+          "final_success_no_stop_rate": 0.0,
+          "stop_correct_rate": 0.013889,
+          "turn_flips_per_100": 2.267436,
+          "steps": 195.62,
+          "runs": 2,
+          "episodes_per_run": 46
+        }
+      },
+      "val_seen_s5_v5": {
+        "cl_v5_s5": {
+          "sr": 0.032608,
+          "sr_stopped": 0.032608,
+          "osr": 0.054347,
+          "ne": 120.338144,
+          "ndtw": 0.064757,
+          "spl_gt_path": 0.030348,
+          "stopped_rate": 0.967391,
+          "early_stop_rate": 0.934783,
+          "wrong_goal_stop_rate": 0.0,
+          "arrival_no_stop_rate": 0.0,
+          "final_success_no_stop_rate": 0.0,
+          "stop_correct_rate": 0.033585,
+          "turn_flips_per_100": 0.334775,
+          "steps": 133.465,
+          "runs": 2,
+          "episodes_per_run": 46
+        }
+      },
+      "val_unseen_s13_c3": {
+        "cl_c3_s13": {
+          "sr": 0.068182,
+          "sr_stopped": 0.056819,
+          "osr": 0.301137,
+          "ne": 69.694739,
+          "ndtw": 0.101947,
+          "spl_gt_path": 0.055592,
+          "stopped_rate": 0.534091,
+          "early_stop_rate": 0.477273,
+          "wrong_goal_stop_rate": 0.034091,
+          "arrival_no_stop_rate": 0.085227,
+          "final_success_no_stop_rate": 0.011364,
+          "stop_correct_rate": 0.107483,
+          "turn_flips_per_100": 3.942486,
+          "steps": 288.17,
+          "runs": 2,
+          "episodes_per_run": 88
+        }
+      },
+      "val_unseen_s13_v5": {
+        "cl_v5_s13": {
+          "sr": 0.125,
+          "sr_stopped": 0.125,
+          "osr": 0.261363,
+          "ne": 47.731127,
+          "ndtw": 0.177792,
+          "spl_gt_path": 0.108266,
+          "stopped_rate": 1.0,
+          "early_stop_rate": 0.875,
+          "wrong_goal_stop_rate": 0.039773,
+          "arrival_no_stop_rate": 0.0,
+          "final_success_no_stop_rate": 0.0,
+          "stop_correct_rate": 0.125,
+          "turn_flips_per_100": 1.372354,
+          "steps": 84.555,
+          "runs": 2,
+          "episodes_per_run": 88
+        }
+      },
+      "val_unseen_s24_c3": {
+        "cl_c3_s24": {
+          "sr": 0.086957,
+          "sr_stopped": 0.054348,
+          "osr": 0.195652,
+          "ne": 64.925983,
+          "ndtw": 0.06644,
+          "spl_gt_path": 0.056763,
+          "stopped_rate": 0.260869,
+          "early_stop_rate": 0.206522,
+          "wrong_goal_stop_rate": 0.01087,
+          "arrival_no_stop_rate": 0.097826,
+          "final_success_no_stop_rate": 0.032608,
+          "stop_correct_rate": 0.192307,
+          "turn_flips_per_100": 1.385712,
+          "steps": 392.175,
+          "runs": 2,
+          "episodes_per_run": 46
+        }
+      },
+      "val_unseen_s24_v5": {
+        "cl_v5_s24": {
+          "sr": 0.119565,
+          "sr_stopped": 0.119565,
+          "osr": 0.173913,
+          "ne": 50.978887,
+          "ndtw": 0.186268,
+          "spl_gt_path": 0.125046,
+          "stopped_rate": 0.989131,
+          "early_stop_rate": 0.869565,
+          "wrong_goal_stop_rate": 0.021739,
+          "arrival_no_stop_rate": 0.0,
+          "final_success_no_stop_rate": 0.0,
+          "stop_correct_rate": 0.120773,
+          "turn_flips_per_100": 1.137386,
+          "steps": 110.085,
+          "runs": 2,
+          "episodes_per_run": 46
+        }
+      }
+    },
+    "aggregate": {
+      "val_seen:c3": {
+        "episodes": 174,
+        "sr_weighted": 0.014368,
+        "ne_weighted": 125.4088
+      },
+      "val_seen:v5": {
+        "episodes": 174,
+        "sr_weighted": 0.025862,
+        "ne_weighted": 117.5587
+      },
+      "val_unseen:c3": {
+        "episodes": 134,
+        "sr_weighted": 0.074627,
+        "ne_weighted": 68.0577
+      },
+      "val_unseen:v5": {
+        "episodes": 134,
+        "sr_weighted": 0.123134,
+        "ne_weighted": 48.846
+      }
+    }
+  },
+  "artifacts": {
+    "predictions": [
+      "/root/rivermind-data/uav_rgb/exp-alvln-nextgen-20261205-F/cl_c3_s10_r1.jsonl",
+      "/root/rivermind-data/uav_rgb/exp-alvln-nextgen-20261205-F/cl_c3_s12_r1.jsonl",
+      "/root/rivermind-data/uav_rgb/exp-alvln-nextgen-20261205-F/cl_c3_s13_r1.jsonl",
+      "/root/rivermind-data/uav_rgb/exp-alvln-nextgen-20261205-F/cl_c3_s13_r2.jsonl",
+      "/root/rivermind-data/uav_rgb/exp-alvln-nextgen-20261205-F/cl_c3_s24_r1.jsonl",
+      "/root/rivermind-data/uav_rgb/exp-alvln-nextgen-20261205-F/cl_c3_s24_r2.jsonl",
+      "/root/rivermind-data/uav_rgb/exp-alvln-nextgen-20261205-F/cl_c3_s5_r1.jsonl",
+      "/root/rivermind-data/uav_rgb/exp-alvln-nextgen-20261205-F/cl_c3_s5_r2.jsonl",
+      "/root/rivermind-data/uav_rgb/exp-alvln-nextgen-20261205-F/cl_v5_s10_r1.jsonl",
+      "/root/rivermind-data/uav_rgb/exp-alvln-nextgen-20261205-F/cl_v5_s10_r2.jsonl",
+      "/root/rivermind-data/uav_rgb/exp-alvln-nextgen-20261205-F/cl_v5_s12_r1.jsonl",
+      "/root/rivermind-data/uav_rgb/exp-alvln-nextgen-20261205-F/cl_v5_s12_r2.jsonl",
+      "/root/rivermind-data/uav_rgb/exp-alvln-nextgen-20261205-F/cl_v5_s13_r1.jsonl",
+      "/root/rivermind-data/uav_rgb/exp-alvln-nextgen-20261205-F/cl_v5_s13_r2.jsonl",
+      "/root/rivermind-data/uav_rgb/exp-alvln-nextgen-20261205-F/cl_v5_s24_r1.jsonl",
+      "/root/rivermind-data/uav_rgb/exp-alvln-nextgen-20261205-F/cl_v5_s24_r2.jsonl",
+      "/root/rivermind-data/uav_rgb/exp-alvln-nextgen-20261205-F/cl_v5_s5_r1.jsonl",
+      "/root/rivermind-data/uav_rgb/exp-alvln-nextgen-20261205-F/cl_v5_s5_r2.jsonl"
+    ],
+    "analysis": [
+      "/root/rivermind-data/uav_rgb/exp-alvln-nextgen-20261205-F/analysis_val_seen_s10_c3.json",
+      "/root/rivermind-data/uav_rgb/exp-alvln-nextgen-20261205-F/analysis_val_seen_s10_v5.json",
+      "/root/rivermind-data/uav_rgb/exp-alvln-nextgen-20261205-F/analysis_val_seen_s12_c3.json",
+      "/root/rivermind-data/uav_rgb/exp-alvln-nextgen-20261205-F/analysis_val_seen_s12_v5.json",
+      "/root/rivermind-data/uav_rgb/exp-alvln-nextgen-20261205-F/analysis_val_seen_s5_c3.json",
+      "/root/rivermind-data/uav_rgb/exp-alvln-nextgen-20261205-F/analysis_val_seen_s5_v5.json",
+      "/root/rivermind-data/uav_rgb/exp-alvln-nextgen-20261205-F/analysis_val_unseen_s13_c3.json",
+      "/root/rivermind-data/uav_rgb/exp-alvln-nextgen-20261205-F/analysis_val_unseen_s13_v5.json",
+      "/root/rivermind-data/uav_rgb/exp-alvln-nextgen-20261205-F/analysis_val_unseen_s24_c3.json",
+      "/root/rivermind-data/uav_rgb/exp-alvln-nextgen-20261205-F/analysis_val_unseen_s24_v5.json"
+    ]
+  },
+  "resources": {
+    "scenes": {
+      "val_seen": [
+        10,
+        12,
+        5
+      ],
+      "val_unseen": [
+        13,
+        24
+      ]
+    },
+    "models": 2,
+    "repeats": 2,
+    "simulator": "AirSim, one scene at a time, port 41451"
+  },
+  "reproduce": [
+    "python3 -I tools/airvln_adapter.py --backend airsim --split val_seen --scene 10 --policy model --ckpt .../best.pt --out cl_v5_s10_r1.jsonl --score",
+    "python3 -I tools/closed_loop_analysis.py --gt ... --scene 10 --preds ... --out analysis.json"
+  ],
+  "limitations": [
+    "only 3 of 8 val_seen scenes and 2 of 5 val_unseen scenes",
+    "two repeats per model per scene; scene-level SR noise is not resolved",
+    "val_unseen scenes were never used for model selection but also never inspected"
+  ]
+}
