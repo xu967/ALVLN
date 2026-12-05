@@ -15,6 +15,7 @@
 6. **STOP 在官方注解里是“专家末帧动作”，不是“任务完成”标签。** 所有专家轨迹终点到 goal 的几何距离都是 0，因此末帧 STOP 必然满足 20 m；它不能提供“停在 20 m 外”的难负样本，也没有目标可见性证据。详见 `STOP_LABEL_ANALYSIS.md`。
 7. **架构首选方案 A（CLIP + 因果时序 Transformer），方案 B（长短期记忆 + 分层）作为第二臂，AeroAct 式 VLM 作为参照臂。** 现有 DirectVLN 的 16 帧零初态训练与整集推理不一致；S 的中位 106 步、90 分位 193 步要求更长的因果上下文。详见 `ARCHITECTURE_CANDIDATES.md`。
 8. **公开 benchmark 与真机部署必须两套协议。** 公开用 8 动作、20 m、官方 split；部署用四动作/STOP 意图、物理安全、延迟与风扰。官方成功要求 `is_end` 且 XY 距离 ≤20 m，碰撞也会置 `is_end`，不能把离线准确率或回放成功率当闭环 SR。详见 `EVALUATION_PROTOCOL.md`。
+9. **现有模型不读指令，闭环单次运行不可复现。** 固定帧配对指令下只有 1.07% 的逐帧动作改变；真实 AirSim 同指令重跑 24/29 集动作不同，首帧像素在同一位姿下也不一致。单次闭环 SR 不能用于比较条件。详见 `tools/OFFLINE_BASELINE.md` 第 9 节与 `tools/AIRVLN_ADAPTER.md` 第 6 节。
 
 ## 1. 文档索引
 
@@ -70,7 +71,8 @@
 
 - 没有微调 CLIP 或训练完整导航模型；只用冻结 CLIP 跑了离线动作基线（`tools/OFFLINE_BASELINE.md`）。
 - 没有下载 35 GB 模拟器或全量 S 渲染帧；本地已有 25 个场景，已用真实 AirSim 跑专家回放与随机基线（`tools/AIRVLN_ADAPTER.md` 第 6 节）。
-- 模型闭环只跑了 val_seen scene 3 的 29 集（SR 0.0345），没有跑 val_unseen/test，也没有官方评测服务器分数；专家回放的 SR 1.0 是契约验证。
+- 模型闭环只跑了 val_seen scene 3 的 29 集（首次 SR 0.0345，同指令重跑 0.0，差距来自渲染噪声），没有跑 val_unseen/test，也没有官方评测服务器分数；专家回放的 SR 1.0 是契约验证。
+- 没有做重复采样来估计闭环噪声分布，也没有在实时渲染帧上完成逐帧配对反事实；固定帧实验用的是 GeoECPT 帧。
 - 没有修改 `/root/rivermind-data/uav_rgb/downloads/AerialVLN`、`/root/rivermind-data/geoecpt_vln` 或现有 checkpoint。
 - 没有把 `test.json` 的逐样本内容用于模型选择；只做聚合与字段存在性检查。
 - 没有验证 AeroAct 的公开指标能否在本机复现；其发布数据只有 demo 规模，完整训练不可复现。

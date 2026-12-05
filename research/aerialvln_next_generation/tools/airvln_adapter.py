@@ -60,6 +60,39 @@ def apply_action(pose, action):
     raise ValueError(f"illegal action {action}")
 
 
+def counterfactual_partners(episodes, max_start_m=1.0, min_goal_m=10.0):
+    """Same-start episode with the farthest goal, used as an instruction counterfactual.
+
+    AerialVLN val_seen has episodes that start from the identical pose but fly to
+    different goals under different instructions. Feeding episode A the
+    instruction of B (same start, goal >= min_goal_m away) is a controlled test
+    of whether the policy's behaviour depends on language at all.
+    """
+    out = {}
+    for a in episodes:
+        best = None
+        for b in episodes:
+            if b["episode_id"] == a["episode_id"]:
+                continue
+            start_gap = math.dist(a["start_position"], b["start_position"])
+            if start_gap > max_start_m:
+                continue
+            goal_gap = math.dist(a["goals"][0]["position"], b["goals"][0]["position"])
+            if goal_gap < min_goal_m:
+                continue
+            if best is None or goal_gap > best["goal_gap_m"]:
+                best = {
+                    "partner_episode_id": b["episode_id"],
+                    "instruction": b["instruction"]["instruction_text"],
+                    "goal": b["goals"][0]["position"],
+                    "start_gap_m": round(start_gap, 6),
+                    "goal_gap_m": round(goal_gap, 6),
+                }
+        if best is not None:
+            out[a["episode_id"]] = best
+    return out
+
+
 def load_split(data_root, dataset, split):
     for path in [
         os.path.join(data_root, dataset, f"{split}.json"),
@@ -377,11 +410,17 @@ def main():
     parser.add_argument("--out", default=None)
     parser.add_argument("--save-rgb", default=None, help="directory for each episode's first RGB frame (PNG)")
     parser.add_argument("--score", action="store_true")
+    parser.add_argument("--swap-instruction", action="store_true",
+                        help="run only episodes that have a same-start, different-goal partner "
+                             "and feed the partner's instruction to the policy")
     args = parser.parse_args()
 
     episodes = load_split(args.data_root, args.dataset, args.split)
     if args.scene is not None:
         episodes = [e for e in episodes if e["scene_id"] == args.scene]
+    partners = counterfactual_partners(episodes) if args.swap_instruction else {}
+    if args.swap_instruction:
+        episodes = [e for e in episodes if e["episode_id"] in partners]
     episodes = episodes[: args.episodes]
     if args.backend == "airsim":
         try:
@@ -397,16 +436,32 @@ def main():
     rows = []
     try:
         for episode in episodes:
+            partner = partners.get(episode["episode_id"])
+            instruction = (partner["instruction"] if partner
+                           else episode["instruction"]["instruction_text"])
             if args.policy == "replay":
                 policy = ReplayPolicy(episode["actions"])
             elif args.policy == "random":
                 policy = RandomPolicy(seed=0)
             elif args.policy == "model":
-                policy = ModelPolicy(args.ckpt, args.clip_dir,
-                                     episode["instruction"]["instruction_text"])
+                policy = ModelPolicy(args.ckpt, args.clip_dir, instruction)
             else:
                 policy = GoalOraclePolicy(episode["goals"][0]["position"])
             pred = run_episode(episode, backend, policy, args.max_steps, save_rgb=args.save_rgb)
+            pred["instruction_used"] = instruction
+            pred["swapped"] = partner is not None
+            if partner is not None:
+                pred.update({
+                    "partner_episode_id": partner["partner_episode_id"],
+                    "partner_goal": partner["goal"],
+                    "partner_goal_gap_m": partner["goal_gap_m"],
+                    "partner_start_gap_m": partner["start_gap_m"],
+                })
+                if pred["positions"]:
+                    pne = em.distance_2d(pred["positions"][-1], partner["goal"])
+                    pred["partner_ne_m"] = round(pne, 6)
+                    pred["partner_success_official"] = float(
+                        bool(pred["ended"]) and pne <= em.SUCCESS_RADIUS_M)
             predictions.append(pred)
             if args.score:
                 rows.append(em.episode_metrics(episode, pred))
@@ -423,6 +478,7 @@ def main():
         "split": args.split,
         "episodes": len(predictions),
         "policy": args.policy,
+        "condition": "swap_instruction" if args.swap_instruction else "true_instruction",
         "max_steps": args.max_steps,
         "warning": "dry-run is not a simulator result" if backend.name == "dry-run" else "AirSim result; confirm scene/settings",
     }

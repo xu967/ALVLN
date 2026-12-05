@@ -100,6 +100,8 @@ ss -ltn | grep 41451
 
 `--policy model` 需要同时有 torch 和 airsim 的 Python 环境；本机用 `/root/rivermind-data/uav_rgb/envs/airvln`（已补装 airsim 1.7.0 与 msgpack 0.6.2）。
 
+`--swap-instruction` 只保留能找到“同起点、不同目标（≥10 m）”配对集的 episode，把配对集的指令喂给策略，并在预测里记录 `instruction_used`、`partner_goal`、`partner_ne_m`。它用于指令反事实，不能单独当模型结果；闭环对比必须先解决 12:25 发现的渲染噪声，见第 6 节。
+
 ## 5. dry-run 验证结果
 
 对 AerialVLN-S 全部有标签 split 做 expert replay：
@@ -133,7 +135,9 @@ python3 -I tools/airvln_adapter.py --backend dry-run --split val_unseen --policy
 | scene 14 | replay | 31 | 1.0 | 1.0 | 0.0 | 1.0 | 0.0 | 1.0 |
 | scene 17 | replay | 29 | 1.0 | 1.0 | 0.0 | 1.0 | 0.0 | 1.0 |
 | **合计** | replay | **333** | **1.0** | **1.0** | **0.0** | **1.0** | **0.0** | **1.0** |
-| scene 3 | model（离线基线 checkpoint） | 29 | 0.0345 | 0.0345 | 65.1 | 0.196 | 0.0 | 1.0 |
+| scene 3 | model（离线基线 checkpoint，12:04） | 29 | 0.0345 | 0.0345 | 65.1 | 0.196 | 0.0 | 1.0 |
+| scene 3 | model（同指令重跑，12:25） | 29 | 0.0 | 0.0 | 60.6 | 0.226 | 0.0 | 0.931 |
+| scene 3 | model（配对指令，12:25） | 16 | 0.0625 | 0.0625 | 47.9 | 0.218 | 0.0 | 1.0 |
 | scene 3 | oracle（用目标坐标） | 3 | 1.0 | 1.0 | 1.60 | 0.224 | 0.0 | 0.333 |
 | scene 3 | random | 2 | 0.0 | 0.0 | 78.9 | 0.233 | 0.0 | 0.0 |
 
@@ -144,6 +148,9 @@ python3 -I tools/airvln_adapter.py --backend dry-run --split val_unseen --policy
 - random 在 40 步内偏离 79 m，SR 0，说明闭环确实在执行动作，而不是原地不动。
 - model（冻结 CLIP + 因果 Transformer，离线 val_seen acc 0.4893）在 scene 3 的 29 集里 SR 1/29=0.0345，NE 65.1 m。动作分布：UP 24.5%、DOWN 24.6%、RIGHT 29.0%、LEFT 13.0%、FORWARD 7.7%、STOP 1.2%、MOVE_LEFT 0.04%。中位 81 步，29 集全部主动 STOP。离线准确率和闭环成功率之间存在断层：模型学到的是数据集动作先验和轨迹记忆，不是“看图像、读指令、走到目标”。这条数字是后续语言/记忆监督的起点，不是可交付策略。
 - 碰撞率 0 不能说明策略安全：`simSetVehiclePose(ignore_collision=True)` 绕过了碰撞求解，官方 AirVLN 用的是深度阈值。
+- **单次闭环不可复现到动作级**：同一条 episode、同一条指令在 12:04 与 12:25 两次运行中，29 集只有 5 集动作完全一致，24 集不同，首次分歧在第 3–88 步（中位 21）。同一起点姿态的首帧 PNG 平均绝对差 0.575/255、最大 33、5,119 个像素差大于 2。渲染不是逐像素确定的，动作 argmax 在临界样本上会被翻转。
+- 因此“配对指令”那一行不能当作模型使用语言的证据：16 集动作全部发生了分歧，但同指令重跑也会分歧；到配对目标更近只有 6/16（p=0.4545）。确定性证据来自固定帧反事实，见 `OFFLINE_BASELINE.md` 第 9 节。
+- 以后比较两种指令或两个策略，必须重复多次，或者固定帧/固定动作序列做配对。单次运行之间的 SR 差异（例如 0.0345 与 0.0）不能解释为模型变化。
 - 真实 RGB 已落盘：`/root/rivermind-data/uav_rgb/airvln-smoke/rgb_env3/*.png`，224×224，scene 3 的屋顶/天空画面与 scene 1 的海岸画面明显不同。
 - 渲染器交叉验证：S val_seen scene 3 的 episode `39GAF6DQW...` 起点位姿与 GeoECPT 轨迹 `32TMVRKD...` 的 `poses[0]` 逐位一致；同位置渲染帧与 GeoECPT 第 0 帧的灰度 Pearson 0.9855、32×32 分块 0.9948。几何/相机/FOV 对齐，颜色与曝光不同。详见 `GEOECPT_REUSE_AUDIT.md` 第 15 节。
 
@@ -174,4 +181,5 @@ bash /path/to/env_N/LinuxNoEditor/AirVLN.sh \
 - 没有在 test 上运行；test 无 goals/actions，只能由官方服务器评分。
 - 真实 AirSim 的 SR 1.0 来自专家动作回放，是“标注与模拟器一致”的契约验证，不是模型能力，也不能写成导航成功率。
 - 目前跑过 val_seen 的全部 8 个场景、333 条 episode 的专家回放；val_unseen（531 集，场景 7/9/13/21/24）、test 和随机/模型的多集闭环未系统跑。
+- 闭环结果对渲染噪声敏感：同一输入重跑会在动作级分歧。没有重复采样的单次 SR 不能用来比较策略或指令条件。
 - 所有渲染都在 Xvfb + `-RenderOffscreen` 下完成，没有人工可视检查全帧序列，只抽查了首帧 PNG。

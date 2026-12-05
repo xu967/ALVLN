@@ -81,3 +81,20 @@
 - scene 3 的 29 集：SR 0.0345（1/29）、NE 65.1 m、nDTW 0.196；29 集全部主动 STOP。
 - 动作分布由 UP/DOWN/RIGHT 主导，FORWARD 只占 7.7%，说明策略没有学会朝目标前进，也没有用指令。
 - 离线 acc 0.4893 与闭环 SR 0.0345 的差距已记录，下一步是语言/子指令监督与闭环训练数据。
+
+## 更新 2026-12-05 12:22
+
+- 场景 3 的 29 集里有 16 集存在同起点、不同目标的配对集（起点距离 0 m，目标距离 11.2–88.7 m），可作为指令反事实测试。
+- 适配器新增 `--swap-instruction`：只跑有配对的 episode，喂配对集的指令；预测记录写入 `instruction_used`、`partner_goal`、`partner_ne_m` 等字段。
+- 新增 `tools/counterfactual_analysis.py`：对比真实指令与交换指令两次闭环，统计动作是否完全相同、首次分歧步、到真实/配对目标的距离与符号检验。
+- 守护进程已启动：`setsid nohup bash /home/ubuntu/airvln-smoke/run_counterfactual.sh`，pid 299473，PGID 299472，日志 `/root/rivermind-data/uav_rgb/airvln-smoke/counterfactual.log`，完成标记 `counterfactual.DONE`。
+- 预计 20–25 分钟（控制组 29 集 + 交换组 16 集），预计 12:45 左右完成；停止用 `kill -- -299472`。
+
+## 更新 2026-12-05 12:31
+
+- 指令反事实实验完成：scene 3 的 16/29 集有同起点（0 m）、不同目标（11.2–88.7 m）配对。
+- 固定帧配对指令（确定性）：val_seen 4 集/280 帧，只有 3 帧 argmax 改变（1.07%），acc 0.5250 → 0.5214；val_unseen 无可用配对。
+- 闭环控制组 29 集：SR 0.0、NE 60.6；交换组 16 集：SR 0.0625、NE 47.9；到配对目标更近 6/16（p=0.4545）。
+- 发现闭环渲染噪声：同指令重跑 24/29 集动作不同，首帧平均像素差 0.575/255；交换组的动作分歧不能归因于指令。
+- 结论：现有模型基本不读指令；单次闭环不能用于条件对比，协议已写入 `EVALUATION_PROTOCOL.md` 第 10 节。
+- 产出：`tools/counterfactual_analysis.py`、`tools/offline_baseline.py` 的 `--counterfactual-text`、`eval/counterfactual_text.json`、`counterfactual_scene3.json`。

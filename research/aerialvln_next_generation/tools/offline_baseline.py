@@ -432,6 +432,100 @@ def evaluate_model(model, dataset, device, weights=None):
     return total / max(seen, 1), metrics
 
 
+def counterfactual_text(ckpt_path):
+    """Same frames, two instructions: the episode's own vs a same-start different-goal partner.
+
+    Unlike a random shuffle, the partner instruction is a plausible command for
+    this very start pose. If the per-frame argmax does not change, the policy
+    cannot be reading the instruction. Fixed features make this deterministic;
+    closed-loop runs are not comparable step by step because rendering varies.
+    """
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    rows = load_rows()
+    text_vecs = np.load(os.path.join(OUT, "feats", "text.npy"))
+    with open(os.path.join(OUT, "feats", "text_ids.json")) as handle:
+        text_ids = json.load(handle)
+    text_map = {eid: text_vecs[i] for i, eid in enumerate(text_ids)}
+    state = torch.load(ckpt_path, map_location="cpu")
+    cfg = state.get("config", {})
+    model = TemporalPolicy(d=cfg.get("d", D_MODEL), layers=cfg.get("layers", N_LAYERS),
+                           heads=cfg.get("heads", N_HEADS)).to(device).eval()
+    model.load_state_dict(state["model"])
+
+    report = {"schema": "alvln.offline_baseline.counterfactual_text.v1", "ckpt": ckpt_path,
+              "note": "fixed GeoECPT frames; partner = same start (<=1 m), different goal (>=10 m)",
+              "splits": {}}
+    for split in ("val_seen", "val_unseen"):
+        episodes = {e["episode_id"]: e for e in load_split(split)}
+        subset = [r for r in rows if r["split"] == split]
+        by_scene = collections.defaultdict(list)
+        for r in subset:
+            by_scene[r["scene_id"]].append(r)
+        per_episode = []
+        changed = frames = correct_true = correct_partner = 0
+        for r in subset:
+            a = episodes.get(r["episode_id"])
+            if a is None or r["episode_id"] not in text_map:
+                continue
+            best = None
+            for other in by_scene[r["scene_id"]]:
+                b = episodes.get(other["episode_id"])
+                if b is None or b["episode_id"] == a["episode_id"] or other["episode_id"] not in text_map:
+                    continue
+                if math.dist(a["start_position"], b["start_position"]) > 1.0:
+                    continue
+                gap = math.dist(a["goals"][0]["position"], b["goals"][0]["position"])
+                if gap >= 10.0 and (best is None or gap > best[0]):
+                    best = (gap, other)
+            if best is None:
+                continue
+            img_path = os.path.join(OUT, "feats", "img", r["trajectory_id"] + ".npy")
+            if not os.path.exists(img_path):
+                continue
+            feats = np.load(img_path).astype(np.float32)
+            with np.load(r["npz"], allow_pickle=True) as z:
+                actions = z["actions"].astype(np.int64)
+            t = min(len(feats), len(actions))
+            img = torch.from_numpy(feats[:t]).unsqueeze(0).to(device)
+            txt_a = torch.from_numpy(text_map[a["episode_id"]].astype(np.float32)).unsqueeze(0).to(device)
+            txt_b = torch.from_numpy(text_map[best[1]["episode_id"]].astype(np.float32)).unsqueeze(0).to(device)
+            with torch.no_grad():
+                logits_a, _ = model(img, txt_a)
+                logits_b, _ = model(img, txt_b)
+            pred_a = logits_a[0].argmax(-1).cpu().numpy()
+            pred_b = logits_b[0].argmax(-1).cpu().numpy()
+            n_changed = int((pred_a != pred_b).sum())
+            changed += n_changed
+            frames += t
+            correct_true += int((pred_a == actions[:t]).sum())
+            correct_partner += int((pred_b == actions[:t]).sum())
+            per_episode.append({
+                "episode_id": a["episode_id"],
+                "partner_episode_id": best[1]["episode_id"],
+                "goal_gap_m": round(best[0], 4),
+                "frames": t,
+                "changed_steps": n_changed,
+                "changed_rate": round(n_changed / max(t, 1), 6),
+                "accuracy_true_instruction": round(float((pred_a == actions[:t]).mean()), 6),
+                "accuracy_partner_instruction": round(float((pred_b == actions[:t]).mean()), 6),
+            })
+        report["splits"][split] = {
+            "episodes": len(per_episode),
+            "frames": frames,
+            "changed_steps": changed,
+            "changed_rate": round(changed / max(frames, 1), 6),
+            "accuracy_true_instruction": round(correct_true / max(frames, 1), 6),
+            "accuracy_partner_instruction": round(correct_partner / max(frames, 1), 6),
+            "per_episode": per_episode,
+        }
+        log(f"counterfactual {split}: episodes {len(per_episode)} frames {frames} "
+            f"changed {changed} ({changed / max(frames, 1):.4f})")
+    path = os.path.join(OUT, "eval", "counterfactual_text.json")
+    with open(path, "w") as handle:
+        json.dump(report, handle, indent=2)
+    log(f"counterfactual report {path}")
+
+
 def evaluate(ckpt_path, shuffle_text=False):
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     rows = load_rows()
@@ -476,6 +570,8 @@ def main():
     parser.add_argument("--ckpt", default=os.path.join(OUT, "ckpt", "best.pt"))
     parser.add_argument("--shuffle-text", action="store_true",
                         help="把同一 split 内的指令特征随机错配，检验模型是否真的用了语言")
+    parser.add_argument("--counterfactual-text", action="store_true",
+                        help="同起点不同目标的配对指令，在固定帧上比较逐帧 argmax 是否变化")
     args = parser.parse_args()
     if args.stage in ("index", "all"):
         build_index()
@@ -485,6 +581,8 @@ def main():
         train()
     if args.stage in ("eval", "all"):
         evaluate(args.ckpt, shuffle_text=args.shuffle_text)
+        if args.counterfactual_text:
+            counterfactual_text(args.ckpt)
 
 
 if __name__ == "__main__":
