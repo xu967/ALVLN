@@ -9,6 +9,17 @@
 
 本文只回答结论与决策，不重复各专项文档的全部推导。每条结论后面给专项文档与证据文件。
 
+## 更新 2026-12-05 11:36（实验进展）
+
+以下四条优先于下文静态调研结论：
+
+1. **GPU 计算可用**：RTX 4080 SUPER，conda torch 2.5.1+cu124 与 airvln venv torch 2.1.2+cu118 都通过 CUDA 矩阵乘。
+2. **官方 AirSim 闭环已跑通**：用精确版 `libnvidia-gl-595_595.99.02`（Aliyun 镜像）+ `Xvfb :99` 启动 env；`env_N` 与 `scene_id` 一一对应。val_seen 8 个场景 333 条 episode 的专家动作回放 SR 1.0、NE 0、nDTW 1.0。这是动作/坐标/评分契约验证，不是模型结果。细节见 `tools/AIRVLN_ADAPTER.md`。
+3. **第一条真实数据 GPU 基线**：GeoECPT 真帧 + 冻结 CLIP + 因果 Transformer，轨迹互斥 train 822 条/1,905 样本；val_seen acc 0.4893、macro F1 0.3000；val_unseen acc 0.4151、macro F1 0.2171。指令错配几乎不掉点，说明基线没有使用语言。见 `tools/OFFLINE_BASELINE.md`。
+4. **GeoECPT 与当前渲染同源**：同起点帧灰度 Pearson 0.9855，32×32 分块 0.9948；几何/相机/FOV 对齐，颜色与曝光不同。见 `GEOECPT_REUSE_AUDIT.md` 第 15 节。
+
+仍未完成：val_unseen/test 闭环、物理碰撞与真实飞控、depth 输入、训练模型的视觉闭环、官方 benchmark 服务器评分。
+
 ## 0. 直接回答
 
 ### Q1. 服务器实际拥有哪个 AerialVLN 版本？

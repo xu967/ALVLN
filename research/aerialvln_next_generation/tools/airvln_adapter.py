@@ -316,6 +316,8 @@ def main():
     parser.add_argument("--dataset", default="AerialVLN-S")
     parser.add_argument("--split", choices=SPLITS, default="val_seen")
     parser.add_argument("--episodes", type=int, default=3)
+    parser.add_argument("--scene", type=int, default=None,
+                        help="only episodes from this scene_id; the loaded Unreal env must match it")
     parser.add_argument("--policy", choices=["replay", "random", "oracle"], default="replay")
     parser.add_argument("--max-steps", type=int, default=500)
     parser.add_argument("--host", default="127.0.0.1")
@@ -327,7 +329,10 @@ def main():
     parser.add_argument("--score", action="store_true")
     args = parser.parse_args()
 
-    episodes = load_split(args.data_root, args.dataset, args.split)[: args.episodes]
+    episodes = load_split(args.data_root, args.dataset, args.split)
+    if args.scene is not None:
+        episodes = [e for e in episodes if e["scene_id"] == args.scene]
+    episodes = episodes[: args.episodes]
     if args.backend == "airsim":
         try:
             backend = AirSimBackend(args.host, args.port, args.vehicle, args.timeout)

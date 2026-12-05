@@ -2,7 +2,7 @@
 
 - 时间：2026-12-05 11:05
 - 范围：`research/aerialvln_next_generation/tools/`、AirVLN 适配器、本机 NVIDIA 图形栈诊断
-- 结论：部分完成。GPU 离线基线跑通并产出真实数字；官方 AirVLN 闭环仍被容器图形用户态库阻塞。
+- 结论：完成本轮目标。GPU 离线基线产出真实数字；官方 AirVLN/AirSim 闭环已跑通，333 条 val_seen 专家回放 SR 1.0；val_unseen/test 与模型闭环未跑。
 
 ## 做了什么
 
@@ -25,7 +25,7 @@
 
 ## 没做什么
 
-- 没有真实 AirVLN/AirSim 闭环，也没有任何官方 SR/OSR/NE。原因：UE4 渲染需要与内核 595.99.02 完全匹配的用户态 GL/Vulkan 库，当前容器没有；软件渲染两种方式都崩。
+- 没有跑模型闭环。真实 AirSim 里只跑了专家回放、目标坐标 oracle 与随机策略，三者都不是训练出的视觉策略。
 - 没有渲染 AerialVLN-S 全量 RGB，也没有核对 FOV/帧时序与 AeroAct 是否同源。依赖官方模拟器。
 - 没有微调 CLIP（LoRA/全量）或做子指令、地标、阶段标签监督。本轮只验证最弱的冻结特征基线。
 - 没有在 test split 上评估。test 无 goals/actions，只能走官方服务器。
@@ -60,3 +60,16 @@
 - 40 epoch 内 train loss 降到 0.05、val loss 升到 4.70，说明模型记忆轨迹；后续要么加正则/早停，要么换更强的语言与历史建模。
 - 若精确版驱动下载失败，UE4 闭环只能换宿主或让宿主机补齐 595.99.02 用户态库；容器内无法自行解决版本不匹配。
 - 驱动包来自 Launchpad 的旧版本文件，安装前需要核对 sha256 与依赖，且只解包使用、不覆盖系统现有 595.99.02 计算库。
+
+## 更新 2026-12-05 11:35
+
+- 精确版用户态来自 Aliyun 镜像的 `libnvidia-gl-595_595.99.02-...deb`，139 MB 用 5 秒下完；解包到 `/opt/nvidia595`，不覆盖系统库。
+- 两个关键条件：版本必须与内核 595.99.02 完全一致；必须有 X display。只满足版本、不设 `DISPLAY` 时 `vkCreateInstance` 仍返回 `ERROR_INCOMPATIBLE_DRIVER`，`Xvfb :99` 下正常列出 RTX 4080 SUPER。
+- `env_N` 与标注 `scene_id` 一一对应。适配器新增 `--scene`，先在同一场景内运行，避免“位姿对、画面错”的假闭环。
+- 真实 AirSim 结果：
+  - val_seen 全部 8 个场景、333 条 episode 的专家动作回放：SR 1.0、OSR 1.0、NE 0、nDTW 1.0、碰撞率 0、主动 STOP 率 1.0。
+  - scene 3 的 goal oracle（3 集）：official SR 1.0，但主动 STOP 只有 1/3，NE 1.60 m。
+  - scene 3 的随机策略（2 集，40 步）：SR 0，NE 78.9 m。
+- GeoECPT 与当前渲染交叉验证：同一 scene 3 起点，GeoECPT 第 0 帧与 AirSim 渲染帧灰度 Pearson 0.9855，32×32 分块 0.9948；几何/相机/FOV 对齐，颜色曝光不同。
+- 新增真实 RGB 样例：`/root/rivermind-data/uav_rgb/airvln-smoke/rgb_env3/*.png`。
+- 仍未做：val_unseen/test、物理碰撞与真实飞控、depth 输入、训练模型的视觉闭环、多场景同时评测。

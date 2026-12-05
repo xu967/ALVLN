@@ -483,3 +483,20 @@
 ## 14. 一句话建议
 
 若目标是 **AerialVLN-S**：把 GeoECPT 当作“S train 的 20% 子集 + 少量 smoke test”，按 episode_id 重关联并丢弃跨 split/非 S 轨迹；不要把它当 S 的官方评测集。若目标是 **原始 AerialVLN 的 8 动作 BC 预训练**：可原样使用，但需去重 49 组重复几何、过滤 12 条暗帧轨迹，并明确它是 20% 子集而非官方全量。
+---
+
+## 15. 更新 2026-12-05 11:26：与当前 AirSim 渲染的逐帧交叉验证
+
+本机图形栈修好后，用官方 Unreal 场景真实渲染了 AerialVLN-S val_seen scene 3 的起点，并与 GeoECPT 同轨迹第 0 帧对比。
+
+- episode：`39GAF6DQW0Y0YR5ICSCMUQXMTXOV1E`，trajectory `32TMVRKDHVWGTU9V1EFCBRPT1BH48R`，scene 3。
+- 起点：GeoECPT `poses[0][:3] = [12.0446, 42.9085, -0.1627]`，与 S 标注 `start_position` 逐位一致。
+- 渲染：`AirVLN env_3 + -RenderOffscreen -vulkan`，设置 224×224、FOV 90，`front_0`，`Scene`。
+- 对比：灰度像素 Pearson 0.9855；32×32 分块均值 Pearson 0.9948；均值 31.1 vs 32.8。
+
+结论：
+
+- `[Observed]` GeoECPT 帧与当前官方场景的几何、相机、FOV、起点完全对齐；同一位置能复现同样的建筑、路障和构图。
+- `[Observed]` 两者的颜色/曝光不同：GeoECPT 的路障偏橙、天空偏亮；当前 AirSim 渲染偏紫、整体更暗。差异来自渲染设置/后处理，不是相机位姿。
+- `[Inferred]` GeoECPT 可以作为同一模拟器分布的视觉预训练数据；跨域差异主要是颜色与曝光，训练时应做颜色抖动或通道统计对齐，评测时不要用像素级阈值判断同源。
+- 这条证据只覆盖 1 条轨迹的起点帧，不代表全量 384,722 帧都同源；更大范围的抽查仍未做。

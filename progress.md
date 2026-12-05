@@ -65,3 +65,12 @@
 - 指令错配对照几乎不掉点（val_seen -0.68pp，val_unseen +0.02pp），说明基线没有使用指令。
 - 驱动问题定位到用户态 595.112.07 与内核 595.99.02 不匹配；精确版 deb 已确认存在，后台断点续传中，UE4 闭环仍阻塞。
 - 仍未产出真实 AirSim RGB 或官方闭环 SR。
+
+## 更新 2026-12-05 11:36
+
+- 用 Aliyun 镜像的精确版 `libnvidia-gl-595_595.99.02`（139 MB）修好图形用户态，解包到 `/opt/nvidia595`；UE4 还需要 `DISPLAY`，用 `Xvfb :99` 提供。
+- 真实 AirSim 闭环跑通：`env_N` 与 `scene_id` 一一对应；适配器新增 `--scene`。
+- val_seen 全部 8 个场景、333 条 episode 专家回放：SR 1.0、OSR 1.0、NE 0、nDTW 1.0、主动 STOP 1.0。
+- scene 3：goal oracle official SR 1.0 但主动 STOP 仅 1/3；随机策略 SR 0、NE 78.9 m。
+- GeoECPT 与当前 AirSim 同起点渲染帧灰度 Pearson 0.9855，几何/相机对齐，颜色曝光不同。
+- 未跑 val_unseen/test、物理碰撞、depth 输入、训练模型的视觉闭环。

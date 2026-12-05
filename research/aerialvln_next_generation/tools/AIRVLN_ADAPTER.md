@@ -51,16 +51,43 @@ $V/pip install 'msgpack==0.6.2'
 - `nvidia-smi` 能看到 RTX 4080 SUPER，但容器没有可用的 NVIDIA GL/Vulkan 用户态库，只有内核驱动。
 - 因此 UE4 4.27 要么落到 llvmpipe，软件 Vulkan 段错误；要么 OpenGL/Xvfb 挂起。不是场景资产或 Python 客户端的问题。
 
-结论：**本机不能产出真实 AirVLN RGB 或官方闭环结果**。任何“本机已跑通 AerialVLN”的说法都不成立。
+当时的结论是“本机不能产出真实 AirVLN RGB”。11:00 之后定位并修复了图形用户态，结论改为：**本机能跑真实 AirVLN/AirSim 闭环，但必须先满足两个条件：用户态库版本与内核完全一致，且启动时存在 X display**。
 
-补充排查（2026-12-05 10:20–11:00）：
+排查与修复（2026-12-05 10:20–11:12）：
 
-- 内核模块版本是 `595.99.02`（`/proc/driver/nvidia/version`），容器里能用的用户态库只有 `595.112.07`（从 Ubuntu noble pool 取的 `libnvidia-gl-595`）。
-- 用 `595.112.07` 的 `libGLX_nvidia.so` 跑 `vulkaninfo`，loader 能加载 ICD，但 `vkCreateInstance` 失败；strace 显示驱动在打开任何 `/dev/nvidia*` 之前就退出了，符合用户态/内核版本不匹配的特征，而不是缺设备节点。
-- 容器只映射了 `/dev/nvidia2`（PCI `82:00.0`），`/dev/nvidia0/1/3` 的 mknod 能建但 `open` 返回 `EPERM`（device cgroup 限制）；内核里对应 4 张 4080 SUPER。
-- 软件 Vulkan（lavapipe，`VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.json`）启动到 `Resizing viewport 1024x768` 后仍然 `Signal 11`。
-- 精确匹配的 `libnvidia-gl-595_595.99.02` 已确认在 Launchpad 上存在（`libnvidia-gl-595_595.99.02-0ubuntu0.24.04.1_amd64.deb`，139,201,124 B），正在后台断点续传；NVIDIA 官方 `.run`（423,333,820 B）在同一网络只有约 14–30 KB/s，已放弃。
-- CUDA 计算不受影响：`torch 2.5.1+cu124` 与 `torch 2.1.2+cu118` 都能识别 RTX 4080 SUPER 并完成矩阵乘；本文档的“不能”只指 UE4 渲染/GL/Vulkan。
+- 内核模块版本是 `595.99.02`（`/proc/driver/nvidia/version`），容器里能用的用户态库只有 `595.112.07`（从 Ubuntu noble pool 取的 `libnvidia-gl-595`）。用它跑 `vulkaninfo`，loader 能加载 ICD，但 `vkCreateInstance` 失败。
+- 精确版 `libnvidia-gl-595_595.99.02-0ubuntu0.24.04.1_amd64.deb`（139,201,124 B）在 Launchpad、Aliyun、NJU 都有；Aliyun 镜像实测约 28 MB/s，5 秒下完。之前慢是 Launchpad 限速，不是网络。
+- 解包到 `/opt/nvidia595`（只读、不覆盖系统库），设置 `LD_LIBRARY_PATH=/opt/nvidia595/lib` 和 `VK_ICD_FILENAMES=/opt/nvidia595/usr/share/vulkan/icd.d/nvidia_icd.json`。
+- **关键**：即使版本完全匹配，没有 `DISPLAY` 时 `vkCreateInstance` 仍然返回 `ERROR_INCOMPATIBLE_DRIVER`；用 `Xvfb :99` 提供 display 后，`vulkaninfo` 正常列出 RTX 4080 SUPER（driver 595.99.02，deviceUUID `d85c47ba-...`）。所以这个 ICD 初始化需要 X display，但渲染仍然可以 `-RenderOffscreen`。
+- 容器只映射 `/dev/nvidia2`（PCI `82:00.0`），`/dev/nvidia0/1/3` 的 mknod 能建但 `open` 返回 `EPERM`；这不影响 Vulkan/UE4。
+- 软件 Vulkan（lavapipe）仍不可用：启动到 `Resizing viewport 1024x768` 后 `Signal 11`。
+- CUDA 计算一直可用：`torch 2.5.1+cu124` 与 `torch 2.1.2+cu118` 都能识别 RTX 4080 SUPER 并完成矩阵乘。
+
+可复现的启动方式：
+
+```bash
+# 1. 以 ubuntu 用户启动一个 Xvfb（UE4 拒绝 root）
+runuser -u ubuntu -- setsid nohup Xvfb :99 -screen 0 1280x720x24 -ac >/tmp/xvfb99.log 2>&1 &
+
+# 2. 启动场景（env_N 对应 scene_id=N；见下）
+runuser -u ubuntu -- env HOME=/home/ubuntu DISPLAY=:99 \
+  LD_LIBRARY_PATH=/opt/nvidia595/lib \
+  VK_ICD_FILENAMES=/opt/nvidia595/usr/share/vulkan/icd.d/nvidia_icd.json \
+  VK_LOADER_LAYERS_DISABLE='*' \
+  setsid nohup /root/rivermind-data/uav_rgb/vendor/ENVs/env_3/LinuxNoEditor/AirVLN.sh \
+  -RenderOffscreen -NoSound -NoVSync -vulkan \
+  --settings /root/rivermind-data/uav_rgb/airvln-adapter/settings/env_1.json \
+  >/home/ubuntu/airvln-smoke/env3.log 2>&1 &
+
+# 3. 等 41451 监听
+ss -ltn | grep 41451
+```
+
+注意：
+
+- `env_N` 与标注 `scene_id` 一一对应（用 GeoECPT `meta_json.scene_id` 与目录名核对过）。在 env_1 里跑 scene 3 的 episode，动作和位姿能对上，但画面是 scene 1 的，视觉实验无效。适配器新增 `--scene` 过滤，跑之前先确认场景匹配。
+- `settings/env_1.json` 是通用设置（端口、224×224、FOV 90、ComputerVision），可以给任意 env 用；文件名只是沿用。
+- 运行中的进程必须按 pid 杀；`pkill -f` 的模式会匹配到自己的 shell，本轮已经踩过两次。
 
 ## 4. 适配器行为
 
@@ -89,27 +116,58 @@ python3 -I tools/airvln_adapter.py --backend dry-run --split val_unseen --policy
 
 这证明 `reference_path`、`actions`、STOP 与动作步长在 S 上完全对齐，也验证了评分器和适配器的数据路径。它不是模型结果，不能当 benchmark。
 
-## 6. 在可用 GPU/GL 主机上的运行方式
+## 6. 真实 AirSim 结果（2026-12-05 11:08–11:15）
+
+场景与 episode 的 scene_id 匹配后运行。`replay` 直接按标注动作逐步 `set pose`，不经过物理与碰撞求解。
+
+| 场景 | 策略 | episodes | SR | OSR | NE | nDTW | 碰撞率 | 主动 STOP 率 |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| scene 2 | replay | 45 | 1.0 | 1.0 | 0.0 | 1.0 | 0.0 | 1.0 |
+| scene 3 | replay | 29 | 1.0 | 1.0 | 0.0 | 1.0 | 0.0 | 1.0 |
+| scene 5 | replay | 46 | 1.0 | 1.0 | 0.0 | 1.0 | 0.0 | 1.0 |
+| scene 8 | replay | 25 | 1.0 | 1.0 | 0.0 | 1.0 | 0.0 | 1.0 |
+| scene 10 | replay | 81 | 1.0 | 1.0 | 0.0 | 1.0 | 0.0 | 1.0 |
+| scene 12 | replay | 47 | 1.0 | 1.0 | 0.0 | 1.0 | 0.0 | 1.0 |
+| scene 14 | replay | 31 | 1.0 | 1.0 | 0.0 | 1.0 | 0.0 | 1.0 |
+| scene 17 | replay | 29 | 1.0 | 1.0 | 0.0 | 1.0 | 0.0 | 1.0 |
+| **合计** | replay | **333** | **1.0** | **1.0** | **0.0** | **1.0** | **0.0** | **1.0** |
+| scene 3 | oracle（用目标坐标） | 3 | 1.0 | 1.0 | 1.60 | 0.224 | 0.0 | 0.333 |
+| scene 3 | random | 2 | 0.0 | 0.0 | 78.9 | 0.233 | 0.0 | 0.0 |
+
+解释：
+
+- replay 在真实渲染场景里对全部 333 条 val_seen episode 逐场景复现到 goal，NE=0，说明 S 标注的动作、步长、NED 坐标、适配器和评分器一致。这是契约验证，不是模型能力。
+- oracle 的 official SR 是 1.0，但只有 1/3 主动 STOP，其余靠 `max_steps` 结束；这正是官方 `is_end and distance<=20` 与论文“agent stops”口径的差别，不能把 official SR 当成任务完成率。
+- random 在 40 步内偏离 79 m，SR 0，说明闭环确实在执行动作，而不是原地不动。
+- 碰撞率 0 不能说明策略安全：`simSetVehiclePose(ignore_collision=True)` 绕过了碰撞求解，官方 AirVLN 用的是深度阈值。
+- 真实 RGB 已落盘：`/root/rivermind-data/uav_rgb/airvln-smoke/rgb_env3/*.png`，224×224，scene 3 的屋顶/天空画面与 scene 1 的海岸画面明显不同。
+- 渲染器交叉验证：S val_seen scene 3 的 episode `39GAF6DQW...` 起点位姿与 GeoECPT 轨迹 `32TMVRKD...` 的 `poses[0]` 逐位一致；同位置渲染帧与 GeoECPT 第 0 帧的灰度 Pearson 0.9855、32×32 分块 0.9948。几何/相机/FOV 对齐，颜色与曝光不同。详见 `GEOECPT_REUSE_AUDIT.md` 第 15 节。
+
+复现命令：
 
 ```bash
-# 1. 启动一个场景（示例 env_1；需要可用的 NVIDIA GL/Vulkan 或官方支持的显示环境）
-bash /root/rivermind-data/uav_rgb/vendor/ENVs/env_1/LinuxNoEditor/AirVLN.sh \
-  -RenderOffscreen -NoSound -NoVSync -GraphicsAdapter=0 -vulkan \
-  --settings /root/rivermind-data/uav_rgb/airvln-adapter/settings/env_1.json
-
-# 2. 另开终端，确认 41451 在监听
-ss -ltn | grep 41451
-
-# 3. 用 AirSim 后端跑一集随机策略
-/root/rivermind-data/uav_rgb/envs/airvln-adapter/bin/python \
-  tools/airvln_adapter.py --backend airsim --split val_seen --policy random \
-  --episodes 1 --port 41451 --out /tmp/airsim_pred.jsonl --score
+# 场景已启动并监听 41451 后
+/root/rivermind-data/uav_rgb/envs/airvln-adapter/bin/python tools/airvln_adapter.py \
+  --backend airsim --split val_seen --scene 3 --policy replay --episodes 200 \
+  --port 41451 --max-steps 500 --save-rgb /tmp/rgb --score
 ```
 
-## 7. 边界
+## 7. 在其它主机上的运行方式
+
+前提：内核模块版本与用户态 `libnvidia-gl-*` 完全一致，且有一个可用的 X display（Xvfb 即可）。
+
+```bash
+bash /path/to/env_N/LinuxNoEditor/AirVLN.sh \
+  -RenderOffscreen -NoSound -NoVSync -vulkan \
+  --settings /root/rivermind-data/uav_rgb/airvln-adapter/settings/env_1.json
+```
+
+## 8. 边界
 
 - 适配器直接 set pose，不经过官方 `AirVLNENV` 的 batch/场景管理；正式 benchmark 仍应以官方 `AirVLNENV` 或作者评测服务器为准。
 - `airsim` 后端的 collision 用 `simGetCollisionInfo`，官方用深度阈值；两者不是同一口径。正式报告要注明。
 - 没有 depth 输入；正式复现需要按官方 `DepthPerspective/DepthVis` 逻辑补。
 - 没有在 test 上运行；test 无 goals/actions，只能由官方服务器评分。
-- 本机没有产出任何 AirSim RGB；`dry-run` 的 SR 1.0 是“专家回放能对齐标注”的契约验证，不是导航成功率。
+- 真实 AirSim 的 SR 1.0 来自专家动作回放，是“标注与模拟器一致”的契约验证，不是模型能力，也不能写成导航成功率。
+- 目前跑过 val_seen 的全部 8 个场景、333 条 episode 的专家回放；val_unseen（531 集，场景 7/9/13/21/24）、test 和随机/模型的多集闭环未系统跑。
+- 所有渲染都在 Xvfb + `-RenderOffscreen` 下完成，没有人工可视检查全帧序列，只抽查了首帧 PNG。
