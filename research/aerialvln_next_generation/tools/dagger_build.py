@@ -53,6 +53,11 @@ def path_label(pos, yaw, poses, actions, goal, stop_radius, lookahead):
     return 1, best, best_d, "path_forward"
 
 
+def db_apply(pose, action):
+    import airvln_adapter as aa
+    return aa.apply_action(pose, int(action))
+
+
 def link_or_copy(src, dst):
     if os.path.lexists(dst):
         return
@@ -89,6 +94,59 @@ def official_label(pos, yaw, poses, actions, goal, stop_radius, fallback_m):
     return action, best, best_d, "official"
 
 
+def _world_action(pos, yaw, target_disp):
+    """Pick the legal action at the student pose whose world displacement best matches."""
+    import airvln_adapter as aa
+    base = [float(pos[0]), float(pos[1]), float(pos[2]), float(yaw)]
+    best_a, best_s = 1, -2.0
+    for a in (1, 2, 3, 4, 5, 6, 7):
+        nxt = aa.apply_action(base, a)
+        d = np.array([nxt[0] - base[0], nxt[1] - base[1], nxt[2] - base[2]], dtype=np.float64)
+        tn = np.linalg.norm(target_disp)
+        dn = np.linalg.norm(d)
+        if tn < 1e-9 or dn < 1e-9:
+            continue
+        score = float(np.dot(d, target_disp) / (dn * tn))
+        if score > best_s:
+            best_a, best_s = a, score
+    return best_a
+
+
+def world_label(pos, yaw, poses, actions, goal, stop_radius, fallback_m, lookahead):
+    """Nearest expert pose, then convert the expert action to the student's heading.
+
+    The expert action is expressed in the expert pose frame. Applying it at the
+    student pose is wrong when the headings differ, so we take its world-space
+    displacement and choose the legal action at the student pose that best
+    matches it. STOP only near the end of the path and inside the radius.
+    """
+    import airvln_adapter as aa
+    best, best_d = 0, float("inf")
+    for j, p in enumerate(poses):
+        d = math.dist(pos, p[:3])
+        if d < best_d:
+            best, best_d = j, d
+    near_goal = math.hypot(float(goal[0]) - pos[0], float(goal[1]) - pos[1]) <= stop_radius
+    at_path_end = best >= len(poses) - 1 - lookahead
+    if int(actions[best]) == 0 and near_goal and at_path_end:
+        return 0, best, best_d, "world_stop"
+    if best_d > fallback_m:
+        lab, _, _, _ = path_label(pos, yaw, poses, actions, goal, stop_radius, lookahead)
+        return lab, best, best_d, "world_path_fallback"
+    a = int(actions[best])
+    # turns and vertical moves are relative to the body frame; copying them is correct
+    if a in (2, 3, 4, 5):
+        return a, best, best_d, "world_body_action"
+    p = poses[best]
+    expert_pose = [float(p[0]), float(p[1]), float(p[2]), float(p[3])]
+    nxt = aa.apply_action(expert_pose, a)
+    target = np.array([nxt[0] - expert_pose[0], nxt[1] - expert_pose[1],
+                       nxt[2] - expert_pose[2]], dtype=np.float64)
+    if a == 1:
+        return _world_action(pos, yaw, target), best, best_d, "world_forward"
+    return _world_action(pos, yaw, target), best, best_d, "world_lateral"
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--steps", required=True)
@@ -100,17 +158,21 @@ def main():
     parser.add_argument("--tag", default="dagger1")
     parser.add_argument("--clip-dir", default=ob.CLIP_DIR)
     parser.add_argument("--batch", type=int, default=64)
-    parser.add_argument("--teacher", choices=["geometric", "official", "path"], default="geometric")
+    parser.add_argument("--teacher", choices=["geometric", "official", "official_world", "path"], default="geometric")
     parser.add_argument("--lookahead", type=int, default=10)
     parser.add_argument("--exclude-val", action="store_true",
                         help="drop captured episodes whose trajectory appears in val_seen/val_unseen")
     parser.add_argument("--stop-radius", type=float, default=20.0)
     parser.add_argument("--fallback-m", type=float, default=25.0)
+    parser.add_argument("--mask-unrecoverable", action="store_true",
+                        help="exclude states whose teacher cannot reduce path distance within the horizon")
+    parser.add_argument("--recover-horizon", type=int, default=30)
+    parser.add_argument("--recover-margin", type=float, default=1.0)
     args = parser.parse_args()
 
     import torch
     from PIL import Image
-    from transformers import CLIPModel
+    from transformers import CLIPModel, CLIPTokenizer
 
     with open(args.gt) as handle:
         episodes = {e["episode_id"]: e for e in json.load(handle)["episodes"]
@@ -147,6 +209,7 @@ def main():
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     clip = CLIPModel.from_pretrained(args.clip_dir).to(device).eval()
+    ob_tok = CLIPTokenizer.from_pretrained(args.clip_dir)
     if device.type == "cuda":
         clip = clip.half()
 
@@ -161,12 +224,42 @@ def main():
             continue
         entries = steps[eid]
         frame_dir = os.path.join(args.frames, eid)
-        files = sorted(f for f in os.listdir(frame_dir) if f.endswith(".png"))
-        n = min(len(entries), len(files))
-        if n == 0:
+        if not os.path.isdir(frame_dir):
+            meta["frame_join_failures"] = meta.get("frame_join_failures", 0) + 1
             continue
-        entries = entries[:n]
-        files = files[:n]
+        by_step = {}
+        for f in os.listdir(frame_dir):
+            if not f.endswith(".png"):
+                continue
+            try:
+                idx = int(f[5:9])
+            except ValueError:
+                continue
+            if idx in by_step:
+                meta["frame_join_failures"] = meta.get("frame_join_failures", 0) + 1
+                by_step = None
+                break
+            by_step[idx] = f
+        if by_step is None:
+            continue
+        step_ids = [int(e["step"]) for e in entries]
+        if len(set(step_ids)) != len(step_ids):
+            meta["frame_join_failures"] = meta.get("frame_join_failures", 0) + 1
+            continue
+        missing = [s for s in step_ids if s not in by_step]
+        if missing:
+            meta["frame_join_failures"] = meta.get("frame_join_failures", 0) + 1
+            meta.setdefault("frame_join_missing_examples", []).append({"episode_id": eid, "missing": missing[:5]})
+            continue
+        extra = len(by_step) - len(step_ids)
+        if extra == 1 and (max(step_ids) + 1) in by_step:
+            meta["terminal_frames"] = meta.get("terminal_frames", 0) + 1
+        elif extra != 0:
+            meta["frame_join_failures"] = meta.get("frame_join_failures", 0) + 1
+            meta.setdefault("frame_join_extra", []).append(
+                {"episode_id": eid, "extra": extra})
+            continue
+        files = [by_step[s] for s in step_ids]
         imgs = [np.asarray(Image.open(os.path.join(frame_dir, f)).convert("RGB")) for f in files]
         feats = []
         with torch.no_grad():
@@ -184,7 +277,7 @@ def main():
         poses = np.array([[p[0], p[1], p[2], 0.0, 0.0,
                            math.sin(y / 2.0), math.cos(y / 2.0)]
                           for p, y in zip(positions, yaws)], dtype=np.float32)
-        if args.teacher in ("official", "path"):
+        if args.teacher in ("official", "official_world", "path"):
             eposes = expert_poses(episode)
             labels, sources = [], []
             for e in entries:
@@ -192,6 +285,11 @@ def main():
                     lab, idx, dist, src = official_label(
                         e["position"], e["yaw"], eposes, episode["actions"],
                         episode["goals"][0]["position"], args.stop_radius, args.fallback_m)
+                elif args.teacher == "official_world":
+                    lab, idx, dist, src = world_label(
+                        e["position"], e["yaw"], eposes, episode["actions"],
+                        episode["goals"][0]["position"], args.stop_radius, args.fallback_m,
+                        args.lookahead)
                 else:
                     lab, idx, dist, src = path_label(
                         e["position"], e["yaw"], eposes, episode["actions"],
@@ -199,13 +297,44 @@ def main():
                 labels.append(lab)
                 sources.append(src)
                 meta.setdefault("nearest_expert_m", []).append(round(dist, 3))
+            if args.mask_unrecoverable:
+                masked = 0
+                for k, e in enumerate(entries):
+                    if int(labels[k]) == -100:
+                        continue
+                    pose = [float(e["position"][0]), float(e["position"][1]),
+                            float(e["position"][2]), float(e["yaw"])]
+                    j0, d0 = 0, float("inf")
+                    for jj, pp in enumerate(eposes):
+                        dd = math.dist(pose[:3], pp[:3])
+                        if dd < d0:
+                            j0, d0 = jj, dd
+                    d = d0
+                    for _ in range(args.recover_horizon):
+                        lab2, _, _, _ = path_label(
+                            pose[:3], pose[3], eposes, episode["actions"],
+                            episode["goals"][0]["position"], args.stop_radius, args.lookahead)
+                        if int(lab2) == 0:
+                            break
+                        pose = db_apply(pose, int(lab2))
+                        jj, d = 0, float("inf")
+                        for j2, pp in enumerate(eposes):
+                            dd = math.dist(pose[:3], pp[:3])
+                            if dd < d:
+                                jj, d = j2, dd
+                    if d > d0 - args.recover_margin:
+                        labels[k] = -100
+                        masked += 1
+                meta["masked_unrecoverable"] = meta.get("masked_unrecoverable", 0) + masked
             actions = np.array(labels, dtype=np.int64)
             meta["teacher"] = args.teacher
             meta.setdefault("label_sources_counter", collections.Counter()).update(sources)
         else:
             actions = np.array([e["expert_action"] for e in entries], dtype=np.int64)
             meta["teacher"] = "geometric"
-        np.savez(os.path.join(out, "npz", traj + ".npz"), poses=poses, actions=actions)
+        student_actions = np.array([int(e["action"]) for e in entries], dtype=np.int64)
+        np.savez(os.path.join(out, "npz", traj + ".npz"), poses=poses, actions=actions,
+                 student_actions=student_actions, step_ids=np.array(step_ids, dtype=np.int64))
 
         for e, lab in zip(entries, actions):
             meta["steps_total"] += 1
@@ -228,6 +357,29 @@ def main():
         meta["episodes"] += 1
         meta["frames"] += len(entries)
 
+    # Ensure every captured episode has a pooled text feature; do not silently drop rows later.
+    text_ids_path = os.path.join(out, "feats", "text_ids.json")
+    text_npy_path = os.path.join(out, "feats", "text.npy")
+    text_ids = json.load(open(text_ids_path))
+    text_vecs = np.load(text_npy_path)
+    missing_text = [r for r in extra_rows if r["episode_id"] not in set(text_ids)]
+    if missing_text:
+        instr = [episodes[r["episode_id"]]["instruction"]["instruction_text"] for r in missing_text]
+        with torch.no_grad():
+            piece = []
+            for start in range(0, len(instr), 64):
+                inputs = ob_tok(instr[start:start + 64], padding=True, truncation=True,
+                                max_length=77, return_tensors="pt").to(device)
+                piece.append(clip.get_text_features(**inputs).float().cpu().numpy())
+        text_vecs = np.concatenate([text_vecs, np.concatenate(piece).astype(np.float16)], axis=0)
+        text_ids = text_ids + [r["episode_id"] for r in missing_text]
+        for path in (text_npy_path, text_ids_path):
+            if os.path.islink(path):
+                os.remove(path)
+        np.save(text_npy_path, text_vecs)
+        with open(text_ids_path, "w") as handle:
+            json.dump(text_ids, handle)
+    meta["missing_text_features_added"] = len(missing_text)
     with open(os.path.join(out, "dagger_rows.jsonl"), "w") as handle:
         for row in extra_rows:
             handle.write(json.dumps(row) + "\n")

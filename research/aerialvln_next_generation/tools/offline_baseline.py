@@ -68,6 +68,9 @@ SELECT_MAX = int(os.environ.get("ALVLN_SELECT_MAX", 0))  # >0 时每轮只用前
 TRAIN_FRAC = float(os.environ.get("ALVLN_TRAIN_FRAC", 1.0))  # 数据规模对照，按轨迹哈希嵌套取前 f
 EXCLUDE_IDS = os.environ.get("ALVLN_EXCLUDE_IDS", "")     # JSON 列表，排除的 episode_id
 INPUT_ABLATION = os.environ.get("ALVLN_INPUT_ABLATION", "none")  # none/text/image/last_frame
+FORK_WEIGHT = float(os.environ.get("ALVLN_FORK_WEIGHT", 0.0))  # >1 时提高分叉步的动作损失权重
+FORK_INDEX = os.environ.get("ALVLN_FORK_INDEX",
+                            "/root/rivermind-data/uav_rgb/alvln-diagnostics/diagnostic_set.json")
 
 # 特征
 IMG_BATCH = 96            # CLIP B/32 224px，fp16；4080 上约 1.6 GB 峰值
@@ -619,10 +622,24 @@ def bearing_loss(pred, target, valid):
 def class_weights(samples):
     counts = torch.zeros(8, dtype=torch.float64)
     for i in range(len(samples)):
-        counts += torch.bincount(samples.get(i)[2], minlength=8)
+        acts = samples.get(i)[2]
+        acts = acts[acts >= 0]   # DAgger 的不可恢复状态用 -100 标记，不计入类别频率
+        counts += torch.bincount(acts, minlength=8)
     freq = counts / counts.sum()
     w = (1.0 / freq.clamp_min(1e-8)) ** CLASS_WEIGHT_POWER
     return (w / w.mean()).float(), counts.tolist()
+
+
+def load_fork_map():
+    if FORK_WEIGHT <= 0:
+        return {}
+    with open(FORK_INDEX) as handle:
+        pairs = json.load(handle)["pairs"]
+    out = collections.defaultdict(set)
+    for p in pairs:
+        out[p["a"]["episode_id"]].add(int(p["fork"]))
+        out[p["b"]["episode_id"]].add(int(p["fork"]))
+    return out
 
 
 def train():
@@ -655,6 +672,9 @@ def train():
     log(f"action counts {dict(enumerate(counts))} weights {weights.tolist()}")
     partners = build_partner_map(train_rows) if (AUX_ENABLE and CF_ENABLE) else {}
     log(f"counterfactual partners: {len(partners)}/{len(train_rows)} train samples")
+    fork_map = load_fork_map()
+    if FORK_WEIGHT > 0:
+        log(f"fork-weighted loss weight {FORK_WEIGHT}; episodes with fork steps {len(fork_map)}")
     model = TemporalPolicy(aux=AUX_ENABLE, token_text=TOKEN_TEXT).to(device)
     if INIT_CKPT:
         init = torch.load(INIT_CKPT, map_location="cpu")
@@ -687,8 +707,19 @@ def train():
                                                      txt_mask=txt_mask, return_aux=True)
             else:
                 logits, stop_logit = model(imgs, txts, key_padding_mask=mask, txt_mask=txt_mask)
-            loss = F.cross_entropy(logits.reshape(-1, 8), labels.reshape(-1),
-                                   weight=weights, ignore_index=-100)
+            if FORK_WEIGHT > 0:
+                per = F.cross_entropy(logits.reshape(-1, 8), labels.reshape(-1),
+                                      weight=weights, ignore_index=-100, reduction="none")
+                per = per.reshape(labels.shape)
+                step_w = torch.ones_like(labels, dtype=torch.float)
+                for bi, row in enumerate(rows):
+                    for t in fork_map.get(row["episode_id"], ()):
+                        if t < labels.shape[1] and labels[bi, t] >= 0:
+                            step_w[bi, t] = FORK_WEIGHT
+                loss = (per * step_w).sum() / step_w.sum()
+            else:
+                loss = F.cross_entropy(logits.reshape(-1, 8), labels.reshape(-1),
+                                       weight=weights, ignore_index=-100)
             stop_target = (labels == 0).float()
             stop_mask = (labels != -100).float()
             loss = loss + STOP_BCE_W * F.binary_cross_entropy_with_logits(

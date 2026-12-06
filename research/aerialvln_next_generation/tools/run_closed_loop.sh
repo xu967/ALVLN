@@ -19,6 +19,20 @@ sed "s#env_2#env_${SCENE}#g; s#settings/env_1.json#settings/env_${PORT}.json#" \
 chmod +x "$script"
 runuser -u ubuntu -- setsid nohup "$script" > "/home/ubuntu/airvln-smoke/env_${SCENE}_p${PORT}_cl.log" 2>&1 < /dev/null &
 for _ in $(seq 1 90); do ss -ltn 2>/dev/null | grep -q ":$PORT " && { sleep 12; break; }; sleep 5; done
+for _ in $(seq 1 6); do
+  if $PY - <<PYEOF
+import airsim, sys
+try:
+    c=airsim.VehicleClient(ip="127.0.0.1", port=$PORT, timeout_value=20); c.confirmConnection()
+    c.simSetVehiclePose(airsim.Pose(airsim.Vector3r(0,0,-20), airsim.to_quaternion(0,0,0)), ignore_collision=True, vehicle_name="Drone_1")
+    r=c.simGetImages([airsim.ImageRequest("front_0", airsim.ImageType.Scene, False, False)], vehicle_name="Drone_1")[0]
+    sys.exit(0 if r.height>0 else 1)
+except Exception:
+    sys.exit(1)
+PYEOF
+  then break; fi
+  sleep 10
+done
 
 preds=""
 for r in $(seq 1 "$REPS"); do
