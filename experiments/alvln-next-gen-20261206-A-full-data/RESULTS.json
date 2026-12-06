@@ -207,6 +207,75 @@
         "val_unseen_acc": 0.4161,
         "val_unseen_f1": 0.2462
       }
+    },
+    "closed_loop_bootstrap_official_vs_v5": {
+      "note": "paired episode bootstrap, 10000 resamples, one run per model",
+      "scene13_val_unseen": {
+        "episodes": 88,
+        "sr": {
+          "official": 0.0682,
+          "v5": 0.1364,
+          "diff": -0.0682,
+          "ci95": [
+            -0.1591,
+            0.0227
+          ],
+          "p": 0.0759
+        },
+        "osr": {
+          "official": 0.3409,
+          "v5": 0.25,
+          "diff": 0.0909,
+          "ci95": [
+            -0.0455,
+            0.2159
+          ],
+          "p": 0.0981
+        },
+        "ne": {
+          "official": 55.95,
+          "v5": 47.09,
+          "diff": 8.86,
+          "ci95": [
+            1.65,
+            16.34
+          ],
+          "p": 0.0077
+        }
+      },
+      "scene10_val_seen": {
+        "episodes": 81,
+        "sr": {
+          "official": 0.0617,
+          "v5": 0.0247,
+          "diff": 0.037,
+          "ci95": [
+            -0.0247,
+            0.0988
+          ],
+          "p": 0.1647
+        },
+        "osr": {
+          "official": 0.1358,
+          "v5": 0.1111,
+          "diff": 0.0247,
+          "ci95": [
+            -0.0864,
+            0.1358
+          ],
+          "p": 0.3668
+        },
+        "ne": {
+          "official": 126.8,
+          "v5": 121.07,
+          "diff": 5.73,
+          "ci95": [
+            -14.85,
+            25.96
+          ],
+          "p": 0.2931
+        }
+      }
     }
   },
   "findings": [
@@ -217,7 +286,8 @@
     "on val_unseen the official 3-seed mean is 0.411 accuracy and 0.231 macro-F1",
     "closed-loop: seen scene 10 SR 4.3% vs old V5 1.2% and C3 2.5%; unseen scene 13 SR 5.7% vs V5 12.5% and C3 6.8%, but OSR is higher (32.4% vs 26.1%/30.1%)",
     "the new model approaches the goal more often on unseen scenes but stops correctly only 7.2% of the time; 26.7% pass within 20 m and keep flying",
-    "under a fixed 9,560 optimizer-step budget, val_seen rises 0.456 to 0.532 from 10% to 100% data, while val_unseen stays flat (0.441 to 0.416)"
+    "under a fixed 9,560 optimizer-step budget, val_seen rises 0.456 to 0.532 from 10% to 100% data, while val_unseen stays flat (0.441 to 0.416)",
+    "paired bootstrap: on scene 13 the official model has higher OSR (+9.1 pp, p=0.10) but worse NE (+8.9 m, p=0.008); SR differences are not significant on either scene"
   ],
   "limitations": [
     "the data-scale curve uses one seed; only the official 3-seed runs have repeats",
