@@ -716,7 +716,8 @@ def train():
                     for t in fork_map.get(row["episode_id"], ()):
                         if t < labels.shape[1] and labels[bi, t] >= 0:
                             step_w[bi, t] = FORK_WEIGHT
-                loss = (per * step_w).sum() / step_w.sum()
+                valid_w = step_w * (labels != -100).float()
+                loss = (per * step_w).sum() / valid_w.sum().clamp_min(1.0)
             else:
                 loss = F.cross_entropy(logits.reshape(-1, 8), labels.reshape(-1),
                                        weight=weights, ignore_index=-100)

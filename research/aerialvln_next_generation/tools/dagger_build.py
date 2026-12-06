@@ -300,7 +300,8 @@ def main():
             if args.mask_unrecoverable:
                 masked = 0
                 for k, e in enumerate(entries):
-                    if int(labels[k]) == -100:
+                    if int(labels[k]) in (-100, 0):
+                        # STOP is a terminal label; it cannot be judged by distance reduction
                         continue
                     pose = [float(e["position"][0]), float(e["position"][1]),
                             float(e["position"][2]), float(e["yaw"])]
