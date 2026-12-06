@@ -358,8 +358,31 @@
       }
     },
     "fork_weighted_supervision": {
-      "status": "rerunning",
-      "reason": "two training processes shared the same output directory; results discarded"
+      "status": "completed",
+      "config": {
+        "weight": 5.0,
+        "epochs": 40,
+        "data": "internal 100%",
+        "select": "internal_dev 400"
+      },
+      "offline": {
+        "val_seen_acc": 0.5781,
+        "val_seen_f1": 0.4376,
+        "val_unseen_acc": 0.408,
+        "val_unseen_f1": 0.2259
+      },
+      "fork": {
+        "val_seen": {
+          "acc": 0.4196,
+          "pair_both": 0.042,
+          "swap_change": 0.1399
+        },
+        "val_unseen": {
+          "acc": 0.3552,
+          "pair_both": 0.0276,
+          "swap_change": 0.1448
+        }
+      }
     },
     "closed_loop_token_vs_pooled_s13": {
       "pooled": {
@@ -402,7 +425,8 @@
     "val_seen fork pairs are mostly path-overlap: only 11 pairs are fully path-disjoint; val_unseen 290 pairs are clean",
     "closed-loop scene 10: token fusion raises SR 0.025 to 0.074 and strict SR 0.012 to 0.062 with equal OSR, but NE is worse; single run",
     "two closed-loop runs on scene 10: token fusion SR 0.056 vs pooled 0.025, strict 0.043 vs 0.019, OSR identical 0.148",
-    "on unseen scene 13, token fusion SR 0.125 vs pooled 0.080, strict 0.125 vs 0.080, OSR 0.443 vs 0.409, with better STOP precision/recall"
+    "on unseen scene 13, token fusion SR 0.125 vs pooled 0.080, strict 0.125 vs 0.080, OSR 0.443 vs 0.409, with better STOP precision/recall",
+    "fork-step weighting doubles pair-both (0.021 to 0.042 seen, 0.014 to 0.028 unseen) but remains far below token fusion (0.126/0.086)"
   ],
   "limitations": [
     "single seed for each ablation",

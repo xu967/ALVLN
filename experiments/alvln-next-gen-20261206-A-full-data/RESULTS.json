@@ -1,7 +1,7 @@
 {
   "schema": "alvln.next_gen.results.v1",
   "line": "A-full-data",
-  "status": "partial",
+  "status": "completed",
   "date": "2026-12-06",
   "branch": "research/aerialvln-next-generation-20261205",
   "config": {
@@ -334,7 +334,8 @@
     "offline single-step accuracy and macro-F1 are not navigation success",
     "val_seen disjoint has only 28 episodes",
     "the 12 essay instructions are excluded from training; the raw total remains 10,113",
-    "near-black frames in 57 trajectories are kept and flagged"
+    "near-black frames in 57 trajectories are kept and flagged",
+    "official val_seen is mostly path overlap; only 12 episodes are path-disjoint"
   ],
   "reproduce": [
     "tools/render_worker.sh <port> render_plan_val.json val <scenes>",
