@@ -189,7 +189,8 @@
         "pair_both": 0.0138,
         "swap_change": 0.1276,
         "mean_margin": -0.003
-      }
+      },
+      "note": "scored 286/290 of 400 sampled; missing pairs are outside rendered trajectories"
     },
     "input_ablation_full_data": {
       "full": {
@@ -219,6 +220,12 @@
       "episodes": {
         "val_seen": 333,
         "val_unseen": 531
+      },
+      "chunk_text": {
+        "val_seen_acc": 0.5852,
+        "val_seen_f1": 0.4452,
+        "val_unseen_acc": 0.4023,
+        "val_unseen_f1": 0.2308
       }
     }
   },
@@ -232,7 +239,8 @@
     "using only the previous frame drops val_seen by 1.5 points and val_unseen by 4.4 points; most accuracy comes from priors and history, not the current observation",
     "the full-data model improves fork-frame action accuracy to 0.390 but both instructions are correct in only 2.1% of pairs, and swapping the instruction changes 8.4% of actions",
     "with full data, zeroing the text changes val_seen F1 from 0.4501 to 0.4516, i.e. no contribution",
-    "zeroing images raises val_unseen accuracy from 0.399 to 0.475, meaning visual features learned on training scenes do not transfer"
+    "zeroing images raises val_unseen accuracy from 0.399 to 0.475, meaning visual features learned on training scenes do not transfer",
+    "chunked text with full data is indistinguishable from truncated text (0.585 vs 0.590 seen, 0.402 vs 0.399 unseen)"
   ],
   "limitations": [
     "single seed for each ablation",
