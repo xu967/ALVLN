@@ -360,6 +360,27 @@
     "fork_weighted_supervision": {
       "status": "rerunning",
       "reason": "two training processes shared the same output directory; results discarded"
+    },
+    "closed_loop_token_vs_pooled_s13": {
+      "pooled": {
+        "sr": 0.0795,
+        "strict_sr": 0.08,
+        "osr": 0.4091,
+        "ne": 60.9,
+        "early_stop": 0.568,
+        "stop_p": 0.123,
+        "stop_r": 0.194
+      },
+      "token": {
+        "sr": 0.125,
+        "strict_sr": 0.125,
+        "osr": 0.4432,
+        "ne": 62.7,
+        "early_stop": 0.5,
+        "stop_p": 0.2,
+        "stop_r": 0.282
+      },
+      "note": "1 run each, 88 val_unseen episodes, same internal data"
     }
   },
   "findings": [
@@ -380,7 +401,8 @@
     "fixed-weight text masking changes pooled seen F1 by -0.3 pp but token seen F1 by -8.3 pp",
     "val_seen fork pairs are mostly path-overlap: only 11 pairs are fully path-disjoint; val_unseen 290 pairs are clean",
     "closed-loop scene 10: token fusion raises SR 0.025 to 0.074 and strict SR 0.012 to 0.062 with equal OSR, but NE is worse; single run",
-    "two closed-loop runs on scene 10: token fusion SR 0.056 vs pooled 0.025, strict 0.043 vs 0.019, OSR identical 0.148"
+    "two closed-loop runs on scene 10: token fusion SR 0.056 vs pooled 0.025, strict 0.043 vs 0.019, OSR identical 0.148",
+    "on unseen scene 13, token fusion SR 0.125 vs pooled 0.080, strict 0.125 vs 0.080, OSR 0.443 vs 0.409, with better STOP precision/recall"
   ],
   "limitations": [
     "single seed for each ablation",
