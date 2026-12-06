@@ -2,6 +2,16 @@
 
 每次发布都在本页顶部添加中文说明，保留历史条目，不按日期另建提交说明。详细实验及验证记录从相应条目链接。
 
+## 2026-12-04：Direct DINO STOP 概率诊断与 STOP-aware 选模
+
+- D1：`DirectDinoResult` 增加 `stop_prob`，`DirectDinoEpisodePolicy` 通过 `last_decision` 把它写进后续 `actions.jsonl`；不改变动作、STOP 阈值 0.5、权重或数据。此前 task73 的 trace 没有 STOP 分数，只能靠离线重放补。
+- D2：`proto/train_direct_vln.py` 新增 `--select-metric action_macro_f1|stop_auc|combined`；默认仍是 action macro-F1，旧命令行为不变。`curves.jsonl`/checkpoint/run_summary 记录选择指标和分数。
+- D2 单臂（`stop_auc`，数据/seed/超参与 v1 相同）：4 epochs early stop，best epoch=2；动作 529/1,019、macro-F1 0.3034313；STOP TP=0/13、FP=5/1,006、AUC 0.7438446。动作 macro-F1 最高的 epoch 4 为 0.3673982 / STOP AUC 0.7228169，但未被 stop_auc 选为 best。选模确实保留更高 STOP AUC，但阈值 0.5 下召回仍为 0。
+- v1 action-only 对照：epoch4、macro-F1 0.3697665、STOP AUC 0.7230463、TP=0/13、FP=2/1,006。D2 的 epoch4 指标接近但不逐位相同，不能作严格单变量；val 参与过 v1 模型选择，不是独立泛化。
+- 验证：D1+D2 针对性 CPU 单测 34 项通过；完整门禁未完成。未改阈值/权重，未跑闭环/真机，未读 sealed test。
+
+[详细工作日志](docs/worklog/2026-12-04-2310-d1-d2-stop-diagnostics-selection.md)
+
 ## 2026-12-04：Direct DINO 离线对照与一次闭环失败
 
 - 同一验证集（15 集、1,019 帧）：v1 动作正确 544/1,019，macro-F1 0.3697665；v2 正确 684/1,019，macro-F1 降至 0.3301250。两版 STOP 召回均为 0/13，负例误报分别为 2/1,006 和 5/1,006。v2 名义上仅更换动作类别权重，但训练脚本 SHA 不同，不能严格归因。

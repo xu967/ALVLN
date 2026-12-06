@@ -87,6 +87,7 @@ class AdapterContractTests(unittest.TestCase):
         self.assertTrue(result.stop_requested)
         self.assertEqual(result.action_name, "SAFE_NEUTRAL")
         self.assertEqual(result.action_code, ACTION_TO_CODE["SAFE_NEUTRAL"])
+        self.assertAlmostEqual(result.stop_prob, 0.401312339887548)
 
     def test_timeout_fails_closed_without_action_fallback(self):
         ticks = iter((10.0, 10.1))
@@ -161,6 +162,7 @@ class AdapterContractTests(unittest.TestCase):
         policy = policy_type(adapter, "go left")
         self.assertIsNone(adapter.hidden)
         self.assertEqual(policy(DiagnosticFrame(), None, None)[0], ACTION_TO_CODE["YAW_LEFT"])
+        self.assertAlmostEqual(policy.last_decision["stop_prob"], 0.401312339887548)
         self.assertIsNone(model.calls[-1][2])
 
     def test_model_receives_only_frame_tokens_and_hidden(self):
