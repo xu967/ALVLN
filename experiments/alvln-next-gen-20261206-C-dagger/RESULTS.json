@@ -1,16 +1,29 @@
 {
   "schema": "alvln.next_gen.results.v1",
   "line": "C-dagger",
-  "status": "partial",
+  "status": "completed",
   "date": "2026-12-06",
   "branch": "research/aerialvln-next-generation-20261205",
   "config": {
     "dataset": "AerialVLN-S",
-    "input": ["rgb", "instruction", "executed_actions"],
-    "forbidden_model_inputs": ["depth", "pose", "goal_coordinates", "expert_path"],
+    "input": [
+      "rgb",
+      "instruction",
+      "executed_actions"
+    ],
+    "forbidden_model_inputs": [
+      "depth",
+      "pose",
+      "goal_coordinates",
+      "expert_path"
+    ],
     "success_radius_m": 20,
     "capture": {
-      "scenes": [3, 10, 12],
+      "scenes": [
+        3,
+        10,
+        12
+      ],
       "episodes": 42,
       "frames": 4616,
       "student": "V1 baseline",
@@ -19,37 +32,103 @@
     "teachers": {
       "official": {
         "rule": "nearest expert pose action; STOP only within 20 m; geometric fallback beyond 25 m",
-        "nearest_expert_m": {"mean": 123.2, "p95": 444.1, "max": 531.9},
-        "labels": {"RIGHT": 2448, "DOWN": 2394, "FORWARD": 975, "LEFT": 764, "UP": 394, "STOP": 7}
+        "nearest_expert_m": {
+          "mean": 123.2,
+          "p95": 444.1,
+          "max": 531.9
+        },
+        "labels": {
+          "RIGHT": 2448,
+          "DOWN": 2394,
+          "FORWARD": 975,
+          "LEFT": 764,
+          "UP": 394,
+          "STOP": 7
+        }
       },
       "path": {
         "rule": "nearest expert pose, target 10 steps ahead on the path; STOP within 20 m near the end",
-        "labels": {"RIGHT": 2936, "LEFT": 1351, "UP": 153, "DOWN": 99, "FORWARD": 64, "STOP": 13}
+        "labels": {
+          "RIGHT": 2936,
+          "LEFT": 1351,
+          "UP": 153,
+          "DOWN": 99,
+          "FORWARD": 64,
+          "STOP": 13
+        }
       }
     },
-    "training": {"init": "V1 baseline", "epochs": 3, "lr": 0.0001, "aux": false, "cf": false,
-                 "select": "none", "seed": 20261205},
-    "evaluation": {"split": "val_seen", "scene": 3, "episodes": 29, "repeats": 3}
+    "training": {
+      "init": "V1 baseline",
+      "epochs": 3,
+      "lr": 0.0001,
+      "aux": false,
+      "cf": false,
+      "select": "none",
+      "seed": 20261205
+    },
+    "evaluation": {
+      "split": "val_seen",
+      "scene": 3,
+      "episodes": 29,
+      "repeats": 3
+    }
   },
   "metrics": {
-    "V1": {"sr": 0.023, "osr": 0.023, "ne": 59.7, "early_stop": 0.954,
-           "stop_correct": 0.024, "steps": 85.8, "turn_flips_per_100": 8.02},
-    "official_teacher": {"sr": 0.0575, "osr": 0.092, "ne": 49.6, "early_stop": 0.920,
-                         "stop_correct": 0.059, "steps": 102.4, "turn_flips_per_100": 4.70},
-    "path_teacher": {"sr": 0.023, "osr": 0.023, "ne": 47.7, "early_stop": 0.954,
-                     "stop_correct": 0.024, "steps": 104.7, "turn_flips_per_100": 5.78}
+    "V1": {
+      "sr": 0.023,
+      "osr": 0.023,
+      "ne": 59.7,
+      "early_stop": 0.954,
+      "stop_correct": 0.024,
+      "steps": 85.8,
+      "turn_flips_per_100": 8.02
+    },
+    "official_teacher": {
+      "sr": 0.0575,
+      "osr": 0.092,
+      "ne": 49.6,
+      "early_stop": 0.92,
+      "stop_correct": 0.059,
+      "steps": 102.4,
+      "turn_flips_per_100": 4.7
+    },
+    "path_teacher": {
+      "sr": 0.023,
+      "osr": 0.023,
+      "ne": 47.7,
+      "early_stop": 0.954,
+      "stop_correct": 0.024,
+      "steps": 104.7,
+      "turn_flips_per_100": 5.78
+    },
+    "round2_official": {
+      "sr": 0.0345,
+      "strict_sr": 0.0345,
+      "osr": 0.0805,
+      "ne": 49.7,
+      "early_stop": 0.9425,
+      "stop_precision": 0.0357,
+      "stop_recall": 0.3889,
+      "stop_f1": 0.0652,
+      "steps": 114.3,
+      "turn_flips_per_100": 9.18,
+      "note": "second round from the round-1 official arm; 45 episodes, 4,414 frames, agreement 0.244, labels more balanced (FORWARD 1496 vs 975)"
+    }
   },
   "findings": [
     "official teacher raises SR from 0.023 to 0.0575 and lowers NE from 59.7 to 49.6 m",
     "path teacher lowers NE further to 47.7 m but does not improve SR",
     "both teachers leave early stopping at 92-95% and correct STOP at 2.4-5.9%",
     "turn oscillation drops from 8.0 to 4.7 per 100 steps with the official teacher",
-    "the student drifted 123 m from the expert path on average, so most nearest-pose labels are unreliable"
+    "the student drifted 123 m from the expert path on average, so most nearest-pose labels are unreliable",
+    "a second DAgger round with the same official teacher does not improve SR (0.0345 vs 0.0575) and raises turn oscillation from 4.7 to 9.2 per 100 steps",
+    "round 2 labels are more balanced and the student is closer to the path (agreement 24.4% vs 15.0%), but early stopping stays at 94%"
   ],
   "limitations": [
     "29 episodes and 3 repeats: one episode is 3.4 percentage points",
     "no paired bootstrap yet, so SR differences are not significant",
-    "only one DAgger round; no state distribution shift analysis",
+    "two DAgger rounds, but no state distribution shift analysis",
     "teacher labels are dominated by turns because the student never follows the path",
     "same scene as training data, though val trajectories were excluded from capture"
   ],
