@@ -281,6 +281,40 @@
         ]
       },
       "note": "same data, epochs, seed and internal dev selection; only pooled vs token text differs"
+    },
+    "fixed_weight_masking": {
+      "pooled": {
+        "text_zero": {
+          "val_seen_acc": 0.5865,
+          "val_seen_f1": 0.4471,
+          "val_unseen_acc": 0.3993,
+          "val_unseen_f1": 0.2257
+        },
+        "image_zero": {
+          "val_seen_acc": 0.3773,
+          "val_seen_f1": 0.1216,
+          "val_unseen_acc": 0.4079,
+          "val_unseen_f1": 0.1251
+        }
+      },
+      "token": {
+        "text_zero": {
+          "val_seen_acc": 0.5127,
+          "val_seen_f1": 0.3606,
+          "val_unseen_acc": 0.3828,
+          "val_unseen_f1": 0.1918
+        },
+        "image_zero": {
+          "val_seen_acc": 0.3877,
+          "val_seen_f1": 0.1299,
+          "val_unseen_acc": 0.4177,
+          "val_unseen_f1": 0.135
+        }
+      }
+    },
+    "gradient_text_to_image_ratio": {
+      "pooled": 0.096,
+      "token": 0.422
     }
   },
   "findings": [
@@ -297,7 +331,9 @@
     "chunked text with full data is indistinguishable from truncated text (0.585 vs 0.590 seen, 0.402 vs 0.399 unseen)",
     "token-level text fusion is within noise of pooled text (0.584 vs 0.590 seen, 0.410 vs 0.399 unseen)",
     "token-level text fusion significantly improves fork pair-both: +10.5 pp seen and +7.2 pp unseen versus pooled text, paired bootstrap p<0.001",
-    "fusion structure, not data volume, is the lever for language conditioning; absolute pair-both is still only 8.6-12.6%"
+    "fusion structure, not data volume, is the lever for language conditioning; absolute pair-both is still only 8.6-12.6%",
+    "fixed-weight text masking changes pooled seen F1 by -0.3 pp but token seen F1 by -8.3 pp",
+    "val_seen fork pairs are mostly path-overlap: only 11 pairs are fully path-disjoint; val_unseen 290 pairs are clean"
   ],
   "limitations": [
     "single seed for each ablation",

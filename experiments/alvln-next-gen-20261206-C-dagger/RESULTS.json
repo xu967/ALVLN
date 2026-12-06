@@ -72,6 +72,24 @@
       "scene": 3,
       "episodes": 29,
       "repeats": 3
+    },
+    "implementation_defects_found": {
+      "text_features_silently_dropped": {
+        "round1": "33 of 42 captured episodes missing, only 9 trained",
+        "round2": "34 of 45 missing, only 11 trained",
+        "fix": "backfill text features into the run directory, no shared-file symlink write"
+      },
+      "heading_mismatch": {
+        "states": 5477,
+        "yaw_diff_gt_30deg": 4177,
+        "old_vs_world_label_diff": 1127,
+        "diff_when_yaw_gt_30": 1070
+      },
+      "frame_join": {
+        "old": "sorted files truncated to min length",
+        "new": "join by step ID, count missing/duplicate/terminal frame",
+        "result": "42 episodes, 0 join failures, 42 terminal frames"
+      }
     }
   },
   "metrics": {
@@ -114,6 +132,48 @@
       "steps": 114.3,
       "turn_flips_per_100": 9.18,
       "note": "second round from the round-1 official arm; 45 episodes, 4,414 frames, agreement 0.244, labels more balanced (FORWARD 1496 vs 975)"
+    },
+    "teacher_acceptance_30step": {
+      "path": {
+        "near_delta": 5.41,
+        "mid_delta": 31.28,
+        "far_delta": 47.02,
+        "far_forward": 0.0
+      },
+      "official": {
+        "near_delta": -1.11,
+        "mid_delta": 22.85,
+        "far_delta": 49.15,
+        "far_forward": 0.0
+      },
+      "official_world": {
+        "near_delta": 0.43,
+        "mid_delta": 22.26,
+        "far_delta": 47.02,
+        "far_forward": 0.0
+      },
+      "masked_unrecoverable": {
+        "states": 717,
+        "total": 4616,
+        "fraction": 0.155
+      }
+    },
+    "pathmask_retrain": {
+      "train_rows": 1947,
+      "epochs": 3,
+      "val_seen_acc": 0.4822,
+      "closed_loop_r1": {
+        "sr": 0.0,
+        "osr": 0.0,
+        "ne": 51.95,
+        "early_stop": 0.9655
+      },
+      "closed_loop_r2": {
+        "sr": 0.0,
+        "osr": 0.0,
+        "ne": 51.16,
+        "early_stop": 0.931
+      }
     }
   },
   "findings": [
@@ -123,7 +183,8 @@
     "turn oscillation drops from 8.0 to 4.7 per 100 steps with the official teacher",
     "the student drifted 123 m from the expert path on average, so most nearest-pose labels are unreliable",
     "a second DAgger round with the same official teacher does not improve SR (0.0345 vs 0.0575) and raises turn oscillation from 4.7 to 9.2 per 100 steps",
-    "round 2 labels are more balanced and the student is closer to the path (agreement 24.4% vs 15.0%), but early stopping stays at 94%"
+    "round 2 labels are more balanced and the student is closer to the path (agreement 24.4% vs 15.0%), but early stopping stays at 94%",
+    "after fixing text-feature drops and joining frames by step, all 42 captured episodes enter training, but closed-loop SR is 0 in two runs"
   ],
   "limitations": [
     "29 episodes and 3 repeats: one episode is 3.4 percentage points",

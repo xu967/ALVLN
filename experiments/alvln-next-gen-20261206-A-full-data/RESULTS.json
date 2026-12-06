@@ -276,6 +276,44 @@
           "p": 0.2931
         }
       }
+    },
+    "training_coverage": {
+      "official": {
+        "rows": 10101,
+        "kept": 10101,
+        "dropped": 0,
+        "steps": 1169091,
+        "stop_steps": 10101,
+        "truncated": 0,
+        "length_mismatch": 0
+      },
+      "internal": {
+        "rows": 8190,
+        "kept": 8190,
+        "dropped": 0,
+        "steps": 953133,
+        "stop_steps": 8190
+      }
+    },
+    "path_isolation": {
+      "val_seen": {
+        "same_id": 305,
+        "different_id_same_path": 16,
+        "path_disjoint": 12
+      },
+      "val_unseen": {
+        "path_disjoint": 531
+      },
+      "official_path_disjoint_accuracy": 0.4901,
+      "official_path_overlap_accuracy": 0.9818,
+      "internal_path_disjoint_accuracy": 0.5433,
+      "internal_path_overlap_accuracy": 0.8182,
+      "internal_scale_path_disjoint": {
+        "0.10": 0.4609,
+        "0.25": 0.4757,
+        "0.50": 0.506,
+        "1.00": 0.5433
+      }
     }
   },
   "findings": [
@@ -287,7 +325,9 @@
     "closed-loop: seen scene 10 SR 4.3% vs old V5 1.2% and C3 2.5%; unseen scene 13 SR 5.7% vs V5 12.5% and C3 6.8%, but OSR is higher (32.4% vs 26.1%/30.1%)",
     "the new model approaches the goal more often on unseen scenes but stops correctly only 7.2% of the time; 26.7% pass within 20 m and keep flying",
     "under a fixed 9,560 optimizer-step budget, val_seen rises 0.456 to 0.532 from 10% to 100% data, while val_unseen stays flat (0.441 to 0.416)",
-    "paired bootstrap: on scene 13 the official model has higher OSR (+9.1 pp, p=0.10) but worse NE (+8.9 m, p=0.008); SR differences are not significant on either scene"
+    "paired bootstrap: on scene 13 the official model has higher OSR (+9.1 pp, p=0.10) but worse NE (+8.9 m, p=0.008); SR differences are not significant on either scene",
+    "official val_seen 0.966 is 321/333 path overlap; only 12 episodes are path-disjoint and their accuracy is 0.490",
+    "internal training still contains 56 different-ID duplicate-path episodes (46 train, 10 dev)"
   ],
   "limitations": [
     "the data-scale curve uses one seed; only the official 3-seed runs have repeats",
