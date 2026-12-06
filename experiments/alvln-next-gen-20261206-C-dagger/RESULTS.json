@@ -173,6 +173,24 @@
         "osr": 0.0,
         "ne": 51.16,
         "early_stop": 0.931
+      },
+      "closed_loop_r3": {
+        "sr": 0.0,
+        "osr": 0.0,
+        "ne": 51.36,
+        "early_stop": 0.931
+      }
+    },
+    "official_full_retrain": {
+      "train_rows": 1947,
+      "epochs": 3,
+      "val_seen_acc": 0.4817,
+      "closed_loop": {
+        "sr": 0.046,
+        "osr": 0.046,
+        "ne": 45.5,
+        "early_stop": 0.954,
+        "note": "3 runs"
       }
     }
   },
@@ -184,7 +202,8 @@
     "the student drifted 123 m from the expert path on average, so most nearest-pose labels are unreliable",
     "a second DAgger round with the same official teacher does not improve SR (0.0345 vs 0.0575) and raises turn oscillation from 4.7 to 9.2 per 100 steps",
     "round 2 labels are more balanced and the student is closer to the path (agreement 24.4% vs 15.0%), but early stopping stays at 94%",
-    "after fixing text-feature drops and joining frames by step, all 42 captured episodes enter training, but closed-loop SR is 0 in two runs"
+    "after fixing text-feature drops and joining frames by step, all 42 captured episodes enter training, but closed-loop SR is 0 in two runs",
+    "fixing the 33 dropped text rows alone leaves SR at 4.6% (from 5.75%); the path teacher with masking yields SR 0 in three runs"
   ],
   "limitations": [
     "29 episodes and 3 repeats: one episode is 3.4 percentage points",

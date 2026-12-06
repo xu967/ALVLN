@@ -315,6 +315,27 @@
     "gradient_text_to_image_ratio": {
       "pooled": 0.096,
       "token": 0.422
+    },
+    "closed_loop_token_vs_pooled_s10": {
+      "pooled": {
+        "sr": 0.0247,
+        "strict_sr": 0.0123,
+        "osr": 0.1728,
+        "ne": 106.5,
+        "early_stop": 0.877,
+        "stop_p": 0.014,
+        "stop_r": 0.071
+      },
+      "token": {
+        "sr": 0.0741,
+        "strict_sr": 0.062,
+        "osr": 0.1728,
+        "ne": 111.8,
+        "early_stop": 0.753,
+        "stop_p": 0.076,
+        "stop_r": 0.357
+      },
+      "note": "1 run each, 81 val_seen episodes, same internal data"
     }
   },
   "findings": [
@@ -333,7 +354,8 @@
     "token-level text fusion significantly improves fork pair-both: +10.5 pp seen and +7.2 pp unseen versus pooled text, paired bootstrap p<0.001",
     "fusion structure, not data volume, is the lever for language conditioning; absolute pair-both is still only 8.6-12.6%",
     "fixed-weight text masking changes pooled seen F1 by -0.3 pp but token seen F1 by -8.3 pp",
-    "val_seen fork pairs are mostly path-overlap: only 11 pairs are fully path-disjoint; val_unseen 290 pairs are clean"
+    "val_seen fork pairs are mostly path-overlap: only 11 pairs are fully path-disjoint; val_unseen 290 pairs are clean",
+    "closed-loop scene 10: token fusion raises SR 0.025 to 0.074 and strict SR 0.012 to 0.062 with equal OSR, but NE is worse; single run"
   ],
   "limitations": [
     "single seed for each ablation",
