@@ -227,6 +227,60 @@
         "val_unseen_acc": 0.4023,
         "val_unseen_f1": 0.2308
       }
+    },
+    "token_text_full_data": {
+      "val_seen_acc": 0.5839,
+      "val_seen_f1": 0.444,
+      "val_unseen_acc": 0.4104,
+      "val_unseen_f1": 0.2348,
+      "note": "77 CLIP text tokens enter the causal sequence; 40 epochs, full internal data"
+    },
+    "fork_token_vs_pooled": {
+      "val_seen": {
+        "pairs": 286,
+        "pooled": {
+          "acc": 0.3899,
+          "pair_both": 0.021
+        },
+        "token": {
+          "acc": 0.4895,
+          "pair_both": 0.1259
+        },
+        "diff_pair_both": 0.1049,
+        "ci95": [
+          0.066,
+          0.143
+        ],
+        "p": 0.0,
+        "diff_individual": 0.0997,
+        "ci95_ind": [
+          0.07,
+          0.129
+        ]
+      },
+      "val_unseen": {
+        "pairs": 290,
+        "pooled": {
+          "acc": 0.3155,
+          "pair_both": 0.0138
+        },
+        "token": {
+          "acc": 0.4155,
+          "pair_both": 0.0862
+        },
+        "diff_pair_both": 0.0724,
+        "ci95": [
+          0.041,
+          0.107
+        ],
+        "p": 0.0,
+        "diff_individual": 0.1,
+        "ci95_ind": [
+          0.064,
+          0.136
+        ]
+      },
+      "note": "same data, epochs, seed and internal dev selection; only pooled vs token text differs"
     }
   },
   "findings": [
@@ -240,7 +294,10 @@
     "the full-data model improves fork-frame action accuracy to 0.390 but both instructions are correct in only 2.1% of pairs, and swapping the instruction changes 8.4% of actions",
     "with full data, zeroing the text changes val_seen F1 from 0.4501 to 0.4516, i.e. no contribution",
     "zeroing images raises val_unseen accuracy from 0.399 to 0.475, meaning visual features learned on training scenes do not transfer",
-    "chunked text with full data is indistinguishable from truncated text (0.585 vs 0.590 seen, 0.402 vs 0.399 unseen)"
+    "chunked text with full data is indistinguishable from truncated text (0.585 vs 0.590 seen, 0.402 vs 0.399 unseen)",
+    "token-level text fusion is within noise of pooled text (0.584 vs 0.590 seen, 0.410 vs 0.399 unseen)",
+    "token-level text fusion significantly improves fork pair-both: +10.5 pp seen and +7.2 pp unseen versus pooled text, paired bootstrap p<0.001",
+    "fusion structure, not data volume, is the lever for language conditioning; absolute pair-both is still only 8.6-12.6%"
   ],
   "limitations": [
     "single seed for each ablation",

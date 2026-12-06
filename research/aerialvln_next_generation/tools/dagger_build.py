@@ -27,6 +27,32 @@ sys.path.insert(0, HERE)
 import offline_baseline as ob  # noqa: E402
 
 
+def path_label(pos, yaw, poses, actions, goal, stop_radius, lookahead):
+    """最近专家位姿 -> 沿路径向前 lookahead 步的目标，用于回到专家路径。"""
+    import airvln_adapter as aa
+    best, best_d = 0, float("inf")
+    for j, p in enumerate(poses):
+        d = math.dist(pos, p[:3])
+        if d < best_d:
+            best, best_d = j, d
+    tgt = poses[min(best + lookahead, len(poses) - 1)]
+    near_goal = math.hypot(float(goal[0]) - pos[0], float(goal[1]) - pos[1]) <= stop_radius
+    if near_goal and best >= len(poses) - 1 - lookahead:
+        return 0, best, best_d, "path_stop"
+    dx, dy, dz = tgt[0] - pos[0], tgt[1] - pos[1], tgt[2] - pos[2]
+    bearing = (math.atan2(dy, dx) - yaw + math.pi) % (2 * math.pi) - math.pi
+    turn = math.radians(15.0)
+    if bearing > turn:
+        return 3, best, best_d, "path_right"
+    if bearing < -turn:
+        return 2, best, best_d, "path_left"
+    if dz < -1.0:
+        return 4, best, best_d, "path_up"
+    if dz > 1.0:
+        return 5, best, best_d, "path_down"
+    return 1, best, best_d, "path_forward"
+
+
 def link_or_copy(src, dst):
     if os.path.lexists(dst):
         return
@@ -74,7 +100,8 @@ def main():
     parser.add_argument("--tag", default="dagger1")
     parser.add_argument("--clip-dir", default=ob.CLIP_DIR)
     parser.add_argument("--batch", type=int, default=64)
-    parser.add_argument("--teacher", choices=["geometric", "official"], default="geometric")
+    parser.add_argument("--teacher", choices=["geometric", "official", "path"], default="geometric")
+    parser.add_argument("--lookahead", type=int, default=10)
     parser.add_argument("--exclude-val", action="store_true",
                         help="drop captured episodes whose trajectory appears in val_seen/val_unseen")
     parser.add_argument("--stop-radius", type=float, default=20.0)
@@ -157,19 +184,24 @@ def main():
         poses = np.array([[p[0], p[1], p[2], 0.0, 0.0,
                            math.sin(y / 2.0), math.cos(y / 2.0)]
                           for p, y in zip(positions, yaws)], dtype=np.float32)
-        if args.teacher == "official":
+        if args.teacher in ("official", "path"):
             eposes = expert_poses(episode)
             labels, sources = [], []
             for e in entries:
-                lab, idx, dist, src = official_label(
-                    e["position"], e["yaw"], eposes, episode["actions"],
-                    episode["goals"][0]["position"], args.stop_radius, args.fallback_m)
+                if args.teacher == "official":
+                    lab, idx, dist, src = official_label(
+                        e["position"], e["yaw"], eposes, episode["actions"],
+                        episode["goals"][0]["position"], args.stop_radius, args.fallback_m)
+                else:
+                    lab, idx, dist, src = path_label(
+                        e["position"], e["yaw"], eposes, episode["actions"],
+                        episode["goals"][0]["position"], args.stop_radius, args.lookahead)
                 labels.append(lab)
                 sources.append(src)
                 meta.setdefault("nearest_expert_m", []).append(round(dist, 3))
             actions = np.array(labels, dtype=np.int64)
-            meta["teacher"] = "official"
-            meta["label_sources"] = dict(collections.Counter(sources))
+            meta["teacher"] = args.teacher
+            meta.setdefault("label_sources_counter", collections.Counter()).update(sources)
         else:
             actions = np.array([e["expert_action"] for e in entries], dtype=np.int64)
             meta["teacher"] = "geometric"
@@ -204,6 +236,8 @@ def main():
     with open(os.path.join(out, "index", "samples.jsonl"), "w") as handle:
         for row in base_rows + extra_rows:
             handle.write(json.dumps(row) + "\n")
+    if "label_sources_counter" in meta:
+        meta["label_sources"] = dict(meta.pop("label_sources_counter"))
     if "nearest_expert_m" in meta:
         arr = meta.pop("nearest_expert_m")
         meta["nearest_expert_m"] = {"mean": round(float(np.mean(arr)), 3),
