@@ -192,6 +192,55 @@
         "early_stop": 0.954,
         "note": "3 runs"
       }
+    },
+    "arms_closed_loop": {
+      "V1": {
+        "sr": 0.023,
+        "osr": 0.023,
+        "ne": 59.7,
+        "early_stop": 0.954,
+        "stop_p": 0.024,
+        "stop_r": 0.0
+      },
+      "control_3epoch_no_dagger": {
+        "sr": 0.023,
+        "osr": 0.023,
+        "ne": 49.3,
+        "early_stop": 0.8391,
+        "stop_p": 0.0262,
+        "stop_r": 0.6667
+      },
+      "official_9rows_original": {
+        "sr": 0.0575,
+        "osr": 0.092,
+        "ne": 49.6,
+        "early_stop": 0.92,
+        "stop_p": 0.059
+      },
+      "official_full_42rows": {
+        "sr": 0.046,
+        "osr": 0.046,
+        "ne": 45.5,
+        "early_stop": 0.954,
+        "stop_p": 0.046,
+        "stop_r": 1.0
+      },
+      "path_mask_no_stop": {
+        "sr": 0.0,
+        "osr": 0.0,
+        "ne": 51.3,
+        "early_stop": 0.937,
+        "stop_p": 0.0,
+        "stop_r": 0.0
+      },
+      "path_mask_stop_kept": {
+        "sr": 0.0,
+        "osr": 0.0,
+        "ne": 50.9,
+        "early_stop": 0.8966,
+        "stop_p": 0.0,
+        "stop_r": 0.0
+      }
     }
   },
   "findings": [
@@ -203,7 +252,9 @@
     "a second DAgger round with the same official teacher does not improve SR (0.0345 vs 0.0575) and raises turn oscillation from 4.7 to 9.2 per 100 steps",
     "round 2 labels are more balanced and the student is closer to the path (agreement 24.4% vs 15.0%), but early stopping stays at 94%",
     "after fixing text-feature drops and joining frames by step, all 42 captured episodes enter training, but closed-loop SR is 0 in two runs",
-    "fixing the 33 dropped text rows alone leaves SR at 4.6% (from 5.75%); the path teacher with masking yields SR 0 in three runs"
+    "fixing the 33 dropped text rows alone leaves SR at 4.6% (from 5.75%); the path teacher with masking yields SR 0 in three runs",
+    "a 3-epoch control without any DAgger rows matches the DAgger arms on SR (0.023) and improves NE to 49.3; DAgger's NE gain is mostly extra training",
+    "keeping the 13 teacher STOP labels does not restore success: path teacher + mask still SR 0 in three runs"
   ],
   "limitations": [
     "29 episodes and 3 repeats: one episode is 3.4 percentage points",

@@ -335,7 +335,31 @@
         "stop_p": 0.076,
         "stop_r": 0.357
       },
-      "note": "1 run each, 81 val_seen episodes, same internal data"
+      "note": "1 run each, 81 val_seen episodes, same internal data",
+      "two_run_means": {
+        "pooled": {
+          "sr": 0.0247,
+          "strict_sr": 0.0185,
+          "osr": 0.1481,
+          "ne": 111.0,
+          "early_stop": 0.8705,
+          "stop_p": 0.0209,
+          "stop_r": 0.1355
+        },
+        "token": {
+          "sr": 0.0556,
+          "strict_sr": 0.0434,
+          "osr": 0.1481,
+          "ne": 111.5,
+          "early_stop": 0.784,
+          "stop_p": 0.0527,
+          "stop_r": 0.2785
+        }
+      }
+    },
+    "fork_weighted_supervision": {
+      "status": "rerunning",
+      "reason": "two training processes shared the same output directory; results discarded"
     }
   },
   "findings": [
@@ -355,7 +379,8 @@
     "fusion structure, not data volume, is the lever for language conditioning; absolute pair-both is still only 8.6-12.6%",
     "fixed-weight text masking changes pooled seen F1 by -0.3 pp but token seen F1 by -8.3 pp",
     "val_seen fork pairs are mostly path-overlap: only 11 pairs are fully path-disjoint; val_unseen 290 pairs are clean",
-    "closed-loop scene 10: token fusion raises SR 0.025 to 0.074 and strict SR 0.012 to 0.062 with equal OSR, but NE is worse; single run"
+    "closed-loop scene 10: token fusion raises SR 0.025 to 0.074 and strict SR 0.012 to 0.062 with equal OSR, but NE is worse; single run",
+    "two closed-loop runs on scene 10: token fusion SR 0.056 vs pooled 0.025, strict 0.043 vs 0.019, OSR identical 0.148"
   ],
   "limitations": [
     "single seed for each ablation",
