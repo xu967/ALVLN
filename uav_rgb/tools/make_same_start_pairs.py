@@ -198,15 +198,18 @@ def score(args):
     print("对数\t原任务SR\t换目标SR\t两个都成功\t任务数\t正确指令成功\t换指令仍到原目标\tMcNemar_p\t目录")
     for run_dir in args.run_dir:
         pairs = list(pair_results(run_dir).values())
-        own = sum(pair["own"] for pair in pairs) / len(pairs)
-        other = sum(pair["other"] for pair in pairs) / len(pairs)
-        both = sum(pair["own"] and pair["other"] for pair in pairs) / len(pairs)
+        n_pairs = len(pairs)
+        own = sum(pair["own"] for pair in pairs) / n_pairs if n_pairs else 0.0
+        other = sum(pair["other"] for pair in pairs) / n_pairs if n_pairs else 0.0
+        both = sum(pair["own"] and pair["other"] for pair in pairs) / n_pairs if n_pairs else 0.0
         effect = instruction_effect(run_dir)
         right = sum(correct for correct, _ in effect)
         stray = sum(swapped for _, swapped in effect)
-        p = mcnemar_p(sum(correct and not swapped for correct, swapped in effect),
-                      sum(swapped and not correct for correct, swapped in effect))
-        print(f"{len(pairs)}\t{own:.3f}\t{other:.3f}\t{both:.3f}\t{len(effect)}\t{right}\t{stray}\t{p:.1e}\t{run_dir}")
+        # 按独立任务对（每对取第一行 own 目标做配对二项检验，避免同一对计两次伪重复）计算双侧 McNemar p 值
+        pair_eff = effect[::2] if len(effect) == 2 * n_pairs else effect
+        p = mcnemar_p(sum(correct and not swapped for correct, swapped in pair_eff),
+                      sum(swapped and not correct for correct, swapped in pair_eff))
+        print(f"{n_pairs}\t{own:.3f}\t{other:.3f}\t{both:.3f}\t{len(effect)}\t{right}\t{stray}\t{p:.1e}\t{run_dir}")
 
 
 def main():

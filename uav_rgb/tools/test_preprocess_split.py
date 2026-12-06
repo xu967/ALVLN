@@ -18,8 +18,6 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "sim" / "tools"))
 sys.path.insert(0, str(REPO / "tools"))
-import asset_campus  # noqa: E402
-import scene_forest as sf  # noqa: E402
 import split_manifest as sm  # noqa: E402
 from preprocess_testlib import run_preprocess, run_preprocess_cli, synthetic_fixture  # noqa: E402
 
@@ -195,10 +193,10 @@ class PreprocessSplitTests(unittest.TestCase):
         self.assertEqual(meta["splits"]["train"], 6)
 
     def test_asset_campus_version_is_accepted_without_frozen_flag(self):
-        key = asset_campus.map_key(7)
-        split = asset_campus.split_key(key)
+        key = sm.asset_map_key(7)
+        split = sm.asset_split_key(key)
         man = self.man(self.eps[0])
-        man.update(split=split, geometry_version=asset_campus.VERSION,
+        man.update(split=split, geometry_version=sm.ASSET_CAMPUS_VERSION,
                    geometry_gid=gid_for(split, "asset"),
                    split_policy="campus_assets_map_v1", map_id=key)
         self.save(self.eps[0], man)
@@ -439,25 +437,25 @@ class PreprocessSplitTests(unittest.TestCase):
     def test_forest_version_accepted_without_frozen_flag(self):
         # forest_e1 与柱阵同约定「版本串 = salt」；episode manifest 不带 split_salt，按 geometry_version 复算。
         man = self.man(self.eps[0])
-        man.update(split="train", geometry_version=sf.GEOMETRY_VERSION_FOREST,
-                   geometry_gid=gid_for("train", "forest", sf.GEOMETRY_VERSION_FOREST))
+        man.update(split="train", geometry_version=sm.FOREST_VERSION,
+                   geometry_gid=gid_for("train", "forest", sm.FOREST_VERSION))
         self.save(self.eps[0], man)
         r = self.run_pre(self.tmp / "ds_forest", [self.eps[0]])
         self.assertEqual(r.returncode, 0, r.stderr)
         meta = read_meta(self.tmp / "ds_forest" / "dataset.uavr")
-        self.assertEqual(meta["geometry_version"], sf.GEOMETRY_VERSION_FOREST)
+        self.assertEqual(meta["geometry_version"], sm.FOREST_VERSION)
         self.assertEqual(meta["split_scheme"], "geometry_gid")
-        self.assertEqual(meta["split_salt"], sf.GEOMETRY_VERSION_FOREST)
+        self.assertEqual(meta["split_salt"], sm.FOREST_VERSION)
         self.assertFalse(meta["mixed_geometry"])
-        self.assertEqual(list(meta["geometry_versions"]), [sf.GEOMETRY_VERSION_FOREST])
-        self.assertEqual(meta["geometry_versions"][sf.GEOMETRY_VERSION_FOREST]["n_episodes"], 1)
+        self.assertEqual(list(meta["geometry_versions"]), [sm.FOREST_VERSION])
+        self.assertEqual(meta["geometry_versions"][sm.FOREST_VERSION]["n_episodes"], 1)
 
     def _make_three_families(self):
         """ep1 柱阵、ep2 森林、ep3 3DGS，各按本族 salt 取 gid；hold/window 一致（混包只放开族身份键）。"""
         base, forest, gs = self.eps
         for ep, gver, policy, recorded_salt, split in (
                 (base, sm.SPLIT_SALT, None, None, "train"),
-                (forest, sf.GEOMETRY_VERSION_FOREST, None, None, "train"),
+                (forest, sm.FOREST_VERSION, None, None, "train"),
                 (gs, "3dgs.v1", "geometry_gid", "3dgs.v1", "val")):
             man = self.man(ep)
             man.update(split=split, geometry_version=gver, hold_s=1.0, window_from="observation",
@@ -483,11 +481,11 @@ class PreprocessSplitTests(unittest.TestCase):
         self.assertEqual(meta["split_scheme"], "geometry_gid")
         self.assertIsNone(meta["split_salt"])   # 三族 salt 不同，顶层留空、逐族在 geometry_versions
         fams = meta["geometry_versions"]
-        self.assertEqual(sorted(fams), sorted([sm.SPLIT_SALT, sf.GEOMETRY_VERSION_FOREST, "3dgs.v1"]))
+        self.assertEqual(sorted(fams), sorted([sm.SPLIT_SALT, sm.FOREST_VERSION, "3dgs.v1"]))
         self.assertEqual({v: f["n_episodes"] for v, f in fams.items()},
-                         {sm.SPLIT_SALT: 1, sf.GEOMETRY_VERSION_FOREST: 1, "3dgs.v1": 1})
+                         {sm.SPLIT_SALT: 1, sm.FOREST_VERSION: 1, "3dgs.v1": 1})
         self.assertEqual({v: f["family_split_salt"] for v, f in fams.items()},
-                         {sm.SPLIT_SALT: sm.SPLIT_SALT, sf.GEOMETRY_VERSION_FOREST: sf.GEOMETRY_VERSION_FOREST,
+                         {sm.SPLIT_SALT: sm.SPLIT_SALT, sm.FOREST_VERSION: sm.FOREST_VERSION,
                           "3dgs.v1": "3dgs.v1"})
         self.assertEqual(sum(f["n_samples"] for f in fams.values()), meta["num_samples"])
         # C++ 读端按子串找 "episodes" 数组、取 split_* 的第一次出现：逐族表不能带 "episodes" 键，

@@ -31,8 +31,8 @@ ENV_REGISTRY = {
     "UAVRGB_MODE": "locator",                           # locator | compass | s1_subgoal | s1_direct | g3_vlm
     "UAVRGB_NAME": "",                                  # 输出目录名；空 = exp-<模式>-<月日-时分>
     "UAVRGB_OUT_ROOT": "/root/rivermind-data/uav_rgb",  # 产物都放数据盘：根分区只剩 1.5G，rivermind-fs 的 inode 已满
-    "UAVRGB_GPU": "GPU-4910bb04-2d00-ca81-f64a-2031568758ad",  # 仿真和渲染。当前机器只有这一张卡（2026-12-02 核对）；实例一重启 UUID 就可能换，以 nvidia-smi -L 为准
-    "UAVRGB_GPU_TRAIN": "GPU-4910bb04-2d00-ca81-f64a-2031568758ad",  # 特征缓存、罗盘训练和离线评测。单卡机器上和 UAVRGB_GPU 同一张；两张卡时改成另一张的 UUID
+    "UAVRGB_GPU": "GPU-b6779aa8-7e1e-8ad3-f821-ee0ecc77f5c0",  # 本机 RTX 4080 SUPER（2026-12-07 核对）；重启后以 nvidia-smi -L 为准
+    "UAVRGB_GPU_TRAIN": "GPU-b6779aa8-7e1e-8ad3-f821-ee0ecc77f5c0",  # 单卡机器与 UAVRGB_GPU 同一张；双卡时填第二张 UUID
     "UAVRGB_SEED": "20261117",                          # 训练随机种子
     "UAVRGB_VIDEOS_PER_SCENE": "999",                   # s1 和 g3 模式每个场景录几集四格视频；999 = 全录
     # ---- 场地的图像库和测地方位标签（tools/make_compass_data.py）：定位器拿它当库，隐式罗盘拿它当训练集 ----

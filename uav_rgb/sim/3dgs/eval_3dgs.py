@@ -107,7 +107,7 @@ def read_hold_from_data(path):
     path = os.path.abspath(path)
     if os.path.isfile(path) and path.endswith(".uavr"):
         sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(TOOLS)), "tools"))
-        from train_student_with_video import read_uavr_meta
+        from uavr_io import read_uavr_meta
         meta, src = read_uavr_meta(path), "uavr meta"
     else:
         for name in ("run.json", "episode_manifest.json"):

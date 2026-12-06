@@ -521,11 +521,11 @@ def test_n1d_no_same_round_heartbeat_and_duration(temp):
 
 def test_n1e_example_duration_is_nominal_period_plus_guard():
     """卡 W1-13 第三轮定的真机语义：每条动作收到之后有效 P + guard_s，新动作一到就取代。
-    P 取采集端的名义步周期（sim/tools/collect.py 的 NOMINAL_STEP_PERIOD_S，0.9 s），
+    P 取名义步周期（tools/preprocess.py 的 NOMINAL_STEP_PERIOD_S，0.9 s），
     guard_s 取主会话在那张卡里定的 0.05 s，所以示例配置的 duration_ms 是 950；P 变了这里要跟着红。"""
-    src = (ROOT / "sim" / "tools" / "collect.py").read_text(encoding="utf-8")
+    src = (ROOT / "tools" / "preprocess.py").read_text(encoding="utf-8")
     m = re.search(r"^NOMINAL_STEP_PERIOD_S\s*=\s*([0-9.]+)", src, re.M)
-    assert m, "sim/tools/collect.py 里找不到 NOMINAL_STEP_PERIOD_S"
+    assert m, "tools/preprocess.py 里找不到 NOMINAL_STEP_PERIOD_S"
     nominal_ms = round(float(m.group(1)) * 1000)
     guard_ms = 50
     cfg = ua.load_config(EXAMPLE_CONFIG)

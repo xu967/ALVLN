@@ -11,7 +11,14 @@ extern "C" {
 #endif
 
 enum cf_exec_state { CF_EXEC_DISARMED = 0, CF_EXEC_TAKEOFF = 1, CF_EXEC_READY = 2, CF_EXEC_ACTING = 3, CF_EXEC_FAILSAFE = 4 };
-enum cf_exec_action { CF_EXEC_SAFE = 0, CF_EXEC_FORWARD = 1, CF_EXEC_YAW_LEFT = 2, CF_EXEC_YAW_RIGHT = 3 };
+enum cf_exec_action {
+	CF_EXEC_SAFE = 0,
+	CF_EXEC_FORWARD = 1,
+	CF_EXEC_YAW_LEFT = 2,
+	CF_EXEC_YAW_RIGHT = 3,
+	CF_EXEC_ARC_LEFT = 4,
+	CF_EXEC_ARC_RIGHT = 5
+};
 
 typedef struct {
 	float dt_s;                                   // 步长（0.001）

@@ -10,8 +10,6 @@ from types import SimpleNamespace
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from proto.direct_dino_adapter import ACTION_INDEX_TO_NAME, ACTION_NAMES, ACTION_TO_CODE, DirectDinoAdapter  # noqa: E402
-from proto import direct_dino_route as route_builder  # noqa: E402
-from proto.test_direct_dino_route import SingleRouteFixtureTests  # noqa: E402
 
 
 class Scalar:
@@ -180,16 +178,6 @@ class AdapterContractTests(unittest.TestCase):
         bad = SimpleNamespace(shape=(320, 240, 3), dtype="uint8")
         result = DirectDinoAdapter(MockModel()).step(bad, "go left")
         self.assertEqual((result.kind, result.reason), ("invalid", "invalid_rgb"))
-
-    def test_route_builder_rejects_protected_split(self):
-        case = SingleRouteFixtureTests()
-        case.setUp()
-        try:
-            case._write_manifest(split="test")
-            with self.assertRaisesRegex(ValueError, "authorized 839992 collect_val"):
-                route_builder.build_single_route_fixture(case.scene_path, case.episode_dir, case.output_path)
-        finally:
-            case.tearDown()
 
 
 if __name__ == "__main__":

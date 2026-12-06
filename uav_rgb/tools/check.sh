@@ -175,14 +175,10 @@ PY
     exit 1
   fi
 echo "PASS: preprocess 教师标签/几何隔离/重复目录/split 门禁 负例"
-"$UAV_RGB_PYTHON" "$uav_check_root/sim/tools/teacher.py"
-"$UAV_RGB_PYTHON" "$uav_check_root/sim/tools/scene_gen.py" --self-check
-"$UAV_RGB_PYTHON" "$uav_check_root/sim/tools/gz_io.py" --self-check
 for uav_check_test in "$uav_check_root"/sim/tools/test_*.py; do
   "$UAV_RGB_PYTHON" "$uav_check_test"
 done
 for uav_check_test in "$uav_check_root"/tools/test_*.py; do
-  [[ "$uav_check_test" == */test_train_student_with_video.py ]] && continue
   "$UAV_RGB_PYTHON" "$uav_check_test"
 done
 # sim/3dgs/test_*.py（mock 渲染器、纯 CPU，不起 Gazebo）要 3dgs-venv 的解释器，.venv-tools 不是同一套依赖。
@@ -204,8 +200,6 @@ else
        "建法见 docs/HANDOFF_3DGS_20261105.md）" >&2
   uav_check_skipped+=("3DGS 测试")
 fi
-"$UAV_RGB_PYTHON" "$uav_check_root/ui/test_studio.py"
-"$UAV_RGB_PYTHON" "$uav_check_root/tools/test_train_student_with_video.py"
 if [[ ${#uav_check_skipped[@]} -gt 0 ]]; then
   echo "PASS（有 SKIP）：所选检查完成，但未检查：$(IFS=';'; echo "${uav_check_skipped[*]}")；模拟采集、真实训练和学生闭环须独立验收。"
 else

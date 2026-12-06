@@ -43,8 +43,8 @@ import split_manifest as sm  # noqa: E402
 import nav_cond  # noqa: E402   学生条件输入的名字（prev-action）与 Gazebo 线同一套
 
 GEOMETRY_VERSION = "3dgs.v1"
-# 仅抑制概率相差不到 3 个百分点的普通左右反转；0 回退为原行为。
-STUDENT_YAW_HYSTERESIS_MARGIN = 0.03
+# 默认关闭死区滞回（0.0）：避免对准目标中心线后因 3pp 滞回继续过冲再反向摆头。
+STUDENT_YAW_HYSTERESIS_MARGIN = 0.0
 # 倒飞保护（见 run_episode 注释）：FORWARD 下窗口末**机体系**前向速度 vx_b < -ANOMALY_BACK_VX 连续 ANOMALY_BACK_WINDOWS
 # 个动作窗口判执行器失控。量机体系速度而不是世界位移沿起始航向的投影（REVIEW-3DGS #3）：拐角处连续 YAW 后机体还带着
 # 横向动量，世界位移沿新航向的分量可以到 -0.06 m 而机体并没有后退（r1 ep0 第 94 步 vx_b -0.066 / vy_b +0.275 被旧判据

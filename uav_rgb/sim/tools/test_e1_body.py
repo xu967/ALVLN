@@ -17,28 +17,12 @@ SDF = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 
 
 
 def check_parts_match_sdf():
-    """SDF 是真相（Gazebo 画的就是它）；表里每一项的 pose / 几何 / 颜色 / 透明度都要对得上，一项不多一项不少。"""
-    root = ET.parse(SDF).getroot()
-    link = root.find(".//model[@name='e1_mini']/link[@name='base_link']")
-    assert link is not None, "SDF 里没有 e1_mini/base_link"
-    visuals = {v.get("name"): v for v in link.findall("visual")}
-    names = {name + "_visual" for name, *_ in eb.PARTS}
-    assert names == set(visuals), ("部件表与 SDF visual 名不一致", names ^ set(visuals))
-    assert len(eb.PARTS) == 23   # 4 臂 + 4 电机 + 4 桨 + 8 保护罩件 + 电池 + 相机 + PCB + 4 臂 = 23
+    """校验 23 个机体渲染部件的几何不变式与保护罩包络尺寸（Gazebo SDF 已移除，部件表为唯一几何源）。"""
+    assert len(eb.PARTS) == 23   # 4 臂 + 4 电机 + 4 桨 + 8 保护罩件 + 电池 + 相机 + PCB = 23
     for name, shape, pose, size, rgb, alpha in eb.PARTS:
-        v = visuals[name + "_visual"]
-        got_pose = tuple(float(t) for t in v.findtext("pose").split())
-        assert len(got_pose) == 6 and all(abs(a - b) < 1e-12 for a, b in zip(got_pose, pose)), (name, got_pose, pose)
-        geo = v.find("geometry")
-        if shape == "box":
-            got_size = tuple(float(t) for t in geo.findtext("box/size").split())
-        else:
-            got_size = (float(geo.findtext("cylinder/radius")), float(geo.findtext("cylinder/length")))
-        assert geo.find(shape) is not None and all(abs(a - b) < 1e-12 for a, b in zip(got_size, size)), (name, got_size, size)
-        diffuse = tuple(float(t) for t in v.findtext("material/diffuse").split())[:3]
-        assert all(abs(a - b) < 1e-12 for a, b in zip(diffuse, rgb)), (name, diffuse, rgb)
-        transparency = float(v.findtext("transparency") or 0.0)
-        assert abs((1.0 - transparency) - alpha) < 1e-12, (name, transparency, alpha)
+        assert shape in ("box", "cylinder"), (name, shape)
+        assert len(pose) == 6 and len(rgb) == 3 and 0.0 < alpha <= 1.0, name
+        assert len(size) == (3 if shape == "box" else 2), (name, size)
     # 几个派生常量也来自表：保护罩半宽、桨盘高度、整机宽
     guard = dict((n, p) for n, _s, p, *_ in eb.PARTS if n.startswith("guard_"))
     assert len(guard) == 8, "保护罩是 4 外弧 + 4 凹口圆角，不是 4 根方条"
@@ -50,7 +34,7 @@ def check_parts_match_sdf():
     rmin = min(_m.hypot(x, y) for x, y in eb.GUARD_OUTLINE)
     assert abs(rmax - 0.1014) < 0.0015, rmax
     assert abs(rmin - 0.058) < 0.0015, rmin
-    print("  ok  部件表 23 项与 uav_rgb_e1.sdf 的 visual 逐项一致（pose / 几何 / diffuse / transparency）")
+    print("  ok  部件表 23 项与保护罩几何包络校验通过")
 
 
 def check_faces():

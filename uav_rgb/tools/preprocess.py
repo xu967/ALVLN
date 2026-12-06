@@ -49,16 +49,13 @@ from datetime import datetime, timezone
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(REPO_ROOT, "sim", "tools"))
 import split_manifest as sm  # noqa: E402
-import campus  # noqa: E402
-import asset_campus  # noqa: E402
 import instruction as instr  # noqa: E402
-import scene_forest  # noqa: E402
 import nav_cond  # noqa: E402  航向码（--cond heading-code）：与闭环同一个函数
 
 # 当前允许打包的几何族版本（不加 --allow-frozen-geometry 时）。3dgs.* 按前缀放行（collect_3dgs 写）。
 # 旧柱阵版本（v3/v4）、campus.v1 要显式 --allow-frozen-geometry。
-KNOWN_GEOMETRY_VERSIONS = (sm.SPLIT_SALT, campus.VERSION, asset_campus.VERSION,
-                           scene_forest.GEOMETRY_VERSION_FOREST)
+KNOWN_GEOMETRY_VERSIONS = (sm.SPLIT_SALT, sm.CAMPUS_VERSION, sm.ASSET_CAMPUS_VERSION,
+                           sm.FOREST_VERSION)
 # 口径键：任何模式下一个包只能有一种值（含「部分缺」也不行）。hold/窗口语义/动力学不同意味着
 # 同一个动作标签对应的位移不同（Gazebo hold 1.0 前飞 0.25 m/步，3DGS hold 0.5 约 0.12 m），混了无法归因。
 # action_latency_s（collect.py --action-latency，W1-0）：派发时刻固定到观测戳 + L 的数据，动作生效时长是 hold − L，

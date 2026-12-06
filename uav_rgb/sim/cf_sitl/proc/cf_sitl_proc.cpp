@@ -138,7 +138,7 @@ Json handle(const Json &req, bool &quit) {
 	if (c == "act") {
 		double action = 0, until_s = 0;
 		if (!num_field(req, "action", action, err, true) || !num_field(req, "until_s", until_s, err, true)) return fail(err);
-		if (action < 0 || action > 3 || action != std::floor(action)) return fail("action 必须是 0..3");
+		if (action < 0 || action > 5 || action != std::floor(action)) return fail("action 必须是 0..5");
 		cf_sitl_set_action((int)action, until_s);
 		Json j = Json::object();
 		j.set("ok", Json::boolean(true));

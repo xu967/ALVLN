@@ -42,7 +42,7 @@ void cf_exec_arm_takeoff(cf_exec *e, float target_height_m) {
 }
 
 void cf_exec_set_action(cf_exec *e, int action, float until_s) {
-	if (action < CF_EXEC_SAFE || action > CF_EXEC_YAW_RIGHT) action = -1;
+	if (action < CF_EXEC_SAFE || action > CF_EXEC_ARC_RIGHT) action = -1;
 	e->action = action;
 	e->action_until_s = until_s;
 }
@@ -188,22 +188,22 @@ void cf_exec_tick(cf_exec *e, const cf_exec_input *in) {
 		const int active = e->action >= 0 && in->t_s < e->action_until_s;
 		const int act = active ? e->action : CF_EXEC_SAFE;
 		e->state = active ? CF_EXEC_ACTING : CF_EXEC_READY;
-		float vx = act == CF_EXEC_FORWARD ? p->forward_speed_mps : 0.0f, vy = 0.0f;
-		const float yaw = act == CF_EXEC_YAW_LEFT ? p->yaw_rate_rps : act == CF_EXEC_YAW_RIGHT ? -p->yaw_rate_rps : 0.0f;
+		const int is_arc = act == CF_EXEC_ARC_LEFT || act == CF_EXEC_ARC_RIGHT;
+		const int is_fwd = act == CF_EXEC_FORWARD || is_arc;
+		float vx = act == CF_EXEC_FORWARD ? p->forward_speed_mps : (is_arc ? 0.75f * p->forward_speed_mps : 0.0f), vy = 0.0f;
+		const float yaw = act == CF_EXEC_YAW_LEFT ? p->yaw_rate_rps
+		                : act == CF_EXEC_YAW_RIGHT ? -p->yaw_rate_rps
+		                : act == CF_EXEC_ARC_LEFT ? 0.6f * p->yaw_rate_rps
+		                : act == CF_EXEC_ARC_RIGHT ? -0.6f * p->yaw_rate_rps : 0.0f;
 		s.throttle = height_loop(e, e->target_height_m, 0.0f);
-		// SAFE / 无动作 / YAW 都是「原地」动作（cf_sitl.h 的约定：YAW 原地偏航），位置保持一起开：
-		// YAW 时 vx_ref=0 只能把速度压到 0，起步残速和光流噪声让 6 s 偏航末端离进入点 0.14 m，位置环后 0.05 m
-		// （REVIEW-SITL 2026-11-07 实验库实测）；教师 kino 模型也按 YAW 原地建模。FORWARD 清 holding，下次从停下的位置起算。
-		if (act == CF_EXEC_FORWARD) {
+		if (is_fwd) {
 			e->holding = 0;
 			e->forward_ref_mps = slew_ref(e->forward_ref_mps, vx, p->forward_accel_mps2 * p->dt_s);
 			vx = e->forward_ref_mps;
 		} else {
-			// SAFE/YAW 立即恢复位置保持，避免带着正向速度参考继续滑行。
-			e->forward_ref_mps = 0.0f;
+			e->forward_ref_mps = slew_ref(e->forward_ref_mps, 0.0f, p->forward_accel_mps2 * p->dt_s);
 			position_hold(e, in, &vx, &vy);
 		}
-		// 偏航换向和到期时接续上一 tick 的参考。
 		e->yaw_ref_rps = slew_ref(e->yaw_ref_rps, yaw, p->yaw_accel_rps2 * p->dt_s);
 		horizontal_loop(e, in, vx, vy, &s);
 		s.yaw = yaw_stick(p, e->yaw_ref_rps);

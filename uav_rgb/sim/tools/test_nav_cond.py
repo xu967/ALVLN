@@ -383,7 +383,7 @@ class ConditionGateTests(unittest.TestCase):
 
         here = os.path.dirname(os.path.abspath(__file__))
         scanned = 0
-        for folder in (here, os.path.join(here, "..", "..", "tools")):
+        for folder in (here, os.path.join(here, "..", "3dgs"), os.path.join(here, "..", "..", "tools")):
             for fn in sorted(os.listdir(folder)):
                 if not fn.endswith(".py") or fn.startswith("test_") or fn == "nav_cond.py":
                     continue

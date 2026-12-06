@@ -44,7 +44,15 @@ GROUPS = {
     "unseen": "后 3 个场地",
     "pairs": "同起点任务对",
 }
-TABLES = {"sr": "SR", "collision_rate": "撞墙率", "action_switches_per_m": "每米动作切换次数"}
+TABLES = {
+    "sr": "SR",
+    "oracle_sr": "Oracle SR",
+    "spl": "SPL",
+    "ndtw": "nDTW",
+    "ne_mean_m": "平均终点误差 (m)",
+    "collision_rate": "撞墙率",
+    "action_switches_per_m": "每米动作切换次数",
+}
 REACH_M = 1.0      # why 用：选中的目标离真目标在这以内，飞到它那里也算成功
 # ----------------------------------------------------------------
 
@@ -70,7 +78,9 @@ def both_rate(run, arm):
     path = os.path.join(run, arm, "pairs")
     if not os.path.isfile(os.path.join(path, "vln_eval.json")):
         return None
-    pairs = pair_results(path).values()
+    pairs = list(pair_results(path).values())
+    if not pairs:
+        return None
     return sum(pair.get("own", False) and pair.get("other", False) for pair in pairs) / len(pairs)
 
 

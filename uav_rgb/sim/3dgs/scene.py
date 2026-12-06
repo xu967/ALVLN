@@ -393,22 +393,26 @@ def _quat_rotmat(q):
                      [2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y)]])
 
 
-def viewmat_from_quat(pos, quat, mount=None, nav_to_world=None):
+def viewmat_from_quat(pos, quat, mount=None, nav_to_world=None, level_horizon=False):
     """机体位姿（nav 系位置 + FLU->nav 四元数 w,x,y,z）⊗ 相机安装 -> gsplat world->camera 4x4。
 
     mount：e1_mini.json camera_mount.value，{"xyz": 机体系偏移 m, "pitch_deg": 抬头为正}；
     None = 机体原点、不俯仰。相机轴：右=-y_body、下=-z_body、前=+x_body，再绕机体 y 轴抬头 pitch。
-    四元数只含 yaw、mount 为 None 时与 viewmat_from_pose(x, y, z, yaw) 相同；roll/pitch 直接进画面。
+    level_horizon=True 时充当双轴电子云台：相机位置仍按真实机体姿态偏置，但旋转只保留机体航向与安装俯仰，消除加减速急停导致的点头与横滚晃动。
     """
     r_nb = _quat_rotmat(quat)                                   # body -> nav
     xyz = np.zeros(3) if mount is None else np.asarray(mount.get("xyz", (0, 0, 0)), np.float64)
-    pitch = math.radians(0.0 if mount is None else float(mount.get("pitch_deg", 0.0)))
+    c_nav = np.asarray(pos, dtype=np.float64) + r_nb @ xyz
+    pitch_deg = 0.0 if mount is None else float(mount.get("pitch_deg", 0.0))
+    if level_horizon:
+        yaw_deg = math.degrees(math.atan2(r_nb[1, 0], r_nb[0, 0]))
+        return viewmat_from_pose(c_nav[0], c_nav[1], c_nav[2], yaw_deg, pitch_deg, nav_to_world)
+    pitch = math.radians(pitch_deg)
     cp, sp = math.cos(pitch), math.sin(pitch)
     r_cb = np.array([[0.0, -1.0, 0.0],       # 相机右 = 机体 -y
                      [sp, 0.0, -cp],         # 相机下 = 机体 -z 抬头 pitch 后
                      [cp, 0.0, sp]])         # 相机前 = 机体 +x 抬头 pitch 后
     r_cn = r_cb @ r_nb.T
-    c_nav = np.asarray(pos, dtype=np.float64) + r_nb @ xyz
     m = validate_nav_to_world(nav_to_world)
     r_m, t_m = m[:3, :3], m[:3, 3]
     r_cw = r_cn @ r_m.T
@@ -417,6 +421,22 @@ def viewmat_from_quat(pos, quat, mount=None, nav_to_world=None):
     view[:3, :3] = r_cw
     view[:3, 3] = -r_cw @ c_world
     return view
+
+
+def stabilize_roll_pitch(rgb, quat, k_mat, mount=None):
+    """基于机体 IMU 四元数的纯旋转单应性电子增稳（EIS）：把带 roll/pitch 倾角的机载帧重投影回水平虚拟相机。"""
+    img = np.asarray(rgb)
+    h, w = img.shape[:2]
+    v_raw = viewmat_from_quat((0.0, 0.0, 0.0), quat, mount=mount, level_horizon=False)[:3, :3]
+    v_lvl = viewmat_from_quat((0.0, 0.0, 0.0), quat, mount=mount, level_horizon=True)[:3, :3]
+    k_inv = np.linalg.inv(np.asarray(k_mat, dtype=np.float64))
+    hom = np.asarray(k_mat, dtype=np.float64) @ (v_raw @ v_lvl.T) @ k_inv
+    xs, ys = np.meshgrid(np.arange(w, dtype=np.float64) + 0.5, np.arange(h, dtype=np.float64) + 0.5)
+    pts = hom @ np.stack([xs.ravel(), ys.ravel(), np.ones(h * w)], axis=0)
+    z = np.maximum(pts[2], 1e-6)
+    u = np.clip(np.round(pts[0] / z - 0.5).astype(np.int32), 0, w - 1)
+    v = np.clip(np.round(pts[1] / z - 0.5).astype(np.int32), 0, h - 1)
+    return img[v.reshape(h, w), u.reshape(h, w)]
 
 
 def intrinsics(width, height, fov_deg):

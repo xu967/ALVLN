@@ -22,7 +22,7 @@ manifest 的 params_sha256。
 
 指纹：与采集侧同一个函数（cf_sitl_exec.params_values_sha256）：各项 value 的规范化 JSON 的 sha256，注释项不算；
 dynamics_profile = cf_sitl_v1:<sha8>:lib<N>，N 取 sim/cf_sitl/include/cf_sitl.h 的 CF_SITL_LIB_VERSION。
-改 sim.battery_soc_init 0.5→1.0：0f948460 → 6c5b1fa0（e1_mini.v2；测试锁定）。
+改 sim.battery_soc_init 0.5→1.0：1bc8fedf → 06e5f017（e1_mini.v1；测试锁定）。
 """
 import argparse
 import copy

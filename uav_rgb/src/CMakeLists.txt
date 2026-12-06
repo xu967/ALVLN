@@ -76,6 +76,8 @@ add_test(NAME test_softmax_cuda COMMAND test_softmax_cuda)
 add_executable(test_cuda_alloc_errors tests/test_cuda_alloc_errors.cpp)
 target_link_libraries(test_cuda_alloc_errors PRIVATE uavrgb_core CUDA::cudart)
 add_test(NAME test_cuda_alloc_errors COMMAND test_cuda_alloc_errors)
+# 统计全局 cudaMemGetInfo 空闲显存差值，并行 ctest 会受同卡测试分配干扰，必须串行执行。
+set_tests_properties(test_cuda_alloc_errors PROPERTIES RUN_SERIAL TRUE)
 
 add_executable(test_nn_cuda tests/test_nn_cuda.cpp)
 target_link_libraries(test_nn_cuda PRIVATE uavrgb_core)

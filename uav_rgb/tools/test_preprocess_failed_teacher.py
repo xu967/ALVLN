@@ -360,11 +360,10 @@ class FailedTeacherTests(unittest.TestCase):
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("没有可写样本", r.stderr)  # die() 走 stderr；原先是 stdout+stderr 合起来找，真子进程用例里收紧到 stderr
 
-    # ---- 口径与 collect/eval 同一来源 ----
-    def test_goal_margin_equals_collect_and_eval(self):
-        import collect
+    def test_goal_margin_equals_eval(self):
+        import eval_closed_loop
         import preprocess as pre
-        self.assertEqual(pre.FAILED_TEACHER_GOAL_MARGIN_M, collect.GOAL_MARGIN_M)
+        self.assertEqual(pre.FAILED_TEACHER_GOAL_MARGIN_M, eval_closed_loop.GOAL_MARGIN_M)
 
 
 if __name__ == "__main__":
