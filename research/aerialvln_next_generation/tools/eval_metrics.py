@@ -58,6 +58,17 @@ def ndtw(pred_positions, gt_positions, success_radius=SUCCESS_RADIUS_M):
     return math.exp(-raw / (len(gt_positions) * success_radius))
 
 
+def path_coverage(pred_positions, gt_positions, radius=SUCCESS_RADIUS_M):
+    """Path coverage PC in [0, 1]: mean exp(-min_dist(r, pred) / radius) over reference points."""
+    if not pred_positions or not gt_positions:
+        return 0.0
+    scores = []
+    for ref_pt in gt_positions:
+        d_min = min(distance_3d(p, ref_pt[:3]) for p in pred_positions)
+        scores.append(math.exp(-d_min / radius))
+    return sum(scores) / len(scores)
+
+
 def episode_metrics(gt, pred, protocol="official", radius=SUCCESS_RADIUS_M,
                     require_stop_for_paper=False):
     goal = gt["goals"][0]["position"]
@@ -83,37 +94,47 @@ def episode_metrics(gt, pred, protocol="official", radius=SUCCESS_RADIUS_M,
     }
     if not positions:
         result.update({
-            "ne": None, "osr": 0, "sr": 0, "ndtw": 0.0, "sdtw": 0.0,
-            "success_official": 0, "success_paper_stop": 0, "success_deployment": 0,
+            "ne": None, "ne_3d": None, "osr": 0, "sr": 0, "ndtw": 0.0, "sdtw": 0.0, "cls": 0.0,
+            "success_official": 0, "success_paper_stop": 0, "success_strict": 0, "success_deployment": 0,
             "path_length_m": None, "spl_gt_path": None,
         })
         return result
 
     final = positions[-1]
     ne = distance_2d(final, goal)
+    ne_3d = distance_3d(final, goal[:3])
     osr = float(any(distance_2d(p, goal) <= radius for p in positions))
     success_official = float(bool(ended) and ne <= radius)
     success_paper = float(stopped and ne <= radius)
+    success_strict = float(stopped and not collision and ne <= radius and abs(final[2] - goal[2]) <= 5.0)
     deployment_radius = pred.get("deployment_radius_m", 1.5)
     stable = pred.get("stable_termination")
     success_deployment = float(
         stopped and not collision and ne <= deployment_radius and stable is not False
     )
     n = ndtw(positions, ref, success_radius=radius)
+    pc = path_coverage(positions, ref, radius=radius)
     path_len = sum(distance_3d(positions[i], positions[i - 1]) for i in range(1, len(positions)))
     gt_len = sum(distance_3d(ref[i][:3], ref[i - 1][:3]) for i in range(1, len(ref)))
-    spl = success_official * (gt_len / path_len) if path_len > 0 else 0.0
+    denom = max(path_len, gt_len)
+    spl = success_official * (gt_len / denom) if denom > 0 else float(success_official)
+    epl = pc * gt_len
+    cls_denom = epl + abs(epl - path_len)
+    cls_score = pc * (epl / cls_denom) if cls_denom > 0 else 0.0
     first_ring = next((i for i, p in enumerate(positions) if distance_2d(p, goal) <= radius), None)
 
     result.update({
         "ne": round(ne, 6),
+        "ne_3d": round(ne_3d, 6),
         "osr": osr,
         "sr": success_official if protocol == "official" else success_deployment,
         "success_official": success_official,
         "success_paper_stop": success_paper,
+        "success_strict": success_strict,
         "success_deployment": success_deployment,
         "ndtw": round(n, 6),
         "sdtw": round(success_official * n, 6),
+        "cls": round(cls_score, 6),
         "path_length_m": round(path_len, 6),
         "gt_path_length_m": round(gt_len, 6),
         "spl_gt_path": round(spl, 6),
@@ -192,11 +213,13 @@ def aggregate(rows, requested_ids, missing_ids, duplicate_ids, protocol):
         "ne": mean_scored("ne"),
         "ndtw": mean_scored("ndtw"),
         "sdtw": mean_requested("sdtw"),
+        "cls": mean_scored("cls"),
         "spl_gt_path": mean_requested("spl_gt_path"),
         "collision_rate": mean_scored("collision"),
         "stopped_rate": mean_scored("stopped"),
         "official_success": mean_requested("success_official"),
         "paper_stop_success": mean_requested("success_paper_stop"),
+        "strict_success": mean_requested("success_strict"),
         "deployment_success": mean_requested("success_deployment"),
     }
 

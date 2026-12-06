@@ -378,35 +378,72 @@ class ReplayPolicy:
 
 
 class ModelPolicy:
-    """Closed-loop policy backed by the offline CLIP + causal Transformer checkpoint.
+    """Closed-loop policy supporting both SG-PGFormer (spatial patches + 225-token text)
+    and legacy offline_baseline checkpoints.
 
-    Input: 224x224 RGB from AirSim + instruction text. No depth, pose, goal or expert path.
+    Input: 224x224 RGB from AirSim + instruction text (+ optional onboard IMU roll/pitch).
+    Zero depth, world position, goal, or expert path leakage.
     """
 
     name = "model"
 
-    def __init__(self, ckpt, clip_dir, instruction, device=None, stop_threshold=None):
+    def __init__(self, ckpt, clip_dir, instruction, device=None, stop_threshold=None, confirm_steps=2):
         import numpy as np
         import torch
-        from transformers import CLIPModel, CLIPProcessor
-        import offline_baseline as ob
 
         self.np = np
         self.torch = torch
-        self.stop_threshold = stop_threshold
+        self.confirm_steps = max(1, int(confirm_steps))
+        self.stop_streak = 0
         self.last_stop_prob = None
+        self.last_progress = None
         self.last_raw_action = None
         self.device = torch.device(device or ("cuda" if torch.cuda.is_available() else "cpu"))
         state = torch.load(ckpt, map_location="cpu")
+        self.is_sgpg = "arch" in state and "config" in state and "use_spatial_patches" in state["config"]
+
+        if self.is_sgpg:
+            parent_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+            if parent_dir not in sys.path:
+                sys.path.insert(0, parent_dir)
+            from sg_pgformer.baselines import MODEL_BUILDERS
+            from sg_pgformer.encoder import ClipSpatialTextEncoder
+            from sg_pgformer.model import SGPGConfig, START_ACTION_TOKEN, compose_official_probs
+
+            self._start_token = START_ACTION_TOKEN
+            self._compose = compose_official_probs
+            self.cfg = SGPGConfig(**state["config"])
+            self.max_len = self.cfg.max_frames
+            self.stop_threshold = (
+                float(stop_threshold) if stop_threshold is not None
+                else float(state.get("calibrated_stop_threshold", 0.50))
+            )
+            self.model = MODEL_BUILDERS[self.cfg.arch](self.cfg).to(self.device).eval()
+            self.model.load_state_dict(state["model"])
+            self.encoder = ClipSpatialTextEncoder(clip_dir, device=self.device)
+            toks, msks = self.encoder.encode_long_texts([instruction])
+            self.txt = torch.from_numpy(toks.astype(np.float32)).to(self.device)
+            self.txt_mask = torch.from_numpy(msks.astype(bool)).to(self.device)
+            self.patches_hist = []
+            self.imu_hist = []
+            self.prev_hist = [START_ACTION_TOKEN]
+            return
+
+        from transformers import CLIPModel, CLIPProcessor
+        import offline_baseline as ob
+
+        self.stop_threshold = stop_threshold
         cfg = state.get("config", {})
         self.token_text = cfg.get("token_text", False)
         self.max_len = int(state["model"]["pos.weight"].shape[0])
-        self.model = ob.TemporalPolicy(d=cfg.get("d", ob.D_MODEL),
-                                       layers=cfg.get("layers", ob.N_LAYERS),
-                                       heads=cfg.get("heads", ob.N_HEADS),
-                                       aux=cfg.get("aux", False),
-                                       token_text=self.token_text,
-                                       max_len=self.max_len).to(self.device).eval()
+        self.model = ob.TemporalPolicy(
+            d=cfg.get("d", ob.D_MODEL),
+            layers=cfg.get("layers", ob.N_LAYERS),
+            heads=cfg.get("heads", ob.N_HEADS),
+            aux=cfg.get("aux", False),
+            token_text=self.token_text,
+            max_len=self.max_len,
+        ).to(self.device).eval()
         self.model.load_state_dict(state["model"])
         self.clip = CLIPModel.from_pretrained(clip_dir).to(self.device).eval()
         if self.device.type == "cuda":
@@ -417,20 +454,48 @@ class ModelPolicy:
         self.txt_mask = None
         with torch.no_grad():
             if self.token_text:
-                inputs = self.processor(text=[instruction], return_tensors="pt",
-                                        padding="max_length", truncation=True,
-                                        max_length=77).to(self.device)
+                inputs = self.processor(
+                    text=[instruction], return_tensors="pt", padding="max_length", truncation=True, max_length=77
+                ).to(self.device)
                 self.txt = self.clip.text_model(
-                    input_ids=inputs["input_ids"],
-                    attention_mask=inputs["attention_mask"]).last_hidden_state.float()
+                    input_ids=inputs["input_ids"], attention_mask=inputs["attention_mask"]
+                ).last_hidden_state.float()
                 self.txt_mask = inputs["attention_mask"].bool()
             else:
-                inputs = self.processor(text=[instruction], return_tensors="pt",
-                                        padding=True, truncation=True, max_length=77).to(self.device)
+                inputs = self.processor(
+                    text=[instruction], return_tensors="pt", padding=True, truncation=True, max_length=77
+                ).to(self.device)
                 self.txt = self.clip.get_text_features(**inputs).float()
 
     def act(self, obs):
         torch = self.torch
+        if self.is_sgpg:
+            patch_np = self.encoder.encode_image_patches([obs["rgb"]], batch_size=1)[0].astype(self.np.float32)
+            roll = float(obs.get("roll", 0.0))
+            pitch = float(obs.get("pitch", 0.0))
+            self.patches_hist.append(patch_np)
+            self.imu_hist.append([roll, pitch])
+            win = self.max_len
+            pat_t = torch.from_numpy(self.np.stack(self.patches_hist[-win:])).unsqueeze(0).to(self.device)
+            imu_t = torch.tensor(self.imu_hist[-win:], dtype=torch.float32, device=self.device).unsqueeze(0)
+            prv_t = torch.tensor(self.prev_hist[-win:], dtype=torch.long, device=self.device).unsqueeze(0)
+            with torch.no_grad():
+                out = self.model(pat_t, self.txt, self.txt_mask, prv_t, imu_rp=imu_t)
+                _, preds = self._compose(
+                    out, coupled_stop=self.cfg.coupled_stop, stop_threshold=self.stop_threshold, min_progress=0.35
+                )
+                raw_stop_p = float(torch.sigmoid(out.stop_logit[0, -1]).item())
+                prog_p = float(out.progress_pred[0, -1].item())
+                motion_act = int(out.motion_logits[0, -1].argmax().item()) + (0 if self.cfg.coupled_stop else 1)
+            self.last_stop_prob = raw_stop_p
+            self.last_progress = prog_p
+            self.last_raw_action = int(preds[0, -1].item())
+            want_stop = (raw_stop_p >= self.stop_threshold) and (prog_p >= 0.35 or self.cfg.coupled_stop)
+            self.stop_streak = (self.stop_streak + 1) if want_stop else 0
+            chosen = 0 if self.stop_streak >= self.confirm_steps else motion_act
+            self.prev_hist.append(chosen)
+            return chosen
+
         with torch.no_grad():
             pixel = self.to_pixel([obs["rgb"]]).to(self.device)
             if self.device.type == "cuda":

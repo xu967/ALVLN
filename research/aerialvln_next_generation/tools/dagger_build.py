@@ -23,8 +23,29 @@ import sys
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
+PARENT = os.path.dirname(HERE)
+for _p in (HERE, PARENT):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 import offline_baseline as ob  # noqa: E402
+from sg_pgformer.geometry import pure_pursuit_teacher_action  # noqa: E402
+
+
+def pursuit_label(pos, yaw, poses, goal, stop_radius, lookahead_m=15.0):
+    """机体系胡萝卜点 Pure-Pursuit 教师：消除反向 180 度时误输出 UP 的旧坐标变换缺陷。"""
+    ref_arr = np.asarray(poses, dtype=np.float64)
+    dists = np.linalg.norm(ref_arr[:, :3] - np.asarray(pos, dtype=np.float64), axis=1)
+    best_idx = int(np.argmin(dists))
+    best_d = float(dists[best_idx])
+    act, src = pure_pursuit_teacher_action(
+        pos_xyz=pos,
+        yaw_rad=yaw,
+        ref_poses=ref_arr,
+        goal_xyz=goal,
+        stop_radius_m=stop_radius,
+        lookahead_m=lookahead_m,
+    )
+    return act, best_idx, best_d, src
 
 
 def path_label(pos, yaw, poses, actions, goal, stop_radius, lookahead):
@@ -158,7 +179,7 @@ def main():
     parser.add_argument("--tag", default="dagger1")
     parser.add_argument("--clip-dir", default=ob.CLIP_DIR)
     parser.add_argument("--batch", type=int, default=64)
-    parser.add_argument("--teacher", choices=["geometric", "official", "official_world", "path"], default="geometric")
+    parser.add_argument("--teacher", choices=["pursuit", "geometric", "official", "official_world", "path"], default="pursuit")
     parser.add_argument("--lookahead", type=int, default=10)
     parser.add_argument("--exclude-val", action="store_true",
                         help="drop captured episodes whose trajectory appears in val_seen/val_unseen")
@@ -277,11 +298,16 @@ def main():
         poses = np.array([[p[0], p[1], p[2], 0.0, 0.0,
                            math.sin(y / 2.0), math.cos(y / 2.0)]
                           for p, y in zip(positions, yaws)], dtype=np.float32)
-        if args.teacher in ("official", "official_world", "path"):
+        if args.teacher in ("pursuit", "official", "official_world", "path"):
             eposes = expert_poses(episode)
             labels, sources = [], []
             for e in entries:
-                if args.teacher == "official":
+                if args.teacher == "pursuit":
+                    lab, idx, dist, src = pursuit_label(
+                        e["position"], e["yaw"], eposes,
+                        episode["goals"][0]["position"], min(args.stop_radius, 15.0),
+                        lookahead_m=max(12.0, float(args.lookahead) * 1.5))
+                elif args.teacher == "official":
                     lab, idx, dist, src = official_label(
                         e["position"], e["yaw"], eposes, episode["actions"],
                         episode["goals"][0]["position"], args.stop_radius, args.fallback_m)
