@@ -176,6 +176,37 @@
         "timeout_no_stop": 0.321,
         "turn_flips_per_100": 3.68
       }
+    },
+    "fixed_step_scale": {
+      "budget_steps": 9560,
+      "0.10": {
+        "epochs": 97,
+        "val_seen_acc": 0.4562,
+        "val_seen_f1": 0.24,
+        "val_unseen_acc": 0.4408,
+        "val_unseen_f1": 0.191
+      },
+      "0.25": {
+        "epochs": 39,
+        "val_seen_acc": 0.4783,
+        "val_seen_f1": 0.2874,
+        "val_unseen_acc": 0.4311,
+        "val_unseen_f1": 0.2123
+      },
+      "0.50": {
+        "epochs": 19,
+        "val_seen_acc": 0.4956,
+        "val_seen_f1": 0.3215,
+        "val_unseen_acc": 0.4415,
+        "val_unseen_f1": 0.236
+      },
+      "1.00": {
+        "epochs": 10,
+        "val_seen_acc": 0.5315,
+        "val_seen_f1": 0.3826,
+        "val_unseen_acc": 0.4161,
+        "val_unseen_f1": 0.2462
+      }
     }
   },
   "findings": [
@@ -185,7 +216,8 @@
     "on the 28 disjoint val_seen episodes the same model reaches 0.727 accuracy and 0.695 macro-F1",
     "on val_unseen the official 3-seed mean is 0.411 accuracy and 0.231 macro-F1",
     "closed-loop: seen scene 10 SR 4.3% vs old V5 1.2% and C3 2.5%; unseen scene 13 SR 5.7% vs V5 12.5% and C3 6.8%, but OSR is higher (32.4% vs 26.1%/30.1%)",
-    "the new model approaches the goal more often on unseen scenes but stops correctly only 7.2% of the time; 26.7% pass within 20 m and keep flying"
+    "the new model approaches the goal more often on unseen scenes but stops correctly only 7.2% of the time; 26.7% pass within 20 m and keep flying",
+    "under a fixed 9,560 optimizer-step budget, val_seen rises 0.456 to 0.532 from 10% to 100% data, while val_unseen stays flat (0.441 to 0.416)"
   ],
   "limitations": [
     "the data-scale curve uses one seed; only the official 3-seed runs have repeats",
