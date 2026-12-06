@@ -1,0 +1,61 @@
+{
+  "schema": "alvln.next_gen.results.v1",
+  "line": "C-dagger",
+  "status": "partial",
+  "date": "2026-12-06",
+  "branch": "research/aerialvln-next-generation-20261205",
+  "config": {
+    "dataset": "AerialVLN-S",
+    "input": ["rgb", "instruction", "executed_actions"],
+    "forbidden_model_inputs": ["depth", "pose", "goal_coordinates", "expert_path"],
+    "success_radius_m": 20,
+    "capture": {
+      "scenes": [3, 10, 12],
+      "episodes": 42,
+      "frames": 4616,
+      "student": "V1 baseline",
+      "exclude_val_trajectories": true
+    },
+    "teachers": {
+      "official": {
+        "rule": "nearest expert pose action; STOP only within 20 m; geometric fallback beyond 25 m",
+        "nearest_expert_m": {"mean": 123.2, "p95": 444.1, "max": 531.9},
+        "labels": {"RIGHT": 2448, "DOWN": 2394, "FORWARD": 975, "LEFT": 764, "UP": 394, "STOP": 7}
+      },
+      "path": {
+        "rule": "nearest expert pose, target 10 steps ahead on the path; STOP within 20 m near the end",
+        "labels": {"RIGHT": 2936, "LEFT": 1351, "UP": 153, "DOWN": 99, "FORWARD": 64, "STOP": 13}
+      }
+    },
+    "training": {"init": "V1 baseline", "epochs": 3, "lr": 0.0001, "aux": false, "cf": false,
+                 "select": "none", "seed": 20261205},
+    "evaluation": {"split": "val_seen", "scene": 3, "episodes": 29, "repeats": 3}
+  },
+  "metrics": {
+    "V1": {"sr": 0.023, "osr": 0.023, "ne": 59.7, "early_stop": 0.954,
+           "stop_correct": 0.024, "steps": 85.8, "turn_flips_per_100": 8.02},
+    "official_teacher": {"sr": 0.0575, "osr": 0.092, "ne": 49.6, "early_stop": 0.920,
+                         "stop_correct": 0.059, "steps": 102.4, "turn_flips_per_100": 4.70},
+    "path_teacher": {"sr": 0.023, "osr": 0.023, "ne": 47.7, "early_stop": 0.954,
+                     "stop_correct": 0.024, "steps": 104.7, "turn_flips_per_100": 5.78}
+  },
+  "findings": [
+    "official teacher raises SR from 0.023 to 0.0575 and lowers NE from 59.7 to 49.6 m",
+    "path teacher lowers NE further to 47.7 m but does not improve SR",
+    "both teachers leave early stopping at 92-95% and correct STOP at 2.4-5.9%",
+    "turn oscillation drops from 8.0 to 4.7 per 100 steps with the official teacher",
+    "the student drifted 123 m from the expert path on average, so most nearest-pose labels are unreliable"
+  ],
+  "limitations": [
+    "29 episodes and 3 repeats: one episode is 3.4 percentage points",
+    "no paired bootstrap yet, so SR differences are not significant",
+    "only one DAgger round; no state distribution shift analysis",
+    "teacher labels are dominated by turns because the student never follows the path",
+    "same scene as training data, though val trajectories were excluded from capture"
+  ],
+  "reproduce": [
+    "tools/run_dagger_capture.sh",
+    "python3 -I tools/dagger_build.py --teacher official --exclude-val ...",
+    "tools/run_dagger_eval.sh"
+  ]
+}
