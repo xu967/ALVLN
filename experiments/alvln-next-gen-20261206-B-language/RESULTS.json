@@ -173,6 +173,53 @@
           "individual": 0.377
         }
       }
+    },
+    "fork_full_data_model": {
+      "model": "internal 100% scale-100, 40 epochs",
+      "val_seen": {
+        "scored": 286,
+        "accuracy": 0.3899,
+        "pair_both": 0.021,
+        "swap_change": 0.0839,
+        "mean_margin": 0.015
+      },
+      "val_unseen": {
+        "scored": 290,
+        "accuracy": 0.3155,
+        "pair_both": 0.0138,
+        "swap_change": 0.1276,
+        "mean_margin": -0.003
+      }
+    },
+    "input_ablation_full_data": {
+      "full": {
+        "val_seen_acc": 0.5904,
+        "val_seen_f1": 0.4501,
+        "val_unseen_acc": 0.399,
+        "val_unseen_f1": 0.2269
+      },
+      "text_zero": {
+        "val_seen_acc": 0.5856,
+        "val_seen_f1": 0.4516,
+        "val_unseen_acc": 0.3935,
+        "val_unseen_f1": 0.2196
+      },
+      "image_zero": {
+        "val_seen_acc": 0.4162,
+        "val_seen_f1": 0.2053,
+        "val_unseen_acc": 0.4754,
+        "val_unseen_f1": 0.1836
+      },
+      "history": {
+        "val_seen_acc": 0.5623,
+        "val_seen_f1": 0.419,
+        "val_unseen_acc": 0.4101,
+        "val_unseen_f1": 0.2166
+      },
+      "episodes": {
+        "val_seen": 333,
+        "val_unseen": 531
+      }
     }
   },
   "findings": [
@@ -182,7 +229,10 @@
     "chunked mean text encoding does not beat 77-token truncation on either split",
     "char n-gram beats CLIP pooled text on val_seen, showing the lexical signal exists but is not preserved",
     "short untruncated instructions fail as often as truncated ones, so truncation is not the main cause of fork failure",
-    "using only the previous frame drops val_seen by 1.5 points and val_unseen by 4.4 points; most accuracy comes from priors and history, not the current observation"
+    "using only the previous frame drops val_seen by 1.5 points and val_unseen by 4.4 points; most accuracy comes from priors and history, not the current observation",
+    "the full-data model improves fork-frame action accuracy to 0.390 but both instructions are correct in only 2.1% of pairs, and swapping the instruction changes 8.4% of actions",
+    "with full data, zeroing the text changes val_seen F1 from 0.4501 to 0.4516, i.e. no contribution",
+    "zeroing images raises val_unseen accuracy from 0.399 to 0.475, meaning visual features learned on training scenes do not transfer"
   ],
   "limitations": [
     "single seed for each ablation",

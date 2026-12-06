@@ -6,11 +6,25 @@
   "branch": "research/aerialvln-next-generation-20261205",
   "config": {
     "dataset": "AerialVLN-S",
-    "input": ["rgb", "instruction"],
-    "forbidden_model_inputs": ["depth", "pose", "goal_coordinates", "expert_path"],
+    "input": [
+      "rgb",
+      "instruction"
+    ],
+    "forbidden_model_inputs": [
+      "depth",
+      "pose",
+      "goal_coordinates",
+      "expert_path"
+    ],
     "success_radius_m": 20,
     "rendering": {
-      "camera": {"width": 224, "height": 224, "fov_degrees": 90, "name": "front_0", "x_offset_m": 0.5},
+      "camera": {
+        "width": 224,
+        "height": 224,
+        "fov_degrees": 90,
+        "name": "front_0",
+        "x_offset_m": 0.5
+      },
       "jpeg_quality": 85,
       "trajectories": 3735,
       "steps": 432206,
@@ -19,55 +33,164 @@
       "near_black_trajectories": 57
     },
     "index": {
-      "official": {"train": 10101, "val_seen": 333, "val_unseen": 531},
-      "internal": {"train": 8190, "internal_dev": 1380, "val_seen": 333, "val_unseen": 531}
+      "official": {
+        "train": 10101,
+        "val_seen": 333,
+        "val_unseen": 531
+      },
+      "internal": {
+        "train": 8190,
+        "internal_dev": 1380,
+        "val_seen": 333,
+        "val_unseen": 531
+      }
     },
-    "model": {"d": 384, "layers": 4, "heads": 8, "max_frames": 520,
-              "clip": "ViT-B/32 frozen", "trainable": "temporal transformer + heads"},
-    "training": {"epochs": 40, "batch": 8, "lr": 3e-4, "seed": 20261205,
-                 "aux": false, "cf": false, "threads_per_process": 2},
-    "official_seeds": [20261205, 20261206, 20261207]
+    "model": {
+      "d": 384,
+      "layers": 4,
+      "heads": 8,
+      "max_frames": 520,
+      "clip": "ViT-B/32 frozen",
+      "trainable": "temporal transformer + heads"
+    },
+    "training": {
+      "epochs": 40,
+      "batch": 8,
+      "lr": 0.0003,
+      "seed": 20261205,
+      "aux": false,
+      "cf": false,
+      "threads_per_process": 2
+    },
+    "official_seeds": [
+      20261205,
+      20261206,
+      20261207
+    ]
   },
   "metrics": {
     "data_scale": {
-      "0.10": {"train_episodes": 792, "val_seen_acc": 0.4644, "val_seen_f1": 0.2648,
-               "val_unseen_acc": 0.4378, "val_unseen_f1": 0.2039,
-               "val_seen_stop_p": 0.091, "val_seen_stop_r": 0.003},
-      "0.25": {"train_episodes": 2007, "val_seen_acc": 0.4787, "val_seen_f1": 0.2867,
-               "val_unseen_acc": 0.4329, "val_unseen_f1": 0.2125,
-               "val_seen_stop_p": 0.195, "val_seen_stop_r": 0.024},
-      "0.50": {"train_episodes": 4071, "val_seen_acc": 0.5342, "val_seen_f1": 0.3793,
-               "val_unseen_acc": 0.3917, "val_unseen_f1": 0.2178,
-               "val_seen_stop_p": 0.267, "val_seen_stop_r": 0.198},
-      "1.00": {"train_episodes": 8190, "val_seen_acc": 0.5904, "val_seen_f1": 0.4501,
-               "val_unseen_acc": 0.3990, "val_unseen_f1": 0.2269,
-               "val_seen_stop_p": 0.403, "val_seen_stop_r": 0.255}
+      "0.10": {
+        "train_episodes": 792,
+        "val_seen_acc": 0.4644,
+        "val_seen_f1": 0.2648,
+        "val_unseen_acc": 0.4378,
+        "val_unseen_f1": 0.2039,
+        "val_seen_stop_p": 0.091,
+        "val_seen_stop_r": 0.003
+      },
+      "0.25": {
+        "train_episodes": 2007,
+        "val_seen_acc": 0.4787,
+        "val_seen_f1": 0.2867,
+        "val_unseen_acc": 0.4329,
+        "val_unseen_f1": 0.2125,
+        "val_seen_stop_p": 0.195,
+        "val_seen_stop_r": 0.024
+      },
+      "0.50": {
+        "train_episodes": 4071,
+        "val_seen_acc": 0.5342,
+        "val_seen_f1": 0.3793,
+        "val_unseen_acc": 0.3917,
+        "val_unseen_f1": 0.2178,
+        "val_seen_stop_p": 0.267,
+        "val_seen_stop_r": 0.198
+      },
+      "1.00": {
+        "train_episodes": 8190,
+        "val_seen_acc": 0.5904,
+        "val_seen_f1": 0.4501,
+        "val_unseen_acc": 0.399,
+        "val_unseen_f1": 0.2269,
+        "val_seen_stop_p": 0.403,
+        "val_seen_stop_r": 0.255
+      }
     },
     "official_3seed": {
-      "val_seen": {"episodes": 333, "acc_mean": 0.9658, "acc_values": [0.9661, 0.9656, 0.9657],
-                   "f1_mean": 0.9605,
-                   "note": "293 of 320 val_seen trajectories are also in train; this is memorization"},
-      "val_seen_disjoint": {"episodes": 28, "acc_mean": 0.7272,
-                            "acc_values": [0.7264, 0.7303, 0.7249],
-                            "f1_mean": 0.6949, "stop_p_mean": 0.884, "stop_r": 0.536},
-      "val_unseen": {"episodes": 531, "acc_mean": 0.4109,
-                     "acc_values": [0.4140, 0.4058, 0.4130],
-                     "f1_mean": 0.2308, "stop_p_mean": 0.160, "stop_r_mean": 0.175}
+      "val_seen": {
+        "episodes": 333,
+        "acc_mean": 0.9658,
+        "acc_values": [
+          0.9661,
+          0.9656,
+          0.9657
+        ],
+        "f1_mean": 0.9605,
+        "note": "293 of 320 val_seen trajectories are also in train; this is memorization"
+      },
+      "val_seen_disjoint": {
+        "episodes": 28,
+        "acc_mean": 0.7272,
+        "acc_values": [
+          0.7264,
+          0.7303,
+          0.7249
+        ],
+        "f1_mean": 0.6949,
+        "stop_p_mean": 0.884,
+        "stop_r": 0.536
+      },
+      "val_unseen": {
+        "episodes": 531,
+        "acc_mean": 0.4109,
+        "acc_values": [
+          0.414,
+          0.4058,
+          0.413
+        ],
+        "f1_mean": 0.2308,
+        "stop_p_mean": 0.16,
+        "stop_r_mean": 0.175
+      }
     },
-    "closed_loop": {"status": "running", "scenes": ["val_unseen 13", "val_seen 10"]}
+    "closed_loop": {
+      "model": "official seed 20261205",
+      "val_unseen_s13": {
+        "episodes": 88,
+        "repeats": 2,
+        "sr": 0.0568,
+        "strict_sr": 0.0511,
+        "osr": 0.3239,
+        "ne": 55.45,
+        "early_stop": 0.6591,
+        "stop_precision": 0.0718,
+        "stop_recall": 0.1574,
+        "stop_f1": 0.0986,
+        "passed_near": 0.267,
+        "timeout_no_stop": 0.2898,
+        "turn_flips_per_100": 4.52
+      },
+      "val_seen_s10": {
+        "episodes": 81,
+        "repeats": 2,
+        "sr": 0.0432,
+        "strict_sr": 0.037,
+        "osr": 0.1111,
+        "ne": 121.38,
+        "early_stop": 0.642,
+        "stop_precision": 0.0553,
+        "stop_recall": 0.3247,
+        "stop_f1": 0.0938,
+        "passed_near": 0.0679,
+        "timeout_no_stop": 0.321,
+        "turn_flips_per_100": 3.68
+      }
+    }
   },
   "findings": [
     "val_seen offline accuracy rises monotonically with training data: 0.464 to 0.590 from 10% to 100%",
     "val_unseen accuracy is flat: 0.438 to 0.399, macro-F1 only 0.204 to 0.227",
     "official full train reaches 0.966 on val_seen only because 293/320 val trajectories are in train",
     "on the 28 disjoint val_seen episodes the same model reaches 0.727 accuracy and 0.695 macro-F1",
-    "on val_unseen the official 3-seed mean is 0.411 accuracy and 0.231 macro-F1"
+    "on val_unseen the official 3-seed mean is 0.411 accuracy and 0.231 macro-F1",
+    "closed-loop: seen scene 10 SR 4.3% vs old V5 1.2% and C3 2.5%; unseen scene 13 SR 5.7% vs V5 12.5% and C3 6.8%, but OSR is higher (32.4% vs 26.1%/30.1%)",
+    "the new model approaches the goal more often on unseen scenes but stops correctly only 7.2% of the time; 26.7% pass within 20 m and keep flying"
   ],
   "limitations": [
     "the data-scale curve uses one seed; only the official 3-seed runs have repeats",
     "offline single-step accuracy and macro-F1 are not navigation success",
     "val_seen disjoint has only 28 episodes",
-    "closed-loop evaluation is still running",
     "the 12 essay instructions are excluded from training; the raw total remains 10,113",
     "near-black frames in 57 trajectories are kept and flagged"
   ],
