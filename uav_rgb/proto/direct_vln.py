@@ -24,6 +24,7 @@ from typing import Iterable, Sequence
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
+from torch.utils.checkpoint import checkpoint as grad_checkpoint
 
 from proto.clip_encoder import (
     CLIP_ALIGNED_DIM,
@@ -380,15 +381,17 @@ class ClipJointPatchLanguageFusion(nn.Module):
         txt_trim = txt_tok[:, :max_w]
         mask_trim = token_mask[:, :max_w]
 
-        chunks = [
-            self._fuse_frame_slice(
-                vis_f[s:s + _FUSION_FRAME_CHUNK], goal_sem[s:s + _FUSION_FRAME_CHUNK],
-                eos_aligned[s:s + _FUSION_FRAME_CHUNK], word_aligned[s:s + _FUSION_FRAME_CHUNK],
-                token_mask[s:s + _FUSION_FRAME_CHUNK], txt_trim[s:s + _FUSION_FRAME_CHUNK],
-                eos_tok[s:s + _FUSION_FRAME_CHUNK], mask_trim[s:s + _FUSION_FRAME_CHUNK],
-                rays, u, v, grid_side)
-            for s in range(0, n_frames, _FUSION_FRAME_CHUNK)
-        ]
+        chunks = []
+        use_ckpt = self.training and torch.is_grad_enabled() and n_frames > _FUSION_FRAME_CHUNK
+        for s in range(0, n_frames, _FUSION_FRAME_CHUNK):
+            e = s + _FUSION_FRAME_CHUNK
+            args_slice = (
+                vis_f[s:e], goal_sem[s:e], eos_aligned[s:e], word_aligned[s:e],
+                token_mask[s:e], txt_trim[s:e], eos_tok[s:e], mask_trim[s:e],
+                rays, u, v, grid_side,
+            )
+            part = grad_checkpoint(self._fuse_frame_slice, *args_slice, use_reentrant=False) if use_ckpt else self._fuse_frame_slice(*args_slice)
+            chunks.append(part)
         fused = chunks[0] if len(chunks) == 1 else torch.cat(chunks, dim=0)
         return fused.view(bsz, steps, self.model_dim)
 

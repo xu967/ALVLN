@@ -77,7 +77,8 @@ SEED = 0                      # 全局随机种子
 THREADS = 8
 MIN_FREE_GPU_MB = 2000        # 显存门禁
 SELECT_METRIC = "action_macro_f1"   # 单跑默认保持旧契约；并行消融统一锁定 combined
-PARALLEL_MAX_JOBS = 3         # 6 组按 3+3 两波同超参并行，峰值显存 < 8 GiB、内存 < 32 GiB（遵守 6.11 规范）
+PARALLEL_MAX_JOBS = 3         # 非位姿图臂按 3 进程同超参并行，峰值显存 < 8 GiB（遵守 6.11 规范）
+PARALLEL_PG_MAX_JOBS = 2      # 位姿图常驻库单进程约 8.5–10 GiB 显存，32 GiB 卡按 2 进程分批同超参并行（留 >11 GiB 余量，绝不改 batch_size）
 NAV_BALANCED_PRIOR = (1.0, 0.75, 1.35, 1.35)   # 与 train.py UAVRGB_S1_CLASS_WEIGHTS 一致，避免高倍率抬升 SAFE_NEUTRAL 抢占转向
 
 # 同超参单因素递进消融表：相邻两臂只变动一个算法或数据自变量，其余超参全部锁定在 PARALLEL_LOCKED_ARGS
@@ -1575,9 +1576,11 @@ def run_parallel_ablation(args) -> int:
     print(f"[suite] 冻结主干特征缓存就绪（耗时 {cache_sec}s），并行启动指定同超参实验组", flush=True)
 
     cache_dir = args.feature_cache or DEFAULT_CACHE_DIR
-    if any(ABLATION_ARMS[a].get("use_pose_graph") for a in arm_names):
+    has_pg = any(ABLATION_ARMS[a].get("use_pose_graph") for a in arm_names)
+    if has_pg:
         from proto import pose_graph_data as pgd
         pgd.ensure_pose_graph_cache(cache_dir, args.clip_dir, device=args.device)
+    torch.cuda.empty_cache()
 
     def _launch_one(arm_name: str) -> dict:
         arm_out = os.path.join(suite_dir, arm_name)
@@ -1609,9 +1612,11 @@ def run_parallel_ablation(args) -> int:
             raise RuntimeError(f"实验臂 {arm_name} 失败 rc={res.returncode}，详见 {log_path}")
         return json.load(open(os.path.join(arm_out, "run_summary.json"), encoding="utf-8"))
 
+    max_jobs = PARALLEL_PG_MAX_JOBS if has_pg else PARALLEL_MAX_JOBS
+    ordered_arms = sorted(arm_names, key=lambda name: int(ABLATION_ARMS[name].get("pg_gpu_warmup_steps", 0)))
     t_train0 = time.monotonic()
-    with ThreadPoolExecutor(max_workers=min(PARALLEL_MAX_JOBS, len(arm_names))) as pool:
-        results = list(pool.map(_launch_one, arm_names))
+    with ThreadPoolExecutor(max_workers=min(max_jobs, len(ordered_arms))) as pool:
+        results = list(pool.map(_launch_one, ordered_arms))
     parallel_sec = round(time.monotonic() - t_train0, 2)
 
     report = {

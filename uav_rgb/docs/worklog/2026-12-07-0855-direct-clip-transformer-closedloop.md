@@ -97,3 +97,28 @@
 ### 风险与遗留
 
 - 数据盘剩余空间风险：当前 `/root/rivermind-data` 剩余约 `28 GiB`，本次 `120` 集 `640x640` 在线 DAgger 图像、增量特征与 `3` 臂闭环评测预计占用约 `11–12 GiB`（完成后剩余约 `16 GiB`）；若后续继续开启更大规模实验，需先归档或清理早期中间实验帧目录。
+
+## 更新 2026-12-07 17:15：采集与特征缓存完成核验、位姿图显存分批并行修复与训练评测重拉
+
+### 做了什么
+
+- 核验上一轮守护进程进度：确认第一阶段 **`120` 集第二轮在线闭环恢复 DAgger 采集**（`16:11:54` 落盘 `/root/rivermind-data/uav_rgb/t5-640-dagger-r2-e8c-20261207/DONE`）与 **`119/119` 集非空轨迹的 `CLIP-448` 特征增量缓存**（共 `13,694` 帧，含 `7,893` 帧 `57.6%` 策略分歧纠错帧、`2,440` 帧 `17.8%` `<0.45 m` 窄走廊近墙帧、`274` 帧早停负例与 `45` 集到达停机正例）均已 **100% 完成**。
+- 定位 `16:17:00` 并行训练退出原因：3 个 `use_pose_graph=True` 子进程各自常驻约 `7.1 GiB` GPU 位姿图库，叠加父进程 `0.38 GiB` 上下文与长轨迹反向图（`0.38 + 11.13 + 10.02 + 9.92 = 31.45 GiB`），以 `16 MiB` 之差触发 `31.48 GiB` 显存上限 `OutOfMemoryError`。
+- 严格遵循个人规范 §6.11（绝不缩减 `batch_size=8` 或修改任何对比超参）修复 [direct_vln.py](file:///root/claude-code-backup-20261028/code/uav_rgb/proto/direct_vln.py) 与 [train_direct_vln.py](file:///root/claude-code-backup-20261028/code/uav_rgb/proto/train_direct_vln.py)：1) 对训练期超过 `384` 帧的融合切片启用无损重计算 `torch.utils.checkpoint`（前向与梯度逐位等价，激活显存减半）；2) 新增 `PARALLEL_PG_MAX_JOBS = 2`，对常驻位姿图库的实验组按 `2+1` 同超参分批并行（先并行跑无需预热的 `E9c` 与 `E9a`，`E9c` 结束后同槽位立即接力 `E9b`，预留 `>12 GiB` 显存安全余量），并在父进程派生子进程前执行 `torch.cuda.empty_cache()`。
+- 重跑 31 项 `proto` 单测（含马尾辫 AST `<=2` 门禁）与 25 项 `train.py` 入口单测全部通过，清理失败残余日志目录后重新以 `setsid nohup` 守护拉起（秒级跳过已完成的采集与特征缓存，直接进入 `E9` 并行训练与闭环评测）。
+
+### 守护进程最新登记（单次存活确认）
+
+- 启动时刻：`2026-12-07 17:14:54 +0800`
+- 输出根目录：`/root/rivermind-data/uav_rgb/exp-direct-clip-tf-dagger-r2-20261207`（直接复用已 `DONE` 的 `/root/rivermind-data/uav_rgb/t5-640-dagger-r2-e8c-20261207` 与预提特征缓存）
+- 进程号与进程组号：`PID = 934380`，`PGID = 934380`（`run.pid`：`/root/rivermind-data/uav_rgb/exp-direct-clip-tf-dagger-r2-20261207/run.pid`）
+- 停止命令：`kill -- -934380`
+- 日志与完成标记：[run.log](file:///root/rivermind-data/uav_rgb/exp-direct-clip-tf-dagger-r2-20261207/run.log)、[direct_train.log](file:///root/rivermind-data/uav_rgb/exp-direct-clip-tf-dagger-r2-20261207/direct_train.log)、`/root/rivermind-data/uav_rgb/exp-direct-clip-tf-dagger-r2-20261207/DONE`
+- 预计剩余耗时与完成时刻：`2+1` 分批同超参并行训练约 `13` 分钟 + `5` 进程 `7` 基准及置零反事实闭环评测约 `12` 分钟 + 视频画廊 `0.5` 分钟（含 `10%` 余量合计约 **`28` 分钟**），预计 **`17:43`（北京时间）** 完成。
+
+### 没做什么
+
+- 未重新执行 `120` 集在线 DAgger 采集或重复提取 `CLIP-448` 特征
+  - 原因：`/root/rivermind-data/uav_rgb/t5-640-dagger-r2-e8c-20261207/DONE` 与 `119` 个缓存 `.pt` 文件已在上一轮完整校验落盘，直接复用避免浪费算力。
+- 未缩减 `batch_size=8` 或减少 `GpuPoseGraphBank` 采样对数来强塞 3 进程同跑
+  - 原因：严格遵守个人规范 §6.11，用 `2+1` 同超参分批并行解决显存边界，保持与 `E0..E8c` 完全一致的训练动力学。
