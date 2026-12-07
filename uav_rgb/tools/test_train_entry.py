@@ -395,6 +395,36 @@ class TrainEntryTests(unittest.TestCase):
         summary = json.loads((self.root / "runs/unit/summary.json").read_text())
         self.assertEqual(summary["direct_vln"]["results"]["E8c"]["val_unseen_apt"]["overall"]["sr"], 0.333)
 
+    def test_direct_vln_online_dagger_r2_collects_before_parallel_ablation(self):
+        ckpt = self.root / "e8c_best.pt"
+        ckpt.write_bytes(b"e8c")
+        r2_dir = self.root / "dagger_r2"
+        os.environ["UAVRGB_DIRECT_DAGGER_CKPT"] = str(ckpt)
+        os.environ["UAVRGB_DIRECT_DAGGER_R2"] = str(r2_dir)
+        commands = []
+
+        def fake_run(cmd, env, allow_rc1=False, log=None):
+            cmd = [str(part) for part in cmd]
+            commands.append(cmd)
+            if "sim.3dgs.run_vln" in cmd and "--collect" in cmd:
+                out_sub = Path(cmd[cmd.index("--out") + 1])
+                limit = int(cmd[cmd.index("--limit") + 1])
+                for idx in range(limit):
+                    ep = out_sub / "scene" / f"ep_{idx:02d}"
+                    ep.mkdir(parents=True, exist_ok=True)
+                    (ep / "episode_manifest.json").write_text("{}\n")
+                (out_sub / "vln_eval.json").write_text("{}\n")
+            if "tools/eval_direct_vln_suite.py" in cmd:
+                out = Path(cmd[cmd.index("--out") + 1])
+                out.mkdir(parents=True, exist_ok=True)
+                (out / "closed_loop_summary.json").write_text('{"results": {"E9c": {"val_unseen_apt": {"overall": {"sr": 0.400}}}}}')
+
+        with mock.patch.object(train, "_run_cmd", side_effect=fake_run):
+            self.assertEqual(self.main("direct_vln")[0], 0)
+        self.assertEqual(len(commands), 8)
+        self.assertTrue((r2_dir / "DONE").is_file())
+        self.assertIn("--init-ckpt", commands[6])
+
 
 if __name__ == "__main__":
     unittest.main()

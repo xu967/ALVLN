@@ -105,6 +105,111 @@ class DirectDinoEpisodePolicy:
         return result.action_code, result.latency_ms
 
 
+class DirectDinoDaggerPolicy(collect_3dgs.DaggerPolicy):
+    """DirectVLN 在线闭环恢复 DAgger：策略自主探索走廊状态，A* 刹停教师标注转向并在擦墙/误停临界步接管续飞。"""
+
+    name = "plan_action"
+    _BRAKE_RESCUE_BRANCHES = frozenset(("turn_blocked", "brake_before_turn", "turn_swept", "wait_swept"))
+
+    def __init__(self, direct_policy, expert, beta, rng, occ=None):
+        self.direct_policy = direct_policy
+        self.adapter = direct_policy.adapter
+        self.student_cond = None
+        self.expert = expert
+        self.occ = occ
+        self.beta = float(beta)
+        self.rng = rng
+        self.planner_name = expert.planner_name
+        self.version = getattr(expert, "version", None)
+        self.tol = getattr(expert, "tol", None)
+        self.clearance = getattr(expert, "clearance", None)
+        self.stop_radius = expert.stop_radius
+        self.last_expert = None
+        self.last_stop_expert = False
+        self.n_expert_exec = 0
+        self.stop_requested = False
+        self._last_decision = {}
+        self._prev_turn = None
+        self._osc_streak = 0
+
+    def reset(self):
+        self.direct_policy.adapter.reset()
+        self.direct_policy.stop_requested = False
+        if hasattr(self.expert, "reset"):
+            self.expert.reset()
+        self.last_expert = None
+        self.last_stop_expert = False
+        self.stop_requested = False
+        self._last_decision = {}
+        self._prev_turn = None
+        self._osc_streak = 0
+
+    @property
+    def last_bearing_bin(self):
+        return getattr(self.expert, "last_bearing_bin", None)
+
+    @property
+    def last_near_goal(self):
+        return getattr(self.expert, "last_near_goal", None)
+
+    @property
+    def last_decision(self):
+        return self._last_decision
+
+    def note_executed(self, action):
+        if action in (2, 3):
+            flipped = self._prev_turn is not None and action != self._prev_turn
+            self._osc_streak = (self._osc_streak + 1) if flipped else 0
+            self._prev_turn = action
+            return
+        self._prev_turn = None
+        self._osc_streak = 0
+
+    def _pose_clearance(self, state) -> float:
+        if self.occ is None:
+            return 9.0
+        return float(self.occ.clearance(float(state.x), float(state.y), float(getattr(state, "z", 1.2))))
+
+    def _choose_execution(self, student_act: int, student_stop: bool, state) -> tuple[int, bool, str | None]:
+        if self.last_stop_expert:
+            inter = None if student_stop else "dagger_goal_stop"
+            return 0, True, inter
+        if student_stop:
+            if hasattr(self.adapter, "_stop_streak"):
+                self.adapter._stop_streak = 0
+            return self.last_expert, False, "dagger_veto_premature_stop"
+        branch = getattr(self.expert, "last_branch", None)
+        clear_m = self._pose_clearance(state)
+        if (student_act == 1 and branch in self._BRAKE_RESCUE_BRANCHES) or (clear_m < 0.28 and student_act != self.last_expert):
+            return self.last_expert, False, "dagger_corner_rescue"
+        if self._osc_streak >= 3 and student_act in (2, 3) and student_act != self.last_expert:
+            return self.last_expert, False, "dagger_unstall"
+        if self.beta > 0.0 and self.rng.random() < self.beta:
+            inter = "dagger_expert" if self.last_expert != student_act else None
+            return self.last_expert, False, inter
+        return student_act, False, None
+
+    def __call__(self, rgb, depth, state):
+        self.last_expert, _ = self.expert(rgb, depth, state)
+        self.last_stop_expert = bool(getattr(self.expert, "stop_requested", False))
+        student_act, infer_ms = self.direct_policy(rgb, depth, state)
+        student_stop = bool(self.direct_policy.stop_requested)
+        exec_act, exec_stop, intervention = self._choose_execution(student_act, student_stop, state)
+        self.stop_requested = exec_stop
+        self.n_expert_exec += int(intervention is not None)
+        stop_src = ("dagger_expert" if (exec_stop and not student_stop)
+                    else ("direct_head" if exec_stop else None))
+        self._last_decision = {
+            "action_proposed": student_act,
+            "action_intervention": intervention,
+            "model_stop_requested": student_stop,
+            "stop_prob": self.direct_policy.stop_prob,
+            "stop_source": stop_src,
+            "expert_branch": getattr(self.expert, "last_branch", None),
+        }
+        return exec_act, infer_ms
+
+
 def make_policy(name, occ_planner, waypoint, hold, stop_radius=1.0, clearance="ray"):
     if name == "teacher":
         return planner_mod.OccAstarTeacher(
@@ -601,7 +706,21 @@ def run_scene(path, args, params, lexical_grounder=None, catalog=None, catalog_p
         rgb_tf = (lambda img: np.zeros_like(img)) if blind_rgb else None
         dagger_meta = None
         if args.policy == "direct_dino":
-            policy = DirectDinoEpisodePolicy(direct_dino_adapter, supplied_text)
+            direct_ep = DirectDinoEpisodePolicy(direct_dino_adapter, supplied_text)
+            if collect_mode:
+                expert = planner_mod.OccAstarTeacher(
+                    occ_planner, policy_goal, stop_radius=radius, hold_s=args.hold, clearance=clearance)
+                beta = float(getattr(args, "dagger_beta", 0.25))
+                policy = DirectDinoDaggerPolicy(direct_ep, expert, beta=beta, rng=rng, occ=occ)
+                dagger_meta = {
+                    "executed_by": "direct_dino",
+                    "dagger_round": int(getattr(args, "dagger_round", 2)),
+                    "beta": beta,
+                    "student_ckpt": os.path.abspath(args.ckpt),
+                    "student_ckpt_sha256": collect_3dgs._sha256(args.ckpt),
+                }
+            else:
+                policy = direct_ep
         elif args.policy == "student":
             if collect_mode:
                 expert = planner_mod.OccAstarTeacher(
@@ -647,7 +766,7 @@ def run_scene(path, args, params, lexical_grounder=None, catalog=None, catalog_p
                 episode_error = f"无效仿真观测: validity={validity}, dynamics_anomaly={man.get('dynamics_anomaly')}"
             action_path = os.path.join(ep_dir, "actions.jsonl")
             actions = _read_jsonl(action_path) if not episode_error or os.path.isfile(action_path) else []
-            if isinstance(policy, DirectDinoEpisodePolicy) and policy.adapter.trace is not None:
+            if getattr(policy, "adapter", None) is not None and policy.adapter.trace is not None:
                 collect_3dgs._write_jsonl(os.path.join(ep_dir, "direct_dino_trace.jsonl"),
                                            policy.adapter.trace)
             if getattr(goal_fn, "trace", None):
@@ -842,8 +961,10 @@ def main(argv=None):
             p.error("direct_dino requires a finite positive --hold")
         if not args.ckpt or not os.path.isfile(args.ckpt):
             p.error("--policy direct_dino 必须提供存在的 --ckpt")
-        if args.grounder != "none" or args.collect:
-            p.error("direct_dino requires grounder=none and evaluation mode (no --collect)")
+        if args.grounder != "none":
+            p.error("direct_dino requires grounder=none")
+        if args.collect and args.counterfactual != "correct":
+            p.error("direct_dino --collect requires --counterfactual correct")
         if args.stop_mode != "explicit":
             p.error("direct_dino requires --stop-mode explicit")
         args.width = args.width or 640
@@ -875,8 +996,9 @@ def main(argv=None):
         p.error("--locator-goal true 是「真目标坐标只量定位」的消融，只能配 --counterfactual correct；"
                 "和 swap/zero 组合会把原航线的真目标喂给换了指令的臂，指标会反过来")
 
-    if args.teacher_clearance != "ray" and args.policy != "teacher" and not (args.policy == "student" and args.collect):
-        p.error(f"--teacher-clearance {args.teacher_clearance} 仅适用于 --policy teacher 或 student --collect")
+    if args.teacher_clearance != "ray" and args.policy != "teacher" and not (
+            args.policy in ("student", "direct_dino") and args.collect):
+        p.error(f"--teacher-clearance {args.teacher_clearance} 仅适用于 --policy teacher 或 student/direct_dino --collect")
     if not (math.isfinite(args.hold) and args.hold > 0):
         p.error("--hold 必须是正数")
     if args.limit < 0 or args.videos < 0 or args.skip < 0:

@@ -2,7 +2,7 @@
 
 - 时间：2026-12-07 08:55
 - 范围：`uav_rgb` 端到端 `DirectVLN`（`proto/`、`sim/3dgs/run_vln.py`、`tools/eval_direct_vln_suite.py`、`train.py`）与全局个人 skill
-- 结论：完成
+- 结论：部分完成（第二轮在线闭环 DAgger 代码与全仓门禁通过，守护实验流水线后台运行中）
 
 ## 做了什么
 
@@ -48,3 +48,52 @@
 
 - `task73_retest` 单集说明：`E4` 与 `E8a` 在该集实现了零碰撞绕过书架，而 `E8b/E8c` 在该集走廊拐角处仍存在航向犹豫导致超时未进圈（`CR = 0.00`，无撞墙），建议通过第二轮在线 DAgger 补充书架窄角恢复轨迹解决。
 - 跨全新户型泛化限制：`E8b/E8c` 的跨房间隔墙推理依赖对同类公寓空间布局的视觉先验，面对从未见过的 `unseen_3apts` 新户型时仍需更多训练户型支撑。
+
+## 更新 2026-12-07 15:52：以 E8c 启动第二轮在线闭环 DAgger 与窄角防擦碰同超参并行流水线
+
+### 做了什么
+
+- 排查 `E8c` 走廊拐角擦碰与摆头根因：定位出第一轮 `45` 集 DAgger 由旧 C++ 双帧深度门控学生采集而非 `DirectVLN` 自身状态分布，且轨迹微调期 `T=1` 位姿图 `45°` 宽桶（`[-22.5°, +22.5°]`）以 `5.2` 高权重直接更新 `action_head`，在 `15°–20°` 斜向贴墙走廊中覆盖了刹停 A* 教师 `±12°` 的航向修正。
+- 升级 [run_vln.py](file:///root/claude-code-backup-20261028/code/uav_rgb/sim/3dgs/run_vln.py) 与 [test_direct_integration.py](file:///root/claude-code-backup-20261028/code/uav_rgb/sim/3dgs/test_direct_integration.py)：新增 `DirectDinoDaggerPolicy`（支持 `direct_dino --collect --teacher-clearance braking`，在窄角擦墙临界步、远距误停与连续二周期摆头步由教师接管续飞并保留无碰撞近墙帧与纠错标签）。
+- 升级 [direct_vln.py](file:///root/claude-code-backup-20261028/code/uav_rgb/proto/direct_vln.py)：为 `ClipJointPatchLanguageFusion` 增加 `384` 帧无损分块前向（数学输出与梯度等价误差 `< 1e-5`），降低长轨迹批次激活显存峰值，使 `3` 组同超参 `E9` 模型可在单张 `32 GiB` 显卡上并行训练而不改动 `batch_size=8` 等任何对比超参。
+- 升级 [direct_vln_data.py](file:///root/claude-code-backup-20261028/code/uav_rgb/proto/direct_vln_data.py)、[train_direct_vln.py](file:///root/claude-code-backup-20261028/code/uav_rgb/proto/train_direct_vln.py) 与 [train.py](file:///root/claude-code-backup-20261028/code/uav_rgb/train.py)：修复 `stop_expert` 优先权（防止学生早停污染正例），提取近墙净空与策略分歧标记，新增视觉净空辅助头 `fused_clear`、连续转向防回摆边际损失与轨迹期位姿图空间解耦正则（`pg_spatial_only`），登记 `E9a / E9b / E9c` 三组严格同超参递进对比臂，并在根 `train.py` 串接 `6` 进程在线 DAgger 采集、特征缓存、并行训练与 `7` 基准加反事实闭环评测。
+- 扩充 [test_direct_vln.py](file:///root/claude-code-backup-20261028/code/uav_rgb/proto/test_direct_vln.py) 与 [test_train_entry.py](file:///root/claude-code-backup-20261028/code/uav_rgb/tools/test_train_entry.py)，跑通 1 集 `3DGS + CF-SITL + E8c` 在线 DAgger 真机固件在环冒烟与全仓 [check.sh](file:///root/claude-code-backup-20261028/code/uav_rgb/tools/check.sh) 门禁，随后以 `setsid nohup` 启动正式守护流水线。
+
+### 守护进程登记（单次存活确认）
+
+- 启动时刻：`2026-12-07 15:51:24 +0800`
+- 输出根目录：`/root/rivermind-data/uav_rgb/exp-direct-clip-tf-dagger-r2-20261207`
+- 第二轮在线 DAgger 数据集目录：`/root/rivermind-data/uav_rgb/t5-640-dagger-r2-e8c-20261207`
+- 启动命令：`UAVRGB_NAME=exp-direct-clip-tf-dagger-r2-20261207 UAVRGB_EVAL_WORKERS=5 UAVRGB_DIRECT_DAGGER_CKPT=/root/rivermind-data/uav_rgb/exp-direct-clip-tf-ablation-v5-20261207/E8b_v5_tau050/best.pt UAVRGB_DIRECT_DAGGER_R2=/root/rivermind-data/uav_rgb/t5-640-dagger-r2-e8c-20261207 setsid nohup .venv-tools/bin/python train.py direct_vln >> /root/rivermind-data/uav_rgb/exp-direct-clip-tf-dagger-r2-20261207/run.log 2>&1 < /dev/null &`
+- 进程号与进程组号：`PID = 884440`，`PGID = 884440`（`run.pid`：`/root/rivermind-data/uav_rgb/exp-direct-clip-tf-dagger-r2-20261207/run.pid`）
+- 停止命令：`kill -- -884440`
+- 日志与完成标记：[run.log](file:///root/rivermind-data/uav_rgb/exp-direct-clip-tf-dagger-r2-20261207/run.log)、`/root/rivermind-data/uav_rgb/exp-direct-clip-tf-dagger-r2-20261207/DONE`
+- 预计总耗时与完成时刻：约 `30` 分钟（`6` 进程采集 `120` 集约 `4.5` 分钟 + `CLIP-448` 增量缓存与 `E9a/E9b/E9c` 三臂同超参并行训练约 `10` 分钟 + `5` 进程 `7` 基准及置零反事实闭环评测约 `12` 分钟 + 视频画廊汇总 `0.5` 分钟 + `12%` 余量），预计 **`16:22`（北京时间）** 完成。
+
+### 没做什么
+
+- 未在验证公寓 `sage3d_839992`、训练公寓第 `26` 条及以后航线（`fresh_unseen_routes` 与 `final` 封存段）或后 3 个零样本公寓（`840865 / 841980 / 839934`）上采集任何在线 DAgger 轨迹
+  - 原因：严格锁定仅使用 3 个训练公寓（`840139 / 841012 / 841150`）的 `train` 前 25 条允许训练航线（`skip=0, limit=25/15`），杜绝任何评测航线或未见公寓几何泄漏。
+- 未轮询或阻塞等待守护进程结束，尚未汇总 `E9a / E9b / E9c` 的最终闭环数值表
+  - 原因：严格遵守 `experiment-daemon-eta` 与个人规范 §6.9，单次确认守护进程存活后立即交付预计完成时间，待用户回来检查进度时再读取 `DONE` 与 `closed_loop_summary.json` 更新实验报告。
+- 未修改 `PARALLEL_LOCKED_ARGS` 中的任何训练超参数（未改 `batch_size=8`、`lr=2e-4`、`epochs=16`、`seed=0` 等）
+  - 原因：严格遵守个人规范 §6.11，确保 `E9a / E9b / E9c` 与 `E0..E8c` 的横向指标变化完全归因于在线恢复数据与窄角防擦碰监督。
+
+### 待确认
+
+- 待 `16:22` 左右守护流水线落盘 `DONE` 后，对比 `E9a / E9b / E9c` 与 `E8c` 在 `val_unseen_apt`、`fresh_unseen_routes`、`task73_retest`、`sage_test_unseen` 及 `pairs_20` 上的碰撞率（`CR`）与成功率（`SR / SPL`），确认新的默认交付权重。
+
+### 验证到哪一步（本次更新）
+
+| 项 | 结果 |
+| --- | --- |
+| `3dgs-venv/bin/python sim/3dgs/test_direct_integration.py`（含 `DirectDinoDaggerPolicy` 拐角接管、早停否决与终点停机单测） | 通过（3 项全过） |
+| `vlm-venv/bin/python -m unittest proto/test_direct_vln.py proto/test_direct_dino_adapter.py` | 通过（31 项全过，含分块融合精确等价、连续转向防回摆损失与马尾辫 AST `<=2` 门禁） |
+| `.venv-tools/bin/python -m unittest tools/test_train_entry.py` 与 `train.py direct_vln --check` | 通过（25 项全过，`--check` 预检与耗时估算正常） |
+| 1 集 `3DGS + CF-SITL + E8c` 在线恢复 DAgger 真机固件在环冒烟（`sage3d_841012/tr_1_2`） | 通过（`77` 步零碰撞，最小净空 `0.21m` 捕获 `35` 帧纠错样本，末距 `0.77m` `SPL=0.936` 停稳，`scan_episodes` 解析通过并已清理临时目录） |
+| 全量 `bash tools/check.sh`（42 项 C++/CUDA CTest、`cf_sitl_selftest`、防泄漏负例、23 个 3DGS/proto 测试文件） | 通过（`rc=0`，无跳过项） |
+| `setsid nohup` 正式守护流水线启动存活检查（`PID=884440, PGID=884440`） | 通过（6 个并行在线 DAgger 采集子进程已正常拉起） |
+
+### 风险与遗留
+
+- 数据盘剩余空间风险：当前 `/root/rivermind-data` 剩余约 `28 GiB`，本次 `120` 集 `640x640` 在线 DAgger 图像、增量特征与 `3` 臂闭环评测预计占用约 `11–12 GiB`（完成后剩余约 `16 GiB`）；若后续继续开启更大规模实验，需先归档或清理早期中间实验帧目录。

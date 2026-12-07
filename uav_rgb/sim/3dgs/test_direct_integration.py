@@ -48,6 +48,8 @@ class TestDirectIntegration(unittest.TestCase):
                  "grounder=none"),
                 (["--policy", "direct_dino", "--scene", "/no", "--ckpt", str(ckpt), "--stop-mode", "legacy-safe", "--out", "/no"],
                  "explicit"),
+                (["--policy", "direct_dino", "--scene", "/no", "--ckpt", str(ckpt), "--collect", "--counterfactual", "zero", "--out", "/no"],
+                 "--collect requires --counterfactual correct"),
                 (["--policy", "teacher", "--direct-dino-trace", "--scene", "/no", "--out", "/no"],
                  "only applies to --policy direct_dino"),
             ]
@@ -89,6 +91,73 @@ class TestDirectIntegration(unittest.TestCase):
                         run.collect_3dgs.run_episode(
                             scene, str(out_dir), renderer, occ, params, policy, 10, 0.5,
                             split=identity["split"], identity=identity, stop_on_request=True)
+
+    def test_direct_dino_dagger_policy_rescues_corner_vetoes_false_stop_and_labels_goal(self):
+        import random
+
+        class _StubExpert:
+            planner_name = "astar_occ"
+            version = "uavrgb.teacher_occ.v5"
+            tol = 12.0
+            clearance = "braking"
+            stop_radius = 0.85
+
+            def __init__(self):
+                self.n_plan_fail = 0
+                self.step_i = 0
+                self.stop_requested = False
+                self.last_bearing_bin = 0
+                self.last_near_goal = 0
+                self.last_branch = "forward"
+
+            def reset(self):
+                self.step_i = 0
+                self.stop_requested = False
+
+            def __call__(self, _rgb, _depth, _state):
+                plan = [
+                    (1, False, "forward", 0, 0),
+                    (2, False, "turn_blocked", 2, 0),
+                    (2, False, "turn_err", 1, 0),
+                    (0, True, "stop", 0, 1),
+                ]
+                act, stop_req, branch, bb, ng = plan[self.step_i]
+                self.step_i += 1
+                self.stop_requested = stop_req
+                self.last_branch = branch
+                self.last_bearing_bin = bb
+                self.last_near_goal = ng
+                return act, 0.1
+
+        with tempfile.TemporaryDirectory() as tmp:
+            scene, renderer, occ, params, identity = fixtures._mock_env(tmp)
+            seq = [
+                {"kind": "action", "action_code": 1, "stop_requested": False, "stop_prob": 0.05, "latency_ms": 1.0, "reason": None},
+                {"kind": "action", "action_code": 1, "stop_requested": False, "stop_prob": 0.08, "latency_ms": 1.0, "reason": None},
+                {"kind": "task_stop", "action_code": 0, "stop_requested": True, "stop_prob": 0.61, "latency_ms": 1.0, "reason": None},
+                {"kind": "action", "action_code": 1, "stop_requested": False, "stop_prob": 0.35, "latency_ms": 1.0, "reason": None},
+            ]
+            adapter = _StubAdapter(seq)
+            adapter._stop_streak = 1
+            direct_ep = run.DirectDinoEpisodePolicy(adapter, "turn left around corner and stop")
+            dagger = run.DirectDinoDaggerPolicy(direct_ep, _StubExpert(), beta=0.0, rng=random.Random(0), occ=None)
+            out_dir = Path(tmp) / "dagger_ep"
+            man, error = run.collect_3dgs.run_episode(
+                scene, str(out_dir), renderer, occ, params, dagger, 10, 0.5,
+                split=identity["split"], identity=identity, stop_on_request=True,
+                truncate_on_collision=True,
+                dagger={"executed_by": "direct_dino", "dagger_round": 2, "beta": 0.0})
+            self.assertIsNone(error)
+            self.assertTrue(man["stopped_by_agent"])
+            self.assertEqual(man["executed_by"], "direct_dino")
+            rows = [json.loads(x) for x in (out_dir / "actions.jsonl").read_text().splitlines()]
+            self.assertEqual(len(rows), 4)
+            self.assertEqual([r["action_executed"] for r in rows], [1, 2, 2, 0])
+            self.assertEqual([r["action_expert"] for r in rows], [1, 2, 2, 0])
+            self.assertEqual([r["stop_expert"] for r in rows], [False, False, False, True])
+            self.assertEqual(rows[1]["action_intervention"], "dagger_corner_rescue")
+            self.assertEqual(rows[2]["action_intervention"], "dagger_veto_premature_stop")
+            self.assertEqual(rows[3]["action_intervention"], "dagger_goal_stop")
 
 
 if __name__ == "__main__":

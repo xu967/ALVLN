@@ -394,6 +394,69 @@ class ClipCausalTransformerTests(unittest.TestCase):
             torch.testing.assert_close(step_res["stop_logit"], full_a["stop_logit"][:, step],
                                        atol=1e-5, rtol=1e-5)
 
+    def test_joint_fusion_chunking_is_exact_across_chunk_boundary(self):
+        import proto.direct_vln as dv_mod
+        torch.manual_seed(23)
+        cfg = DirectVLNConfig(
+            model_dim=64, attn_heads=4, temporal_hidden=64, visual_dim=1280,
+            image_size=64, max_instruction_len=12, backbone="clip", clip_image_size=448,
+            temporal_arch="causal_transformer", temporal_layers=2,
+            fusion_layers=3, joint_fusion=True, dropout=0.0, attn_dropout=0.0, text_dropout=0.0,
+        )
+        model = DirectVLN([PAD_TOKEN, UNK_TOKEN], cfg, encoder=_StubClipEncoder(), device="cpu").eval()
+        vis = torch.randn(2, 5, 196, 1280)
+        tok = torch.tensor([[49406, 1416, 518, 49407, 49407, 49407, 49407, 49407, 49407, 49407, 49407, 49407],
+                            [49406, 8812, 912, 49407, 49407, 49407, 49407, 49407, 49407, 49407, 49407, 49407]])
+        tpack = model.encoder.encode_text_ids(tok)
+        unchunked = model.forward_cached(vis, tok, tpack)
+        old_chunk = dv_mod._FUSION_FRAME_CHUNK
+        dv_mod._FUSION_FRAME_CHUNK = 3
+        try:
+            chunked = model.forward_cached(vis, tok, tpack)
+        finally:
+            dv_mod._FUSION_FRAME_CHUNK = old_chunk
+        torch.testing.assert_close(unchunked["action_logits"], chunked["action_logits"], atol=1e-5, rtol=1e-5)
+        torch.testing.assert_close(unchunked["stop_logit"], chunked["stop_logit"], atol=1e-5, rtol=1e-5)
+
+    @unittest.skipUnless(_HAS_TRANSFORMERS, "训练损失与数据解析测试需要 transformers；用 vlm-venv 跑")
+    def test_corner_focus_loss_and_stop_expert_priority(self):
+        import tempfile
+        from PIL import Image
+        from proto import direct_vln_data as dvd
+        from proto.train_direct_vln import _committed_turn_oscillation_loss, loss_parts
+
+        logits_bad = torch.tensor([[[0.0, 0.0, 2.0, 0.0], [0.0, 0.0, 0.1, 2.5]]])
+        logits_good = torch.tensor([[[0.0, 0.0, 2.0, 0.0], [0.0, 0.0, 2.5, 0.1]]])
+        acts = torch.tensor([[2, 2]])
+        valid = torch.tensor([[True, True]])
+        self.assertGreater(_committed_turn_oscillation_loss(logits_bad, acts, valid).item(),
+                           _committed_turn_oscillation_loss(logits_good, acts, valid).item())
+
+        out = {"action_logits": logits_bad, "stop_logit": torch.tensor([[0.2, -0.5]]),
+               "temporal": torch.zeros(1, 2, 64), "fused": torch.zeros(1, 2, 64)}
+        batch = {
+            "actions": acts, "stops": torch.tensor([[0.0, 0.0]]), "valid": valid,
+            "raw_clearance": torch.tensor([[0.20, 0.18]]),
+            "disagreed": torch.tensor([[1.0, 1.0]]),
+            "stop_disagreed": torch.tensor([[1.0, 0.0]]),
+        }
+        parts = loss_parts(out, batch, torch.ones(4), torch.tensor(8.0), 1.0, corner_focus=True)
+        self.assertTrue(torch.isfinite(parts["total"]))
+
+        with tempfile.TemporaryDirectory() as tmp:
+            Image.new("RGB", (8, 8)).save(os.path.join(tmp, "rgb_00000.png"))
+            rows = [{
+                "step": 0, "frame": "rgb_00000.png", "action_expert": 2, "action_proposed": 1,
+                "action_intervention": "dagger_veto_premature_stop",
+                "stop_requested": True, "stop_expert": False, "model_stop_requested": True,
+                "bearing_bin": 2, "clearance_m": 0.24, "pose_before": {"x": 0.0, "y": 0.0},
+            }]
+            parsed = dvd._parse_action_rows(tmp, rows, {"x": 5.0, "y": 0.0}, "agent_stop", True, True)
+            self.assertEqual(float(parsed["stops"][0]), 0.0)
+            self.assertEqual(float(parsed["disagreed"][0]), 1.0)
+            self.assertEqual(float(parsed["stop_disagreed"][0]), 1.0)
+            self.assertAlmostEqual(float(parsed["raw_clearance_m"][0]), 0.24, places=4)
+
     def test_ponytail_ast_max_nesting_gate(self):
         import ast
         control = (ast.If, ast.For, ast.AsyncFor, ast.While, ast.Try, ast.With, ast.AsyncWith, ast.Match)

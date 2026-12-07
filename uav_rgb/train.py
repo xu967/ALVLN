@@ -75,8 +75,11 @@ ENV_REGISTRY = {
     # ---- 零样本 VLM 基线 ----
     "UAVRGB_VLM_MODEL": "/root/rivermind-fs/data/Drone-PUR/models/UAV-PUR-4B",  # 只读挂载
     "UAVRGB_VLM_EVERY": "2",            # 每 2 步（1 Hz）问一次 VLM
-    "UAVRGB_DIRECT_ARMS": "E0_dino_gru16,E8c_clip448_joint_grounded_tau050",   # direct_vln 模式同超参并行对比臂
+    "UAVRGB_DIRECT_ARMS": "E9a_clip448_e8c_online_dagger_r2,E9b_clip448_e8c_dagger_r2_corner_focus,E9c_clip448_e8c_warmstart_dagger_r2",   # direct_vln 模式同超参并行对比臂
     "UAVRGB_DIRECT_CACHE": "/root/rivermind-data/uav_rgb/cache/direct-vln-feats-v1",  # 冻结 DINO/CLIP448/位姿图特征缓存
+    "UAVRGB_DIRECT_DAGGER_CKPT": "",    # 填 E8c best.pt 则先并行采集第二轮在线闭环恢复 DAgger（前 25 条训练航线）
+    "UAVRGB_DIRECT_DAGGER_R2": "/root/rivermind-data/uav_rgb/t5-640-dagger-r2-e8c-20261207",  # 第二轮在线 DAgger 数据集目录
+    "UAVRGB_DIRECT_BENCHMARKS": "task73_retest,val_unseen_apt,fresh_unseen_routes,sage_test_unseen,same_start_pairs,pairs_20,unseen_3apts",
     "UAVRGB_CUDA_BLOCKING_SYNC": "1",   # C++ 训练器读：等 GPU 时阻塞而不是忙等，省 0.8 个核
 }
 # 由 env.sh 和仿真模块读取的变量，不是本文件的参数；列出来只为通过上面的拼写检查。
@@ -101,7 +104,7 @@ GROUP_EPISODES = {"fresh": 60, "holdout": 60, "final": 60, "seen_test": 13, "uns
 # 每个阶段在 RTX 2080 Ti 上的实测分钟数，--check 用它们报预计耗时。
 STAGE_MINUTES = {"collect": 7.5, "train": 6.5, "eval": 7.5, "vlm": 8.5, "gallery": 0.5,
                  "compass_data": 105.0, "compass_train": 30.0, "compass_eval": 2.0,  # compass_data 是 7 个场景（24.1 万个位姿）全部重做的时间
-                 "locator_eval": 6.0, "direct_train": 14.0, "direct_eval": 10.0}
+                 "locator_eval": 6.0, "direct_dagger": 4.5, "direct_train": 10.0, "direct_eval": 12.0}
 # 闭环对照的标定：2026-12-02 单卡、4 个 run_vln、每个种子 6 条臂 × 153 集 = 918 集，
 # 种子 0 的闭环段 02:16:58→02:43:50 约 27 分钟（三个种子合计 2754 集、墙钟 101 分钟）。
 CLOSED_LOOP_MIN_PER_EPISODE = 0.0293
@@ -241,6 +244,8 @@ def _preflight(mode):
     if mode == "direct_vln":
         required += [p["py_vlm"], p["cf_sitl_proc"]]
         required += _scene_assets([_scene_json(name) for name in COMPASS_TRAIN_SCENES])
+        if dagger_ckpt := os.environ["UAVRGB_DIRECT_DAGGER_CKPT"].strip():
+            required += [Path(dagger_ckpt)]
     if mode not in ("compass", "direct_vln"):
         required += [p["infer_bin"], p["cf_sitl_proc"]]
     if mode in ("locator", "g3_vlm"):
@@ -310,7 +315,9 @@ def _eta_stages(mode):
     if mode == "compass":
         return [*data, "compass_train", "compass_eval"]
     if mode == "direct_vln":
-        return ["direct_train", "direct_eval", "gallery"]
+        need_dag = (bool(os.environ["UAVRGB_DIRECT_DAGGER_CKPT"].strip())
+                    and not (Path(os.environ["UAVRGB_DIRECT_DAGGER_R2"]) / "DONE").is_file())
+        return [*([ "direct_dagger"] if need_dag else []), "direct_train", "direct_eval", "gallery"]
     if mode == "g3_vlm":
         return ["vlm", "gallery"]
     collect = [] if os.environ["UAVRGB_EXISTING_S1_COLLECT"].strip() else ["collect"]
@@ -735,18 +742,72 @@ def build_video_gallery(run_dir):
     return {"total_videos": len(cards), "videos_dir": str(video_dir), "index_html": str(run_dir / "index.html")}
 
 
+def _collect_direct_dagger_r2(py_vlm, env):
+    """以指定 DirectVLN 权重在 3 个训练公寓前 25 条航线上 6 进程并行采集第二轮在线闭环恢复 DAgger（零未见航线接触）。"""
+    dagger_ckpt = os.environ["UAVRGB_DIRECT_DAGGER_CKPT"].strip()
+    r2_root = Path(os.environ["UAVRGB_DIRECT_DAGGER_R2"]).resolve()
+    if not dagger_ckpt or (r2_root / "DONE").is_file():
+        return dagger_ckpt, r2_root
+    r2_root.mkdir(parents=True, exist_ok=True)
+    passes = (
+        ("pass_a", "25", "202", "0.25"),
+        ("pass_b", "15", "303", "0.15"),
+    )
+    jobs = [
+        (tag, scene, limit, seed, beta)
+        for tag, limit, seed, beta in passes
+        for scene in TRAIN_SCENES
+    ]
+
+    def _run_one(item):
+        tag, scene, limit, seed, beta = item
+        out_sub = r2_root / f"{tag}_{scene}"
+        if (out_sub / "vln_eval.json").is_file():
+            return
+        log_file = r2_root / f"{tag}_{scene}.log"
+        cmd = [
+            py_vlm, "-m", "sim.3dgs.run_vln",
+            "--scene", _scene_json(scene), "--split", "train",
+            "--skip", "0", "--limit", limit, "--seed", seed,
+            "--policy", "direct_dino", "--ckpt", dagger_ckpt,
+            "--collect", "--teacher-clearance", "braking",
+            "--dagger-beta", beta, "--dagger-round", "2",
+            "--width", "640", "--height", "640", "--videos", "0",
+            "--out", out_sub,
+        ]
+        _run_cmd(cmd, env, allow_rc1=True, log=log_file)
+
+    with ThreadPoolExecutor(max_workers=len(jobs)) as pool:
+        list(pool.map(_run_one, jobs))
+    manifests = list(r2_root.glob("*/*/*/episode_manifest.json"))
+    if len(manifests) < 120:
+        raise RuntimeError(f"第二轮在线 DAgger 有效集数不足：期望 120，实得 {len(manifests)}（目录 {r2_root}）")
+    (r2_root / "DONE").write_text(f"rc=0 episodes={len(manifests)} finished_at={time.strftime('%Y-%m-%dT%H:%M:%S%z')}\n")
+    return dagger_ckpt, r2_root
+
+
 def run_stage_direct_vln(run_dir, env):
-    """端到端 DirectVLN：冻结特征缓存 → 锁死超参多臂并行训练 → 3DGS+CF-SITL 多基准并行闭环与失败归因。"""
+    """端到端 DirectVLN：可选在线 DAgger R2 采集 → 冻结特征缓存 → 锁死超参多臂并行训练 → 3DGS+CF-SITL 多基准并行闭环与失败归因。"""
     py_vlm = _paths()["py_vlm"]
     suite_dir = run_dir / "ablation"
+    dagger_ckpt, r2_root = _collect_direct_dagger_r2(py_vlm, env)
     train_env = dict(env, CUDA_VISIBLE_DEVICES=os.environ["UAVRGB_GPU_TRAIN"])
-    _run_cmd([py_vlm, "proto/train_direct_vln.py", "--mode", "parallel_ablation",
-              "--arms", os.environ["UAVRGB_DIRECT_ARMS"],
-              "--feature-cache", os.environ["UAVRGB_DIRECT_CACHE"],
-              "--out", suite_dir], train_env, log=run_dir / "direct_train.log")
-    _run_cmd([py_vlm, "tools/eval_direct_vln_suite.py", "--suite-dir", suite_dir,
-              "--out", run_dir, "--workers", os.environ["UAVRGB_EVAL_WORKERS"],
-              "--with-counterfactuals"], env, log=run_dir / "direct_eval.log")
+    train_cmd = [
+        py_vlm, "proto/train_direct_vln.py", "--mode", "parallel_ablation",
+        "--arms", os.environ["UAVRGB_DIRECT_ARMS"],
+        "--feature-cache", os.environ["UAVRGB_DIRECT_CACHE"],
+        "--dagger-r2-root", r2_root,
+        *(["--init-ckpt", dagger_ckpt] if dagger_ckpt else []),
+        "--out", suite_dir,
+    ]
+    _run_cmd(train_cmd, train_env, log=run_dir / "direct_train.log")
+    eval_cmd = [
+        py_vlm, "tools/eval_direct_vln_suite.py", "--suite-dir", suite_dir,
+        "--benchmarks", os.environ["UAVRGB_DIRECT_BENCHMARKS"],
+        "--out", run_dir, "--workers", os.environ["UAVRGB_EVAL_WORKERS"],
+        "--with-counterfactuals",
+    ]
+    _run_cmd(eval_cmd, env, log=run_dir / "direct_eval.log")
     return json.loads((run_dir / "closed_loop_summary.json").read_text())
 
 

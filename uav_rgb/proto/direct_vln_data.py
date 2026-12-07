@@ -28,6 +28,7 @@ from proto.dino_encoder import DEFAULT_WEIGHTS, DinoV3Encoder
 SCENE_ROOT = "/root/rivermind-data/uav_rgb/3dgs-scenes"
 IMAGE_SIZE = 640
 UNKNOWN_BEARING = 8
+_RESCUE_INTERVENTIONS = frozenset(("dagger_corner_rescue", "dagger_veto_premature_stop", "dagger_unstall"))
 
 
 @dataclass
@@ -48,6 +49,9 @@ class Episode:
     closeness: np.ndarray
     clearance: np.ndarray
     dist_to_goal: np.ndarray
+    raw_clearance_m: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
+    disagreed: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
+    stop_disagreed: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
     token_ids: list[int] = field(default_factory=list)
     cache_id: str = ""
 
@@ -98,11 +102,21 @@ def _relabel_dagger_braking_action(action: int, raw_stop: bool, bearing_bin: int
     return action
 
 
+def _row_disagreement_flags(row: dict, clean_act: int, raw_stop: bool) -> tuple[float, float]:
+    prop = row.get("action_proposed")
+    act_diff = prop is not None and int(prop) != clean_act
+    rescued = row.get("action_intervention") in _RESCUE_INTERVENTIONS
+    m_stop = row.get("model_stop_requested")
+    stop_diff = m_stop is not None and bool(m_stop) != raw_stop
+    return (1.0 if (act_diff or rescued) else 0.0), (1.0 if stop_diff else 0.0)
+
+
 def _parse_action_rows(ep_dir: str, action_rows: list[dict], waypoint: dict | None,
                        terminal_reason: str, drop_collision_frames: bool,
                        relabel_braking: bool = False) -> dict | None:
     frames, actions, stops, goal_stops = [], [], [], []
     bearings, sincos, closeness, clearance, dists = [], [], [], [], []
+    raw_clears, act_disagreed, stop_disagreed = [], [], []
     for row in action_rows:
         if drop_collision_frames and bool(row.get("collision")):
             continue
@@ -113,12 +127,14 @@ def _parse_action_rows(ep_dir: str, action_rows: list[dict], waypoint: dict | No
         frame_path = os.path.join(ep_dir, frame_name) if frame_name else ""
         if not os.path.isfile(frame_path):
             raise SystemExit(f"缺帧文件：{ep_dir} frame={frame_name}")
-        raw_stop = bool(row.get("stop_requested") or row.get("stop_expert"))
+        raw_stop = bool(row["stop_expert"]) if row.get("stop_expert") is not None else bool(row.get("stop_requested"))
+        raw_clear_m = max(0.0, float(row.get("clearance_m") or 1.5))
         dist, cos_a, sin_a, close_v, clear_v = _step_geometry(row, waypoint)
         raw_bin = int(row.get("bearing_bin", UNKNOWN_BEARING))
         bb = raw_bin if 0 <= raw_bin < 8 else UNKNOWN_BEARING
         clean_act = _relabel_dagger_braking_action(int(action), raw_stop, bb, relabel_braking)
         near_arrival = (terminal_reason == "agent_stop" and dist <= 0.96 and bb == 0)
+        act_dis, stp_dis = _row_disagreement_flags(row, clean_act, raw_stop)
 
         frames.append(frame_path)
         actions.append(clean_act)
@@ -129,6 +145,9 @@ def _parse_action_rows(ep_dir: str, action_rows: list[dict], waypoint: dict | No
         closeness.append(close_v)
         clearance.append(clear_v)
         dists.append(dist)
+        raw_clears.append(raw_clear_m)
+        act_disagreed.append(act_dis)
+        stop_disagreed.append(stp_dis)
 
     if not frames:
         return None
@@ -142,6 +161,9 @@ def _parse_action_rows(ep_dir: str, action_rows: list[dict], waypoint: dict | No
         "closeness": np.asarray(closeness, dtype=np.float32),
         "clearance": np.asarray(clearance, dtype=np.float32),
         "dists": np.asarray(dists, dtype=np.float32),
+        "raw_clearance_m": np.asarray(raw_clears, dtype=np.float32),
+        "disagreed": np.asarray(act_disagreed, dtype=np.float32),
+        "stop_disagreed": np.asarray(stop_disagreed, dtype=np.float32),
     }
 
 
@@ -164,6 +186,8 @@ def scan_episodes(root: str, expected_split: str, *, tag: str = "main",
     if not os.path.isdir(root):
         raise SystemExit(f"数据根目录不存在：{root}")
     manifests = sorted(glob.glob(os.path.join(root, "*", "*", "episode_manifest.json")))
+    if not manifests:
+        manifests = sorted(glob.glob(os.path.join(root, "*", "*", "*", "episode_manifest.json")))
     if not manifests:
         raise SystemExit(f"{root} 下没有 episode_manifest.json")
 
@@ -213,6 +237,9 @@ def scan_episodes(root: str, expected_split: str, *, tag: str = "main",
             closeness=parsed["closeness"],
             clearance=parsed["clearance"],
             dist_to_goal=parsed["dists"],
+            raw_clearance_m=parsed["raw_clearance_m"],
+            disagreed=parsed["disagreed"],
+            stop_disagreed=parsed["stop_disagreed"],
             cache_id=_episode_cache_id(tag, rel_key),
         ))
     return episodes
@@ -296,25 +323,36 @@ def build_all_feature_caches(cache_dir: str, base_episodes: list[Episode],
             and _missing_cache_count(os.path.join(cache_dir, "clip448"), [*base_episodes, *dagger_episodes]) == 0):
         return json.load(open(meta_path, encoding="utf-8"))
 
-    dino = DinoV3Encoder(weights_path=dino_weights, device=device, dtype="bfloat16")
-    dino_params = int(dino.num_parameters)
-    dino_sha = DinoV3Encoder.sha256(dino_weights)
-    _extract_visual_set(dino, base_episodes, os.path.join(cache_dir, "dino640"), batch_frames=64)
-    del dino
-    torch.cuda.empty_cache()
+    existing_meta = json.load(open(meta_path, encoding="utf-8")) if os.path.isfile(meta_path) else {}
+    dino_sub = os.path.join(cache_dir, "dino640")
+    if _missing_cache_count(dino_sub, base_episodes) > 0 or "dino_sha256" not in existing_meta:
+        dino = DinoV3Encoder(weights_path=dino_weights, device=device, dtype="bfloat16")
+        dino_params = int(dino.num_parameters)
+        dino_sha = DinoV3Encoder.sha256(dino_weights)
+        _extract_visual_set(dino, base_episodes, dino_sub, batch_frames=64)
+        del dino
+        torch.cuda.empty_cache()
+    else:
+        dino_params = int(existing_meta["dino_num_parameters"])
+        dino_sha = str(existing_meta["dino_sha256"])
 
-    clip224 = ClipMultimodalEncoder(weights_path=clip_dir, clip_image_size=224, device=device, dtype="bfloat16")
-    clip_params = sum(p.numel() for p in clip224.model.parameters())
-    clip_sha = clip_dir_sha256(clip_dir)
-    _extract_visual_set(clip224, base_episodes, os.path.join(cache_dir, "clip224"), batch_frames=128)
+    clip224_sub = os.path.join(cache_dir, "clip224")
+    if _missing_cache_count(clip224_sub, base_episodes) > 0 or "clip_sha256" not in existing_meta:
+        clip224 = ClipMultimodalEncoder(weights_path=clip_dir, clip_image_size=224, device=device, dtype="bfloat16")
+        clip_params = sum(p.numel() for p in clip224.model.parameters())
+        clip_sha = clip_dir_sha256(clip_dir)
+        _extract_visual_set(clip224, base_episodes, clip224_sub, batch_frames=128)
+        del clip224
+        torch.cuda.empty_cache()
+    else:
+        clip_params = int(existing_meta["clip_num_parameters"])
+        clip_sha = str(existing_meta["clip_sha256"])
+
     all_texts = [""]
     for ep in [*base_episodes, *dagger_episodes]:
         all_texts.extend(ep.paraphrases)
-    _extract_clip_text_bank(clip224, all_texts, os.path.join(cache_dir, "clip_text_bank.pt"))
-    del clip224
-    torch.cuda.empty_cache()
-
     clip448 = ClipMultimodalEncoder(weights_path=clip_dir, clip_image_size=448, device=device, dtype="bfloat16")
+    _extract_clip_text_bank(clip448, all_texts, text_bank_path)
     _extract_visual_set(
         clip448, [*base_episodes, *dagger_episodes], os.path.join(cache_dir, "clip448"), batch_frames=64)
     del clip448

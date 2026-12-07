@@ -52,6 +52,8 @@ DATA_ROOT = "/root/rivermind-data/uav_rgb"
 DEFAULT_TRAIN_ROOT = DATA_ROOT + "/t5-640-batch-20261204-0205/collect_train"
 DEFAULT_VAL_ROOT = DATA_ROOT + "/t5-640-batch-20261204-0205/collect_val"
 DEFAULT_DAGGER_ROOT = DATA_ROOT + "/t5-640-dagger-20261207/collect_dagger"
+DEFAULT_DAGGER_R2_ROOT = DATA_ROOT + "/t5-640-dagger-r2-e8c-20261207"
+DEFAULT_E8C_INIT_CKPT = DATA_ROOT + "/exp-direct-clip-tf-ablation-v5-20261207/E8b_v5_tau050/best.pt"
 DEFAULT_CACHE_DIR = DATA_ROOT + "/cache/direct-vln-feats-v1"
 
 IMAGE_SIZE = 640              # 原生正方形相机输入尺寸
@@ -182,6 +184,33 @@ ABLATION_ARMS = {
         "fusion_layers": 4, "joint_fusion": True, "full_episode": True,
         "aux_supervision": True, "calibrate_stop": False,
         "use_dagger": True, "use_paraphrases": True, "use_pose_graph": True, "pg_gpu_warmup_steps": 5600,
+    },
+    # E9a：单因素加入 E8c 第二轮在线闭环恢复 DAgger 轨迹（保持与 E8c 完全一致的损失权重与 tau=0.50）
+    "E9a_clip448_e8c_online_dagger_r2": {
+        "backbone": "clip", "clip_image_size": 448, "temporal_arch": "causal_transformer", "temporal_layers": 4,
+        "fusion_layers": 4, "joint_fusion": True, "full_episode": True,
+        "aux_supervision": True, "calibrate_stop": False,
+        "use_dagger": True, "use_dagger_r2": True, "use_paraphrases": True,
+        "use_pose_graph": True, "pg_gpu_warmup_steps": 5600,
+        "corner_focus": False, "pg_spatial_only": False, "init_from_e8c": False,
+    },
+    # E9b：在 E9a 基础上单因素启用窄角防擦碰监督（解耦 T=1 45° 宽桶前飞偏置 + 视觉净空头 + 近墙/纠错难例加权 + 连续转向防回摆边际）
+    "E9b_clip448_e8c_dagger_r2_corner_focus": {
+        "backbone": "clip", "clip_image_size": 448, "temporal_arch": "causal_transformer", "temporal_layers": 4,
+        "fusion_layers": 4, "joint_fusion": True, "full_episode": True,
+        "aux_supervision": True, "calibrate_stop": False,
+        "use_dagger": True, "use_dagger_r2": True, "use_paraphrases": True,
+        "use_pose_graph": True, "pg_gpu_warmup_steps": 5600,
+        "corner_focus": True, "pg_spatial_only": True, "init_from_e8c": False,
+    },
+    # E9c：直接从 E8c 收敛权重热启动执行第二轮在线闭环 DAgger + 窄角防擦碰微调（严格锁定同一组 PARALLEL_LOCKED_ARGS 超参）
+    "E9c_clip448_e8c_warmstart_dagger_r2": {
+        "backbone": "clip", "clip_image_size": 448, "temporal_arch": "causal_transformer", "temporal_layers": 4,
+        "fusion_layers": 4, "joint_fusion": True, "full_episode": True,
+        "aux_supervision": True, "calibrate_stop": False,
+        "use_dagger": True, "use_dagger_r2": True, "use_paraphrases": True,
+        "use_pose_graph": True, "pg_gpu_warmup_steps": 0,
+        "corner_focus": True, "pg_spatial_only": True, "init_from_e8c": True,
     },
 }
 # ==============================================================================
@@ -379,6 +408,7 @@ class AuxSupervisionHeads(nn.Module):
         self.fused_bearing = nn.Linear(model_dim, 8)
         self.fused_goal_vec = nn.Linear(model_dim, 2)
         self.fused_log_path = nn.Linear(model_dim, 1)
+        self.fused_clear = nn.Linear(model_dim, 1)
         self.temp_bearing = nn.Linear(model_dim, 8)
         self.temp_sincos = nn.Linear(model_dim, 2)
         self.temp_close = nn.Linear(model_dim, 1)
@@ -406,7 +436,8 @@ class AuxSupervisionHeads(nn.Module):
         loss_sc = F.smooth_l1_loss(self.temp_sincos(temp), sincos)
         loss_cl = F.mse_loss(torch.sigmoid(self.temp_close(temp).squeeze(-1)), closeness)
         loss_cr = F.smooth_l1_loss(torch.sigmoid(self.temp_clear(temp).squeeze(-1)), clearance)
-        return 0.35 * (loss_bf + loss_bt) + 0.50 * loss_sc + 0.65 * loss_cl + 0.25 * loss_cr
+        loss_cf = F.smooth_l1_loss(torch.sigmoid(self.fused_clear(fused).squeeze(-1)), clearance)
+        return 0.35 * (loss_bf + loss_bt) + 0.50 * loss_sc + 0.65 * loss_cl + 0.30 * (loss_cr + loss_cf)
 
 
 def build_clip_index(episodes: list[dvd.Episode], clip_len: int, stride: int) -> list[tuple[int, int]]:
@@ -485,6 +516,9 @@ def collate_sequence_batch(store: list[torch.Tensor], episodes: list[dvd.Episode
     sincos = torch.zeros((len(samples), max_t, 2), dtype=torch.float32)
     closeness = torch.zeros((len(samples), max_t), dtype=torch.float32)
     clearance = torch.zeros((len(samples), max_t), dtype=torch.float32)
+    raw_clearance = torch.full((len(samples), max_t), 1.5, dtype=torch.float32)
+    disagreed = torch.zeros((len(samples), max_t), dtype=torch.float32)
+    stop_disagreed = torch.zeros((len(samples), max_t), dtype=torch.float32)
     valid = torch.zeros((len(samples), max_t), dtype=torch.bool)
     texts, token_rows = [], []
 
@@ -509,6 +543,12 @@ def collate_sequence_batch(store: list[torch.Tensor], episodes: list[dvd.Episode
         sincos[row_idx, :actual] = sc_seg
         closeness[row_idx, :actual] = torch.from_numpy(ep.closeness[start:end])
         clearance[row_idx, :actual] = torch.from_numpy(ep.clearance[start:end])
+        if ep.raw_clearance_m.size >= end:
+            raw_clearance[row_idx, :actual] = torch.from_numpy(ep.raw_clearance_m[start:end])
+        if ep.disagreed.size >= end:
+            disagreed[row_idx, :actual] = torch.from_numpy(ep.disagreed[start:end])
+        if ep.stop_disagreed.size >= end:
+            stop_disagreed[row_idx, :actual] = torch.from_numpy(ep.stop_disagreed[start:end])
         valid[row_idx, :actual] = True
 
         texts.append(chosen_text)
@@ -524,6 +564,9 @@ def collate_sequence_batch(store: list[torch.Tensor], episodes: list[dvd.Episode
         "sincos": sincos,
         "closeness": closeness,
         "clearance": clearance,
+        "raw_clearance": raw_clearance,
+        "disagreed": disagreed,
+        "stop_disagreed": stop_disagreed,
         "valid": valid,
     }
     if text_bank is not None and backbone == "clip":
@@ -646,6 +689,29 @@ def _gpu_pg_step_loss(model: dv.DirectVLN, aux_heads: AuxSupervisionHeads | None
     return total, acc, both_ok
 
 
+def _gpu_pg_spatial_loss(model: dv.DirectVLN, aux_heads: AuxSupervisionHeads | None,
+                         pg_batch: dict) -> torch.Tensor:
+    """轨迹微调期仅对融合层 8 桶方位/连续米级向量/帧级到达头施加多房间对比正则，不拿 45° 宽桶覆盖 ±12° 走廊转向头。"""
+    pg_out = model.forward_cached(pg_batch["visual"], None, pg_batch["text_pack"])
+    vis_stop = model.visual_stop_logit(pg_out["fused"])[:, 0].float()
+    fused_flat = pg_out["fused"][:, 0].float()
+    stops = pg_batch["stops"][:, 0]
+    stop_bce = F.binary_cross_entropy_with_logits(vis_stop, stops, pos_weight=vis_stop.new_tensor(8.0))
+    if aux_heads is None:
+        return stop_bce
+    metric_aux = aux_heads.pg_metric_loss(fused_flat, pg_batch)
+    b_logits = aux_heads.fused_bearing(fused_flat)
+    bb = pg_batch["bearings"][:, 0]
+    k = int(pg_batch["pair_count"].item())
+    z1, z2 = b_logits[:k], b_logits[k:]
+    b1, b2 = bb[:k].clamp(0, 7), bb[k:].clamp(0, 7)
+    diff = ((bb[:k] < 8) & (bb[k:] < 8) & (b1 != b2)).float()
+    s1 = z1.gather(1, b1.unsqueeze(1)).squeeze(1) - z2.gather(1, b1.unsqueeze(1)).squeeze(1)
+    s2 = z2.gather(1, b2.unsqueeze(1)).squeeze(1) - z1.gather(1, b2.unsqueeze(1)).squeeze(1)
+    pair_margin = ((F.relu(1.0 - s1) + F.relu(1.0 - s2)) * diff).sum() / diff.sum().clamp(min=1.0)
+    return 0.60 * stop_bce + 0.65 * pair_margin + metric_aux
+
+
 def _collect_spatial_warmup_params(model: dv.DirectVLN, aux_heads: AuxSupervisionHeads | None) -> list:
     modules = [model.fusion, model.ctrl_proj, model.action_head, model.vis_stop_pre, model.vis_stop_head, aux_heads]
     params = []
@@ -697,8 +763,28 @@ def _forward_batch(model: dv.DirectVLN, batch: dict, use_cached: bool) -> dict:
     return model(batch["visual"], batch["tokens"])
 
 
+def _committed_turn_oscillation_loss(action_logits_seq: torch.Tensor, actions_seq: torch.Tensor,
+                                     valid_seq: torch.Tensor) -> torch.Tensor:
+    """连续同侧转弯步惩罚反向偏航 logit，抑制窄走廊拐角 2<->3 二周期原地摆头。"""
+    if action_logits_seq.shape[1] < 2:
+        return action_logits_seq.sum() * 0.0
+    cur_logits = action_logits_seq[:, 1:].float()
+    cur_act = actions_seq[:, 1:]
+    prev_act = actions_seq[:, :-1]
+    commit_mask = valid_seq[:, 1:] & valid_seq[:, :-1] & (cur_act == prev_act) & ((cur_act == 2) | (cur_act == 3))
+    if not commit_mask.any():
+        return cur_logits.sum() * 0.0
+    sel_logits = cur_logits[commit_mask]
+    sel_true = cur_act[commit_mask]
+    sel_opp = 5 - sel_true
+    true_s = sel_logits.gather(1, sel_true.unsqueeze(1)).squeeze(1)
+    opp_s = sel_logits.gather(1, sel_opp.unsqueeze(1)).squeeze(1)
+    return F.relu(1.25 - (true_s - opp_s)).mean()
+
+
 def loss_parts(out: dict, batch: dict, class_weights: torch.Tensor, pos_weight: torch.Tensor,
-               stop_loss_weight: float, aux_heads: AuxSupervisionHeads | None = None) -> dict:
+               stop_loss_weight: float, aux_heads: AuxSupervisionHeads | None = None,
+               *, corner_focus: bool = False) -> dict:
     device = out["action_logits"].device
     valid = batch["valid"].reshape(-1).to(device)
     action_logits = out["action_logits"].float().reshape(-1, len(dv.ACTION_NAMES))[valid]
@@ -706,8 +792,24 @@ def loss_parts(out: dict, batch: dict, class_weights: torch.Tensor, pos_weight: 
     actions = batch["actions"].reshape(-1).to(device)[valid]
     stops = batch["stops"].reshape(-1).to(device)[valid]
 
-    action_loss = F.cross_entropy(action_logits, actions, weight=class_weights)
-    stop_loss = F.binary_cross_entropy_with_logits(stop_logit, stops, pos_weight=pos_weight)
+    if corner_focus:
+        raw_clear = batch["raw_clearance"].reshape(-1).to(device)[valid]
+        disagreed = batch["disagreed"].reshape(-1).to(device)[valid]
+        stop_dis = batch["stop_disagreed"].reshape(-1).to(device)[valid]
+        low_clear = (0.55 - raw_clear).clamp(min=0.0) / 0.55
+        act_w = 1.0 + 1.50 * low_clear + 1.25 * disagreed
+        act_w = act_w / act_w.mean().clamp(min=1e-6)
+        per_act = F.cross_entropy(action_logits, actions, weight=class_weights, reduction="none")
+        osc_pen = _committed_turn_oscillation_loss(
+            out["action_logits"], batch["actions"].to(device), batch["valid"].to(device))
+        action_loss = (per_act * act_w).mean() + 0.35 * osc_pen
+        stop_w = 1.0 + 2.0 * stop_dis
+        stop_w = stop_w / stop_w.mean().clamp(min=1e-6)
+        per_stop = F.binary_cross_entropy_with_logits(stop_logit, stops, pos_weight=pos_weight, reduction="none")
+        stop_loss = (per_stop * stop_w).mean()
+    else:
+        action_loss = F.cross_entropy(action_logits, actions, weight=class_weights)
+        stop_loss = F.binary_cross_entropy_with_logits(stop_logit, stops, pos_weight=pos_weight)
     aux_loss = aux_heads.loss(out, batch, valid) if aux_heads is not None else action_loss * 0.0
     total = action_loss + stop_loss_weight * stop_loss + aux_loss
     return {
@@ -984,11 +1086,16 @@ def _compute_combined_loss(model: dv.DirectVLN, batch: dict, use_cached: bool,
                            stop_loss_weight: float, aux_heads: AuxSupervisionHeads | None,
                            pg_sampler, rng: random.Random, text_bank: dict | None,
                            pg_contrastive: bool = False, gpu_pg_bank=None,
-                           gpu_gen: torch.Generator | None = None, step_idx: int = 0) -> tuple[torch.Tensor, dict]:
+                           gpu_gen: torch.Generator | None = None, step_idx: int = 0,
+                           corner_focus: bool = False, pg_spatial_only: bool = False) -> tuple[torch.Tensor, dict]:
     out = _forward_batch(model, batch, use_cached)
-    parts = loss_parts(out, batch, class_weights, pos_weight, stop_loss_weight, aux_heads)
+    parts = loss_parts(out, batch, class_weights, pos_weight, stop_loss_weight, aux_heads,
+                       corner_focus=corner_focus)
     if gpu_pg_bank is not None and gpu_gen is not None:
         pg_batch = gpu_pg_bank.sample_paired_gpu_batch(gpu_gen, step_idx, pair_count=96)
+        if pg_spatial_only:
+            pg_loss = _gpu_pg_spatial_loss(model, aux_heads, pg_batch)
+            return 0.65 * parts["total"] + 0.35 * pg_loss, parts
         pg_loss, _acc, _both = _gpu_pg_step_loss(model, aux_heads, pg_batch)
         return 0.60 * parts["total"] + 0.40 * pg_loss, parts
     if pg_sampler is None or text_bank is None:
@@ -1010,7 +1117,8 @@ def train_epoch(model: dv.DirectVLN, episodes: list[dvd.Episode], store: list[to
                 use_paraphrases: bool, text_bank: dict | None,
                 aux_heads: AuxSupervisionHeads | None, trainable_params: list,
                 pg_sampler=None, pg_contrastive: bool = False,
-                gpu_pg_bank=None, gpu_gen: torch.Generator | None = None) -> dict:
+                gpu_pg_bank=None, gpu_gen: torch.Generator | None = None,
+                corner_focus: bool = False, pg_spatial_only: bool = False) -> dict:
     model.train()
     if aux_heads is not None:
         aux_heads.train()
@@ -1030,7 +1138,8 @@ def train_epoch(model: dv.DirectVLN, episodes: list[dvd.Episode], store: list[to
             total_loss, parts = _compute_combined_loss(
                 model, batch, use_cached, class_weights, pos_weight,
                 stop_loss_weight, aux_heads, pg_sampler, rng, text_bank,
-                pg_contrastive, gpu_pg_bank, gpu_gen, step_idx)
+                pg_contrastive, gpu_pg_bank, gpu_gen, step_idx,
+                corner_focus=corner_focus, pg_spatial_only=pg_spatial_only)
         total_loss.backward()
         if grad_clip > 0:
             torch.nn.utils.clip_grad_norm_(trainable_params, grad_clip)
@@ -1252,6 +1361,10 @@ def run_train(args) -> int:
         dag_eps = dvd.scan_episodes(
             args.dagger_root, "train", tag="dagger", drop_collision_frames=True, relabel_braking=True)
         train_eps = train_eps + dag_eps
+    if args.use_dagger_r2:
+        dag_r2_eps = dvd.scan_episodes(
+            args.dagger_r2_root, "train", tag="dagger_r2", drop_collision_frames=True, relabel_braking=True)
+        train_eps = train_eps + dag_r2_eps
     val_eps = dvd.scan_episodes(args.val_root, "val", tag="val")
 
     vocab = dv.build_vocabulary([ep.text for ep in train_eps]) if args.backbone == "dino" else [dv.PAD_TOKEN, dv.UNK_TOKEN]
@@ -1266,9 +1379,16 @@ def run_train(args) -> int:
     model, train_store, val_store, text_bank, dino_sha, clip_sha = _build_model_and_stores(
         args, train_eps, val_eps, vocab, device)
     aux_heads = AuxSupervisionHeads(model.config.model_dim).to(device) if args.aux_supervision else None
+    init_path = args.init_ckpt or (DEFAULT_E8C_INIT_CKPT if args.init_from_e8c else "")
+    if init_path:
+        if not os.path.isfile(init_path):
+            raise SystemExit(f"热启动权重不存在：{init_path}")
+        init_payload = torch.load(init_path, map_location="cpu", weights_only=False)
+        model.load_state_dict(init_payload["model_state"], strict=True)
+        print(f"[{args.arm or 'train'}] 已从 {init_path} 加载热启动权重", flush=True)
     pg_sampler = None
     gpu_pg_bank = None
-    if args.use_pose_graph and args.feature_cache and args.pg_gpu_warmup_steps > 0:
+    if args.use_pose_graph and args.feature_cache and (args.pg_gpu_warmup_steps > 0 or args.pg_spatial_only):
         from proto import pose_graph_data as pgd
         pgd.ensure_pose_graph_cache(args.feature_cache, args.clip_dir, device=args.device)
         gpu_pg_bank = pgd.GpuPoseGraphBank(args.feature_cache, text_bank, device)
@@ -1311,7 +1431,8 @@ def run_train(args) -> int:
             use_cached=use_cached, use_paraphrases=args.use_paraphrases,
             text_bank=text_bank, aux_heads=aux_heads, trainable_params=trainable_params,
             pg_sampler=pg_sampler, pg_contrastive=args.pg_contrastive,
-            gpu_pg_bank=gpu_pg_bank, gpu_gen=gpu_gen)
+            gpu_pg_bank=gpu_pg_bank, gpu_gen=gpu_gen,
+            corner_focus=args.corner_focus, pg_spatial_only=args.pg_spatial_only)
         scheduler.step()
         peak_mb = round(torch.cuda.max_memory_allocated() / 2 ** 20, 1)
 
@@ -1440,16 +1561,19 @@ def run_parallel_ablation(args) -> int:
     t0 = time.monotonic()
     print(f"[suite] 启动同超参并行消融：{suite_dir} | GPU={gpu['device']} ({gpu['free_mb_at_start']} MB free)", flush=True)
 
+    arm_names = [a.strip() for a in args.arms.split(",") if a.strip()] if args.arms else list(ABLATION_ARMS)
     train_eps = dvd.scan_episodes(args.train_root, "train", tag="train")
     val_eps = dvd.scan_episodes(args.val_root, "val", tag="val")
     dagger_eps = dvd.scan_episodes(args.dagger_root, "train", tag="dagger", drop_collision_frames=True)
+    if any(ABLATION_ARMS[a].get("use_dagger_r2") for a in arm_names):
+        r2_eps = dvd.scan_episodes(args.dagger_r2_root, "train", tag="dagger_r2", drop_collision_frames=True)
+        dagger_eps = dagger_eps + r2_eps
     cache_meta = dvd.build_all_feature_caches(
         args.feature_cache or DEFAULT_CACHE_DIR, [*train_eps, *val_eps], dagger_eps,
         dino_weights=args.dino_weights, clip_dir=args.clip_dir, device=args.device)
     cache_sec = round(time.monotonic() - t0, 2)
     print(f"[suite] 冻结主干特征缓存就绪（耗时 {cache_sec}s），并行启动指定同超参实验组", flush=True)
 
-    arm_names = [a.strip() for a in args.arms.split(",") if a.strip()] if args.arms else list(ABLATION_ARMS)
     cache_dir = args.feature_cache or DEFAULT_CACHE_DIR
     if any(ABLATION_ARMS[a].get("use_pose_graph") for a in arm_names):
         from proto import pose_graph_data as pgd
@@ -1462,8 +1586,10 @@ def run_parallel_ablation(args) -> int:
         cmd = [
             sys.executable, os.path.abspath(__file__),
             "--mode", "train", "--arm", arm_name, "--out", arm_out, "--allow-existing",
-            "--train-root", args.train_root, "--val-root", args.val_root, "--dagger-root", args.dagger_root,
+            "--train-root", args.train_root, "--val-root", args.val_root,
+            "--dagger-root", args.dagger_root, "--dagger-r2-root", args.dagger_r2_root,
             "--feature-cache", cache_dir,
+            *(["--init-ckpt", args.init_ckpt] if (args.init_ckpt and ABLATION_ARMS[arm_name].get("init_from_e8c")) else []),
             "--seed", str(PARALLEL_LOCKED_ARGS["seed"]),
             "--batch-size", str(PARALLEL_LOCKED_ARGS["batch_size"]),
             "--steps-per-epoch", str(PARALLEL_LOCKED_ARGS["steps_per_epoch"]),
@@ -1572,6 +1698,8 @@ def parse_args(argv=None):
     parser.add_argument("--train-root", default=DEFAULT_TRAIN_ROOT)
     parser.add_argument("--val-root", default=DEFAULT_VAL_ROOT)
     parser.add_argument("--dagger-root", default=DEFAULT_DAGGER_ROOT)
+    parser.add_argument("--dagger-r2-root", default=DEFAULT_DAGGER_R2_ROOT)
+    parser.add_argument("--init-ckpt", default="")
     parser.add_argument("--feature-cache", default="")
     parser.add_argument("--device", default="cuda")
     parser.add_argument("--dino-weights", default=DEFAULT_WEIGHTS)
@@ -1589,10 +1717,14 @@ def parse_args(argv=None):
     parser.add_argument("--aux-supervision", action="store_true")
     parser.add_argument("--calibrate-stop", action="store_true")
     parser.add_argument("--use-dagger", action="store_true")
+    parser.add_argument("--use-dagger-r2", action="store_true")
     parser.add_argument("--use-paraphrases", action="store_true")
     parser.add_argument("--use-pose-graph", action="store_true")
     parser.add_argument("--pg-contrastive", action="store_true")
     parser.add_argument("--pg-gpu-warmup-steps", type=int, default=0)
+    parser.add_argument("--corner-focus", action="store_true")
+    parser.add_argument("--pg-spatial-only", action="store_true")
+    parser.add_argument("--init-from-e8c", action="store_true")
     parser.add_argument("--model-dim", type=int, default=LOCKED_MODEL_DIM)
     parser.add_argument("--attn-heads", type=int, default=8)
     parser.add_argument("--dropout", type=float, default=0.1)

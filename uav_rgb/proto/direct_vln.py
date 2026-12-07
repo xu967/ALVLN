@@ -48,6 +48,7 @@ DINO_SIZE = 640
 _TOKEN_RE = re.compile(r"[a-z0-9]+")
 _VALID_BACKBONES = ("dino", "clip")
 _VALID_TEMPORAL = ("gru", "causal_transformer")
+_FUSION_FRAME_CHUNK = 384
 
 
 def tokenize_instruction(text: str) -> list[str]:
@@ -330,6 +331,30 @@ class ClipJointPatchLanguageFusion(nn.Module):
         eos_tok = (self.eos_proj(eos_aligned) + self.mod_embed[1]).unsqueeze(1)
         return words + self.mod_embed[2], goal_sem, eos_tok
 
+    def _fuse_frame_slice(self, vis_f: torch.Tensor, goal_sem: torch.Tensor, eos_aligned: torch.Tensor,
+                          word_aligned: torch.Tensor, token_mask: torch.Tensor, txt_trim: torch.Tensor,
+                          eos_tok: torch.Tensor, mask_trim: torch.Tensor, rays: torch.Tensor,
+                          u: torch.Tensor, v: torch.Tensor, grid_side: int) -> torch.Tensor:
+        n_f = vis_f.shape[0]
+        aligned_patches = vis_f[:, :, CLIP_RAW_DIM:]
+        patch_sims, geom_stats = _maskclip_spatial_affinity(
+            aligned_patches, goal_sem, eos_aligned, word_aligned, token_mask, u, v, grid_side)
+        img_in = torch.cat([vis_f, patch_sims, rays.expand(n_f, -1, -1)], dim=-1)
+        dense_tok = self.img_proj(img_in)
+        if grid_side >= 14 and grid_side % 2 == 0:
+            fmap = dense_tok.transpose(1, 2).reshape(n_f, self.model_dim, grid_side, grid_side)
+            pooled = self.spatial_conv(fmap).flatten(2).transpose(1, 2)
+            img_tok = self.spatial_norm(pooled) + self.mod_embed[0]
+        else:
+            img_tok = dense_tok + self.mod_embed[0]
+        queries = self.readout_queries.expand(n_f, -1, -1)
+        seq = torch.cat([queries, img_tok, eos_tok, txt_trim], dim=1)
+        pad_prefix = mask_trim.new_zeros((n_f, 2 + img_tok.shape[1] + 1))
+        pad_mask = torch.cat([pad_prefix, ~mask_trim], dim=1)
+        enc = self.joint_norm(self.joint_encoder(seq, src_key_padding_mask=pad_mask))
+        geom_embed = self.geom_mlp(geom_stats)
+        return self.out_proj(torch.cat([enc[:, 0], enc[:, 1], geom_embed], dim=-1))
+
     def forward(self, visual_tokens: torch.Tensor, text_pack: dict[str, torch.Tensor], steps: int) -> torch.Tensor:
         txt_tok, goal_sem, eos_tok = self._encode_words(text_pack)
         eos_aligned = text_pack["eos_aligned"].float()
@@ -351,28 +376,20 @@ class ClipJointPatchLanguageFusion(nn.Module):
         if grid_side * grid_side != num_patches:
             raise ValueError(f"视觉 patch 数 {num_patches} 不是完全平方数")
         rays, u, v = _camera_ray_features(grid_side, self.fov_deg, vis_f.device, vis_f.dtype)
-        aligned_patches = vis_f[:, :, CLIP_RAW_DIM:]
-        patch_sims, geom_stats = _maskclip_spatial_affinity(
-            aligned_patches, goal_sem, eos_aligned, word_aligned, token_mask, u, v, grid_side)
-
-        img_in = torch.cat([vis_f, patch_sims, rays.expand(n_frames, -1, -1)], dim=-1)
-        dense_tok = self.img_proj(img_in)
-        if grid_side >= 14 and grid_side % 2 == 0:
-            fmap = dense_tok.transpose(1, 2).reshape(n_frames, self.model_dim, grid_side, grid_side)
-            pooled = self.spatial_conv(fmap).flatten(2).transpose(1, 2)
-            img_tok = self.spatial_norm(pooled) + self.mod_embed[0]
-        else:
-            img_tok = dense_tok + self.mod_embed[0]
         max_w = int(token_mask.sum(dim=-1).max().clamp(min=2).item())
         txt_trim = txt_tok[:, :max_w]
         mask_trim = token_mask[:, :max_w]
-        queries = self.readout_queries.expand(n_frames, -1, -1)
-        seq = torch.cat([queries, img_tok, eos_tok, txt_trim], dim=1)
-        pad_prefix = mask_trim.new_zeros((n_frames, 2 + img_tok.shape[1] + 1))
-        pad_mask = torch.cat([pad_prefix, ~mask_trim], dim=1)
-        enc = self.joint_norm(self.joint_encoder(seq, src_key_padding_mask=pad_mask))
-        geom_embed = self.geom_mlp(geom_stats)
-        fused = self.out_proj(torch.cat([enc[:, 0], enc[:, 1], geom_embed], dim=-1))
+
+        chunks = [
+            self._fuse_frame_slice(
+                vis_f[s:s + _FUSION_FRAME_CHUNK], goal_sem[s:s + _FUSION_FRAME_CHUNK],
+                eos_aligned[s:s + _FUSION_FRAME_CHUNK], word_aligned[s:s + _FUSION_FRAME_CHUNK],
+                token_mask[s:s + _FUSION_FRAME_CHUNK], txt_trim[s:s + _FUSION_FRAME_CHUNK],
+                eos_tok[s:s + _FUSION_FRAME_CHUNK], mask_trim[s:s + _FUSION_FRAME_CHUNK],
+                rays, u, v, grid_side)
+            for s in range(0, n_frames, _FUSION_FRAME_CHUNK)
+        ]
+        fused = chunks[0] if len(chunks) == 1 else torch.cat(chunks, dim=0)
         return fused.view(bsz, steps, self.model_dim)
 
 
