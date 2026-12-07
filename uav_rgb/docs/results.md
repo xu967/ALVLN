@@ -2,6 +2,53 @@
 
 本文件只记录真实跑出的命令、输出与指标，并与 `docs/worklog/` 的过程记录分开；追加不覆盖。
 
+## 2026-12-07 端到端 CLIP-448 + 长时序因果 Transformer（DirectVLN）同超参消融与闭环对照
+
+针对旧版端到端 `DirectVLN`（DINOv3 + 75 句自建词表 + 单查询注意力 + 16 帧清零 GRU）存在的语言盲区、长程摆头失稳、远距小目标漏检与停机困难四类失效模式，在完全锁定训练超参（`seed=0, batch_size=8, steps_per_epoch=25, epochs=16, patience=6, lr=2e-4, weight_decay=0.01, grad_clip=1.0, action_weighting=nav_balanced, select_metric=combined`）的前提下并行执行单因素递进消融与 6 进程 `3DGS + CF-SITL` 闭环评测（严格遵守 `final` 封存航线零触碰）。运行时输入仅为单目 `640x640` RGB 与自然语言指令，不读取深度、真值位姿、离线图像检索库或两阶段控制器。
+
+复现命令：
+
+```bash
+PY=/root/rivermind-data/uav_rgb/envs/vlm-venv/bin/python
+env -u PYTHONHOME -u PYTHONPATH -u LD_LIBRARY_PATH $PY proto/train_direct_vln.py \
+  --mode parallel_ablation \
+  --arms E0_dino_gru16,E8a_clip448_joint_fusion_traj,E8b_clip448_joint_grounded_vln,E8c_clip448_joint_grounded_tau050 \
+  --feature-cache /root/rivermind-data/uav_rgb/cache/direct-vln-feats-v1 \
+  --out /root/rivermind-data/uav_rgb/exp-direct-clip-tf-ablation-v5-20261207
+env -u PYTHONHOME -u PYTHONPATH -u LD_LIBRARY_PATH $PY tools/eval_direct_vln_suite.py \
+  --suite-dir /root/rivermind-data/uav_rgb/exp-direct-clip-tf-ablation-v5-20261207 \
+  --out /root/rivermind-data/uav_rgb/exp-direct-clip-tf-closedloop-v5-20261207 \
+  --workers 6 --with-counterfactuals
+```
+
+### 1. 离线验证集（`collect_val`：未见公寓 `sage3d_839992` 15 集 / 1019 帧）单因素归因
+
+| 实验臂 | 视觉与文本表征 | 时序与监督机制 | 动作宏 F1 | STOP AUC | STOP PR-AUC | 换指令动作翻转率 |
+| :--- | :--- | :--- | ---: | ---: | ---: | ---: |
+| `E0_dino_gru16` | DINOv3-640 + 75句自建词表（26.8% `<unk>`） | 16帧清零 GRU + 固定 `0.50` 门限 | 0.278 | 0.727 | 0.030 | 0.050 |
+| `E1_clip224_gru16` | 冻结 CLIP-224（`7x7`）+ 64 词 BPE | 16帧清零 GRU | 0.257 | 0.457 | 0.013 | 0.050 |
+| `E2_clip224_causal_tf` | 冻结 CLIP-224（`7x7`）+ 64 词 BPE | 4层全轨迹因果 ALiBi Transformer | 0.250 | 0.686 | 0.031 | 0.312 |
+| `E3_clip448_causal_tf` | 扩展输入 CLIP-448（`14x14=196` 补丁 + MaskCLIP） | 4层因果 ALiBi Transformer | 0.257 | 0.699 | 0.122 | 0.000 |
+| `E4_clip448_causal_tf_auxstop` | CLIP-448 + 相机射线几何编码 | 4层因果 ALiBi + 稠密方位/逼近度监督 | 0.301 | 0.682 | 0.058 | 0.362 |
+| `E6b_clip448_deepfusion_posegraph` | CLIP-448 + 双层跨模态查询 | 4层因果 ALiBi + DAgger + 多房间位姿图 | 0.248 | **0.764** | 0.140 | 0.050 |
+| `E8b/E8c_joint_grounded` | CLIP-448 + **4层全词元图文联合自注意力** | 4层因果 ALiBi + DAgger + **连续米级向量/同位姿双目标预对齐** | **0.339** | 0.704 | **0.161** | **0.463** |
+
+### 2. `3DGS + CF-SITL` 物理闭环多基准结果
+
+| 实验臂（纯端到端 `direct_dino`） | `val_unseen_apt` (15) SR / OSR / SPL / CR | `fresh_unseen_routes` (15) SR / OSR / nDTW / NE | `sage_test_unseen` (13) SR / OSR / SPL / NE | `same_start_pairs` (12) 原任务SR / OSR / CR | `pairs_20` (40集/20对) 原任务SR / 正确vs误停 / NE |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| `E0_dino_gru16`（旧基线） | 0.067 / 0.400 / 0.043 / 0.33 | 0.000 / 0.133 / 0.207 / 6.23m | 0.077 / 0.154 / 0.062 / 7.14m | 0.000 / 0.083 / 0.58 | 0.000 / 0 vs 2 / 6.15m |
+| `E6b_clip448_deepfusion_posegraph` | 0.133 / 0.400 / 0.113 / 0.47 | **0.133** / 0.200 / 0.285 / 5.42m | 0.077 / 0.154 / 0.070 / 6.78m | 0.000 / 0.000 / **0.08** | 未跑 |
+| `E8a_clip448_joint_fusion_traj`（零 839992 样本） | 0.267 / 0.267 / 0.205 / **0.07** | 0.067 / 0.133 / 0.259 / 5.52m | 0.077 / 0.077 / 0.045 / 6.68m | 0.167 / 0.083 / **0.00** | 0.100 / 2 vs 2 / 6.25m |
+| `E8b_clip448_joint_grounded_vln`（`tau=0.72` 高精停机） | 0.133 / **0.400** / 0.109 / 0.33 | 0.067 / 0.133 / 0.342 / 4.12m | 0.077 / **0.308** / 0.072 / 6.28m | **0.333** / **0.333** / 0.33 | **0.250** / **5 vs 0** / **4.08m** |
+| **`E8c / E8b_v5_tau050`（标准 `tau=0.50` 零调参停机）** | **0.333** / **0.400** / **0.258** / 0.13 | 0.067 / 0.133 / **0.351** / **4.05m** | **0.154** / **0.308** / **0.149** / **6.06m** | 0.167 / 0.250 / 0.25 | 0.150 / 3 vs 0 / **3.97m** |
+| 对照：`E8c` 空指令反事实（`--counterfactual zero`） | 0.000 / 0.200 / 0.000 / 0.07 | 0.000 / 0.067 / 0.261 / 5.93m | – | – | – |
+
+关键验证事实：
+- **未见公寓与历史顽疾突破**：标准 `tau=0.50` 下 `val_unseen_apt` 成功率由 `0.067` 提升至 **`0.333`（`5.0x`）**，`SPL` 由 `0.043` 提升至 **`0.258`（`6.0x`）**，碰撞率由 `0.33` 降至 **`0.13`**；置零指令后 `SR` 回落至 `0.000`，形成 `+33.3 pp` 纯语言驱动增益。2026-11-21 文档记录的历史失败航线 `sage3d_839992/ti_0/0` 以末距 **`0.43 m`**、**`SPL = 0.934`** 自主停机成功。
+- **语言驱动与停机精确率**：`5600` 步 GPU 向量化米级连续几何与同位姿双目标预对齐将离线同图异目标动作准确率由随机水平 `0.303` 推升至 **`0.838`**，双目标全对率由 `0.000` 升至 **`0.444`**；在 `pairs_20`（20 对 / 40 集）上原任务成功率由 `0.000` 升至 **`0.250`**（`5` 次正确到停、`0` 次误停异目标，导航误差由 `6.15m` 降至 `3.97m–4.08m`），在 `same_start_pairs` 与 `sage_test_unseen` 上 `tau=0.72` 的闭环早停次数由基线的 `5/12` 与 `6/13` 降至 **`0`**。
+- 原始产物目录：`/root/rivermind-data/uav_rgb/exp-direct-clip-tf-ablation-v{2,4,5}-20261207/` 与 `/root/rivermind-data/uav_rgb/exp-direct-clip-tf-closedloop-v{2,4,5}-20261207/`。
+
 ## 2026-12-02 M3 重训验收：E3 动作契约全线退步
 
 E3 契约（前进 0.7 m/s²、偏航 4.8 rad/s²、普通转向反向迟滞 0.03）下重采 90 集教师示范、45 集 DAgger、重训学生，在开发集 `fresh + seen_test + unseen` 上跑 `teacher`/`gt_bearing`/`locator` 三臂三种子。

@@ -3,6 +3,7 @@
 # 参数都在下面的配置区，改字面量，或用同名环境变量临时覆盖：
 #   python3 train.py --check                只检查配置、显卡和依赖文件，打印预计耗时，不启动任何阶段
 #   python3 train.py                        locator：场地定位罗盘（图像库定位 + 指令选目标 + 查测地场），建库 → 离线评测 → 闭环对照
+#   python3 train.py direct_vln             端到端 DirectVLN（CLIP-448 + 图文联合注意力 + 因果 ALiBi Transformer）同超参消融与闭环评测
 #   python3 train.py compass                对照：隐式罗盘（一个网络把 指令 + 图像 -> 方位 背下来），训练 → 离线评测
 #   UAVRGB_COMPASS_CKPT=<compass.pt> python3 train.py     闭环对照里加跑隐式罗盘的两条臂
 #   UAVRGB_EVAL_GROUPS=holdout python3 train.py           闭环对照只飞「没飞过的航线」那一组（卡和别人共用时的小任务）
@@ -28,7 +29,7 @@ import time
 # 名字 -> 默认值，行尾写取值依据。环境里出现表外的 UAVRGB_* 会拒绝启动，免得拼错的开关悄悄不生效。
 ENV_REGISTRY = {
     # ---- 运行 ----
-    "UAVRGB_MODE": "locator",                           # locator | compass | s1_subgoal | s1_direct | g3_vlm
+    "UAVRGB_MODE": "locator",                           # locator | compass | direct_vln | s1_subgoal | s1_direct | g3_vlm
     "UAVRGB_NAME": "",                                  # 输出目录名；空 = exp-<模式>-<月日-时分>
     "UAVRGB_OUT_ROOT": "/root/rivermind-data/uav_rgb",  # 产物都放数据盘：根分区只剩 1.5G，rivermind-fs 的 inode 已满
     "UAVRGB_GPU": "GPU-b6779aa8-7e1e-8ad3-f821-ee0ecc77f5c0",  # 本机 RTX 4080 SUPER（2026-12-07 核对）；重启后以 nvidia-smi -L 为准
@@ -74,19 +75,22 @@ ENV_REGISTRY = {
     # ---- 零样本 VLM 基线 ----
     "UAVRGB_VLM_MODEL": "/root/rivermind-fs/data/Drone-PUR/models/UAV-PUR-4B",  # 只读挂载
     "UAVRGB_VLM_EVERY": "2",            # 每 2 步（1 Hz）问一次 VLM
+    "UAVRGB_DIRECT_ARMS": "E0_dino_gru16,E8c_clip448_joint_grounded_tau050",   # direct_vln 模式同超参并行对比臂
+    "UAVRGB_DIRECT_CACHE": "/root/rivermind-data/uav_rgb/cache/direct-vln-feats-v1",  # 冻结 DINO/CLIP448/位姿图特征缓存
     "UAVRGB_CUDA_BLOCKING_SYNC": "1",   # C++ 训练器读：等 GPU 时阻塞而不是忙等，省 0.8 个核
 }
 # 由 env.sh 和仿真模块读取的变量，不是本文件的参数；列出来只为通过上面的拼写检查。
 OTHER_UAVRGB_ENV = (
     "UAVRGB_RENDER_BACKEND", "UAVRGB_GZ_PYTHON", "UAVRGB_3DGS_PYTHON", "UAVRGB_FFMPEG", "UAVRGB_VIDEO_QUALITY",
     "UAVRGB_TRAIN_BIN", "UAVRGB_SOURCE_GIT", "UAVRGB_REPO_ROOT", "UAVRGB_XDG_RUNTIME_DIR", "UAVRGB_CF_SITL_PLUGIN_DIR",
+    "UAVRGB_CLIP_DIR", "UAVRGB_DIRECT_EVAL_WORKERS",
 )
 
 REPO_ROOT = Path(__file__).resolve().parent
 TRAIN_SCENES = ("sage3d_840139", "sage3d_841012", "sage3d_841150")  # 840865 / 841980 留作未见场景
 VAL_SCENE = "sage3d_839992"                                         # 只取它的 train split 选模
 S1_MODES = ("s1_subgoal", "s1_direct")
-MODES = ("locator", "compass", *S1_MODES, "g3_vlm")
+MODES = ("locator", "compass", "direct_vln", *S1_MODES, "g3_vlm")
 # 隐式罗盘在前 4 个场景上训练，后 3 个它从没见过。定位器不训练图像模型，7 个场景都只建图像库。840818 封存，不在这里。
 COMPASS_TRAIN_SCENES = ("sage3d_839992", "sage3d_840139", "sage3d_841012", "sage3d_841150")
 COMPASS_UNSEEN_SCENES = ("sage3d_840865", "sage3d_841980", "sage3d_839934")
@@ -97,7 +101,7 @@ GROUP_EPISODES = {"fresh": 60, "holdout": 60, "final": 60, "seen_test": 13, "uns
 # 每个阶段在 RTX 2080 Ti 上的实测分钟数，--check 用它们报预计耗时。
 STAGE_MINUTES = {"collect": 7.5, "train": 6.5, "eval": 7.5, "vlm": 8.5, "gallery": 0.5,
                  "compass_data": 105.0, "compass_train": 30.0, "compass_eval": 2.0,  # compass_data 是 7 个场景（24.1 万个位姿）全部重做的时间
-                 "locator_eval": 6.0}
+                 "locator_eval": 6.0, "direct_train": 14.0, "direct_eval": 10.0}
 # 闭环对照的标定：2026-12-02 单卡、4 个 run_vln、每个种子 6 条臂 × 153 集 = 918 集，
 # 种子 0 的闭环段 02:16:58→02:43:50 约 27 分钟（三个种子合计 2754 集、墙钟 101 分钟）。
 CLOSED_LOOP_MIN_PER_EPISODE = 0.0293
@@ -234,7 +238,10 @@ def _preflight(mode):
     if mode in ("locator", "compass"):
         required += [p["py_vlm"]]
         required += _scene_assets([_scene_json(name) for name in (*COMPASS_TRAIN_SCENES, *COMPASS_UNSEEN_SCENES)])
-    if mode != "compass":
+    if mode == "direct_vln":
+        required += [p["py_vlm"], p["cf_sitl_proc"]]
+        required += _scene_assets([_scene_json(name) for name in COMPASS_TRAIN_SCENES])
+    if mode not in ("compass", "direct_vln"):
         required += [p["infer_bin"], p["cf_sitl_proc"]]
     if mode in ("locator", "g3_vlm"):
         ckpt = os.environ["UAVRGB_STUDENT_CKPT"].strip()
@@ -302,6 +309,8 @@ def _eta_stages(mode):
         return [*data, "locator_eval", "closed_loop", "gallery"]
     if mode == "compass":
         return [*data, "compass_train", "compass_eval"]
+    if mode == "direct_vln":
+        return ["direct_train", "direct_eval", "gallery"]
     if mode == "g3_vlm":
         return ["vlm", "gallery"]
     collect = [] if os.environ["UAVRGB_EXISTING_S1_COLLECT"].strip() else ["collect"]
@@ -726,10 +735,26 @@ def build_video_gallery(run_dir):
     return {"total_videos": len(cards), "videos_dir": str(video_dir), "index_html": str(run_dir / "index.html")}
 
 
+def run_stage_direct_vln(run_dir, env):
+    """端到端 DirectVLN：冻结特征缓存 → 锁死超参多臂并行训练 → 3DGS+CF-SITL 多基准并行闭环与失败归因。"""
+    py_vlm = _paths()["py_vlm"]
+    suite_dir = run_dir / "ablation"
+    train_env = dict(env, CUDA_VISIBLE_DEVICES=os.environ["UAVRGB_GPU_TRAIN"])
+    _run_cmd([py_vlm, "proto/train_direct_vln.py", "--mode", "parallel_ablation",
+              "--arms", os.environ["UAVRGB_DIRECT_ARMS"],
+              "--feature-cache", os.environ["UAVRGB_DIRECT_CACHE"],
+              "--out", suite_dir], train_env, log=run_dir / "direct_train.log")
+    _run_cmd([py_vlm, "tools/eval_direct_vln_suite.py", "--suite-dir", suite_dir,
+              "--out", run_dir, "--workers", os.environ["UAVRGB_EVAL_WORKERS"],
+              "--with-counterfactuals"], env, log=run_dir / "direct_eval.log")
+    return json.loads((run_dir / "closed_loop_summary.json").read_text())
+
+
 # 模式 -> 要跑的阶段。用 lambda 包一层，测试给阶段函数打桩时这里取到的是替身。
 RUNNERS = {
     "locator": lambda run_dir, env: run_stage_locator(run_dir, env),
     "compass": lambda run_dir, env: run_stage_compass(run_dir, env),
+    "direct_vln": lambda run_dir, env: run_stage_direct_vln(run_dir, env),
     "s1_subgoal": lambda run_dir, env: run_stage_s1(run_dir, env, g0_mode="subgoal"),
     "s1_direct": lambda run_dir, env: run_stage_s1(run_dir, env, g0_mode="direct"),
     "g3_vlm": lambda run_dir, env: run_stage_g3_vlm(run_dir, env, Path(os.environ["UAVRGB_STUDENT_CKPT"].strip())),

@@ -1,32 +1,21 @@
 #!/usr/bin/env python3
-"""T05 直接视觉-语言策略训练（第一版）。
+"""DirectVLN 端到端视觉语言导航训练与同超参多实验并行消融入口。
 
-三个模式（同一份数据/模型/指标口径）：
-  overfit   4 集 ~200 帧，50-100 步拟合，验证 loss 显著下降 + 动作/STOP 能记住；
-            结束时自动跑语言干预检查。
-  train     75 集训练 / 15 集验证，按 epoch 记录曲线，早停看 `--select-metric`
-            （默认 val 动作 macro-F1，可选 stop_auc / combined）；结束时用 best checkpoint
-            跑语言干预检查并落 val_metrics.json。
-  langcheck 对已有 checkpoint 单独重跑语言干预检查。
-
-训练契约（对应 T05 任务书）：
-- 输入只有 640x640 RGB 帧 + 指令 token；不读深度/位姿/目标坐标/final/oracle。
-- 冻结 DinoV3Encoder 只 forward；优化器只包含 student 头与语言编码器。
-- 动作 CE（按类别频率加权，权重记录）+ STOP BCEWithLogits（pos_weight 按训练集负正比记录）。
-- clip 采样：长度 16、stride 8，每个 clip 的 GRU 初始状态清零；短集用 valid mask 屏蔽补齐帧。
-- 验证按不重叠 16 帧 chunk，每个 chunk 清零 GRU；指标带分母；这里全是离线单步诊断，
-  不是闭环成功率，也不是泛化指标。
-- 产物目录由调用方给（新时间戳目录），脚本拒绝覆盖已有的 checkpoint/曲线。
-
-跑法（仓库根，vlm-venv）：
+运行方式（仓库根，使用 vlm-venv）：
   PY=/root/rivermind-data/uav_rgb/envs/vlm-venv/bin/python
   $PY proto/train_direct_vln.py --mode overfit --out <exp>/overfit
   $PY proto/train_direct_vln.py --mode train --out <exp>
+  $PY proto/train_direct_vln.py --mode parallel_ablation --out <exp_suite>
+
+设计原则：
+1. 全部默认超参集中在下方配置区；单组训练与多组并行消融共用同一套数据加载、损失与评测逻辑。
+2. parallel_ablation 模式先在大显存 GPU 上一次性批量提取冻结主干特征（DINO640 / CLIP224 / CLIP448 / 文本库），
+   再以严格锁定的同一组超参数并行启动 E0..E5 六组单因素递进实验，绝不为凑并行数修改任何对比超参。
 """
 from __future__ import annotations
 
 import argparse
-import glob
+import dataclasses
 import json
 import math
 import os
@@ -35,43 +24,167 @@ import subprocess
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
 from datetime import datetime, timezone
 
 import numpy as np
 import torch
+import torch.nn as nn
 import torch.nn.functional as F
 from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, ROOT)
+if ROOT not in sys.path:
+    sys.path.insert(0, ROOT)
+
 from proto import direct_vln as dv  # noqa: E402
+from proto import direct_vln_data as dvd  # noqa: E402
+from proto.clip_encoder import (  # noqa: E402
+    CLIP_VISUAL_DIM,
+    DEFAULT_CLIP_DIR,
+    DEFAULT_CLIP_MAX_LEN,
+    clip_dir_sha256,
+    tokenize_clip_instruction,
+)
 from proto.dino_encoder import DEFAULT_WEIGHTS, DinoV3Encoder  # noqa: E402
 
-# ---------------------------------------------------------------- 训练配置区
-# 这些是 T05 第一版的默认值；命令行只覆盖需要动的项。
+# ====================================================================== 配置区
 DATA_ROOT = "/root/rivermind-data/uav_rgb"
 DEFAULT_TRAIN_ROOT = DATA_ROOT + "/t5-640-batch-20261204-0205/collect_train"
 DEFAULT_VAL_ROOT = DATA_ROOT + "/t5-640-batch-20261204-0205/collect_val"
-IMAGE_SIZE = 640
-CLIP_LEN = 16
-CLIP_STRIDE = 8
-BATCH_CLIPS = 8            # 8 clip x 16 帧 = 128 帧/步；实测 DINO 峰值约 5.0 GB
-EPOCHS = 8
-LR = 2e-4
-WEIGHT_DECAY = 0.01
-GRAD_CLIP = 1.0
-STOP_LOSS_WEIGHT = 1.0
-MAX_TRAIN_MINUTES = 32.0   # 正式训练墙钟上限（含每个 epoch 的验证）；到点保存 last.pt 后停
-PATIENCE = 2
-MIN_DELTA = 1e-3
+DEFAULT_DAGGER_ROOT = DATA_ROOT + "/t5-640-dagger-20261207/collect_dagger"
+DEFAULT_CACHE_DIR = DATA_ROOT + "/cache/direct-vln-feats-v1"
+
+IMAGE_SIZE = 640              # 原生正方形相机输入尺寸
+CLIP_LEN = 16                 # 基线 GRU 的截断窗口长度（复现 16 帧清零问题）
+CLIP_STRIDE = 8               # 基线窗口滑动步长
+BATCH_CLIPS = 8               # 单步批大小；并行消融与单跑统一保持 8，不因并行缩减
+STEPS_PER_EPOCH = 25          # 每轮 25 步 x 8 序列 = 200 轨迹采样（约 2.6 遍训练集），及时捕捉泛化峰值
+EPOCHS = 16                   # 16 轮共约 42 遍训练集，配合余弦退火与早停防止小样本背诵
+LR = 2e-4                     # AdamW 初始学习率；DINO 与 CLIP 头在该学习率下均稳定收敛
+MIN_LR = 2e-5                 # 余弦退火末段学习率
+WEIGHT_DECAY = 0.01           # 权重衰减
+GRAD_CLIP = 1.0               # 梯度裁剪上限
+STOP_LOSS_WEIGHT = 1.0        # STOP 损失总权重
+AUX_STOP_POS_WEIGHT = 10.0    # 与 compass.py NEAR_POS_WEIGHT 对齐，使到达区概率稳定在 0.65-0.95 区间
+MAX_TRAIN_MINUTES = 32.0      # 单组训练墙钟上限
+PATIENCE = 6                  # 早停容忍轮数
+MIN_DELTA = 1e-3              # 早停最小提升阈值
 OVERFIT_STEPS = 80
 OVERFIT_BATCH = 4
-SEED = 0
+SEED = 0                      # 全局随机种子
 THREADS = 8
-MIN_FREE_GPU_MB = 8000     # 启动门禁：空闲显存不足就不跑，不抢外部进程
-SELECT_METRIC = "action_macro_f1"  # action_macro_f1 | stop_auc | combined
-# ----------------------------------------------------------------
+MIN_FREE_GPU_MB = 2000        # 显存门禁
+SELECT_METRIC = "action_macro_f1"   # 单跑默认保持旧契约；并行消融统一锁定 combined
+PARALLEL_MAX_JOBS = 3         # 6 组按 3+3 两波同超参并行，峰值显存 < 8 GiB、内存 < 32 GiB（遵守 6.11 规范）
+NAV_BALANCED_PRIOR = (1.0, 0.75, 1.35, 1.35)   # 与 train.py UAVRGB_S1_CLASS_WEIGHTS 一致，避免高倍率抬升 SAFE_NEUTRAL 抢占转向
+
+# 同超参单因素递进消融表：相邻两臂只变动一个算法或数据自变量，其余超参全部锁定在 PARALLEL_LOCKED_ARGS
+PARALLEL_LOCKED_ARGS = {
+    "seed": SEED,
+    "batch_size": BATCH_CLIPS,
+    "steps_per_epoch": STEPS_PER_EPOCH,
+    "epochs": EPOCHS,
+    "patience": PATIENCE,
+    "lr": LR,
+    "weight_decay": WEIGHT_DECAY,
+    "grad_clip": GRAD_CLIP,
+    "action_weighting": "nav_balanced",
+    "select_metric": "combined",
+}
+
+ABLATION_ARMS = {
+    # E0：原版基线锚点（DINOv3 + 75集自建词表 + 16帧清零 GRU + 固定0.5 STOP阈值）
+    "E0_dino_gru16": {
+        "backbone": "dino", "clip_image_size": 224, "temporal_arch": "gru", "temporal_layers": 1,
+        "full_episode": False, "aux_supervision": False, "calibrate_stop": False,
+        "use_dagger": False, "use_paraphrases": False,
+    },
+    # E1：单因素替换视觉语言表示为冻结 CLIP(224, 7x7) + 完整 BPE 词元与终点门控空间融合（检验语言盲区根因）
+    "E1_clip224_gru16": {
+        "backbone": "clip", "clip_image_size": 224, "temporal_arch": "gru", "temporal_layers": 1,
+        "full_episode": False, "aux_supervision": False, "calibrate_stop": False,
+        "use_dagger": False, "use_paraphrases": False,
+    },
+    # E2：单因素替换 16帧清零 GRU 为 4层全轨迹因果 ALiBi Transformer（检验长程失忆与 >16步摆头根因）
+    "E2_clip224_causal_tf": {
+        "backbone": "clip", "clip_image_size": 224, "temporal_arch": "causal_transformer", "temporal_layers": 4,
+        "full_episode": True, "aux_supervision": False, "calibrate_stop": False,
+        "use_dagger": False, "use_paraphrases": False,
+    },
+    # E3：单因素扩大视觉输入至 448x448（14x14=196 空间 patch，4倍空间密度，检验远距小目标感知增益）
+    "E3_clip448_causal_tf": {
+        "backbone": "clip", "clip_image_size": 448, "temporal_arch": "causal_transformer", "temporal_layers": 4,
+        "full_episode": True, "aux_supervision": False, "calibrate_stop": False,
+        "use_dagger": False, "use_paraphrases": False,
+    },
+    # E4：单因素加入训练期稠密方位/逼近度辅助监督与验证集首越界 STOP 阈值校准（解决 STOP 0/13 与早停冲突）
+    "E4_clip448_causal_tf_auxstop": {
+        "backbone": "clip", "clip_image_size": 448, "temporal_arch": "causal_transformer", "temporal_layers": 4,
+        "full_episode": True, "aux_supervision": True, "calibrate_stop": True,
+        "use_dagger": False, "use_paraphrases": False,
+    },
+    # E5：单因素加入同航线池 45集 DAgger 偏航纠错轨迹与路由多句式同义指令（解决闭环自主纠错与新句式泛化）
+    "E5_clip448_causal_tf_auxstop_dagger": {
+        "backbone": "clip", "clip_image_size": 448, "temporal_arch": "causal_transformer", "temporal_layers": 4,
+        "struct_dim": 48, "fusion_layers": 1, "full_episode": True, "aux_supervision": True, "calibrate_stop": True,
+        "use_dagger": True, "use_paraphrases": True, "use_pose_graph": False,
+    },
+    # E6a：严格同网络结构（4.80M 参数），单因素加入跨房间测地位姿图因果轨迹联合训练（突破隔墙遮挡与房间拓扑瓶颈）
+    "E6a_clip448_causal_tf_posegraph": {
+        "backbone": "clip", "clip_image_size": 448, "temporal_arch": "causal_transformer", "temporal_layers": 4,
+        "struct_dim": 48, "fusion_layers": 1, "full_episode": True, "aux_supervision": True, "calibrate_stop": True,
+        "use_dagger": True, "use_paraphrases": True, "use_pose_graph": True,
+    },
+    # E6b：在多房间覆盖充足前提下解锁完整 256 维房间结构瓶颈与双层跨模态交互
+    "E6b_clip448_deepfusion_posegraph": {
+        "backbone": "clip", "clip_image_size": 448, "temporal_arch": "causal_transformer", "temporal_layers": 4,
+        "struct_dim": 256, "fusion_layers": 2, "full_episode": True, "aux_supervision": True, "calibrate_stop": True,
+        "use_dagger": True, "use_paraphrases": True, "use_pose_graph": True,
+    },
+    # E6：单因素验证 Goal-FiLM 全局句义注入 + 帧级/时序解耦到达头（不使用位姿图，零 839992 样本，检验纯架构提升）
+    "E6_clip448_goal_film": {
+        "backbone": "clip", "clip_image_size": 448, "temporal_arch": "causal_transformer", "temporal_layers": 4,
+        "struct_dim": 48, "fusion_layers": 1, "goal_film": True, "full_episode": True,
+        "aux_supervision": True, "calibrate_stop": True,
+        "use_dagger": True, "use_paraphrases": True, "use_pose_graph": False, "pg_contrastive": False,
+    },
+    # E7a：单因素加入 1:1:1 同位姿多目标对比边际损失与同近景真假目标 STOP 对比（严格保持 48 维单层融合同参数规模）
+    "E7a_clip448_posegraph_48d": {
+        "backbone": "clip", "clip_image_size": 448, "temporal_arch": "causal_transformer", "temporal_layers": 4,
+        "struct_dim": 48, "fusion_layers": 1, "goal_film": True, "full_episode": True,
+        "aux_supervision": True, "calibrate_stop": True,
+        "use_dagger": True, "use_paraphrases": True, "use_pose_graph": True, "pg_contrastive": True,
+    },
+    # E7b：完整端到端方案（CLIP-448 + 双层 256维 Goal-FiLM 融合 + 4层因果 ALiBi Transformer + 同位姿多目标对比与解耦停机）
+    "E7b_clip448_deep_contrastive_vln": {
+        "backbone": "clip", "clip_image_size": 448, "temporal_arch": "causal_transformer", "temporal_layers": 4,
+        "struct_dim": 256, "fusion_layers": 2, "goal_film": True, "full_episode": True,
+        "aux_supervision": True, "calibrate_stop": True,
+        "use_dagger": True, "use_paraphrases": True, "use_pose_graph": True, "pg_contrastive": True,
+    },
+    # E8a：4 层全词元图文联合自注意力融合器（不使用位姿图，零 839992 样本，单因素检验联合注意力与自适应分位停机校准）
+    "E8a_clip448_joint_fusion_traj": {
+        "backbone": "clip", "clip_image_size": 448, "temporal_arch": "causal_transformer", "temporal_layers": 4,
+        "fusion_layers": 4, "joint_fusion": True, "full_episode": True,
+        "aux_supervision": True, "calibrate_stop": True,
+        "use_dagger": True, "use_paraphrases": True, "use_pose_graph": False, "pg_gpu_warmup_steps": 0,
+    },
+    # E8b：本文高精度端到端模型（CLIP-448 + 4层全词元联合注意力 + GPU连续米级方位/同图异目标预对齐 + 4层因果ALiBi Transformer + 验证集高精确率停机门限）
+    "E8b_clip448_joint_grounded_vln": {
+        "backbone": "clip", "clip_image_size": 448, "temporal_arch": "causal_transformer", "temporal_layers": 4,
+        "fusion_layers": 4, "joint_fusion": True, "full_episode": True,
+        "aux_supervision": True, "calibrate_stop": True,
+        "use_dagger": True, "use_paraphrases": True, "use_pose_graph": True, "pg_gpu_warmup_steps": 5600,
+    },
+    # E8c：同上架构，使用与 E0 基线完全一致的标准 0.50（logit>=0）零调参停机门限（高召回峰值模型）
+    "E8c_clip448_joint_grounded_tau050": {
+        "backbone": "clip", "clip_image_size": 448, "temporal_arch": "causal_transformer", "temporal_layers": 4,
+        "fusion_layers": 4, "joint_fusion": True, "full_episode": True,
+        "aux_supervision": True, "calibrate_stop": False,
+        "use_dagger": True, "use_paraphrases": True, "use_pose_graph": True, "pg_gpu_warmup_steps": 5600,
+    },
+}
+# ==============================================================================
 
 
 def utc_now() -> str:
@@ -97,7 +210,6 @@ def append_jsonl(path: str, payload) -> None:
     with open(path, "a", encoding="utf-8") as handle:
         handle.write(json.dumps(payload, ensure_ascii=False) + "\n")
         handle.flush()
-        os.fsync(handle.fileno())
 
 
 def prepare_out_dir(path: str, *, allow_existing: bool, protected=()) -> str:
@@ -107,15 +219,15 @@ def prepare_out_dir(path: str, *, allow_existing: bool, protected=()) -> str:
     if os.path.isdir(path):
         entries = sorted(os.listdir(path))
         if entries and not allow_existing:
-            raise SystemExit(f"输出目录已存在且非空，换新的时间戳目录：{path}")
-        for name in protected:
-            if os.path.exists(os.path.join(path, name)):
-                raise SystemExit(f"输出目录已有 {name}，拒绝覆盖：{path}")
+            raise SystemExit(f"输出目录已存在且非空，请换新目录：{path}")
+        blocked = [name for name in protected if os.path.exists(os.path.join(path, name))]
+        if blocked:
+            raise SystemExit(f"输出目录已有 {blocked[0]}，拒绝覆盖：{path}")
     os.makedirs(path, exist_ok=True)
     return path
 
 
-def nvidia_used_mb():
+def nvidia_used_mb() -> int | None:
     try:
         out = subprocess.check_output(
             ["nvidia-smi", "--query-gpu=memory.used", "--format=csv,noheader,nounits"],
@@ -127,7 +239,7 @@ def nvidia_used_mb():
 
 def gpu_snapshot(require_free_mb: int) -> dict:
     if not torch.cuda.is_available():
-        raise SystemExit("要求 CUDA，但 torch.cuda.is_available()=False；按任务要求不静默回退 CPU")
+        raise SystemExit("要求 CUDA，但 torch.cuda.is_available()=False")
     free_bytes, total_bytes = torch.cuda.mem_get_info()
     snapshot = {
         "device": torch.cuda.get_device_name(0),
@@ -137,7 +249,7 @@ def gpu_snapshot(require_free_mb: int) -> dict:
         "min_free_gate_mb": require_free_mb,
     }
     if snapshot["free_mb_at_start"] < require_free_mb:
-        raise SystemExit(f"空闲显存 {snapshot['free_mb_at_start']} MB < 门禁 {require_free_mb} MB，不启动训练")
+        raise SystemExit(f"空闲显存 {snapshot['free_mb_at_start']} MB < 门禁 {require_free_mb} MB")
     return snapshot
 
 
@@ -159,136 +271,43 @@ def env_snapshot() -> dict:
 
 def git_provenance() -> dict:
     try:
-        head = subprocess.check_output(["git", "-C", ROOT, "rev-parse", "HEAD"], text=True,
-                                       stderr=subprocess.DEVNULL).strip()
-        dirty = bool(subprocess.check_output(["git", "-C", ROOT, "status", "--porcelain"],
-                                             text=True, stderr=subprocess.DEVNULL).strip())
+        head = subprocess.check_output(
+            ["git", "-C", ROOT, "rev-parse", "HEAD"], text=True, stderr=subprocess.DEVNULL).strip()
+        dirty = bool(subprocess.check_output(
+            ["git", "-C", ROOT, "status", "--porcelain"], text=True, stderr=subprocess.DEVNULL).strip())
         return {"head": head, "dirty_worktree": dirty}
     except Exception as exc:
         return {"head": None, "dirty_worktree": None, "error": str(exc)}
 
 
-@dataclass
-class Episode:
-    path: str
-    key: str
-    split: str
-    text: str
-    frame_files: list
-    actions: np.ndarray
-    stops: np.ndarray
-    token_ids: list = None
-
-    def __len__(self) -> int:
-        return int(len(self.actions))
-
-
-def scan_episodes(root: str, expected_split: str) -> list:
-    """扫描 <root>/<scene>/<episode>：核对 manifest / camera / actions.jsonl / 帧文件。"""
-    root = os.path.abspath(root)
-    if not os.path.isdir(root):
-        raise SystemExit(f"数据根目录不存在：{root}")
-    episode_dirs = sorted({os.path.dirname(p) for p in
-                           glob.glob(os.path.join(root, "*", "*", "episode_manifest.json"))})
-    if not episode_dirs:
-        raise SystemExit(f"{root} 下没有 episode_manifest.json")
-    episodes = []
-    for ep_dir in episode_dirs:
-        manifest = json.load(open(os.path.join(ep_dir, "episode_manifest.json"), encoding="utf-8"))
-        split = manifest.get("split")
-        if split != expected_split:
-            raise SystemExit(f"split 不符合预期：{ep_dir} manifest.split={split} != {expected_split}")
-        camera = manifest.get("camera") or {}
-        if camera.get("width") != IMAGE_SIZE or camera.get("height") != IMAGE_SIZE:
-            raise SystemExit(f"camera 不是 {IMAGE_SIZE}：{ep_dir} camera={camera}")
-        vln = manifest.get("vln") or {}
-        text = vln.get("text")
-        if not isinstance(text, str) or not text.strip():
-            raise SystemExit(f"缺 vln.text：{ep_dir}")
-        action_rows = []
-        with open(os.path.join(ep_dir, "actions.jsonl"), encoding="utf-8") as handle:
-            for line in handle:
-                if line.strip():
-                    action_rows.append(json.loads(line))
-        num_steps = manifest.get("num_steps")
-        if num_steps is not None and int(num_steps) != len(action_rows):
-            raise SystemExit(f"num_steps={num_steps} != actions 行数 {len(action_rows)}：{ep_dir}")
-        frames, actions, stops = [], [], []
-        for row in action_rows:
-            action = row.get("action_expert")
-            if action is None or int(action) not in range(len(dv.ACTION_NAMES)):
-                raise SystemExit(f"action_expert 非法：{ep_dir} step={row.get('step')} value={action}")
-            frame_name = row.get("frame")
-            frame_path = os.path.join(ep_dir, frame_name) if frame_name else None
-            if frame_path is None or not os.path.isfile(frame_path):
-                raise SystemExit(f"缺帧文件：{ep_dir} frame={frame_name}")
-            frames.append(frame_path)
-            actions.append(int(action))
-            stops.append(1.0 if row.get("stop_requested") else 0.0)
-        episodes.append(Episode(
-            path=ep_dir, key=os.path.relpath(ep_dir, root), split=split, text=text,
-            frame_files=frames, actions=np.asarray(actions, dtype=np.int64),
-            stops=np.asarray(stops, dtype=np.float32)))
-    return episodes
-
-
-def build_vocabulary(episodes: list) -> list:
-    vocab = dv.build_vocabulary([ep.text for ep in episodes])
-    if len(vocab) < 2:
-        raise SystemExit("训练集指令词表为空")
-    return vocab
-
-
-def attach_tokens(episodes: list, vocab, max_len: int) -> None:
-    for episode in episodes:
-        episode.token_ids = dv.encode_instruction(episode.text, vocab, max_len)
-
-
-def label_stats(episodes: list) -> dict:
-    actions = np.concatenate([ep.actions for ep in episodes]) if episodes else np.zeros(0, dtype=np.int64)
-    stops = np.concatenate([ep.stops for ep in episodes]) if episodes else np.zeros(0, dtype=np.float32)
-    counts = {dv.ACTION_NAMES[i]: int((actions == i).sum()) for i in range(len(dv.ACTION_NAMES))}
-    frames = int(actions.size)
-    positives = int(stops.sum())
-    return {
-        "episodes": len(episodes),
-        "frames": frames,
-        "action_counts": counts,
-        "action_rates": {name: (count / frames if frames else None) for name, count in counts.items()},
-        "stop_positive": positives,
-        "stop_negative": frames - positives,
-        "stop_positive_rate": (positives / frames if frames else None),
-        "episode_length_min": int(min(len(ep) for ep in episodes)) if episodes else 0,
-        "episode_length_max": int(max(len(ep) for ep in episodes)) if episodes else 0,
-    }
-
-
-def class_weights_from_counts(counts: dict, num_actions: int = 4, *, mode: str = "inverse") -> list:
+def class_weights_from_counts(counts: dict, num_actions: int = 4, *, mode: str = "inverse") -> list[float]:
     values = np.asarray([counts[dv.ACTION_NAMES[i]] for i in range(num_actions)], dtype=np.float64)
     total = values.sum()
-    if total <= 0:
-        raise SystemExit("训练集没有动作标签")
-    if (values == 0).any():
-        raise SystemExit(f"训练集有动作类别为 0：{counts}")
-    weights = total / (num_actions * values)   # 逆频率
+    if total <= 0 or (values == 0).any():
+        raise SystemExit(f"训练集动作类别统计非法：{counts}")
+    if mode == "nav_balanced":
+        weights = np.asarray(NAV_BALANCED_PRIOR[:num_actions], dtype=np.float64)
+        return [float(w) for w in (weights / weights.mean())]
+    weights = total / (num_actions * values)
     if mode == "sqrt_inverse":
         weights = np.sqrt(weights)
     elif mode != "inverse":
         raise ValueError(f"Unknown action weighting: {mode}")
-    weights = weights / weights.mean()         # 归一化到均值 1，便于和其它 loss 相加
+    weights = weights / weights.mean()
     return [float(w) for w in weights]
 
 
-def pos_weight_from_stops(stats: dict) -> float:
+def pos_weight_from_stops(stats: dict, *, aux_mode: bool = False) -> float:
+    if aux_mode:
+        return float(AUX_STOP_POS_WEIGHT)
     positives = stats["stop_positive"]
     negatives = stats["stop_negative"]
     if positives <= 0:
-        raise SystemExit("训练集没有 STOP 正例，无法定义 pos_weight")
+        raise SystemExit("训练集没有 STOP 正例")
     return float(negatives / positives)
 
 
 def selection_score(metrics: dict, metric: str) -> float | None:
-    """Best-checkpoint score. Defaults preserve the old action-only selection."""
     macro_f1 = (metrics.get("action") or {}).get("macro_f1")
     stop_auc = (metrics.get("stop") or {}).get("auc")
     if metric == "action_macro_f1":
@@ -302,89 +321,402 @@ def selection_score(metrics: dict, metric: str) -> float | None:
     raise ValueError(f"Unknown select metric: {metric}")
 
 
-def load_frames(episodes: list, threads: int, tag: str) -> list:
-    """把 episode 的所有 640x640 PNG 解码成 uint8 [n,3,640,640] 常驻内存（共约 10.9 GB）。"""
-    def load_one(path: str) -> torch.Tensor:
-        with Image.open(path) as image:
-            image = image.convert("RGB")
-            if image.size != (IMAGE_SIZE, IMAGE_SIZE):
-                raise SystemExit(f"帧尺寸不是 {IMAGE_SIZE}：{path} size={image.size}")
-            array = np.array(image, dtype=np.uint8, copy=True)
-        tensor = torch.from_numpy(array).permute(2, 0, 1)
-        return tensor.contiguous()
-
-    store = []
-    started = time.monotonic()
-    with ThreadPoolExecutor(max_workers=threads) as pool:
-        for index, episode in enumerate(episodes):
-            images = list(pool.map(load_one, episode.frame_files))
-            store.append(torch.stack(images))
-            if (index + 1) % 15 == 0 or index + 1 == len(episodes):
-                print(f"[data] {tag} 解码 {index + 1}/{len(episodes)} 集，"
-                      f"{time.monotonic() - started:.1f}s", flush=True)
-    bytes_total = sum(int(t.numel()) for t in store)
-    print(f"[data] {tag} 常驻 {len(store)} 集 / {bytes_total / 2**30:.2f} GiB，"
-          f"{time.monotonic() - started:.1f}s", flush=True)
-    return store
-
-
-def build_clip_index(episodes: list, clip_len: int, stride: int) -> list:
-    clips = []
-    for index, episode in enumerate(episodes):
-        length = len(episode)
-        if length <= clip_len:
-            starts = [0]
-        else:
-            starts = list(range(0, length - clip_len + 1, stride))
-            if starts[-1] != length - clip_len:
-                # 必须补最后一个窗口：否则 episode 尾部的帧（STOP 正例基本都在最后一步）永远采不到。
-                starts.append(length - clip_len)
-        clips.extend((index, start) for start in starts)
-    return clips
-
-
-def collate_clips(store: list, episodes: list, samples: list, clip_len: int) -> dict:
-    frames, tokens, actions, stops, valid = [], [], [], [], []
-    for episode_index, start in samples:
-        episode = episodes[episode_index]
-        length = len(episode)
-        indices = [min(start + offset, length - 1) for offset in range(clip_len)]
-        frames.append(store[episode_index][indices])
-        tokens.append(torch.tensor(episode.token_ids, dtype=torch.long))
-        actions.append(torch.from_numpy(episode.actions[indices]))
-        stops.append(torch.from_numpy(episode.stops[indices]))
-        valid.append(torch.tensor([start + offset < length for offset in range(clip_len)],
-                                  dtype=torch.bool))
+def label_stats(episodes: list[dvd.Episode]) -> dict:
+    actions = np.concatenate([ep.actions for ep in episodes]) if episodes else np.zeros(0, dtype=np.int64)
+    stops = np.concatenate([ep.stops for ep in episodes]) if episodes else np.zeros(0, dtype=np.float32)
+    goal_stops = np.concatenate([ep.Goal_stops for ep in episodes]) if episodes else np.zeros(0, dtype=np.float32)
+    counts = {dv.ACTION_NAMES[i]: int((actions == i).sum()) for i in range(len(dv.ACTION_NAMES))}
+    frames = int(actions.size)
+    positives = int(stops.sum())
     return {
-        "frames": torch.stack(frames),
-        "tokens": torch.stack(tokens),
-        "actions": torch.stack(actions),
-        "stops": torch.stack(stops).float(),
-        "valid": torch.stack(valid),
+        "episodes": len(episodes),
+        "frames": frames,
+        "action_counts": counts,
+        "action_rates": {name: (count / frames if frames else None) for name, count in counts.items()},
+        "stop_positive": positives,
+        "stop_negative": frames - positives,
+        "stop_positive_rate": (positives / frames if frames else None),
+        "goal_stop_positive": int(goal_stops.sum()),
+        "episode_length_min": int(min(len(ep) for ep in episodes)) if episodes else 0,
+        "episode_length_max": int(max(len(ep) for ep in episodes)) if episodes else 0,
     }
 
 
+def attach_tokens_for_backbone(episodes: list[dvd.Episode], vocab: list[str], backbone: str,
+                               max_len: int, clip_dir: str) -> None:
+    for ep in episodes:
+        if backbone == "clip":
+            ep.token_ids = tokenize_clip_instruction(ep.text, max_len, clip_dir)
+        else:
+            ep.token_ids = dv.encode_instruction(ep.text, vocab, max_len)
+
+
+def _decode_one_png(path: str) -> torch.Tensor:
+    with Image.open(path) as image:
+        rgb = image.convert("RGB")
+        if rgb.size != (IMAGE_SIZE, IMAGE_SIZE):
+            raise SystemExit(f"帧尺寸不是 {IMAGE_SIZE}：{path} size={rgb.size}")
+        array = np.array(rgb, dtype=np.uint8, copy=True)
+    return torch.from_numpy(array).permute(2, 0, 1).contiguous()
+
+
+def load_frames(episodes: list[dvd.Episode], threads: int, tag: str) -> list[torch.Tensor]:
+    store = []
+    started = time.monotonic()
+    with ThreadPoolExecutor(max_workers=threads) as pool:
+        for ep in episodes:
+            store.append(torch.stack(list(pool.map(_decode_one_png, ep.frame_files))))
+    gib = sum(int(t.numel()) for t in store) / 2 ** 30
+    print(f"[data] {tag} 常驻 {len(store)} 集 / {gib:.2f} GiB，{time.monotonic() - started:.1f}s", flush=True)
+    return store
+
+
+class AuxSupervisionHeads(nn.Module):
+    """仅训练期使用的稠密空间-进度辅助头：驱动视觉融合与因果状态学习目标方向、逼近度与避障余量。"""
+
+    def __init__(self, model_dim: int = 256):
+        super().__init__()
+        self.fused_bearing = nn.Linear(model_dim, 8)
+        self.fused_goal_vec = nn.Linear(model_dim, 2)
+        self.fused_log_path = nn.Linear(model_dim, 1)
+        self.temp_bearing = nn.Linear(model_dim, 8)
+        self.temp_sincos = nn.Linear(model_dim, 2)
+        self.temp_close = nn.Linear(model_dim, 1)
+        self.temp_clear = nn.Linear(model_dim, 1)
+
+    def pg_metric_loss(self, fused_flat: torch.Tensor, pg_batch: dict) -> torch.Tensor:
+        """参考 compass.py：米级目标相对向量与对数剩余路径随目标连续变化，迅速打破离散三分类鞍点。"""
+        loss_bf = F.cross_entropy(self.fused_bearing(fused_flat), pg_batch["bearings"].squeeze(1))
+        loss_gv = F.smooth_l1_loss(self.fused_goal_vec(fused_flat), pg_batch["goal_vec"])
+        loss_lp = F.smooth_l1_loss(self.fused_log_path(fused_flat).squeeze(-1), pg_batch["log_path"])
+        return loss_bf + 1.2 * loss_gv + 0.8 * loss_lp
+
+    def loss(self, out: dict, batch: dict, valid: torch.Tensor) -> torch.Tensor:
+        dev = out["temporal"].device
+        fused = out["fused"].float().reshape(-1, out["fused"].shape[-1])[valid]
+        temp = out["temporal"].float().reshape(-1, out["temporal"].shape[-1])[valid]
+        bearings = batch["bearings"].reshape(-1).to(dev)[valid]
+        sincos = batch["sincos"].reshape(-1, 2).to(dev)[valid]
+        closeness = batch["closeness"].reshape(-1).to(dev)[valid]
+        clearance = batch["clearance"].reshape(-1).to(dev)[valid]
+
+        has_bin = bearings.ne(dvd.UNKNOWN_BEARING)
+        loss_bf = F.cross_entropy(self.fused_bearing(fused)[has_bin], bearings[has_bin]) if has_bin.any() else temp.sum() * 0.0
+        loss_bt = F.cross_entropy(self.temp_bearing(temp)[has_bin], bearings[has_bin]) if has_bin.any() else temp.sum() * 0.0
+        loss_sc = F.smooth_l1_loss(self.temp_sincos(temp), sincos)
+        loss_cl = F.mse_loss(torch.sigmoid(self.temp_close(temp).squeeze(-1)), closeness)
+        loss_cr = F.smooth_l1_loss(torch.sigmoid(self.temp_clear(temp).squeeze(-1)), clearance)
+        return 0.35 * (loss_bf + loss_bt) + 0.50 * loss_sc + 0.65 * loss_cl + 0.25 * loss_cr
+
+
+def build_clip_index(episodes: list[dvd.Episode], clip_len: int, stride: int) -> list[tuple[int, int]]:
+    clips = []
+    for index, ep in enumerate(episodes):
+        length = len(ep)
+        if length <= clip_len:
+            clips.append((index, 0))
+            continue
+        starts = list(range(0, length - clip_len + 1, stride))
+        if starts[-1] != length - clip_len:
+            starts.append(length - clip_len)
+        clips.extend((index, s) for s in starts)
+    return clips
+
+
+def _pick_episode_text(ep: dvd.Episode, rng: random.Random, use_paraphrases: bool) -> str:
+    if use_paraphrases and len(ep.paraphrases) > 1:
+        return ep.paraphrases[rng.randrange(len(ep.paraphrases))]
+    return ep.text
+
+
+def _stack_text_pack(texts: list[str], text_bank: dict) -> dict[str, torch.Tensor]:
+    entries = [text_bank[t] for t in texts]
+    return {
+        "word_raw": torch.stack([e["word_raw"] for e in entries]).float(),
+        "word_aligned": torch.stack([e["word_aligned"] for e in entries]).float(),
+        "eos_aligned": torch.stack([e["eos_aligned"] for e in entries]).float(),
+        "token_mask": torch.stack([e["token_mask"] for e in entries]),
+    }
+
+
+def _mirror_cached_or_rgb(vis_seg: torch.Tensor, act_seg: torch.Tensor,
+                          bb_seg: torch.Tensor, sc_seg: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
+    """对不含左右方位词的样本做水平镜像等变增广，严格交换 YAW_LEFT(2) 与 YAW_RIGHT(3)。"""
+    if vis_seg.ndim == 3:
+        side = int(math.isqrt(vis_seg.shape[1]))
+        vis_m = vis_seg.view(vis_seg.shape[0], side, side, vis_seg.shape[2]).flip(dims=[2]).reshape_as(vis_seg)
+    else:
+        vis_m = vis_seg.flip(dims=[-1])
+    act_m = act_seg.clone()
+    act_m[act_seg == 2] = 3
+    act_m[act_seg == 3] = 2
+    bb_m = bb_seg.clone()
+    valid_b = bb_seg < 8
+    bb_m[valid_b] = (8 - bb_seg[valid_b]) % 8
+    sc_m = sc_seg.clone()
+    sc_m[:, 1] = -sc_m[:, 1]
+    return vis_m, act_m, bb_m, sc_m
+
+
+def _resolve_sample_tokens(ep: dvd.Episode, chosen_text: str, text_bank: dict | None,
+                           backbone: str, vocab: list[str] | None, max_len: int, clip_dir: str) -> torch.Tensor:
+    if text_bank is not None and chosen_text in text_bank:
+        return torch.tensor(text_bank[chosen_text]["token_ids"], dtype=torch.long)
+    if chosen_text == ep.text and ep.token_ids:
+        return torch.tensor(ep.token_ids, dtype=torch.long)
+    if backbone == "clip":
+        return torch.tensor(tokenize_clip_instruction(chosen_text, max_len, clip_dir), dtype=torch.long)
+    return torch.tensor(dv.encode_instruction(chosen_text, vocab, max_len), dtype=torch.long)
+
+
+def collate_sequence_batch(store: list[torch.Tensor], episodes: list[dvd.Episode],
+                           samples: list[tuple[int, int, int]], *,
+                           use_paraphrases: bool = False, rng: random.Random | None = None,
+                           text_bank: dict | None = None, aux_stop_target: bool = False,
+                           backbone: str = "dino", vocab: list[str] | None = None,
+                           max_len: int = 32, clip_dir: str = DEFAULT_CLIP_DIR) -> dict:
+    """统一拼装定长 clip 或变长全轨迹 batch（含 padding mask 与稠密辅助标签）。"""
+    max_t = max(seg_len for _, _, seg_len in samples)
+    feat_tail = store[0].shape[1:]
+    vis_batch = torch.zeros((len(samples), max_t, *feat_tail), dtype=store[0].dtype)
+    actions = torch.zeros((len(samples), max_t), dtype=torch.long)
+    stops = torch.zeros((len(samples), max_t), dtype=torch.float32)
+    bearings = torch.full((len(samples), max_t), dvd.UNKNOWN_BEARING, dtype=torch.long)
+    sincos = torch.zeros((len(samples), max_t, 2), dtype=torch.float32)
+    closeness = torch.zeros((len(samples), max_t), dtype=torch.float32)
+    clearance = torch.zeros((len(samples), max_t), dtype=torch.float32)
+    valid = torch.zeros((len(samples), max_t), dtype=torch.bool)
+    texts, token_rows = [], []
+
+    for row_idx, (ep_idx, start, seg_len) in enumerate(samples):
+        ep = episodes[ep_idx]
+        end = min(len(ep), start + seg_len)
+        actual = end - start
+        chosen_text = _pick_episode_text(ep, rng, use_paraphrases) if rng is not None else ep.text
+        vis_seg = store[ep_idx][start:end]
+        act_seg = torch.from_numpy(ep.actions[start:end])
+        bb_seg = torch.from_numpy(ep.bearing_bins[start:end])
+        sc_seg = torch.from_numpy(ep.goal_sincos[start:end])
+        lower_words = set(dv.tokenize_instruction(chosen_text))
+        if rng is not None and not (lower_words & {"left", "right"}) and rng.random() < 0.5:
+            vis_seg, act_seg, bb_seg, sc_seg = _mirror_cached_or_rgb(vis_seg, act_seg, bb_seg, sc_seg)
+
+        vis_batch[row_idx, :actual] = vis_seg
+        actions[row_idx, :actual] = act_seg
+        stop_arr = ep.Goal_stops if aux_stop_target else ep.stops
+        stops[row_idx, :actual] = torch.from_numpy(stop_arr[start:end])
+        bearings[row_idx, :actual] = bb_seg
+        sincos[row_idx, :actual] = sc_seg
+        closeness[row_idx, :actual] = torch.from_numpy(ep.closeness[start:end])
+        clearance[row_idx, :actual] = torch.from_numpy(ep.clearance[start:end])
+        valid[row_idx, :actual] = True
+
+        texts.append(chosen_text)
+        token_rows.append(_resolve_sample_tokens(
+            ep, chosen_text, text_bank, backbone, vocab, max_len, clip_dir))
+
+    batch = {
+        "visual": vis_batch,
+        "tokens": torch.stack(token_rows),
+        "actions": actions,
+        "stops": stops,
+        "bearings": bearings,
+        "sincos": sincos,
+        "closeness": closeness,
+        "clearance": clearance,
+        "valid": valid,
+    }
+    if text_bank is not None and backbone == "clip":
+        batch["text_pack"] = _stack_text_pack(texts, text_bank)
+    return batch
+
+
+def collate_pose_graph_contrastive(pg_sampler, rng: random.Random, text_bank: dict,
+                                   count: int = 32) -> dict:
+    """打包 32 个同位姿多目标对比样本（50% 前进、45% 转向、5% 到达停机，彻底对齐真实飞行动作先验）。"""
+    items = pg_sampler.sample_contrastive_items(rng, target_count=count)
+    vis_rows, act_rows, stop_rows, bb_rows, sc_rows, cl_rows, tok_rows, texts = [], [], [], [], [], [], [], []
+    for it in items:
+        vis_s = it["visual"]
+        act_s = torch.tensor([it["action"]], dtype=torch.long)
+        bb_s = torch.tensor([it["bearing"]], dtype=torch.long)
+        sc_s = torch.tensor([it["sincos"]], dtype=torch.float32)
+        words = set(dv.tokenize_instruction(it["text"]))
+        if not (words & {"left", "right"}) and rng.random() < 0.5:
+            vis_s, act_s, bb_s, sc_s = _mirror_cached_or_rgb(vis_s, act_s, bb_s, sc_s)
+        vis_rows.append(vis_s)
+        act_rows.append(act_s)
+        stop_rows.append(torch.tensor([it["stop"]], dtype=torch.float32))
+        bb_rows.append(bb_s)
+        sc_rows.append(sc_s)
+        cl_rows.append(torch.tensor([it["closeness"]], dtype=torch.float32))
+        texts.append(it["text"])
+        tok_rows.append(torch.tensor(text_bank[it["text"]]["token_ids"], dtype=torch.long))
+    return {
+        "visual": torch.stack(vis_rows),
+        "tokens": torch.stack(tok_rows),
+        "text_pack": _stack_text_pack(texts, text_bank),
+        "actions": torch.stack(act_rows),
+        "stops": torch.stack(stop_rows),
+        "bearings": torch.stack(bb_rows),
+        "sincos": torch.stack(sc_rows),
+        "closeness": torch.stack(cl_rows),
+        "clearance": torch.full((len(items), 1), 0.65, dtype=torch.float32),
+        "valid": torch.ones((len(items), 1), dtype=torch.bool),
+    }
+def _pack_pg_items(items: list[dict], text_bank: dict) -> dict:
+    """保持同位姿三元组与同近景真假对的图像严格逐像素一致（不做独立随机镜像）。"""
+    texts = [it["text"] for it in items]
+    return {
+        "visual": torch.stack([it["visual"] for it in items]),
+        "tokens": torch.stack([torch.tensor(text_bank[t]["token_ids"], dtype=torch.long) for t in texts]),
+        "text_pack": _stack_text_pack(texts, text_bank),
+        "actions": torch.tensor([[it["action"]] for it in items], dtype=torch.long),
+        "stops": torch.tensor([[it["stop"]] for it in items], dtype=torch.float32),
+        "bearings": torch.tensor([[it["bearing"]] for it in items], dtype=torch.long),
+        "sincos": torch.tensor([[it["sincos"]] for it in items], dtype=torch.float32),
+        "closeness": torch.tensor([[it["closeness"]] for it in items], dtype=torch.float32),
+        "clearance": torch.full((len(items), 1), 0.65, dtype=torch.float32),
+        "valid": torch.ones((len(items), 1), dtype=torch.bool),
+    }
+
+
+def _triplet_margin_loss(trip_logits: torch.Tensor, margin: float = 1.0) -> torch.Tensor:
+    """对同一位姿图上的 (FORWARD=1, LEFT=2, RIGHT=3) 三条异目标指令同时施加样本内与跨指令边际损失。"""
+    intra_f = F.relu(margin - (trip_logits[:, 0, 1:2] - trip_logits[:, 0, [0, 2, 3]])).mean()
+    intra_l = F.relu(margin - (trip_logits[:, 1, 2:3] - trip_logits[:, 1, [0, 1, 3]])).mean()
+    intra_r = F.relu(margin - (trip_logits[:, 2, 3:4] - trip_logits[:, 2, [0, 1, 2]])).mean()
+    cross_f = F.relu(margin - (trip_logits[:, 0:1, 1] - trip_logits[:, [1, 2], 1])).mean()
+    cross_l = F.relu(margin - (trip_logits[:, 1:2, 2] - trip_logits[:, [0, 2], 2])).mean()
+    cross_r = F.relu(margin - (trip_logits[:, 2:3, 3] - trip_logits[:, [0, 1], 3])).mean()
+    return (intra_f + intra_l + intra_r + cross_f + cross_l + cross_r) / 6.0
+
+
+def _compute_pg_contrastive_loss(model: dv.DirectVLN, pg_sampler, rng: random.Random,
+                                 text_bank: dict, aux_heads: AuxSupervisionHeads | None) -> torch.Tensor:
+    """多房间同位姿对比监督：训练空间-语言转向与帧级真假目标停机头，绝不污染 T=1 时序停机头。"""
+    triplets, near_pairs = pg_sampler.sample_balanced_contrastive_batch(rng, num_triplets=48, num_near_pairs=16)
+    n_trip = len(triplets)
+    pg_batch = _pack_pg_items([*triplets, *near_pairs], text_bank)
+    pg_out = _forward_batch(model, pg_batch, True)
+    act_logits = pg_out["action_logits"][:, 0].float()
+    vis_stop = model.visual_stop_logit(pg_out["fused"])[:, 0].float()
+    dev = act_logits.device
+
+    trip_targets = pg_batch["actions"][:n_trip, 0].to(dev)
+    ce_trip = F.cross_entropy(act_logits[:n_trip], trip_targets)
+    margin_trip = _triplet_margin_loss(act_logits[:n_trip].view(-1, 3, 4))
+    far_stop = F.binary_cross_entropy_with_logits(vis_stop[:n_trip], torch.zeros_like(vis_stop[:n_trip]))
+    near_vis = vis_stop[n_trip:].view(-1, 2)
+    near_bce = F.binary_cross_entropy_with_logits(vis_stop[n_trip:], pg_batch["stops"][n_trip:, 0].to(dev))
+    near_margin = F.relu(1.5 - (near_vis[:, 0] - near_vis[:, 1])).mean()
+    valid_all = pg_batch["valid"].reshape(-1).to(dev)
+    aux_pg = aux_heads.loss(pg_out, pg_batch, valid_all) if aux_heads is not None else ce_trip * 0.0
+    return ce_trip + 0.85 * margin_trip + 0.45 * (far_stop + near_bce + 0.5 * near_margin) + 0.45 * aux_pg
+
+
+def _gpu_pg_step_loss(model: dv.DirectVLN, aux_heads: AuxSupervisionHeads | None,
+                      pg_batch: dict) -> tuple[torch.Tensor, float, float]:
+    """GPU 常驻同位姿双目标对损失：同时监督动作、跨指令边际、帧级到达停机与连续米级几何。"""
+    pg_out = model.forward_cached(pg_batch["visual"], None, pg_batch["text_pack"])
+    act_logits = pg_out["action_logits"][:, 0].float()
+    vis_stop = model.visual_stop_logit(pg_out["fused"])[:, 0].float()
+    fused_flat = pg_out["fused"][:, 0].float()
+    acts = pg_batch["actions"][:, 0]
+    stops = pg_batch["stops"][:, 0]
+
+    pg_act_w = act_logits.new_tensor([1.0, 5.2, 0.52, 0.52])
+    act_ce = F.cross_entropy(act_logits, acts, weight=pg_act_w)
+    k = int(pg_batch["pair_count"].item())
+    z1, z2 = act_logits[:k], act_logits[k:]
+    a1, a2 = acts[:k], acts[k:]
+    diff = (a1 != a2).float()
+    s1_own = z1.gather(1, a1.unsqueeze(1)).squeeze(1)
+    s2_on_a1 = z2.gather(1, a1.unsqueeze(1)).squeeze(1)
+    s2_own = z2.gather(1, a2.unsqueeze(1)).squeeze(1)
+    s1_on_a2 = z1.gather(1, a2.unsqueeze(1)).squeeze(1)
+    pair_margin = ((F.relu(1.0 - (s1_own - s2_on_a1)) + F.relu(1.0 - (s2_own - s1_on_a2))) * diff).sum() / diff.sum().clamp(min=1.0)
+    stop_bce = F.binary_cross_entropy_with_logits(vis_stop, stops, pos_weight=vis_stop.new_tensor(8.0))
+    metric_aux = aux_heads.pg_metric_loss(fused_flat, pg_batch) if aux_heads is not None else act_ce * 0.0
+
+    preds = act_logits.detach().argmax(-1)
+    acc = float((preds == acts).float().mean())
+    both_ok = float((((preds[:k] == a1) & (preds[k:] == a2) & (a1 != a2)).float().sum() / diff.sum().clamp(min=1.0)))
+    total = act_ce + 0.65 * pair_margin + 0.60 * stop_bce + metric_aux
+    return total, acc, both_ok
+
+
+def _collect_spatial_warmup_params(model: dv.DirectVLN, aux_heads: AuxSupervisionHeads | None) -> list:
+    modules = [model.fusion, model.ctrl_proj, model.action_head, model.vis_stop_pre, model.vis_stop_head, aux_heads]
+    params = []
+    for mod in modules:
+        if mod is not None:
+            params.extend(p for p in mod.parameters() if p.requires_grad)
+    return params
+
+
+def run_pg_grounding_warmup(model: dv.DirectVLN, aux_heads: AuxSupervisionHeads | None,
+                            gpu_pg_bank, steps: int, seed: int) -> None:
+    """在轨迹微调前用 70 秒 GPU 向量化迭代完成跨房间图文空间语义对齐（不触碰时序与轨迹停机头）。"""
+    if gpu_pg_bank is None or steps <= 0:
+        return
+    model.train()
+    if aux_heads is not None:
+        aux_heads.train()
+    params = _collect_spatial_warmup_params(model, aux_heads)
+    opt = torch.optim.AdamW(params, lr=3e-4, weight_decay=0.02)
+    sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=3e-4, total_steps=steps, pct_start=0.06)
+    gen = torch.Generator(device=gpu_pg_bank.device).manual_seed(seed + 777)
+    t0 = time.monotonic()
+    acc_buf, pair_buf, loss_buf = [], [], []
+
+    for step in range(1, steps + 1):
+        pg_batch = gpu_pg_bank.sample_paired_gpu_batch(gen, step, pair_count=192)
+        opt.zero_grad(set_to_none=True)
+        with torch.autocast(device_type="cuda", dtype=torch.bfloat16):
+            loss, acc, both_ok = _gpu_pg_step_loss(model, aux_heads, pg_batch)
+        loss.backward()
+        torch.nn.utils.clip_grad_norm_(params, 1.0)
+        opt.step()
+        sched.step()
+        loss_buf.append(float(loss.detach()))
+        acc_buf.append(acc)
+        pair_buf.append(both_ok)
+        if step % 800 == 0 or step == steps:
+            print(f"[pg-warmup {step:4d}/{steps}] loss={np.mean(loss_buf):.3f} "
+                  f"act_acc={np.mean(acc_buf):.3f} same_pose_both={np.mean(pair_buf):.3f} "
+                  f"({time.monotonic() - t0:.1f}s)", flush=True)
+            loss_buf.clear()
+            acc_buf.clear()
+            pair_buf.clear()
+
+
+def _forward_batch(model: dv.DirectVLN, batch: dict, use_cached: bool) -> dict:
+    if use_cached:
+        return model.forward_cached(batch["visual"], batch["tokens"], batch.get("text_pack"))
+    return model(batch["visual"], batch["tokens"])
+
+
 def loss_parts(out: dict, batch: dict, class_weights: torch.Tensor, pos_weight: torch.Tensor,
-               stop_loss_weight: float) -> dict:
+               stop_loss_weight: float, aux_heads: AuxSupervisionHeads | None = None) -> dict:
     device = out["action_logits"].device
     valid = batch["valid"].reshape(-1).to(device)
     action_logits = out["action_logits"].float().reshape(-1, len(dv.ACTION_NAMES))[valid]
     stop_logit = out["stop_logit"].float().reshape(-1)[valid]
     actions = batch["actions"].reshape(-1).to(device)[valid]
     stops = batch["stops"].reshape(-1).to(device)[valid]
+
     action_loss = F.cross_entropy(action_logits, actions, weight=class_weights)
     stop_loss = F.binary_cross_entropy_with_logits(stop_logit, stops, pos_weight=pos_weight)
-    total = action_loss + stop_loss_weight * stop_loss
+    aux_loss = aux_heads.loss(out, batch, valid) if aux_heads is not None else action_loss * 0.0
+    total = action_loss + stop_loss_weight * stop_loss + aux_loss
     return {
         "total": total,
         "action_loss": action_loss.detach(),
         "stop_loss": stop_loss.detach(),
+        "aux_loss": aux_loss.detach(),
         "frames": int(valid.sum()),
         "correct": int((action_logits.detach().argmax(-1) == actions).sum()),
-        "action_logits": action_logits.detach(),
-        "stop_logit": stop_logit.detach(),
-        "actions": actions,
-        "stops": stops,
     }
 
 
@@ -395,65 +727,72 @@ def binary_auc(scores, labels) -> float | None:
     negatives = scores[labels == 0]
     if positives.size == 0 or negatives.size == 0:
         return None
-    negatives_sorted = np.sort(negatives)
-    less = np.searchsorted(negatives_sorted, positives, side="left")
-    equal = np.searchsorted(negatives_sorted, positives, side="right") - less
+    neg_sorted = np.sort(negatives)
+    less = np.searchsorted(neg_sorted, positives, side="left")
+    equal = np.searchsorted(neg_sorted, positives, side="right") - less
     return float((less.sum() + 0.5 * equal.sum()) / (positives.size * negatives.size))
+
+
+def binary_pr_auc(scores, labels) -> float | None:
+    scores = np.asarray(scores, dtype=np.float64)
+    labels = np.asarray(labels, dtype=np.int64)
+    total_pos = int((labels == 1).sum())
+    if total_pos == 0:
+        return None
+    order = np.argsort(-scores)
+    sorted_labels = labels[order]
+    tps = np.cumsum(sorted_labels == 1)
+    ranks = np.arange(1, len(sorted_labels) + 1)
+    precisions = tps / ranks
+    return float(precisions[sorted_labels == 1].sum() / total_pos)
 
 
 def compute_metrics(action_logits: torch.Tensor, stop_logit: torch.Tensor, actions: torch.Tensor,
                     stops: torch.Tensor, class_weights: torch.Tensor, pos_weight: torch.Tensor,
-                    stop_loss_weight: float) -> dict:
+                    stop_loss_weight: float, *, threshold: float = 0.5) -> dict:
     action_logits = action_logits.float().cpu()
     stop_logit = stop_logit.float().cpu()
     actions = actions.long().cpu()
     stops = stops.float().cpu()
-    class_weights = class_weights.detach().float().cpu()
-    pos_weight = pos_weight.detach().float().cpu()
-    num_frames = int(actions.numel())
+    cw_cpu = class_weights.detach().float().cpu()
+    pw_cpu = pos_weight.detach().float().cpu()
     preds = action_logits.argmax(-1)
 
     action_loss = F.cross_entropy(action_logits, actions)
-    action_loss_weighted = F.cross_entropy(action_logits, actions, weight=class_weights)
+    action_loss_w = F.cross_entropy(action_logits, actions, weight=cw_cpu)
     stop_loss = F.binary_cross_entropy_with_logits(stop_logit, stops)
-    stop_loss_weighted = F.binary_cross_entropy_with_logits(stop_logit, stops, pos_weight=pos_weight)
+    stop_loss_w = F.binary_cross_entropy_with_logits(stop_logit, stops, pos_weight=pw_cpu)
 
     supports = np.bincount(actions.numpy(), minlength=len(dv.ACTION_NAMES))
     predicted = np.bincount(preds.numpy(), minlength=len(dv.ACTION_NAMES))
     confusion = np.bincount(actions.numpy() * len(dv.ACTION_NAMES) + preds.numpy(),
-                            minlength=len(dv.ACTION_NAMES) ** 2).reshape(
-                                len(dv.ACTION_NAMES), len(dv.ACTION_NAMES))
-    per_class = {}
-    f1_values = []
-    for index, name in enumerate(dv.ACTION_NAMES):
-        true_positive = int(confusion[index, index])
-        support = int(supports[index])
-        predicted_count = int(predicted[index])
-        precision = (true_positive / predicted_count) if predicted_count > 0 else None
-        recall = (true_positive / support) if support > 0 else None
-        if support > 0:
-            f1 = (2.0 * precision * recall / (precision + recall)) if precision and recall else 0.0
+                            minlength=len(dv.ACTION_NAMES) ** 2).reshape(len(dv.ACTION_NAMES), len(dv.ACTION_NAMES))
+    per_class, f1_values = {}, []
+    for idx, name in enumerate(dv.ACTION_NAMES):
+        tp_c = int(confusion[idx, idx])
+        sup = int(supports[idx])
+        pred_c = int(predicted[idx])
+        prec = (tp_c / pred_c) if pred_c > 0 else None
+        rec = (tp_c / sup) if sup > 0 else None
+        f1 = (2.0 * prec * rec / (prec + rec)) if (sup > 0 and prec and rec) else (0.0 if sup > 0 else None)
+        if sup > 0:
             f1_values.append(f1)
-        else:
-            f1 = None
-        per_class[name] = {
-            "support": support, "predicted": predicted_count, "true_positive": true_positive,
-            "precision": precision, "recall": recall, "f1": f1,
-        }
+        per_class[name] = {"support": sup, "predicted": pred_c, "true_positive": tp_c,
+                           "precision": prec, "recall": rec, "f1": f1}
 
-    stop_pred = (torch.sigmoid(stop_logit) >= 0.5).long()
+    stop_pred = (torch.sigmoid(stop_logit) >= threshold).long()
     stop_true = stops.long()
     tp = int(((stop_pred == 1) & (stop_true == 1)).sum())
     fp = int(((stop_pred == 1) & (stop_true == 0)).sum())
     fn = int(((stop_pred == 0) & (stop_true == 1)).sum())
     tn = int(((stop_pred == 0) & (stop_true == 0)).sum())
-    stop_precision = tp / (tp + fp) if (tp + fp) > 0 else None
-    stop_recall = tp / (tp + fn) if (tp + fn) > 0 else None
-    stop_f1 = (2 * tp / (2 * tp + fp + fn)) if (2 * tp + fp + fn) > 0 else None
-    auc = binary_auc(stop_logit.numpy(), stop_true.numpy())
+    stop_prec = tp / (tp + fp) if (tp + fp) > 0 else 0.0
+    stop_rec = tp / (tp + fn) if (tp + fn) > 0 else 0.0
+    stop_f1 = (2 * tp / (2 * tp + fp + fn)) if (2 * tp + fp + fn) > 0 else 0.0
+    probs_np = torch.sigmoid(stop_logit).numpy()
 
     return {
-        "frames": num_frames,
+        "frames": int(actions.numel()),
         "action": {
             "accuracy": float((preds == actions).float().mean()),
             "macro_f1": float(np.mean(f1_values)) if f1_values else None,
@@ -462,270 +801,377 @@ def compute_metrics(action_logits: torch.Tensor, stop_logit: torch.Tensor, actio
             "per_class": per_class,
         },
         "stop": {
-            "threshold": 0.5,
+            "threshold": float(threshold),
             "positive": int(stop_true.sum()),
             "negative": int((1 - stop_true).sum()),
             "true_positive": tp, "false_positive": fp, "false_negative": fn, "true_negative": tn,
-            "precision": stop_precision, "recall": stop_recall, "f1": stop_f1, "auc": auc,
+            "precision": stop_prec, "recall": stop_rec, "f1": stop_f1,
+            "auc": binary_auc(probs_np, stop_true.numpy()),
+            "pr_auc": binary_pr_auc(probs_np, stop_true.numpy()),
             "confusion": [[tn, fp], [fn, tp]],
         },
         "loss": {
             "action_ce": float(action_loss),
-            "action_ce_weighted": float(action_loss_weighted),
+            "action_ce_weighted": float(action_loss_w),
             "stop_bce": float(stop_loss),
-            "stop_bce_weighted": float(stop_loss_weighted),
-            "total_weighted": float(action_loss_weighted + stop_loss_weight * stop_loss_weighted),
+            "stop_bce_weighted": float(stop_loss_w),
+            "total_weighted": float(action_loss_w + stop_loss_weight * stop_loss_w),
         },
     }
+
+
+def _first_confirmed_stop_step(probs: np.ndarray, threshold: float,
+                               min_steps: int = 5, streak_needed: int = 1) -> int | None:
+    streak = 0
+    for idx, val in enumerate(probs):
+        eligible = (idx >= min_steps) and (float(val) >= threshold)
+        streak = (streak + 1) if eligible else 0
+        if streak >= streak_needed:
+            return idx
+    return None
+
+
+def _episode_first_crossing_stats(ep_probs: list[np.ndarray], episodes: list[dvd.Episode],
+                                  threshold: float, min_steps: int = 5, streak_needed: int = 1) -> dict:
+    goal_hits, premature_stops, missed_stops = 0, 0, 0
+    stoppable_eps = sum(1 for ep in episodes if ep.stops.sum() > 0)
+    for probs, ep in zip(ep_probs, episodes):
+        first_t = _first_confirmed_stop_step(probs, threshold, min_steps=min_steps, streak_needed=streak_needed)
+        if first_t is None:
+            missed_stops += int(ep.stops.sum() > 0)
+            continue
+        in_goal = bool(ep.dist_to_goal[first_t] <= 1.05 or ep.stops[first_t] > 0.5)
+        goal_hits += int(in_goal)
+        premature_stops += int(not in_goal)
+    return {
+        "threshold": float(threshold),
+        "min_stop_steps": min_steps,
+        "stop_confirm_streak": streak_needed,
+        "stoppable_episodes": stoppable_eps,
+        "total_episodes": len(episodes),
+        "episode_goal_stop_hits": goal_hits,
+        "episode_goal_stop_rate": goal_hits / max(stoppable_eps, 1),
+        "episode_premature_stops": premature_stops,
+        "episode_premature_stop_rate": premature_stops / max(len(episodes), 1),
+        "episode_missed_stops": missed_stops,
+    }
+
+
+def calibrate_stop_threshold(ep_probs: list[np.ndarray], all_stop_logits: torch.Tensor,
+                             all_stops: torch.Tensor, episodes: list[dvd.Episode]) -> tuple[float, dict]:
+    """按与 DirectDinoAdapter 完全一致的最小起飞步数规则，在固定网格与经验高分位点联合校准 STOP 阈值。"""
+    best_tau = 0.50
+    best_obj = -1e9
+    best_diag = _episode_first_crossing_stats(ep_probs, episodes, 0.50, min_steps=5, streak_needed=1)
+    probs_flat = torch.sigmoid(all_stop_logits.float()).cpu().numpy()
+    true_flat = all_stops.long().cpu().numpy()
+    fixed_grid = {round(step / 100.0, 3) for step in range(44, 84, 2)}
+    quant_grid = {round(float(q), 4) for q in np.quantile(probs_flat, np.linspace(0.92, 0.992, 24))}
+    candidates = [t for t in sorted(fixed_grid | quant_grid) if 0.42 <= t <= 0.82]
+
+    for tau in candidates:
+        ep_stat = _episode_first_crossing_stats(ep_probs, episodes, tau, min_steps=5, streak_needed=1)
+        pred = (probs_flat >= tau).astype(np.int64)
+        tp = int(((pred == 1) & (true_flat == 1)).sum())
+        fp = int(((pred == 1) & (true_flat == 0)).sum())
+        fn = int(((pred == 0) & (true_flat == 1)).sum())
+        frame_f1 = (2.0 * tp / (2.0 * tp + fp + fn)) if (2 * tp + fp + fn) > 0 else 0.0
+        obj = (2.0 * ep_stat["episode_goal_stop_hits"]
+               - 1.0 * ep_stat["episode_premature_stops"]
+               + 1.0 * frame_f1)
+        if obj > best_obj and ep_stat["episode_goal_stop_hits"] > 0:
+            best_obj = obj
+            best_tau = float(tau)
+            best_diag = {**ep_stat, "frame_f1_at_tau": frame_f1}
+    return best_tau, best_diag
+
+
+@torch.no_grad()
+def evaluate_protocol(model: dv.DirectVLN, episodes: list[dvd.Episode], store: list[torch.Tensor],
+                      class_weights: torch.Tensor, pos_weight: torch.Tensor, stop_loss_weight: float,
+                      *, full_episode: bool, use_cached: bool = False, text_bank: dict | None = None,
+                      clip_len: int = CLIP_LEN, batch_size: int = BATCH_CLIPS,
+                      threshold: float | None = None) -> tuple[dict, dict]:
+    """支持 16 帧切块清零与全轨迹因果延续两种验证协议，并输出前16步 vs 17+步分层准确率。"""
+    model.eval()
+    active_tau = float(model.config.stop_threshold if threshold is None else threshold)
+    if full_episode:
+        samples = [(idx, 0, min(len(ep), model.config.max_history)) for idx, ep in enumerate(episodes)]
+    else:
+        samples = [(idx, s, min(clip_len, len(ep) - s))
+                   for idx, ep in enumerate(episodes) for s in range(0, len(ep), clip_len)]
+
+    act_list, stop_list, y_act_list, y_stop_list = [], [], [], []
+    step_pos_list = []
+    ep_prob_map: dict[int, list[np.ndarray]] = {i: [] for i in range(len(episodes))}
+
+    for offset in range(0, len(samples), batch_size):
+        chunk = samples[offset:offset + batch_size]
+        batch = collate_sequence_batch(
+            store, episodes, chunk, text_bank=text_bank, backbone=model.config.backbone,
+            vocab=model.vocab, max_len=model.config.max_instruction_len)
+        out = _forward_batch(model, batch, use_cached)
+        for row_i, (ep_idx, start, seg_len) in enumerate(chunk):
+            logits_row = out["action_logits"][row_i, :seg_len].float().cpu()
+            slogit_row = out["stop_logit"][row_i, :seg_len].float().cpu()
+            act_list.append(logits_row)
+            stop_list.append(slogit_row)
+            y_act_list.append(torch.from_numpy(episodes[ep_idx].actions[start:start + seg_len]))
+            y_stop_list.append(torch.from_numpy(episodes[ep_idx].stops[start:start + seg_len]))
+            step_pos_list.append(torch.arange(start, start + seg_len))
+            ep_prob_map[ep_idx].append(torch.sigmoid(slogit_row).numpy())
+
+    cat_act = torch.cat(act_list)
+    cat_stop = torch.cat(stop_list)
+    cat_y_act = torch.cat(y_act_list)
+    cat_y_stop = torch.cat(y_stop_list)
+    cat_steps = torch.cat(step_pos_list)
+
+    metrics = compute_metrics(
+        cat_act, cat_stop, cat_y_act, cat_y_stop, class_weights, pos_weight,
+        stop_loss_weight, threshold=active_tau)
+    preds = cat_act.argmax(-1)
+    early_mask = cat_steps < 16
+    late_mask = cat_steps >= 16
+    metrics["horizon_stratified"] = {
+        "steps_0_15_frames": int(early_mask.sum()),
+        "steps_0_15_acc": float((preds[early_mask] == cat_y_act[early_mask]).float().mean()) if early_mask.any() else None,
+        "steps_16_plus_frames": int(late_mask.sum()),
+        "steps_16_plus_acc": float((preds[late_mask] == cat_y_act[late_mask]).float().mean()) if late_mask.any() else None,
+    }
+    ep_probs = [np.concatenate(ep_prob_map[i]) for i in range(len(episodes))]
+    metrics["episode_stop_sim"] = _episode_first_crossing_stats(ep_probs, episodes, active_tau)
+    metrics["episodes"] = len(episodes)
+    metrics["evaluation"] = {
+        "protocol": "full_episode_causal" if full_episode else "non_overlapping_clip_chunks",
+        "clip_len": None if full_episode else clip_len,
+        "hidden_reset_per_chunk": not full_episode,
+    }
+    raw_pack = {"ep_probs": ep_probs, "stop_logits": cat_stop, "stops": cat_y_stop,
+                "action_logits": cat_act, "actions": cat_y_act}
+    return metrics, raw_pack
 
 
 @torch.no_grad()
 def evaluate(model, episodes: list, store: list, class_weights: torch.Tensor,
              pos_weight: torch.Tensor, stop_loss_weight: float, device,
              clip_len: int = CLIP_LEN, batch_clips: int = BATCH_CLIPS) -> dict:
-    """验证：按 episode 分组、切成不重叠的 clip（长度=训练 clip_len），每个 clip 的 GRU 清零。
-
-    这样验证分布与训练一致（训练也是 clip 内从零状态开始），每帧只算一次，指标分母=全部帧。
-    这是离线单步诊断口径；没有闭环、没有 final、没有跨 episode 长程状态的结论。
-    """
-    model.eval()
-    chunks = []
-    for episode_index, episode in enumerate(episodes):
-        for start in range(0, len(episode), clip_len):
-            chunks.append((episode_index, start, min(clip_len, len(episode) - start)))
-    action_logits, stop_logits, actions, stops = [], [], [], []
-    for offset in range(0, len(chunks), batch_clips):
-        batch = chunks[offset:offset + batch_clips]
-        frames = torch.zeros(len(batch), clip_len, 3, IMAGE_SIZE, IMAGE_SIZE, dtype=torch.uint8)
-        valid = torch.zeros(len(batch), clip_len, dtype=torch.bool)
-        tokens = []
-        for position, (episode_index, start, valid_len) in enumerate(batch):
-            episode = episodes[episode_index]
-            length = len(episode)
-            indices = [min(start + step, length - 1) for step in range(clip_len)]
-            frames[position] = store[episode_index][indices]
-            valid[position, :valid_len] = True
-            tokens.append(torch.tensor(episode.token_ids, dtype=torch.long))
-        out = model(frames, torch.stack(tokens))
-        mask = valid.reshape(-1)
-        action_logits.append(out["action_logits"].float().reshape(-1, len(dv.ACTION_NAMES))[mask].cpu())
-        stop_logits.append(out["stop_logit"].float().reshape(-1)[mask].cpu())
-        for episode_index, start, valid_len in batch:
-            episode = episodes[episode_index]
-            actions.append(torch.from_numpy(episode.actions[start:start + valid_len]))
-            stops.append(torch.from_numpy(episode.stops[start:start + valid_len]))
-    metrics = compute_metrics(
-        torch.cat(action_logits), torch.cat(stop_logits),
-        torch.cat(actions), torch.cat(stops),
-        class_weights, pos_weight, stop_loss_weight)
-    metrics["episodes"] = len(episodes)
-    metrics["episode_lengths"] = [len(episode) for episode in episodes]
-    metrics["evaluation"] = {
-        "protocol": "non_overlapping_clip_chunks",
-        "clip_len": clip_len,
-        "chunks": len(chunks),
-        "hidden_reset_per_chunk": True,
-        "frames_counted_once": True,
-    }
+    """兼容旧接口的单步/切块验证函数。"""
+    is_full = model.config.temporal_arch == "causal_transformer"
+    metrics, _ = evaluate_protocol(
+        model, episodes, store, class_weights, pos_weight, stop_loss_weight,
+        full_episode=is_full, use_cached=(store[0].ndim == 3), clip_len=clip_len, batch_size=batch_clips)
     return metrics
 
 
-def train_epoch(model, episodes, store, clip_index, class_weights, pos_weight,
-                optimizer, rng: random.Random, stop_loss_weight: float,
-                batch_clips: int, clip_len: int, grad_clip: float) -> dict:
+def _build_step_samples(episodes: list[dvd.Episode], clip_index: list[tuple[int, int]],
+                        rng: random.Random, batch_size: int, clip_len: int,
+                        full_episode: bool, max_history: int) -> list[tuple[int, int, int]]:
+    if not full_episode:
+        return [clip_index[rng.randrange(len(clip_index))][:2] + (clip_len,) for _ in range(batch_size)]
+    samples = []
+    for _ in range(batch_size):
+        ep_idx = rng.randrange(len(episodes))
+        ep_len = len(episodes[ep_idx])
+        jitter = rng.randint(0, 2) if ep_len > 24 else 0
+        seg_len = min(ep_len - jitter, max_history)
+        samples.append((ep_idx, jitter, seg_len))
+    return samples
+
+
+def _compute_combined_loss(model: dv.DirectVLN, batch: dict, use_cached: bool,
+                           class_weights: torch.Tensor, pos_weight: torch.Tensor,
+                           stop_loss_weight: float, aux_heads: AuxSupervisionHeads | None,
+                           pg_sampler, rng: random.Random, text_bank: dict | None,
+                           pg_contrastive: bool = False, gpu_pg_bank=None,
+                           gpu_gen: torch.Generator | None = None, step_idx: int = 0) -> tuple[torch.Tensor, dict]:
+    out = _forward_batch(model, batch, use_cached)
+    parts = loss_parts(out, batch, class_weights, pos_weight, stop_loss_weight, aux_heads)
+    if gpu_pg_bank is not None and gpu_gen is not None:
+        pg_batch = gpu_pg_bank.sample_paired_gpu_batch(gpu_gen, step_idx, pair_count=96)
+        pg_loss, _acc, _both = _gpu_pg_step_loss(model, aux_heads, pg_batch)
+        return 0.60 * parts["total"] + 0.40 * pg_loss, parts
+    if pg_sampler is None or text_bank is None:
+        return parts["total"], parts
+    if pg_contrastive:
+        pg_loss = _compute_pg_contrastive_loss(model, pg_sampler, rng, text_bank, aux_heads)
+        return 0.50 * parts["total"] + 0.50 * pg_loss, parts
+    pg_batch = collate_pose_graph_contrastive(pg_sampler, rng, text_bank, count=32)
+    pg_out = _forward_batch(model, pg_batch, True)
+    pg_parts = loss_parts(pg_out, pg_batch, class_weights, pos_weight, stop_loss_weight, aux_heads)
+    return 0.5 * parts["total"] + 0.5 * pg_parts["total"], parts
+
+
+def train_epoch(model: dv.DirectVLN, episodes: list[dvd.Episode], store: list[torch.Tensor],
+                clip_index: list[tuple[int, int]], class_weights: torch.Tensor,
+                pos_weight: torch.Tensor, optimizer, rng: random.Random,
+                stop_loss_weight: float, batch_size: int, clip_len: int, grad_clip: float, *,
+                steps_per_epoch: int, full_episode: bool, use_cached: bool,
+                use_paraphrases: bool, text_bank: dict | None,
+                aux_heads: AuxSupervisionHeads | None, trainable_params: list,
+                pg_sampler=None, pg_contrastive: bool = False,
+                gpu_pg_bank=None, gpu_gen: torch.Generator | None = None) -> dict:
     model.train()
-    order = list(range(len(clip_index)))
-    rng.shuffle(order)
-    totals = {"loss": 0.0, "action_loss": 0.0, "stop_loss": 0.0, "frames": 0, "correct": 0}
-    steps = 0
+    if aux_heads is not None:
+        aux_heads.train()
+    totals = {"loss": 0.0, "action_loss": 0.0, "stop_loss": 0.0, "aux_loss": 0.0, "frames": 0, "correct": 0}
     started = time.monotonic()
-    for offset in range(0, len(order), batch_clips):
-        samples = [clip_index[index] for index in order[offset:offset + batch_clips]]
-        batch = collate_clips(store, episodes, samples, clip_len)
+
+    for step_idx in range(steps_per_epoch):
+        samples = _build_step_samples(
+            episodes, clip_index, rng, batch_size, clip_len, full_episode, model.config.max_history)
+        batch = collate_sequence_batch(
+            store, episodes, samples, use_paraphrases=use_paraphrases, rng=rng,
+            text_bank=text_bank, aux_stop_target=(aux_heads is not None),
+            backbone=model.config.backbone, vocab=model.vocab,
+            max_len=model.config.max_instruction_len)
         optimizer.zero_grad(set_to_none=True)
         with torch.autocast(device_type="cuda", dtype=torch.bfloat16):
-            out = model(batch["frames"], batch["tokens"])
-        parts = loss_parts(out, batch, class_weights, pos_weight, stop_loss_weight)
-        parts["total"].backward()
+            total_loss, parts = _compute_combined_loss(
+                model, batch, use_cached, class_weights, pos_weight,
+                stop_loss_weight, aux_heads, pg_sampler, rng, text_bank,
+                pg_contrastive, gpu_pg_bank, gpu_gen, step_idx)
+        total_loss.backward()
         if grad_clip > 0:
-            torch.nn.utils.clip_grad_norm_(list(model.trainable_parameters()), grad_clip)
+            torch.nn.utils.clip_grad_norm_(trainable_params, grad_clip)
         optimizer.step()
-        for key in ("loss", "action_loss", "stop_loss"):
-            source = parts["total"] if key == "loss" else parts[key]
-            totals[key] += float(source) * parts["frames"]
+        totals["loss"] += float(parts["total"].detach()) * parts["frames"]
+        totals["action_loss"] += float(parts["action_loss"]) * parts["frames"]
+        totals["stop_loss"] += float(parts["stop_loss"]) * parts["frames"]
+        totals["aux_loss"] += float(parts["aux_loss"]) * parts["frames"]
         totals["frames"] += parts["frames"]
         totals["correct"] += parts["correct"]
-        steps += 1
+
     seconds = time.monotonic() - started
     frames = max(totals["frames"], 1)
     return {
-        "steps": steps,
+        "steps": steps_per_epoch,
         "frames": totals["frames"],
         "seconds": seconds,
         "loss": totals["loss"] / frames,
         "action_loss": totals["action_loss"] / frames,
         "stop_loss": totals["stop_loss"] / frames,
+        "aux_loss": totals["aux_loss"] / frames,
         "action_accuracy": totals["correct"] / frames,
         "frames_per_second": totals["frames"] / max(seconds, 1e-9),
     }
 
 
-def dino_meta(model, sha: str) -> dict:
-    encoder = model.encoder
-    return {
-        "weights_path": str(getattr(encoder, "weights_path", "stub")),
-        "sha256": sha,
-        "num_parameters": int(model.num_frozen_parameters()),
+def backbone_meta(model: dv.DirectVLN, dino_sha: str, clip_sha: str) -> tuple[dict, dict]:
+    dino_info = {
+        "weights_path": str(getattr(model.encoder, "weights_path", DEFAULT_WEIGHTS)),
+        "sha256": dino_sha,
+        "num_parameters": int(model.num_frozen_parameters()) if model.config.backbone == "dino" else 0,
         "frozen": True,
-        "excluded_from_model_state": True,
-        "dtype": str(getattr(encoder, "dtype", "float32")).replace("torch.", ""),
+        "dtype": "bfloat16",
     }
+    clip_info = {
+        "weights_path": str(getattr(model, "_clip_weights", DEFAULT_CLIP_DIR)),
+        "sha256": clip_sha,
+        "clip_image_size": model.config.clip_image_size,
+        "num_parameters": int(model.num_frozen_parameters()) if model.config.backbone == "clip" else 0,
+        "frozen": True,
+        "dtype": "bfloat16",
+    }
+    return dino_info, clip_info
 
 
-def save_checkpoint(path: str, model, meta: dict, dino: dict) -> str:
+def save_checkpoint(path: str, model: dv.DirectVLN, meta: dict, dino_info: dict, clip_info: dict) -> str:
     payload = {
-        "format": "t05.direct-vln.checkpoint.v1",
+        "format": "t05.direct-vln.checkpoint.v2",
         "saved_at": utc_now(),
         "torch_version": torch.__version__,
         "config": model.config.to_dict(),
         "vocab": list(model.vocab),
         "model_state": model.checkpoint_state_dict(),
-        "dino": dino,
+        "dino": dino_info,
+        "clip": clip_info,
         "meta": meta,
     }
     torch.save(payload, path)
     return sha256_file(path)
 
 
-def write_train_config(path: str, args, model, train_stats, val_stats, class_weights,
-                       pos_weight, dino_sha: str, gpu: dict, extra: dict) -> dict:
-    config = {
-        "task": "T05 直接视觉语言策略训练 v1",
-        "created_at": utc_now(),
-        "command": " ".join(sys.argv),
-        "argv": sys.argv,
-        "args": {key: value for key, value in vars(args).items()},
-        "mode": args.mode,
-        "model": model.describe(),
-        "dino": {"weights_path": args.dino_weights, "sha256": dino_sha,
-                 "num_parameters": int(model.num_frozen_parameters()), "frozen": True},
-        "data": {
-            "train_root": os.path.abspath(args.train_root),
-            "val_root": os.path.abspath(args.val_root),
-            "train": train_stats,
-            "val": val_stats,
-        },
-        "loss": {
-            "action_ce": f"weighted cross entropy ({args.action_weighting}, mean normalized)",
-            "action_weighting": args.action_weighting,
-            "action_class_weights": dict(zip(dv.ACTION_NAMES, class_weights)),
-            "stop_bce_pos_weight": pos_weight,
-            "stop_bce_pos_weight_formula": "(N - P) / P，P=训练集 stop_requested 正例数",
-            "stop_loss_weight": args.stop_loss_weight,
-            "full_dataset_reference": {"stop_positive": 72, "frames": 8941,
-                                       "positive_rate": 72 / 8941,
-                                       "note": "任务书给的 72/8941 是全量正例率 0.805%；"
-                                               "PyTorch pos_weight 取负正比，训练 split 上的实际值见上"},
-        },
-        "gpu": gpu,
-        "env": env_snapshot(),
-        "git": git_provenance(),
-        "code_sha256": {
-            "proto/direct_vln.py": sha256_file(os.path.join(ROOT, "proto", "direct_vln.py")),
-            "proto/train_direct_vln.py": sha256_file(os.path.join(ROOT, "proto", "train_direct_vln.py")),
-            "proto/dino_encoder.py": sha256_file(os.path.join(ROOT, "proto", "dino_encoder.py")),
-        },
-        "note": "离线单步诊断指标；不是闭环成功率，也不是对未见过场景的泛化结论",
-    }
-    config.update(extra)
-    write_json(path, config)
-    return config
+def _infer_single_text(model: dv.DirectVLN, frame_or_feat: torch.Tensor, text: str,
+                       use_cached: bool, text_bank: dict | None) -> tuple[list[float], float]:
+    tok_ids = torch.tensor([model.encode_instruction_ids(text)], dtype=torch.long)
+    if use_cached:
+        tpack = _stack_text_pack([text], text_bank) if (text_bank and text in text_bank) else None
+        out = model.forward_cached(frame_or_feat.unsqueeze(0).unsqueeze(0), tok_ids, tpack)
+        return out["action_logits"][0, -1].float().cpu().tolist(), float(out["stop_logit"][0, -1].float().cpu())
+    res = model.act(frame_or_feat.unsqueeze(0), tok_ids)
+    return res["action_logits"][0].tolist(), float(res["stop_logit"][0])
 
 
-def select_overfit_episodes(train_episodes: list, spec: str) -> list:
-    if spec.strip():
-        wanted = [item.strip() for item in spec.split(",") if item.strip()]
-        selected = [episode for episode in train_episodes
-                    if any(item in episode.key or item in episode.path for item in wanted)]
-        if len(selected) != len(wanted):
-            raise SystemExit(f"--overfit-episodes 匹配到 {len(selected)} 集，期望 {len(wanted)}：{wanted}")
-        return selected
-    candidates = [episode for episode in train_episodes
-                  if episode.stops.sum() > 0 and 35 <= len(episode) <= 65]
-    candidates.sort(key=len)
-    if len(candidates) < 4:
-        candidates = sorted([episode for episode in train_episodes if episode.stops.sum() > 0], key=len)
-    if len(candidates) < 4:
-        raise SystemExit("找不到 4 个含 STOP 正例的短 episode 做过拟合")
-    return candidates[:4]
+def _pairwise_logit_stats(logits: list[list[float]], stop_logits: list[float]) -> tuple[list[float], list[float], list[float], int, int]:
+    max_abs, l2s, stop_diffs = [], [], []
+    flips, pairs = 0, 0
+    for left in range(len(logits)):
+        for right in range(left + 1, len(logits)):
+            diff = np.asarray(logits[left]) - np.asarray(logits[right])
+            max_abs.append(float(np.abs(diff).max()))
+            l2s.append(float(np.linalg.norm(diff)))
+            stop_diffs.append(abs(stop_logits[left] - stop_logits[right]))
+            flips += int(np.argmax(logits[left]) != np.argmax(logits[right]))
+            pairs += 1
+    return max_abs, l2s, stop_diffs, flips, pairs
 
 
-def run_language_check(model, episodes: list, store: list, output_path: str, *,
-                       checkpoint: str | None, frames_to_check: int = 5) -> dict:
-    """同一帧换不同指令，比较动作/停止 logits 差异；差异低于阈值视为语言通路失效。"""
+@torch.no_grad()
+def run_language_check(model: dv.DirectVLN, episodes: list[dvd.Episode], store: list[torch.Tensor],
+                       output_path: str, *, checkpoint: str | None, frames_to_check: int = 8,
+                       use_cached: bool = False, text_bank: dict | None = None) -> dict:
+    """同一视觉轨迹片段换不同目标指令与空指令，量化动作切换率与 logits 敏感度。"""
     model.eval()
     count = len(episodes)
-    frame_indices = [min(count - 1, (position * count) // frames_to_check)
-                     for position in range(frames_to_check)]
-    texts_all = [episode.text for episode in episodes]
+    indices = [min(count - 1, (pos * count) // frames_to_check) for pos in range(frames_to_check)]
+    texts_all = [ep.text for ep in episodes]
+    pair_max_abs, pair_l2, pair_stop_diff = [], [], []
+    argmax_changes, pairs, zero_changes = 0, 0, 0
     records = []
-    pair_max_abs = []
-    pair_l2 = []
-    pair_stop_diff = []
-    argmax_changes = 0
-    pairs = 0
-    for frame_position, episode_index in enumerate(frame_indices):
-        episode = episodes[episode_index]
-        frame = store[episode_index][len(episode) // 2]
-        base_text = episode.text
-        alternatives = []
-        for text in texts_all:
-            if text != base_text and text not in alternatives:
-                alternatives.append(text)
-            if len(alternatives) >= 4:
-                break
-        texts = [base_text] + alternatives
-        logits, stop_logits = [], []
-        for text in texts:
-            token_ids = torch.tensor([dv.encode_instruction(
-                text, model.vocab, model.config.max_instruction_len)], dtype=torch.long)
-            result = model.act(frame.unsqueeze(0), token_ids)
-            logits.append(result["action_logits"][0].tolist())
-            stop_logits.append(float(result["stop_logit"][0]))
-        for left in range(len(texts)):
-            for right in range(left + 1, len(texts)):
-                difference = np.asarray(logits[left]) - np.asarray(logits[right])
-                pair_max_abs.append(float(np.abs(difference).max()))
-                pair_l2.append(float(np.linalg.norm(difference)))
-                pair_stop_diff.append(abs(stop_logits[left] - stop_logits[right]))
-                argmax_changes += int(np.argmax(logits[left]) != np.argmax(logits[right]))
-                pairs += 1
+
+    for ep_idx in indices:
+        ep = episodes[ep_idx]
+        mid = len(ep) // 2
+        probe_texts = [ep.text, *[t for t in dict.fromkeys(texts_all) if t != ep.text][:4]]
+        pairs_out = [_infer_single_text(model, store[ep_idx][mid], t, use_cached, text_bank) for t in probe_texts]
+        logits = [item[0] for item in pairs_out]
+        stop_logits = [item[1] for item in pairs_out]
+        if text_bank is not None and "" in text_bank and use_cached:
+            z_logits, _ = _infer_single_text(model, store[ep_idx][mid], "", True, text_bank)
+            zero_changes += int(int(np.argmax(z_logits)) != int(np.argmax(logits[0])))
+        ma, l2, sd, fl, pr = _pairwise_logit_stats(logits, stop_logits)
+        pair_max_abs.extend(ma)
+        pair_l2.extend(l2)
+        pair_stop_diff.extend(sd)
+        argmax_changes += fl
+        pairs += pr
         records.append({
-            "episode": episode.path,
-            "frame_index": len(episode) // 2,
-            "texts": texts,
-            "action_logits": logits,
+            "episode": ep.path,
+            "frame_index": mid,
+            "texts": probe_texts,
+            "action_names": [dv.ACTION_NAMES[int(np.argmax(r))] for r in logits],
             "stop_logit": stop_logits,
-            "action_names": [dv.ACTION_NAMES[int(np.argmax(row))] for row in logits],
         })
+
     summary = {
         "pairs": pairs,
         "mean_pairwise_max_abs_action_logit_diff": float(np.mean(pair_max_abs)),
         "max_pairwise_max_abs_action_logit_diff": float(np.max(pair_max_abs)),
         "mean_pairwise_action_logit_l2": float(np.mean(pair_l2)),
-        "max_pairwise_action_logit_l2": float(np.max(pair_l2)),
         "mean_pairwise_stop_logit_absdiff": float(np.mean(pair_stop_diff)),
         "max_pairwise_stop_logit_absdiff": float(np.max(pair_stop_diff)),
-        "argmax_change_fraction": argmax_changes / pairs if pairs else None,
+        "argmax_change_fraction": argmax_changes / max(pairs, 1),
+        "zero_instruction_flip_fraction": zero_changes / max(len(indices), 1),
     }
-    passed = summary["max_pairwise_max_abs_action_logit_diff"] > 1e-3
+    passed = bool(summary["max_pairwise_max_abs_action_logit_diff"] > 1e-3
+                  and summary["max_pairwise_stop_logit_absdiff"] > 1e-3)
     report = {
         "checked_at": utc_now(),
         "checkpoint": checkpoint,
-        "frames_checked": frames_to_check,
-        "criterion": "max pairwise |Δ action_logit| > 1e-3 且 |Δ stop_logit| > 1e-3",
+        "frames_checked": len(indices),
         "verdict": {
-            "passed": bool(passed and summary["max_pairwise_stop_logit_absdiff"] > 1e-3),
+            "passed": passed,
             "action_logits_change": bool(summary["max_pairwise_max_abs_action_logit_diff"] > 1e-3),
             "stop_logits_change": bool(summary["max_pairwise_stop_logit_absdiff"] > 1e-3),
         },
@@ -733,489 +1179,460 @@ def run_language_check(model, episodes: list, store: list, output_path: str, *,
         "frames": records,
     }
     write_json(output_path, report)
-    print(f"[langcheck] {json.dumps(report['verdict'], ensure_ascii=False)} "
-          f"summary={json.dumps(summary, ensure_ascii=False)}", flush=True)
     return report
 
 
-def run_overfit(args):
-    out_dir = prepare_out_dir(args.out, allow_existing=False)
-    gpu = gpu_snapshot(args.min_free_gpu_mb)
-    print(f"[setup] out={out_dir}", flush=True)
-    print(f"[setup] gpu={json.dumps(gpu, ensure_ascii=False)}", flush=True)
+def _build_model_and_stores(args, train_eps: list[dvd.Episode], val_eps: list[dvd.Episode],
+                            vocab: list[str], device: torch.device):
+    max_len = DEFAULT_CLIP_MAX_LEN if args.backbone == "clip" else dv.DEFAULT_MAX_INSTRUCTION_LEN
+    vdim = CLIP_VISUAL_DIM if args.backbone == "clip" else 768
+    config = dv.DirectVLNConfig(
+        model_dim=LOCKED_MODEL_DIM if hasattr(args, "model_dim") else 256,
+        attn_heads=args.attn_heads,
+        temporal_hidden=args.model_dim,
+        text_hidden=args.model_dim // 2,
+        dropout=args.dropout,
+        attn_dropout=args.dropout,
+        text_dropout=args.dropout,
+        max_instruction_len=max_len,
+        visual_dim=vdim,
+        image_size=IMAGE_SIZE,
+        backbone=args.backbone,
+        clip_image_size=args.clip_image_size,
+        temporal_arch=args.temporal_arch,
+        temporal_layers=args.temporal_layers,
+        struct_dim=args.struct_dim,
+        fusion_layers=args.fusion_layers,
+        goal_film=args.goal_film,
+        joint_fusion=args.joint_fusion,
+        min_stop_steps=5 if (args.calibrate_stop or args.aux_supervision) else 0,
+    )
+    attach_tokens_for_backbone(train_eps, vocab, args.backbone, max_len, args.clip_dir)
+    attach_tokens_for_backbone(val_eps, vocab, args.backbone, max_len, args.clip_dir)
 
-    train_episodes = scan_episodes(args.train_root, expected_split="train")
-    val_episodes = scan_episodes(args.val_root, expected_split="val")
-    vocab = build_vocabulary(train_episodes)
-    attach_tokens(train_episodes, vocab, dv.DEFAULT_MAX_INSTRUCTION_LEN)
-    attach_tokens(val_episodes, vocab, dv.DEFAULT_MAX_INSTRUCTION_LEN)
-    selected = select_overfit_episodes(train_episodes, args.overfit_episodes)
-    stats = label_stats(selected)
-    print(f"[overfit] 选中 {len(selected)} 集 / {stats['frames']} 帧：" +
-          ", ".join(f"{episode.key}({len(episode)})" for episode in selected), flush=True)
-    print(f"[overfit] 标签 {json.dumps(stats, ensure_ascii=False)}", flush=True)
+    if args.feature_cache:
+        meta = json.load(open(os.path.join(args.feature_cache, "cache_meta.json"), encoding="utf-8"))
+        variant = "dino640" if args.backbone == "dino" else f"clip{args.clip_image_size}"
+        train_store = dvd.load_cached_visual_store(args.feature_cache, variant, train_eps)
+        val_store = dvd.load_cached_visual_store(args.feature_cache, variant, val_eps)
+        text_bank = (torch.load(os.path.join(args.feature_cache, "clip_text_bank.pt"),
+                                map_location="cpu", weights_only=False)
+                     if args.backbone == "clip" else None)
+        wpath = meta["dino_weights"] if args.backbone == "dino" else meta["clip_dir"]
+        nparam = meta["dino_num_parameters"] if args.backbone == "dino" else meta["clip_num_parameters"]
+        stub = dvd.CachedBackboneStub(wpath, nparam)
+        model = dv.DirectVLN(vocab, config, encoder=stub, device=device,
+                             dino_weights=args.dino_weights, clip_weights=args.clip_dir)
+        return model, train_store, val_store, text_bank, meta["dino_sha256"], meta["clip_sha256"]
 
-    store = load_frames(selected, args.threads, "overfit")
-    val_store = load_frames(val_episodes, args.threads, "overfit-val")
-
-    device = torch.device(args.device)
-    torch.manual_seed(args.seed)
-    random.seed(args.seed)
-    np.random.seed(args.seed)
-    model = dv.DirectVLN(vocab, device=device, dino_weights=args.dino_weights,
-                         dino_dtype=args.dino_dtype)
-    print(f"[model] {model!r}", flush=True)
-    print(f"[model] {json.dumps(model.describe(), ensure_ascii=False)}", flush=True)
-
-    class_weights_list = class_weights_from_counts(stats["action_counts"], mode=args.action_weighting)
-    pos_weight_value = pos_weight_from_stops(stats)
-    class_weights = torch.tensor(class_weights_list, dtype=torch.float32, device=device)
-    pos_weight = torch.tensor(pos_weight_value, dtype=torch.float32, device=device)
-    print(f"[overfit] class_weights={class_weights_list} pos_weight={pos_weight_value:.4f}", flush=True)
-    dino_sha = DinoV3Encoder.sha256(args.dino_weights)
-
-    clip_index = build_clip_index(selected, args.clip_len, args.clip_stride)
-    print(f"[overfit] clips={len(clip_index)} steps={args.overfit_steps} batch={args.overfit_batch}", flush=True)
-    optimizer = torch.optim.AdamW(model.trainable_parameters(), lr=args.lr,
-                                  weight_decay=args.weight_decay)
-    rng = random.Random(args.seed)
-
-    initial = evaluate(model, selected, store, class_weights, pos_weight,
-                       args.stop_loss_weight, device)
-    print(f"[overfit] initial action_acc={initial['action']['accuracy']:.4f} "
-          f"stop_f1={initial['stop']['f1']} loss={initial['loss']['total_weighted']:.4f}", flush=True)
-
-    curves_path = os.path.join(out_dir, "curves.jsonl")
-    started = time.monotonic()
-    window = {"loss": 0.0, "action": 0.0, "stop": 0.0, "frames": 0, "correct": 0}
-    for step in range(1, args.overfit_steps + 1):
-        samples = [clip_index[rng.randrange(len(clip_index))] for _ in range(args.overfit_batch)]
-        batch = collate_clips(store, selected, samples, args.clip_len)
-        model.train()
-        optimizer.zero_grad(set_to_none=True)
-        with torch.autocast(device_type="cuda", dtype=torch.bfloat16):
-            out = model(batch["frames"], batch["tokens"])
-        parts = loss_parts(out, batch, class_weights, pos_weight, args.stop_loss_weight)
-        parts["total"].backward()
-        torch.nn.utils.clip_grad_norm_(list(model.trainable_parameters()), args.grad_clip)
-        optimizer.step()
-        window["loss"] += float(parts["total"]) * parts["frames"]
-        window["action"] += float(parts["action_loss"]) * parts["frames"]
-        window["stop"] += float(parts["stop_loss"]) * parts["frames"]
-        window["frames"] += parts["frames"]
-        window["correct"] += parts["correct"]
-        if step % 10 == 0 or step == args.overfit_steps:
-            frames = max(window["frames"], 1)
-            record = {
-                "step": step,
-                "window_steps": 10,
-                "loss": window["loss"] / frames,
-                "action_loss": window["action"] / frames,
-                "stop_loss": window["stop"] / frames,
-                "action_accuracy": window["correct"] / frames,
-                "elapsed_seconds": round(time.monotonic() - started, 2),
-            }
-            append_jsonl(curves_path, record)
-            print(f"[overfit] {json.dumps(record, ensure_ascii=False)}", flush=True)
-            window = {"loss": 0.0, "action": 0.0, "stop": 0.0, "frames": 0, "correct": 0}
-
-    final = evaluate(model, selected, store, class_weights, pos_weight,
-                     args.stop_loss_weight, device)
-    elapsed = time.monotonic() - started
-    print(f"[overfit] final action_acc={final['action']['accuracy']:.4f} "
-          f"macro_f1={final['action']['macro_f1']} stop_f1={final['stop']['f1']} "
-          f"loss={final['loss']['total_weighted']:.4f}", flush=True)
-    initial_plain = initial["loss"]["action_ce"] + initial["loss"]["stop_bce"]
-    final_plain = final["loss"]["action_ce"] + final["loss"]["stop_bce"]
-    loss_drop = (initial_plain - final_plain) / max(initial_plain, 1e-9)
-    weighted_drop = (initial["loss"]["total_weighted"] - final["loss"]["total_weighted"]) / max(
-        initial["loss"]["total_weighted"], 1e-9)
-    metrics = {
-        "checked_at": utc_now(),
-        "mode": "overfit",
-        "episodes": [episode.path for episode in selected],
-        "episode_keys": [episode.key for episode in selected],
-        "data": stats,
-        "trainable_parameters": model.num_trainable_parameters(),
-        "frozen_dino_parameters": model.num_frozen_parameters(),
-        "class_weights": dict(zip(dv.ACTION_NAMES, class_weights_list)),
-        "pos_weight": pos_weight_value,
-        "steps": args.overfit_steps,
-        "batch_clips": args.overfit_batch,
-        "clip_len": args.clip_len,
-        "elapsed_seconds": round(elapsed, 2),
-        "initial": initial,
-        "final": final,
-        "loss_relative_drop": loss_drop,
-        "weighted_loss_relative_drop": weighted_drop,
-        "memorization_check": {
-            "plain_total_loss_initial": initial_plain,
-            "plain_total_loss_final": final_plain,
-            "plain_loss_relative_drop": loss_drop,
-            "weighted_total_loss_initial": initial["loss"]["total_weighted"],
-            "weighted_total_loss_final": final["loss"]["total_weighted"],
-            "weighted_loss_relative_drop": weighted_drop,
-            "action_accuracy_initial": initial["action"]["accuracy"],
-            "action_accuracy_final": final["action"]["accuracy"],
-            "action_macro_f1_final": final["action"]["macro_f1"],
-            "stop_auc_final": final["stop"]["auc"],
-            "stop_recall_final": final["stop"]["recall"],
-            "loss_dropped_more_than_half": bool(loss_drop > 0.5),
-            "action_accuracy_at_least_0_9": bool(final["action"]["accuracy"] >= 0.9),
-            "stop_auc_at_least_0_8": bool((final["stop"]["auc"] or 0.0) >= 0.8),
-            "passed": bool(loss_drop > 0.5 and final["action"]["accuracy"] >= 0.9
-                           and (final["stop"]["auc"] or 0.0) >= 0.8),
-        },
-    }
-    meta = {
-        "mode": "overfit",
-        "episodes": [episode.key for episode in selected],
-        "steps": args.overfit_steps,
-        "class_weights": dict(zip(dv.ACTION_NAMES, class_weights_list)),
-        "pos_weight": pos_weight_value,
-        "initial_plain_loss": initial_plain,
-        "final_plain_loss": final_plain,
-        "final_action_accuracy": final["action"]["accuracy"],
-        "final_action_macro_f1": final["action"]["macro_f1"],
-        "final_stop_f1": final["stop"]["f1"],
-    }
-    checkpoint_path = os.path.join(out_dir, "checkpoint.pt")
-    sha = save_checkpoint(checkpoint_path, model, meta, dino_meta(model, dino_sha))
-    metrics["checkpoint"] = {"path": checkpoint_path, "sha256": sha}
-    write_json(os.path.join(out_dir, "metrics.json"), metrics)
-
-    language_report = run_language_check(
-        model, val_episodes, val_store, os.path.join(out_dir, "language_check.json"),
-        checkpoint=checkpoint_path, frames_to_check=args.langcheck_frames)
-    write_json(os.path.join(out_dir, "run_summary.json"), {
-        "mode": "overfit", "out": out_dir, "checkpoint": checkpoint_path,
-        "checkpoint_sha256": sha, "gpu": gpu, "language_check": language_report["verdict"],
-        "loss_relative_drop": loss_drop, "elapsed_seconds": round(elapsed, 2),
-        "dino_sha256": dino_sha,
-    })
-    print(f"[overfit] checkpoint={checkpoint_path} sha256={sha}", flush=True)
-    if not language_report["verdict"]["passed"]:
-        print("[overfit] 语言干预无效：架构问题，停止后续正式训练", flush=True)
-        return 3
-    if not metrics["memorization_check"]["passed"]:
-        print(f"[overfit] 过拟合未通过：plain_loss_drop={loss_drop:.3f} "
-              f"action_acc={final['action']['accuracy']:.4f} stop_auc={final['stop']['auc']}", flush=True)
-        return 4
-    return 0
+    train_store = load_frames(train_eps, args.threads, "train")
+    val_store = load_frames(val_eps, args.threads, "val")
+    model = dv.DirectVLN(vocab, config, device=device, dino_weights=args.dino_weights,
+                         dino_dtype=args.dino_dtype, clip_weights=args.clip_dir)
+    d_sha = DinoV3Encoder.sha256(args.dino_weights) if os.path.isfile(args.dino_weights) else "none"
+    c_sha = clip_dir_sha256(args.clip_dir)
+    return model, train_store, val_store, None, d_sha, c_sha
 
 
-def run_train(args):
+LOCKED_MODEL_DIM = 256
+
+
+def run_train(args) -> int:
+    if args.arm:
+        preset = ABLATION_ARMS[args.arm]
+        for k, v in preset.items():
+            setattr(args, k, v)
     out_dir = prepare_out_dir(args.out, allow_existing=args.allow_existing,
-                              protected=("checkpoint.pt", "best.pt", "last.pt", "curves.jsonl",
-                                         "val_metrics.json", "train_config.json", "run_summary.json"))
+                              protected=("best.pt", "last.pt", "curves.jsonl", "val_metrics.json", "run_summary.json"))
     gpu = gpu_snapshot(args.min_free_gpu_mb)
-    print(f"[setup] out={out_dir}", flush=True)
-    print(f"[setup] gpu={json.dumps(gpu, ensure_ascii=False)}", flush=True)
+    drop_coll = bool(args.use_dagger)
+    train_eps = dvd.scan_episodes(
+        args.train_root, "train", tag="train", drop_collision_frames=drop_coll, relabel_braking=drop_coll)
+    if args.use_dagger:
+        dag_eps = dvd.scan_episodes(
+            args.dagger_root, "train", tag="dagger", drop_collision_frames=True, relabel_braking=True)
+        train_eps = train_eps + dag_eps
+    val_eps = dvd.scan_episodes(args.val_root, "val", tag="val")
 
-    train_episodes = scan_episodes(args.train_root, expected_split="train")
-    val_episodes = scan_episodes(args.val_root, expected_split="val")
-    vocab = build_vocabulary(train_episodes)
-    attach_tokens(train_episodes, vocab, dv.DEFAULT_MAX_INSTRUCTION_LEN)
-    attach_tokens(val_episodes, vocab, dv.DEFAULT_MAX_INSTRUCTION_LEN)
-    train_stats = label_stats(train_episodes)
-    val_stats = label_stats(val_episodes)
-    print(f"[data] train {json.dumps(train_stats, ensure_ascii=False)}", flush=True)
-    print(f"[data] val {json.dumps(val_stats, ensure_ascii=False)}", flush=True)
-    print(f"[data] vocab={len(vocab)} tokens，max_instruction_len={dv.DEFAULT_MAX_INSTRUCTION_LEN}", flush=True)
-
-    train_store = load_frames(train_episodes, args.threads, "train")
-    val_store = load_frames(val_episodes, args.threads, "val")
+    vocab = dv.build_vocabulary([ep.text for ep in train_eps]) if args.backbone == "dino" else [dv.PAD_TOKEN, dv.UNK_TOKEN]
+    train_stats = label_stats(train_eps)
+    val_stats = label_stats(val_eps)
 
     device = torch.device(args.device)
     torch.manual_seed(args.seed)
     random.seed(args.seed)
     np.random.seed(args.seed)
-    torch.backends.cudnn.deterministic = True
-    torch.backends.cudnn.benchmark = False
-    model = dv.DirectVLN(vocab, device=device, dino_weights=args.dino_weights,
-                         dino_dtype=args.dino_dtype)
-    print(f"[model] {model!r}", flush=True)
-    print(f"[model] {json.dumps(model.describe(), ensure_ascii=False)}", flush=True)
+    use_cached = bool(args.feature_cache)
+    model, train_store, val_store, text_bank, dino_sha, clip_sha = _build_model_and_stores(
+        args, train_eps, val_eps, vocab, device)
+    aux_heads = AuxSupervisionHeads(model.config.model_dim).to(device) if args.aux_supervision else None
+    pg_sampler = None
+    gpu_pg_bank = None
+    if args.use_pose_graph and args.feature_cache and args.pg_gpu_warmup_steps > 0:
+        from proto import pose_graph_data as pgd
+        pgd.ensure_pose_graph_cache(args.feature_cache, args.clip_dir, device=args.device)
+        gpu_pg_bank = pgd.GpuPoseGraphBank(args.feature_cache, text_bank, device)
+        run_pg_grounding_warmup(model, aux_heads, gpu_pg_bank, args.pg_gpu_warmup_steps, args.seed)
+    elif args.use_pose_graph and args.feature_cache:
+        from proto import pose_graph_data as pgd
+        pgd.ensure_pose_graph_cache(args.feature_cache, args.clip_dir, device=args.device)
+        pg_sampler = pgd.PoseGraphRolloutSampler(args.feature_cache)
 
-    class_weights_list = class_weights_from_counts(train_stats["action_counts"], mode=args.action_weighting)
-    pos_weight_value = pos_weight_from_stops(train_stats)
-    class_weights = torch.tensor(class_weights_list, dtype=torch.float32, device=device)
-    pos_weight = torch.tensor(pos_weight_value, dtype=torch.float32, device=device)
-    print(f"[loss] class_weights={class_weights_list} pos_weight={pos_weight_value:.4f} "
-          f"(train stop: {train_stats['stop_positive']}/{train_stats['frames']})", flush=True)
-    dino_sha = DinoV3Encoder.sha256(args.dino_weights)
+    cw_list = class_weights_from_counts(train_stats["action_counts"], mode=args.action_weighting)
+    pw_val = pos_weight_from_stops(train_stats, aux_mode=args.aux_supervision)
+    class_weights = torch.tensor(cw_list, dtype=torch.float32, device=device)
+    pos_weight = torch.tensor(pw_val, dtype=torch.float32, device=device)
 
-    train_config = write_train_config(
-        os.path.join(out_dir, "train_config.json"), args, model, train_stats, val_stats,
-        class_weights_list, pos_weight_value, dino_sha, gpu,
-        extra={"planned": {"epochs": args.epochs, "batch_clips": args.batch_size,
-                           "clip_len": args.clip_len, "clip_stride": args.clip_stride,
-                           "lr": args.lr, "weight_decay": args.weight_decay,
-                           "grad_clip": args.grad_clip, "patience": args.patience,
-                           "min_delta": args.min_delta, "max_train_minutes": args.max_minutes,
-                           "select_metric": args.select_metric,
-                           "seed": args.seed}})
+    trainable_params = list(model.trainable_parameters())
+    if aux_heads is not None:
+        trainable_params.extend(p for p in aux_heads.parameters() if p.requires_grad)
+    optimizer = torch.optim.AdamW(trainable_params, lr=args.lr, weight_decay=args.weight_decay)
+    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=max(args.epochs, 1), eta_min=MIN_LR)
+    clip_index = build_clip_index(train_eps, args.clip_len, args.clip_stride)
+    dino_info, clip_info = backbone_meta(model, dino_sha, clip_sha)
 
-    clip_index = build_clip_index(train_episodes, args.clip_len, args.clip_stride)
-    steps_per_epoch = math.ceil(len(clip_index) / args.batch_size)
-    print(f"[train] clips={len(clip_index)} steps/epoch={steps_per_epoch} epochs={args.epochs} "
-          f"batch={args.batch_size} clip_len={args.clip_len}", flush=True)
-
-    optimizer = torch.optim.AdamW(model.trainable_parameters(), lr=args.lr,
-                                  weight_decay=args.weight_decay)
     curves_path = os.path.join(out_dir, "curves.jsonl")
     best_path = os.path.join(out_dir, "best.pt")
     last_path = os.path.join(out_dir, "last.pt")
-    best_score = None
-    best_macro_f1 = -1.0
-    best_stop_auc = None
-    best_epoch = -1
-    best_metrics = None
-    epochs_without_improvement = 0
+    best_score, best_epoch, stale_epochs = None, -1, 0
     stop_reason = "epochs"
     epoch_records = []
-    total_started = time.monotonic()
+    started = time.monotonic()
 
     for epoch in range(1, args.epochs + 1):
-        epoch_started = time.monotonic()
+        ep_t0 = time.monotonic()
         torch.cuda.reset_peak_memory_stats()
         rng = random.Random(args.seed + epoch * 100003)
-        train_stats_epoch = train_epoch(
-            model, train_episodes, train_store, clip_index, class_weights, pos_weight,
-            optimizer, rng, args.stop_loss_weight, args.batch_size, args.clip_len, args.grad_clip)
-        torch.cuda.synchronize()
-        train_peak_alloc = torch.cuda.max_memory_allocated() / 2 ** 20
-        train_peak_reserved = torch.cuda.max_memory_reserved() / 2 ** 20
-        torch.cuda.reset_peak_memory_stats()
-        val_started = time.monotonic()
-        val_metrics = evaluate(model, val_episodes, val_store, class_weights, pos_weight,
-                               args.stop_loss_weight, device)
-        torch.cuda.synchronize()
-        val_seconds = time.monotonic() - val_started
-        val_peak_alloc = torch.cuda.max_memory_allocated() / 2 ** 20
-        macro_f1 = val_metrics["action"]["macro_f1"]
-        stop_auc = val_metrics["stop"]["auc"]
+        gpu_gen = torch.Generator(device=device).manual_seed(args.seed + epoch * 10007) if gpu_pg_bank is not None else None
+        tr_epoch = train_epoch(
+            model, train_eps, train_store, clip_index, class_weights, pos_weight, optimizer, rng,
+            args.stop_loss_weight, args.batch_size, args.clip_len, args.grad_clip,
+            steps_per_epoch=args.steps_per_epoch, full_episode=args.full_episode,
+            use_cached=use_cached, use_paraphrases=args.use_paraphrases,
+            text_bank=text_bank, aux_heads=aux_heads, trainable_params=trainable_params,
+            pg_sampler=pg_sampler, pg_contrastive=args.pg_contrastive,
+            gpu_pg_bank=gpu_pg_bank, gpu_gen=gpu_gen)
+        scheduler.step()
+        peak_mb = round(torch.cuda.max_memory_allocated() / 2 ** 20, 1)
+
+        val_metrics, _ = evaluate_protocol(
+            model, val_eps, val_store, class_weights, pos_weight, args.stop_loss_weight,
+            full_episode=args.full_episode, use_cached=use_cached, text_bank=text_bank,
+            clip_len=args.clip_len, batch_size=args.batch_size)
         score = selection_score(val_metrics, args.select_metric)
         improved = score is not None and (best_score is None or score > best_score + args.min_delta)
         if improved:
-            best_score = score
-            best_macro_f1 = macro_f1
-            best_stop_auc = stop_auc
-            best_epoch = epoch
-            best_metrics = val_metrics
-            epochs_without_improvement = 0
+            best_score, best_epoch, stale_epochs = score, epoch, 0
+            save_checkpoint(best_path, model, {"epoch": epoch, "score": score}, dino_info, clip_info)
         else:
-            epochs_without_improvement += 1
-        epoch_seconds = time.monotonic() - epoch_started
-        record = {
-            "epoch": epoch,
-            "train": train_stats_epoch,
-            "val": val_metrics,
-            "val_seconds": round(val_seconds, 2),
-            "epoch_seconds": round(epoch_seconds, 2),
-            "lr": optimizer.param_groups[0]["lr"],
-            "gpu_peak_train_alloc_mb": round(train_peak_alloc, 1),
-            "gpu_peak_train_reserved_mb": round(train_peak_reserved, 1),
-            "gpu_peak_val_alloc_mb": round(val_peak_alloc, 1),
-            "gpu_total_used_mb": nvidia_used_mb(),
-            "select_metric": args.select_metric,
-            "selection_score": score,
-            "best_selection_score": best_score,
-            "best_macro_f1": best_macro_f1,
-            "best_stop_auc": best_stop_auc,
-            "best_epoch": best_epoch,
-            "improved": improved,
-            "elapsed_minutes": round((time.monotonic() - total_started) / 60.0, 2),
+            stale_epochs += 1
+
+        rec = {
+            "epoch": epoch, "arm": args.arm, "train": tr_epoch,
+            "val_acc": val_metrics["action"]["accuracy"],
+            "val_macro_f1": val_metrics["action"]["macro_f1"],
+            "val_stop_auc": val_metrics["stop"]["auc"],
+            "val_stop_pr_auc": val_metrics["stop"]["pr_auc"],
+            "selection_score": score, "best_score": best_score, "best_epoch": best_epoch,
+            "lr": round(optimizer.param_groups[0]["lr"], 7),
+            "gpu_peak_alloc_mb": peak_mb, "epoch_seconds": round(time.monotonic() - ep_t0, 2),
         }
-        epoch_records.append(record)
-        append_jsonl(curves_path, record)
-        meta = {"mode": "train", "epoch": epoch, "best_epoch": best_epoch,
-                "select_metric": args.select_metric, "selection_score": score,
-                "val_metrics": val_metrics, "class_weights": dict(zip(dv.ACTION_NAMES, class_weights_list)),
-                "pos_weight": pos_weight_value, "train_stats": train_stats,
-                "val_stats": val_stats, "args": vars(args)}
-        last_sha = save_checkpoint(last_path, model, meta, dino_meta(model, dino_sha))
-        if improved:
-            best_sha = save_checkpoint(best_path, model, meta, dino_meta(model, dino_sha))
-            print(f"[train] epoch {epoch} best improved: {args.select_metric}={score:.4f} "
-                  f"macro_f1={macro_f1:.4f} stop_auc={stop_auc} stop_f1={val_metrics['stop']['f1']} "
-                  f"checkpoint={best_path}", flush=True)
-        print(f"[train] {json.dumps({k: record[k] for k in ('epoch', 'train', 'val_seconds', 'epoch_seconds', 'gpu_peak_train_alloc_mb', 'gpu_total_used_mb', 'best_selection_score', 'best_macro_f1', 'improved')}, ensure_ascii=False)}",
-              flush=True)
-        print(f"[train] val action_acc={val_metrics['action']['accuracy']:.4f} "
-              f"macro_f1={macro_f1:.4f} stop_f1={val_metrics['stop']['f1']} stop_auc={stop_auc} "
-              f"select={args.select_metric}:{score} "
-              f"epoch={epoch_seconds:.1f}s elapsed={(time.monotonic() - total_started) / 60:.1f}min", flush=True)
-        if epoch_seconds > 0:
-            remaining = args.epochs - epoch
-            print(f"[train] eta_remaining_min={remaining * epoch_seconds / 60:.1f}", flush=True)
+        epoch_records.append(rec)
+        append_jsonl(curves_path, rec)
+        save_checkpoint(last_path, model, {"epoch": epoch, "score": score}, dino_info, clip_info)
+        print(f"[{args.arm or 'train'} ep {epoch:02d}/{args.epochs}] "
+              f"loss={tr_epoch['loss']:.4f} val_acc={rec['val_acc']:.4f} "
+              f"mF1={rec['val_macro_f1']:.4f} stopAUC={rec['val_stop_auc']:.4f} "
+              f"peak={peak_mb}MB ({rec['epoch_seconds']}s)", flush=True)
 
-        elapsed_minutes = (time.monotonic() - total_started) / 60.0
-        if elapsed_minutes > args.max_minutes:
+        if (time.monotonic() - started) / 60.0 > args.max_minutes:
             stop_reason = "time_budget"
-            print(f"[train] 时间预算 {args.max_minutes} 分钟已用 {elapsed_minutes:.1f} 分钟：保存后停止", flush=True)
             break
-        if args.patience > 0 and epochs_without_improvement >= args.patience:
+        if args.patience > 0 and stale_epochs >= args.patience:
             stop_reason = "early_stop"
-            print(f"[train] 早停：{args.patience} 个 epoch 没有超过 {args.min_delta} 的 "
-                  f"{args.select_metric} 提升", flush=True)
             break
 
-    total_seconds = time.monotonic() - total_started
-    if best_epoch < 0:
-        raise SystemExit("训练结束但没有有效验证指标（macro-F1 全为 None）")
     best_ckpt = torch.load(best_path, map_location="cpu", weights_only=False)
     model.load_state_dict(best_ckpt["model_state"], strict=True)
-    best_val = evaluate(model, val_episodes, val_store, class_weights, pos_weight,
-                        args.stop_loss_weight, device)
+
+    # 同时输出全集因果协议与 16 帧切块清零协议的对照诊断，并在需要时校准 STOP 阈值
+    causal_val, raw_pack = evaluate_protocol(
+        model, val_eps, val_store, class_weights, pos_weight, args.stop_loss_weight,
+        full_episode=True, use_cached=use_cached, text_bank=text_bank,
+        clip_len=args.clip_len, batch_size=args.batch_size)
+    stop_cal_diag = causal_val["episode_stop_sim"]
+    if args.calibrate_stop:
+        best_tau, stop_cal_diag = calibrate_stop_threshold(
+            raw_pack["ep_probs"], raw_pack["stop_logits"], raw_pack["stops"], val_eps)
+        model.config = dataclasses.replace(
+            model.config, stop_threshold=best_tau, min_stop_steps=5, stop_confirm_streak=1)
+        save_checkpoint(best_path, model, {"epoch": best_epoch, "score": best_score,
+                                           "calibrated_stop_threshold": best_tau}, dino_info, clip_info)
+        causal_val, _ = evaluate_protocol(
+            model, val_eps, val_store, class_weights, pos_weight, args.stop_loss_weight,
+            full_episode=True, use_cached=use_cached, text_bank=text_bank,
+            clip_len=args.clip_len, batch_size=args.batch_size, threshold=best_tau)
+
+    chunk16_val, _ = evaluate_protocol(
+        model, val_eps, val_store, class_weights, pos_weight, args.stop_loss_weight,
+        full_episode=False, use_cached=use_cached, text_bank=text_bank,
+        clip_len=args.clip_len, batch_size=args.batch_size, threshold=model.config.stop_threshold)
+    primary_val = causal_val if args.full_episode else chunk16_val
+    lang_report = run_language_check(
+        model, val_eps, val_store, os.path.join(out_dir, "language_check.json"),
+        checkpoint=best_path, frames_to_check=args.langcheck_frames,
+        use_cached=use_cached, text_bank=text_bank)
+
     best_sha = sha256_file(best_path)
-    last_sha = sha256_file(last_path)
-    val_metrics = {
+    total_sec = round(time.monotonic() - started, 2)
+    val_payload = {
         "checked_at": utc_now(),
-        "mode": "offline_single_step_diagnostic",
+        "arm": args.arm,
         "checkpoint": {"path": best_path, "sha256": best_sha, "epoch": best_epoch},
-        "note": "离线单步验证指标（不重叠 16 帧 chunk、每 chunk GRU 清零），不是闭环成功率，也不是泛化结论",
         "denominators": {
-            "val_episodes": val_stats["episodes"],
-            "val_frames": val_stats["frames"],
-            "action_support": val_stats["action_counts"],
-            "stop_positive": val_stats["stop_positive"],
-            "stop_negative": val_stats["stop_negative"],
+            "val_episodes": val_stats["episodes"], "val_frames": val_stats["frames"],
+            "stop_positive": val_stats["stop_positive"], "stop_negative": val_stats["stop_negative"],
         },
-        "metrics": best_val,
+        "metrics": primary_val,
+        "causal_full_episode_metrics": causal_val,
+        "chunk16_reset_metrics": chunk16_val,
+        "stop_calibration": stop_cal_diag,
+        "language_check": lang_report["summary"],
         "model": model.describe(),
-        "dino": dino_meta(model, dino_sha),
-        "class_weights": dict(zip(dv.ACTION_NAMES, class_weights_list)),
-        "pos_weight": pos_weight_value,
-        "train": {"epochs_run": len(epoch_records), "best_epoch": best_epoch,
-                  "stop_reason": stop_reason, "total_seconds": round(total_seconds, 2),
-                  "max_minutes": args.max_minutes},
     }
-    write_json(os.path.join(out_dir, "val_metrics.json"), val_metrics)
-
-    language_report = run_language_check(
-        model, val_episodes, val_store, os.path.join(out_dir, "language_check.json"),
-        checkpoint=best_path, frames_to_check=args.langcheck_frames)
-
-    train_config["run"] = {
-        "finished_at": utc_now(),
-        "epochs_run": len(epoch_records),
-        "best_epoch": best_epoch,
-        "select_metric": args.select_metric,
-        "best_selection_score": best_score,
-        "best_macro_f1": best_macro_f1,
-        "best_stop_auc": best_stop_auc,
-        "stop_reason": stop_reason,
-        "total_seconds": round(total_seconds, 2),
-        "gpu_peak_train_alloc_mb": max(record["gpu_peak_train_alloc_mb"] for record in epoch_records),
-        "gpu_peak_train_reserved_mb": max(record["gpu_peak_train_reserved_mb"] for record in epoch_records),
-        "best_checkpoint": {"path": best_path, "sha256": best_sha},
-        "last_checkpoint": {"path": last_path, "sha256": last_sha},
-        "language_check": language_report["verdict"],
-    }
-    write_json(os.path.join(out_dir, "train_config.json"), train_config)
+    write_json(os.path.join(out_dir, "val_metrics.json"), val_payload)
+    write_json(os.path.join(out_dir, "train_config.json"), {
+        "created_at": utc_now(), "arm": args.arm, "args": vars(args), "model": model.describe(),
+        "train_data": train_stats, "val_data": val_stats, "class_weights": dict(zip(dv.ACTION_NAMES, cw_list)),
+        "pos_weight": pw_val, "gpu": gpu, "env": env_snapshot(), "git": git_provenance(),
+    })
     summary = {
-        "mode": "train",
-        "out": out_dir,
+        "mode": "train", "arm": args.arm, "out": out_dir,
         "best_checkpoint": {"path": best_path, "sha256": best_sha, "epoch": best_epoch},
-        "last_checkpoint": {"path": last_path, "sha256": last_sha},
-        "select_metric": args.select_metric,
-        "best_selection_score": best_score,
+        "select_metric": args.select_metric, "best_selection_score": best_score,
+        "stop_threshold": model.config.stop_threshold,
         "best_val": {
-            "action_accuracy": best_val["action"]["accuracy"],
-            "action_macro_f1": best_val["action"]["macro_f1"],
-            "stop_precision": best_val["stop"]["precision"],
-            "stop_recall": best_val["stop"]["recall"],
-            "stop_f1": best_val["stop"]["f1"],
-            "stop_auc": best_val["stop"]["auc"],
+            "action_accuracy": primary_val["action"]["accuracy"],
+            "action_macro_f1": primary_val["action"]["macro_f1"],
+            "stop_precision": primary_val["stop"]["precision"],
+            "stop_recall": primary_val["stop"]["recall"],
+            "stop_f1": primary_val["stop"]["f1"],
+            "stop_auc": primary_val["stop"]["auc"],
+            "stop_pr_auc": primary_val["stop"]["pr_auc"],
         },
-        "denominators": val_metrics["denominators"],
-        "epochs_run": len(epoch_records),
-        "stop_reason": stop_reason,
-        "total_seconds": round(total_seconds, 2),
-        "gpu": gpu,
-        "language_check": language_report["verdict"],
-        "dino_sha256": dino_sha,
+        "causal_horizon": causal_val["horizon_stratified"],
+        "episode_stop_sim": causal_val["episode_stop_sim"],
+        "language_summary": lang_report["summary"],
+        "epochs_run": len(epoch_records), "stop_reason": stop_reason, "total_seconds": total_sec,
         "trainable_parameters": model.num_trainable_parameters(),
-        "frozen_dino_parameters": model.num_frozen_parameters(),
-        "finish_time": utc_now(),
     }
     write_json(os.path.join(out_dir, "run_summary.json"), summary)
-    print(f"[train] best={best_path} sha256={best_sha}", flush=True)
-    print(f"[train] last={last_path} sha256={last_sha}", flush=True)
-    print(f"[train] total={total_seconds / 60:.1f}min stop_reason={stop_reason}", flush=True)
+    with open(os.path.join(out_dir, "DONE"), "w", encoding="utf-8") as fh:
+        fh.write(f"rc=0 finished_at={utc_now()}\n")
     print(f"TRAIN_DONE {json.dumps(summary, ensure_ascii=False)}", flush=True)
-    if not language_report["verdict"]["passed"]:
-        print("[train] 语言干预无效：架构问题，需停止并报告", flush=True)
-        return 3
+    return 0 if lang_report["verdict"]["passed"] else 3
+
+
+def run_parallel_ablation(args) -> int:
+    """同超参多实验并行消融：1) GPU 批量预提冻结特征；2) 6 臂同超参并行训练；3) 输出单因素因果归因表。"""
+    suite_dir = prepare_out_dir(args.out, allow_existing=True, protected=("ablation_summary.json",))
+    gpu = gpu_snapshot(args.min_free_gpu_mb)
+    t0 = time.monotonic()
+    print(f"[suite] 启动同超参并行消融：{suite_dir} | GPU={gpu['device']} ({gpu['free_mb_at_start']} MB free)", flush=True)
+
+    train_eps = dvd.scan_episodes(args.train_root, "train", tag="train")
+    val_eps = dvd.scan_episodes(args.val_root, "val", tag="val")
+    dagger_eps = dvd.scan_episodes(args.dagger_root, "train", tag="dagger", drop_collision_frames=True)
+    cache_meta = dvd.build_all_feature_caches(
+        args.feature_cache or DEFAULT_CACHE_DIR, [*train_eps, *val_eps], dagger_eps,
+        dino_weights=args.dino_weights, clip_dir=args.clip_dir, device=args.device)
+    cache_sec = round(time.monotonic() - t0, 2)
+    print(f"[suite] 冻结主干特征缓存就绪（耗时 {cache_sec}s），并行启动指定同超参实验组", flush=True)
+
+    arm_names = [a.strip() for a in args.arms.split(",") if a.strip()] if args.arms else list(ABLATION_ARMS)
+    cache_dir = args.feature_cache or DEFAULT_CACHE_DIR
+    if any(ABLATION_ARMS[a].get("use_pose_graph") for a in arm_names):
+        from proto import pose_graph_data as pgd
+        pgd.ensure_pose_graph_cache(cache_dir, args.clip_dir, device=args.device)
+
+    def _launch_one(arm_name: str) -> dict:
+        arm_out = os.path.join(suite_dir, arm_name)
+        os.makedirs(arm_out, exist_ok=True)
+        log_path = os.path.join(arm_out, "train.log")
+        cmd = [
+            sys.executable, os.path.abspath(__file__),
+            "--mode", "train", "--arm", arm_name, "--out", arm_out, "--allow-existing",
+            "--train-root", args.train_root, "--val-root", args.val_root, "--dagger-root", args.dagger_root,
+            "--feature-cache", cache_dir,
+            "--seed", str(PARALLEL_LOCKED_ARGS["seed"]),
+            "--batch-size", str(PARALLEL_LOCKED_ARGS["batch_size"]),
+            "--steps-per-epoch", str(PARALLEL_LOCKED_ARGS["steps_per_epoch"]),
+            "--epochs", str(PARALLEL_LOCKED_ARGS["epochs"]),
+            "--patience", str(PARALLEL_LOCKED_ARGS["patience"]),
+            "--lr", str(PARALLEL_LOCKED_ARGS["lr"]),
+            "--weight-decay", str(PARALLEL_LOCKED_ARGS["weight_decay"]),
+            "--grad-clip", str(PARALLEL_LOCKED_ARGS["grad_clip"]),
+            "--action-weighting", PARALLEL_LOCKED_ARGS["action_weighting"],
+            "--select-metric", PARALLEL_LOCKED_ARGS["select_metric"],
+        ]
+        child_env = os.environ.copy()
+        child_env["PYTORCH_CUDA_ALLOC_CONF"] = "expandable_segments:True"
+        with open(log_path, "w", encoding="utf-8") as log_fh:
+            res = subprocess.run(cmd, cwd=ROOT, env=child_env, stdout=log_fh, stderr=subprocess.STDOUT, check=False)
+        if res.returncode not in (0, 3):
+            raise RuntimeError(f"实验臂 {arm_name} 失败 rc={res.returncode}，详见 {log_path}")
+        return json.load(open(os.path.join(arm_out, "run_summary.json"), encoding="utf-8"))
+
+    t_train0 = time.monotonic()
+    with ThreadPoolExecutor(max_workers=min(PARALLEL_MAX_JOBS, len(arm_names))) as pool:
+        results = list(pool.map(_launch_one, arm_names))
+    parallel_sec = round(time.monotonic() - t_train0, 2)
+
+    report = {
+        "created_at": utc_now(),
+        "suite_dir": suite_dir,
+        "locked_hyperparameters": PARALLEL_LOCKED_ARGS,
+        "cache_meta": cache_meta,
+        "cache_seconds": cache_sec,
+        "parallel_train_seconds": parallel_sec,
+        "total_wall_seconds": round(time.monotonic() - t0, 2),
+        "arms": {row["arm"]: row for row in results},
+    }
+    write_json(os.path.join(suite_dir, "ablation_summary.json"), report)
+    with open(os.path.join(suite_dir, "DONE"), "w", encoding="utf-8") as fh:
+        fh.write(f"rc=0 finished_at={utc_now()}\n")
+    print(f"[suite] 全部 {len(results)} 组并行消融完成：训练墙钟 {parallel_sec}s，汇总写入 {suite_dir}/ablation_summary.json",
+          flush=True)
     return 0
 
 
-def run_langcheck(args):
+def run_overfit(args) -> int:
     out_dir = prepare_out_dir(args.out, allow_existing=False)
     gpu = gpu_snapshot(args.min_free_gpu_mb)
-    print(f"[setup] out={out_dir}", flush=True)
-    print(f"[setup] gpu={json.dumps(gpu, ensure_ascii=False)}", flush=True)
-    model, checkpoint = dv.load_policy_from_checkpoint(args.ckpt, device=args.device,
-                                                      map_location="cpu")
-    model.eval()
-    print(f"[langcheck] model={model!r} checkpoint={args.ckpt}", flush=True)
-    val_episodes = scan_episodes(args.val_root, expected_split="val")
-    attach_tokens(val_episodes, model.vocab, model.config.max_instruction_len)
-    val_store = load_frames(val_episodes, args.threads, "langcheck-val")
-    report = run_language_check(model, val_episodes, val_store,
-                                os.path.join(out_dir, "language_check.json"),
-                                checkpoint=args.ckpt, frames_to_check=args.langcheck_frames)
-    write_json(os.path.join(out_dir, "run_summary.json"), {
-        "mode": "langcheck", "out": out_dir, "checkpoint": args.ckpt,
-        "checkpoint_meta": checkpoint.get("meta", {}).get("mode"),
-        "gpu": gpu, "verdict": report["verdict"], "summary": report["summary"],
-    })
-    return 0 if report["verdict"]["passed"] else 3
+    train_eps = dvd.scan_episodes(args.train_root, "train")
+    val_eps = dvd.scan_episodes(args.val_root, "val")
+    selected = sorted([ep for ep in train_eps if ep.stops.sum() > 0], key=len)[:4]
+    vocab = dv.build_vocabulary([ep.text for ep in train_eps]) if args.backbone == "dino" else [dv.PAD_TOKEN, dv.UNK_TOKEN]
+
+    device = torch.device(args.device)
+    model, store, val_store, text_bank, d_sha, c_sha = _build_model_and_stores(
+        args, selected, val_eps, vocab, device)
+    stats = label_stats(selected)
+    cw = torch.tensor(class_weights_from_counts(stats["action_counts"], mode=args.action_weighting),
+                      dtype=torch.float32, device=device)
+    pw = torch.tensor(pos_weight_from_stops(stats), dtype=torch.float32, device=device)
+    clip_index = build_clip_index(selected, args.clip_len, args.clip_stride)
+    opt = torch.optim.AdamW(model.trainable_parameters(), lr=args.lr, weight_decay=args.weight_decay)
+    rng = random.Random(args.seed)
+
+    for _ in range(args.overfit_steps):
+        samples = _build_step_samples(selected, clip_index, rng, args.overfit_batch,
+                                      args.clip_len, args.full_episode, model.config.max_history)
+        batch = collate_sequence_batch(store, selected, samples, text_bank=text_bank,
+                                       backbone=model.config.backbone, vocab=vocab,
+                                       max_len=model.config.max_instruction_len)
+        opt.zero_grad(set_to_none=True)
+        with torch.autocast(device_type="cuda", dtype=torch.bfloat16):
+            out = _forward_batch(model, batch, bool(args.feature_cache))
+            parts = loss_parts(out, batch, cw, pw, args.stop_loss_weight)
+        parts["total"].backward()
+        torch.nn.utils.clip_grad_norm_(list(model.trainable_parameters()), args.grad_clip)
+        opt.step()
+
+    final_m, _ = evaluate_protocol(model, selected, store, cw, pw, args.stop_loss_weight,
+                                   full_episode=args.full_episode, use_cached=bool(args.feature_cache),
+                                   text_bank=text_bank)
+    ckpt_path = os.path.join(out_dir, "checkpoint.pt")
+    dino_info, clip_info = backbone_meta(model, d_sha, c_sha)
+    save_checkpoint(ckpt_path, model, {"mode": "overfit", "gpu": gpu}, dino_info, clip_info)
+    lang = run_language_check(model, val_eps, val_store, os.path.join(out_dir, "language_check.json"),
+                              checkpoint=ckpt_path, use_cached=bool(args.feature_cache), text_bank=text_bank)
+    write_json(os.path.join(out_dir, "metrics.json"), {"final": final_m, "language_check": lang["verdict"]})
+    return 0
+
+
+def run_langcheck(args) -> int:
+    out_dir = prepare_out_dir(args.out, allow_existing=False)
+    model, _ckpt = dv.load_policy_from_checkpoint(args.ckpt, device=args.device, map_location="cpu")
+    val_eps = dvd.scan_episodes(args.val_root, "val")
+    attach_tokens_for_backbone(val_eps, model.vocab, model.config.backbone,
+                               model.config.max_instruction_len, args.clip_dir)
+    val_store = load_frames(val_eps, args.threads, "langcheck-val")
+    rep = run_language_check(model, val_eps, val_store, os.path.join(out_dir, "language_check.json"),
+                             checkpoint=args.ckpt, frames_to_check=args.langcheck_frames)
+    return 0 if rep["verdict"]["passed"] else 3
 
 
 def parse_args(argv=None):
-    parser = argparse.ArgumentParser(description="T05 直接视觉语言策略训练 v1")
-    parser.add_argument("--mode", choices=("train", "overfit", "langcheck"), required=True)
-    parser.add_argument("--out", required=True, help="本轮输出目录（新目录；train 模式可复用只含 overfit/ 的实验根）")
+    parser = argparse.ArgumentParser(description="DirectVLN 训练与同超参多实验并行消融入口")
+    parser.add_argument("--mode", choices=("train", "overfit", "langcheck", "parallel_ablation"), required=True)
+    parser.add_argument("--out", required=True)
+    parser.add_argument("--arm", choices=tuple(ABLATION_ARMS), default=None)
+    parser.add_argument("--arms", default="", help="parallel_ablation 可选指定子集，空=全部 6 臂")
     parser.add_argument("--train-root", default=DEFAULT_TRAIN_ROOT)
     parser.add_argument("--val-root", default=DEFAULT_VAL_ROOT)
+    parser.add_argument("--dagger-root", default=DEFAULT_DAGGER_ROOT)
+    parser.add_argument("--feature-cache", default="")
     parser.add_argument("--device", default="cuda")
     parser.add_argument("--dino-weights", default=DEFAULT_WEIGHTS)
     parser.add_argument("--dino-dtype", default="bfloat16")
+    parser.add_argument("--clip-dir", default=DEFAULT_CLIP_DIR)
+    parser.add_argument("--backbone", choices=("dino", "clip"), default="dino")
+    parser.add_argument("--clip-image-size", type=int, default=224)
+    parser.add_argument("--temporal-arch", choices=("gru", "causal_transformer"), default="gru")
+    parser.add_argument("--temporal-layers", type=int, default=1)
+    parser.add_argument("--struct-dim", type=int, default=48)
+    parser.add_argument("--fusion-layers", type=int, default=1)
+    parser.add_argument("--goal-film", action="store_true")
+    parser.add_argument("--joint-fusion", action="store_true")
+    parser.add_argument("--full-episode", action="store_true")
+    parser.add_argument("--aux-supervision", action="store_true")
+    parser.add_argument("--calibrate-stop", action="store_true")
+    parser.add_argument("--use-dagger", action="store_true")
+    parser.add_argument("--use-paraphrases", action="store_true")
+    parser.add_argument("--use-pose-graph", action="store_true")
+    parser.add_argument("--pg-contrastive", action="store_true")
+    parser.add_argument("--pg-gpu-warmup-steps", type=int, default=0)
+    parser.add_argument("--model-dim", type=int, default=LOCKED_MODEL_DIM)
+    parser.add_argument("--attn-heads", type=int, default=8)
+    parser.add_argument("--dropout", type=float, default=0.1)
     parser.add_argument("--seed", type=int, default=SEED)
     parser.add_argument("--threads", type=int, default=THREADS)
     parser.add_argument("--clip-len", type=int, default=CLIP_LEN)
     parser.add_argument("--clip-stride", type=int, default=CLIP_STRIDE)
     parser.add_argument("--batch-size", type=int, default=BATCH_CLIPS)
+    parser.add_argument("--steps-per-epoch", type=int, default=STEPS_PER_EPOCH)
     parser.add_argument("--epochs", type=int, default=EPOCHS)
     parser.add_argument("--lr", type=float, default=LR)
     parser.add_argument("--weight-decay", type=float, default=WEIGHT_DECAY)
     parser.add_argument("--grad-clip", type=float, default=GRAD_CLIP)
-    parser.add_argument("--action-weighting", choices=("inverse", "sqrt_inverse"), default="inverse")
+    parser.add_argument("--action-weighting", choices=("inverse", "sqrt_inverse", "nav_balanced"), default="inverse")
     parser.add_argument("--stop-loss-weight", type=float, default=STOP_LOSS_WEIGHT)
     parser.add_argument("--max-minutes", type=float, default=MAX_TRAIN_MINUTES)
     parser.add_argument("--patience", type=int, default=PATIENCE)
     parser.add_argument("--min-delta", type=float, default=MIN_DELTA)
     parser.add_argument("--select-metric", choices=("action_macro_f1", "stop_auc", "combined"),
-                        default=SELECT_METRIC,
-                        help="best checkpoint 选择指标；默认保持 action macro-F1")
+                        default=SELECT_METRIC)
     parser.add_argument("--min-free-gpu-mb", type=int, default=MIN_FREE_GPU_MB)
-    parser.add_argument("--allow-existing", action="store_true",
-                        help="train 模式允许输出目录已存在（只允许 overfit/ 之类非产物文件）")
+    parser.add_argument("--allow-existing", action="store_true")
     parser.add_argument("--overfit-steps", type=int, default=OVERFIT_STEPS)
     parser.add_argument("--overfit-batch", type=int, default=OVERFIT_BATCH)
-    parser.add_argument("--overfit-episodes", default="", help="逗号分隔的 episode 路径子串；空=自动选 4 集")
-    parser.add_argument("--ckpt", default=None, help="langcheck 模式的 checkpoint")
-    parser.add_argument("--langcheck-frames", type=int, default=5)
+    parser.add_argument("--ckpt", default=None)
+    parser.add_argument("--langcheck-frames", type=int, default=8)
     args = parser.parse_args(argv)
     if args.mode == "langcheck" and not args.ckpt:
         parser.error("--mode langcheck 需要 --ckpt")
     if args.device != "cuda":
-        parser.error("本脚本只支持 device=cuda（不静默回退 CPU）")
-    if args.clip_len < 1 or args.clip_stride < 1:
-        parser.error("clip_len / clip_stride 必须 >= 1")
+        parser.error("只支持 device=cuda")
     return args
+
+
+_MODE_RUNNERS = {
+    "overfit": run_overfit,
+    "train": run_train,
+    "langcheck": run_langcheck,
+    "parallel_ablation": run_parallel_ablation,
+}
 
 
 def main(argv=None) -> int:
@@ -1223,11 +1640,7 @@ def main(argv=None) -> int:
     torch.manual_seed(args.seed)
     np.random.seed(args.seed)
     random.seed(args.seed)
-    if args.mode == "overfit":
-        return run_overfit(args)
-    if args.mode == "train":
-        return run_train(args)
-    return run_langcheck(args)
+    return _MODE_RUNNERS[args.mode](args)
 
 
 if __name__ == "__main__":

@@ -269,5 +269,151 @@ class LanguagePathTests(unittest.TestCase):
         self.assertGreater((a["stop_logit"] - b["stop_logit"]).abs().max().item(), 0.0)
 
 
+class _StubClipEncoder:
+    def __init__(self, num_patches=196, seed=11):
+        gen = torch.Generator().manual_seed(seed)
+        self._proj_raw = torch.randn(192, num_patches * 768, generator=gen) * 0.01
+        self._proj_aln = torch.randn(192, num_patches * 512, generator=gen) * 0.01
+        self._num_patches = num_patches
+        self.dtype = torch.float32
+        self.model = None
+        self.grid = None
+
+    def encode(self, images):
+        x = torch.as_tensor(images).float()
+        if x.ndim == 3:
+            x = x.unsqueeze(0)
+        pooled = torch.nn.functional.adaptive_avg_pool2d(x, (8, 8)).reshape(x.shape[0], 192) / 255.0
+        raw = (pooled @ self._proj_raw).view(x.shape[0], self._num_patches, 768)
+        aligned = torch.nn.functional.normalize(
+            (pooled @ self._proj_aln).view(x.shape[0], self._num_patches, 512) + 1e-4, dim=-1)
+        return torch.cat([raw, aligned], dim=-1), None
+
+    def encode_text_ids(self, token_ids):
+        from proto.clip_encoder import clip_valid_mask
+        mask = clip_valid_mask(token_ids)
+        bsz, seq_len = token_ids.shape
+        base = (token_ids.float().unsqueeze(-1) / 50000.0).expand(bsz, seq_len, 512)
+        grid = torch.linspace(-1.0, 1.0, 512, device=token_ids.device).view(1, 1, 512)
+        word_raw = torch.sin(base * 13.0 + grid) * mask.float().unsqueeze(-1)
+        word_aligned = torch.nn.functional.normalize(word_raw + 1e-4, dim=-1) * mask.float().unsqueeze(-1)
+        eos_aligned = torch.nn.functional.normalize(word_raw.sum(dim=1) + 1e-4, dim=-1)
+        return {"word_raw": word_raw, "word_aligned": word_aligned,
+                "eos_aligned": eos_aligned, "token_mask": mask}
+
+
+class ClipCausalTransformerTests(unittest.TestCase):
+    def _make_clip_tf(self, seed=5):
+        torch.manual_seed(seed)
+        cfg = DirectVLNConfig(
+            model_dim=64, attn_heads=4, temporal_hidden=64, visual_dim=1280,
+            image_size=64, max_instruction_len=12, backbone="clip", clip_image_size=448,
+            temporal_arch="causal_transformer", temporal_layers=2, stop_threshold=0.35,
+            dropout=0.0, attn_dropout=0.0, text_dropout=0.0,
+        )
+        return DirectVLN([PAD_TOKEN, UNK_TOKEN], cfg, encoder=_StubClipEncoder(), device="cpu").eval()
+
+    def test_full_sequence_matches_step_by_step_closed_loop(self):
+        model = self._make_clip_tf()
+        frames = torch.randint(0, 255, (1, 4, 3, 64, 64), dtype=torch.uint8)
+        tok = torch.tensor([[49406, 1416, 518, 12182, 49407, 49407, 49407, 49407, 49407, 49407, 49407, 49407]])
+        full_out = model(frames, tok)
+
+        hidden = None
+        for step in range(4):
+            step_res = model.act(frames[:, step], tok, hidden)
+            hidden = step_res["hidden"]
+            torch.testing.assert_close(step_res["action_logits"], full_out["action_logits"][:, step],
+                                       atol=1e-5, rtol=1e-5)
+            torch.testing.assert_close(step_res["stop_logit"], full_out["stop_logit"][:, step],
+                                       atol=1e-5, rtol=1e-5)
+
+    def test_forward_cached_matches_live_forward(self):
+        model = self._make_clip_tf()
+        frames = torch.randint(0, 255, (1, 3, 3, 64, 64), dtype=torch.uint8)
+        tok = torch.tensor([[49406, 2001, 3002, 49407, 49407, 49407, 49407, 49407, 49407, 49407, 49407, 49407]])
+        live = model(frames, tok)
+        vis_cached, _ = model.encoder.encode(frames.reshape(3, 3, 64, 64))
+        tpack = model.encoder.encode_text_ids(tok)
+        cached = model.forward_cached(vis_cached.unsqueeze(0), tok, tpack)
+        torch.testing.assert_close(live["action_logits"], cached["action_logits"], atol=1e-5, rtol=1e-5)
+        torch.testing.assert_close(live["stop_logit"], cached["stop_logit"], atol=1e-5, rtol=1e-5)
+
+    def test_goal_film_causal_equivalence_and_min_stop_steps(self):
+        from proto.direct_dino_adapter import DirectDinoAdapter
+        torch.manual_seed(9)
+        cfg = DirectVLNConfig(
+            model_dim=64, attn_heads=4, temporal_hidden=64, visual_dim=1280,
+            image_size=64, max_instruction_len=12, backbone="clip", clip_image_size=448,
+            temporal_arch="causal_transformer", temporal_layers=2, struct_dim=32,
+            fusion_layers=2, goal_film=True, stop_threshold=0.01, min_stop_steps=3,
+            dropout=0.0, attn_dropout=0.0, text_dropout=0.0,
+        )
+        model = DirectVLN([PAD_TOKEN, UNK_TOKEN], cfg, encoder=_StubClipEncoder(), device="cpu").eval()
+        frames = torch.randint(0, 255, (1, 4, 3, 64, 64), dtype=torch.uint8)
+        tok = torch.tensor([[49406, 1416, 518, 12182, 49407, 49407, 49407, 49407, 49407, 49407, 49407, 49407]])
+        full_out = model(frames, tok)
+        hidden = None
+        for step in range(4):
+            step_res = model.act(frames[:, step], tok, hidden)
+            hidden = step_res["hidden"]
+            torch.testing.assert_close(step_res["action_logits"], full_out["action_logits"][:, step],
+                                       atol=1e-5, rtol=1e-5)
+            torch.testing.assert_close(step_res["stop_logit"], full_out["stop_logit"][:, step],
+                                       atol=1e-5, rtol=1e-5)
+        adapter = DirectDinoAdapter(model, allow_empty_instruction=True)
+        adapter._tokens = lambda _txt: tok[0].tolist()
+        rgb_np = frames[0, 0].permute(1, 2, 0).numpy()
+        self.assertEqual(adapter.step(rgb_np, "fly to sofa").kind, "action")
+        self.assertEqual(adapter.step(rgb_np, "fly to sofa").kind, "action")
+        self.assertEqual(adapter.step(rgb_np, "fly to sofa").kind, "action")
+        self.assertEqual(adapter.step(rgb_np, "fly to sofa").kind, "task_stop")
+
+    def test_joint_fusion_causal_equivalence_and_language_sensitivity(self):
+        torch.manual_seed(17)
+        cfg = DirectVLNConfig(
+            model_dim=64, attn_heads=4, temporal_hidden=64, visual_dim=1280,
+            image_size=64, max_instruction_len=12, backbone="clip", clip_image_size=448,
+            temporal_arch="causal_transformer", temporal_layers=2,
+            fusion_layers=3, joint_fusion=True, stop_threshold=0.35, min_stop_steps=5,
+            dropout=0.0, attn_dropout=0.0, text_dropout=0.0,
+        )
+        model = DirectVLN([PAD_TOKEN, UNK_TOKEN], cfg, encoder=_StubClipEncoder(), device="cpu").eval()
+        frames = torch.randint(0, 255, (1, 3, 3, 64, 64), dtype=torch.uint8)
+        tok_a = torch.tensor([[49406, 1416, 518, 12182, 49407, 49407, 49407, 49407, 49407, 49407, 49407, 49407]])
+        tok_b = torch.tensor([[49406, 8812, 912, 4321, 49407, 49407, 49407, 49407, 49407, 49407, 49407, 49407]])
+        full_a = model(frames, tok_a)
+        full_b = model(frames, tok_b)
+        self.assertGreater((full_a["action_logits"] - full_b["action_logits"]).abs().max().item(), 1e-4)
+        hidden = None
+        for step in range(3):
+            step_res = model.act(frames[:, step], tok_a, hidden)
+            hidden = step_res["hidden"]
+            torch.testing.assert_close(step_res["action_logits"], full_a["action_logits"][:, step],
+                                       atol=1e-5, rtol=1e-5)
+            torch.testing.assert_close(step_res["stop_logit"], full_a["stop_logit"][:, step],
+                                       atol=1e-5, rtol=1e-5)
+
+    def test_ponytail_ast_max_nesting_gate(self):
+        import ast
+        control = (ast.If, ast.For, ast.AsyncFor, ast.While, ast.Try, ast.With, ast.AsyncWith, ast.Match)
+
+        def depth_of(node, cur=0):
+            nxt = cur + (1 if isinstance(node, control) else 0)
+            children = [depth_of(c, nxt) for c in ast.iter_child_nodes(node)
+                        if not isinstance(c, (ast.FunctionDef, ast.AsyncFunctionDef))]
+            return max([nxt, *children])
+
+        from pathlib import Path
+        for rel in ("proto/clip_encoder.py", "proto/direct_vln.py", "proto/direct_dino_adapter.py",
+                    "proto/direct_vln_data.py", "proto/pose_graph_data.py",
+                    "proto/train_direct_vln.py", "tools/eval_direct_vln_suite.py"):
+            source = Path(ROOT, rel).read_text(encoding="utf-8")
+            tree = ast.parse(source)
+            offenders = [(n.name, depth_of(n)) for n in ast.walk(tree)
+                         if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and depth_of(n) > 2]
+            self.assertEqual(offenders, [], f"{rel} 存在超过 2 层控制流嵌套的函数：{offenders}")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

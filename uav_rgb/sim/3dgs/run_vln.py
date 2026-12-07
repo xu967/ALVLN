@@ -957,13 +957,17 @@ def main(argv=None):
             if not torch.cuda.is_available():
                 p.error("direct_dino requires CUDA; CPU fallback is disabled")
             free_bytes, _total_bytes = torch.cuda.mem_get_info()
-            if free_bytes < 4 * 1024 ** 3:
-                p.error(f"direct_dino requires 4 GiB free VRAM before model load; found {free_bytes // 1024 ** 2} MiB")
+            if free_bytes < 2 * 1024 ** 3:
+                p.error(f"direct_dino requires 2 GiB free VRAM before model load; found {free_bytes // 1024 ** 2} MiB")
             from proto.direct_vln import load_policy_from_checkpoint
             from proto.direct_dino_adapter import DirectDinoAdapter
             ckpt_sha256 = collect_3dgs._sha256(args.ckpt)
             direct_model, _checkpoint = load_policy_from_checkpoint(args.ckpt, device="cuda", map_location="cpu")
-            direct_dino_adapter = DirectDinoAdapter(direct_model, trace_enabled=args.direct_dino_trace)
+            direct_dino_adapter = DirectDinoAdapter(
+                direct_model,
+                trace_enabled=args.direct_dino_trace,
+                allow_empty_instruction=(args.counterfactual == "zero"),
+            )
         if needs_policy and args.policy == "student":
             sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools"))
             import student as student_mod

@@ -376,6 +376,25 @@ class TrainEntryTests(unittest.TestCase):
         self.assertIn("COLLISION", page)
         self.assertTrue((self.root / "run/videos/s1__eval__s1__r1_0.mp4").is_symlink())
 
+    def test_direct_vln_mode_runs_parallel_ablation_and_closed_loop(self):
+        commands = []
+
+        def fake_run(cmd, env, allow_rc1=False, log=None):
+            cmd = [str(part) for part in cmd]
+            commands.append((cmd, env["CUDA_VISIBLE_DEVICES"]))
+            if "tools/eval_direct_vln_suite.py" in cmd:
+                out = Path(cmd[cmd.index("--out") + 1])
+                out.mkdir(parents=True, exist_ok=True)
+                (out / "closed_loop_summary.json").write_text('{"results": {"E8c": {"val_unseen_apt": {"overall": {"sr": 0.333}}}}}')
+
+        with mock.patch.object(train, "_run_cmd", side_effect=fake_run):
+            self.assertEqual(self.main("direct_vln")[0], 0)
+        self.assertEqual(len(commands), 2)
+        self.assertIn("proto/train_direct_vln.py", commands[0][0])
+        self.assertIn("tools/eval_direct_vln_suite.py", commands[1][0])
+        summary = json.loads((self.root / "runs/unit/summary.json").read_text())
+        self.assertEqual(summary["direct_vln"]["results"]["E8c"]["val_unseen_apt"]["overall"]["sr"], 0.333)
+
 
 if __name__ == "__main__":
     unittest.main()

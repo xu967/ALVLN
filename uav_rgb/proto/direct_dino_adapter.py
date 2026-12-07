@@ -1,4 +1,4 @@
-"""CPU-testable direct-DINO adapter contract; simulator wiring is intentionally separate."""
+"""CPU-testable direct-VLN adapter contract; simulator wiring is intentionally separate."""
 from __future__ import annotations
 
 import hashlib
@@ -28,7 +28,8 @@ class DirectDinoResult:
 class DirectDinoAdapter:
     """One-frame causal inference; never accepts depth, pose, goal, or labels."""
 
-    def __init__(self, model, *, timeout_s=30.0, clock=time.monotonic, trace_enabled=False):
+    def __init__(self, model, *, timeout_s=30.0, clock=time.monotonic, trace_enabled=False,
+                 allow_empty_instruction=False):
         if not math.isfinite(timeout_s) or timeout_s <= 0:
             raise ValueError("timeout_s must be finite and positive")
         if not model.vocab or model.vocab[:2] != ["<pad>", "<unk>"]:
@@ -37,6 +38,7 @@ class DirectDinoAdapter:
         self.timeout_s = float(timeout_s)
         self.clock = clock
         self.trace_enabled = bool(trace_enabled)
+        self.allow_empty_instruction = bool(allow_empty_instruction)
         self.vocab = {word: i for i, word in enumerate(model.vocab)}
         if len(self.vocab) != len(model.vocab):
             raise ValueError("checkpoint vocabulary contains duplicates")
@@ -46,17 +48,32 @@ class DirectDinoAdapter:
         self.hidden = None
         self.trace = [] if self.trace_enabled else None
         self._trace_step = 0
+        self._step_index = 0
+        self._stop_streak = 0
 
     def _tokens(self, instruction):
-        if not isinstance(instruction, str) or not instruction.strip():
+        if not isinstance(instruction, str):
             raise ValueError("missing instruction")
+        if not instruction.strip() and not self.allow_empty_instruction:
+            raise ValueError("missing instruction")
+        encoder_fn = getattr(self.model, "encode_instruction_ids", None)
+        if callable(encoder_fn):
+            return encoder_fn(instruction)
         max_len = int(self.model.config.max_instruction_len)
         words = _TOKEN_RE.findall(instruction.lower())[:max_len]
         ids = [self.vocab.get(word, 1) for word in words]
         return ids + [0] * (max_len - len(ids))
 
+    def _token_mask(self, token_ids):
+        mask_fn = getattr(self.model, "token_mask_list", None)
+        if callable(mask_fn):
+            return mask_fn(token_ids)
+        return [token_id != 0 for token_id in token_ids]
+
     def step(self, rgb, instruction):
-        if not isinstance(instruction, str) or not instruction.strip():
+        if not isinstance(instruction, str):
+            return DirectDinoResult("invalid", reason="missing_instruction")
+        if not instruction.strip() and not self.allow_empty_instruction:
             return DirectDinoResult("invalid", reason="missing_instruction")
         shape = getattr(rgb, "shape", ())
         if len(shape) != 3 or shape[2] != 3 or shape[0] != shape[1]:
@@ -86,7 +103,13 @@ class DirectDinoAdapter:
                                     latency_ms=latency_ms)
 
         self.hidden = out["hidden"]
-        if bool(_scalar(out["stop"])):
+        raw_stop = bool(_scalar(out["stop"]))
+        min_steps = int(getattr(self.model.config, "min_stop_steps", 0))
+        need_streak = max(1, int(getattr(self.model.config, "stop_confirm_streak", 1)))
+        eligible = raw_stop and (self._step_index >= min_steps)
+        self._stop_streak = (self._stop_streak + 1) if eligible else 0
+        self._step_index += 1
+        if self._stop_streak >= need_streak:
             return DirectDinoResult("task_stop", action_name="SAFE_NEUTRAL",
                                     action_code=ACTION_TO_CODE["SAFE_NEUTRAL"],
                                     stop_requested=True, stop_prob=stop_prob,
@@ -114,7 +137,7 @@ class DirectDinoAdapter:
             "argmax_action": ACTION_INDEX_TO_NAME.get(argmax_index),
             "action_index_to_name": {str(index): name for index, name in ACTION_INDEX_TO_NAME.items()},
             "token_ids_sha256": _digest(token_ids),
-            "token_mask": [token_id != 0 for token_id in token_ids],
+            "token_mask": self._token_mask(token_ids),
             "input_rgb_shape": [int(value) for value in rgb.shape],
             "input_rgb_dtype": str(rgb.dtype),
             "input_rgb_min": _image_stat(rgb, "min"),
