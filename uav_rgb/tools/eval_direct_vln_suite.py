@@ -234,8 +234,6 @@ def main(argv=None) -> int:
             jobs.append((arm, bname, ckpt, all_benchmarks[bname], out_root, "correct"))
 
     if args.with_counterfactuals and arm_names:
-        top_arm = arm_names[-1]
-        top_ckpt = str(suite_dir / top_arm / "best.pt")
         cf_val_flags = [
             "--scene", f"{SCENE_DIR}/{VAL_APARTMENT}/scene.json",
             "--split", "train", "--limit", "15", "--seed", "201", "--videos", "1",
@@ -244,8 +242,11 @@ def main(argv=None) -> int:
             *_scene_flags(TRAIN_APARTMENTS),
             "--split", "train", "--skip", "25", "--limit", "5", "--seed", str(EVAL_SEED), "--videos", "1",
         ]
-        jobs.append((top_arm, "cf_zero_val", top_ckpt, cf_val_flags, out_root, "zero"))
-        jobs.append((top_arm, "cf_zero_fresh", top_ckpt, cf_fresh_flags, out_root, "zero"))
+        cf_arms = arm_names[-2:] if len(arm_names) >= 2 else arm_names[-1:]
+        for cf_arm in cf_arms:
+            cf_ckpt = str(suite_dir / cf_arm / "best.pt")
+            jobs.append((cf_arm, "cf_zero_val", cf_ckpt, cf_val_flags, out_root, "zero"))
+            jobs.append((cf_arm, "cf_zero_fresh", cf_ckpt, cf_fresh_flags, out_root, "zero"))
 
     t0 = time.monotonic()
     print(f"[closed-loop] 启动 {len(jobs)} 个闭环评测子任务（并行度={args.workers}）", flush=True)

@@ -48,6 +48,16 @@ from .eval_3dgs import reach_radius_of, route_shortest_path_m
 
 METRIC_VERSION = "3dgs.vln.v3"
 STEPS_HOLD_S = 0.5      # 航线 max_steps 是导入时按 hold 0.5 估的（scene_import_sage3d），别的 hold 按时长换算
+DEFAULT_ONBOARD_STUDENT_CKPT = (
+    "/root/rivermind-data/uav_rgb/exp-s1-dagger-r2-cleanaug-20261123/train_r2_subgoal/model/ckpt_best.bin"
+)
+
+
+def _crop_square_to_4_3(rgb):
+    """将 640x640 (HFOV=60°) 正方形帧按等焦距针孔中心裁剪为 480x640 (4:3)，消除喂给 160x120 局控器时的纵向压缩畸变。"""
+    h = int(rgb.shape[0])
+    pad = h // 8
+    return rgb[pad:h - pad, :]
 
 
 def camera_intrinsics(width, height, fov_deg, require_square=False):
@@ -95,14 +105,106 @@ class DirectDinoEpisodePolicy:
         self.stop_prob = None
         self.last_decision = {}
 
+    @property
+    def last_bearing_bin(self):
+        model = getattr(self.adapter, "model", None)
+        if not bool(getattr(getattr(model, "config", None), "dual_stream", False)):
+            return None
+        return getattr(self.adapter, "last_subgoal_bin", None)
+
+    @property
+    def last_near_goal(self):
+        model = getattr(self.adapter, "model", None)
+        if not bool(getattr(getattr(model, "config", None), "dual_stream", False)):
+            return None
+        return getattr(self.adapter, "last_near_goal", None)
+
+    def note_executed(self, action):
+        note_fn = getattr(self.adapter, "note_executed", None)
+        if callable(note_fn):
+            note_fn(action)
+
     def __call__(self, rgb, _depth, _state):
         result = self.adapter.step(rgb, self.instruction)
         if result.kind == "invalid":
             raise RuntimeError("direct_dino policy failure: " + str(result.reason))
         self.stop_requested = result.stop_requested
         self.stop_prob = result.stop_prob
-        self.last_decision = {"stop_prob": result.stop_prob}
+        decision = {"stop_prob": result.stop_prob}
+        sectors = getattr(self.adapter, "last_sector_dists", None)
+        if sectors is not None:
+            decision["depth_sectors_pred"] = [round(float(v), 3) for v in sectors]
+        self.last_decision = decision
         return result.action_code, result.latency_ms
+
+
+class DirectDinoOnboardStudentPolicy:
+    """全机载零特权双层闭环策略（路线 A）：高层 DirectVLN-v2 看 640x640 图出绕墙子目标方位与软进度停机，底层 46K 双帧深度控制器执行避障脉冲。"""
+
+    name = "direct_dino"
+
+    def __init__(self, adapter, student_proc, instruction):
+        self.adapter = adapter
+        self.adapter.reset()
+        self.instruction = instruction
+        self._cur_bb = 8
+        self._cur_ng = 0
+        self.student_adapter = collect_3dgs.StudentAdapter(
+            student_proc,
+            goal_fn=lambda _rgb_in, _st: (self._cur_bb, self._cur_ng),
+        )
+        self.stop_requested = False
+        self.stop_prob = None
+        self.last_decision = {}
+
+    def reset(self):
+        self.adapter.reset()
+        self.student_adapter.reset()
+        self._cur_bb = 8
+        self._cur_ng = 0
+        self.stop_requested = False
+        self.stop_prob = None
+        self.last_decision = {}
+
+    @property
+    def last_bearing_bin(self):
+        return self._cur_bb
+
+    @property
+    def last_near_goal(self):
+        return self._cur_ng
+
+    def note_executed(self, action):
+        note_fn = getattr(self.adapter, "note_executed", None)
+        if callable(note_fn):
+            note_fn(action)
+        self.student_adapter.note_executed(action)
+
+    def __call__(self, rgb, _depth, _state):
+        result = self.adapter.step(rgb, self.instruction)
+        if result.kind == "invalid":
+            raise RuntimeError("direct_dino policy failure: " + str(result.reason))
+        self.stop_prob = result.stop_prob
+        self._cur_bb = int(getattr(self.adapter, "last_subgoal_bin", 8))
+        self._cur_ng = 1 if result.stop_requested else int(getattr(self.adapter, "last_near_goal", 0))
+        rgb_4_3 = _crop_square_to_4_3(rgb)
+        # 显式传入 depth=None, state=None，从构造上杜绝任何仿真器特权信号进入机载局控层
+        stu_act, stu_ms = self.student_adapter(rgb_4_3, None, None)
+        if result.stop_requested:
+            final_act = 0
+            self.stop_requested = True
+        else:
+            final_act = int(stu_act)
+            self.stop_requested = bool(self.student_adapter.stop_requested)
+            vln_sec = getattr(self.adapter, "last_sector_dists", None)
+            if not self.stop_requested and final_act == 1 and vln_sec is not None and float(vln_sec[1]) < 0.58:
+                final_act = 2 if float(vln_sec[0]) >= float(vln_sec[2]) else 3
+        self.note_executed(final_act)
+        self.last_decision = {
+            **self.student_adapter.last_decision,
+            "stop_prob": result.stop_prob,
+        }
+        return final_act, float(result.latency_ms) + float(stu_ms)
 
 
 class DirectDinoDaggerPolicy(collect_3dgs.DaggerPolicy):
@@ -129,7 +231,7 @@ class DirectDinoDaggerPolicy(collect_3dgs.DaggerPolicy):
         self.n_expert_exec = 0
         self.stop_requested = False
         self._last_decision = {}
-        self._prev_turn = None
+        self._turn_hist: list[int] = []
         self._osc_streak = 0
 
     def reset(self):
@@ -141,7 +243,7 @@ class DirectDinoDaggerPolicy(collect_3dgs.DaggerPolicy):
         self.last_stop_expert = False
         self.stop_requested = False
         self._last_decision = {}
-        self._prev_turn = None
+        self._turn_hist = []
         self._osc_streak = 0
 
     @property
@@ -157,12 +259,16 @@ class DirectDinoDaggerPolicy(collect_3dgs.DaggerPolicy):
         return self._last_decision
 
     def note_executed(self, action):
+        note_inner = getattr(self.direct_policy, "note_executed", None)
+        if callable(note_inner):
+            note_inner(action)
         if action in (2, 3):
-            flipped = self._prev_turn is not None and action != self._prev_turn
-            self._osc_streak = (self._osc_streak + 1) if flipped else 0
-            self._prev_turn = action
+            self._turn_hist.append(int(action))
+            recent = self._turn_hist[-6:]
+            flips = sum(a != b for a, b in zip(recent, recent[1:]))
+            self._osc_streak = flips if (len(recent) >= 4 and len(set(recent)) == 2) else 0
             return
-        self._prev_turn = None
+        self._turn_hist = []
         self._osc_streak = 0
 
     def _pose_clearance(self, state) -> float:
@@ -706,8 +812,8 @@ def run_scene(path, args, params, lexical_grounder=None, catalog=None, catalog_p
         rgb_tf = (lambda img: np.zeros_like(img)) if blind_rgb else None
         dagger_meta = None
         if args.policy == "direct_dino":
-            direct_ep = DirectDinoEpisodePolicy(direct_dino_adapter, supplied_text)
             if collect_mode:
+                direct_ep = DirectDinoEpisodePolicy(direct_dino_adapter, supplied_text)
                 expert = planner_mod.OccAstarTeacher(
                     occ_planner, policy_goal, stop_radius=radius, hold_s=args.hold, clearance=clearance)
                 beta = float(getattr(args, "dagger_beta", 0.25))
@@ -719,8 +825,10 @@ def run_scene(path, args, params, lexical_grounder=None, catalog=None, catalog_p
                     "student_ckpt": os.path.abspath(args.ckpt),
                     "student_ckpt_sha256": collect_3dgs._sha256(args.ckpt),
                 }
+            elif student_proc is not None:
+                policy = DirectDinoOnboardStudentPolicy(direct_dino_adapter, student_proc, supplied_text)
             else:
-                policy = direct_ep
+                policy = DirectDinoEpisodePolicy(direct_dino_adapter, supplied_text)
         elif args.policy == "student":
             if collect_mode:
                 expert = planner_mod.OccAstarTeacher(
@@ -877,6 +985,8 @@ def main(argv=None):
     p.add_argument("--policy", choices=("teacher", "reactive", "forward", "student", "direct_dino"), required=True,
                    help="teacher/reactive/forward/student 或端到端 direct_dino 策略")
     p.add_argument("--ckpt", default=None, help="student 或 direct_dino 权重文件")
+    p.add_argument("--onboard-student-ckpt", default=None,
+                   help="direct_dino 双层机载模式（路线 A）底层 46K 双帧深度局控权重；缺省按模型 config.use_onboard_student 自动启用")
     p.add_argument("--infer-bin", default=None, help="uavrgb_infer 二进制路径（缺省读 build/check/uavrgb_infer）")
     p.add_argument("--collect", action="store_true", help="采集正式训练/DAgger 数据集（split_policy=None，撞后截断不拒收）")
     p.add_argument("--save-depth", action="store_true", help="采集时落盘渲染深度图供 --depth-aux 训练")
@@ -1090,6 +1200,19 @@ def main(argv=None):
                 trace_enabled=args.direct_dino_trace,
                 allow_empty_instruction=(args.counterfactual == "zero"),
             )
+            want_onboard = bool(args.onboard_student_ckpt) or (
+                bool(getattr(direct_model.config, "use_onboard_student", False)) and not args.collect
+            )
+            if want_onboard:
+                stu_ckpt = args.onboard_student_ckpt or DEFAULT_ONBOARD_STUDENT_CKPT
+                if not os.path.isfile(stu_ckpt):
+                    p.error(f"机载底层局控权重不存在: {stu_ckpt}")
+                sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools"))
+                import student as student_mod
+                import nav_cond
+                student_proc = student_mod.StudentPolicy(stu_ckpt, infer_bin=args.infer_bin)
+                if student_proc.prev_dim != nav_cond.VLN_NAV_DIM:
+                    p.error(f"onboard student 需要 prev_dim=15 的 VLN_NAV 权重，收到 prev_dim={student_proc.prev_dim}")
         if needs_policy and args.policy == "student":
             sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools"))
             import student as student_mod

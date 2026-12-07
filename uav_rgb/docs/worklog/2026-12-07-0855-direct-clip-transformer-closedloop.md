@@ -2,7 +2,7 @@
 
 - 时间：2026-12-07 08:55
 - 范围：`uav_rgb` 端到端 `DirectVLN`（`proto/`、`sim/3dgs/run_vln.py`、`tools/eval_direct_vln_suite.py`、`train.py`）与全局个人 skill
-- 结论：部分完成（第二轮在线闭环 DAgger 代码与全仓门禁通过，守护实验流水线后台运行中）
+- 结论：部分完成（`E9` 二轮 DAgger 已落盘复盘，四路多 Agent 根因审计与 `E10a/E10b/E10c` 代码重构及门禁单测完成，同超参并行守护实验运行中）
 
 ## 做了什么
 
@@ -122,3 +122,66 @@
   - 原因：`/root/rivermind-data/uav_rgb/t5-640-dagger-r2-e8c-20261207/DONE` 与 `119` 个缓存 `.pt` 文件已在上一轮完整校验落盘，直接复用避免浪费算力。
 - 未缩减 `batch_size=8` 或减少 `GpuPoseGraphBank` 采样对数来强塞 3 进程同跑
   - 原因：严格遵守个人规范 §6.11，用 `2+1` 同超参分批并行解决显存边界，保持与 `E0..E8c` 完全一致的训练动力学。
+
+## 更新 2026-12-07 20:22：`E9` 闭环复盘、四路多 Agent 深度代码根因审计与 `E10a / E10b / E10c` 重构上线
+
+### 做了什么
+
+- 核验并归档 `18:10:11` 完成的二轮在线 DAgger 流水线 `/root/rivermind-data/uav_rgb/exp-direct-clip-tf-dagger-r2-20261207`（`DONE rc=0`）：把真实指标与四路多 Agent 根因核查结果追加写入 [results.md](file:///root/claude-code-backup-20261028/code/uav_rgb/docs/results.md)，并将完整审计报告同步至交换目录 `/root/rivermind-data/exchange/direct_vln_deep_audit_and_redesign_20261207.md`。
+- 核查软链引用后清理此前已手动终止且无任何引用的 `/root/rivermind-data/uav_rgb/exp-sg-pgformer-20261207`（释放 `28.0 GiB`，数据盘可用空间恢复至 `35 GiB`，同时完整保留 `E0..E9` 全部历史产物）。
+- 修复 [pose_graph_data.py](file:///root/claude-code-backup-20261028/code/uav_rgb/proto/pose_graph_data.py) 中的四项核心缺陷：1) 从 `POSE_GRAPH_SCENES` 移除验证公寓 `sage3d_839992` 彻底封堵验证集空间泄漏；2) 将位姿图 `STOP=1` 正例修正为 `near & (bearing_bin == 0)`，剔除 `87.45%` 目标在视野外的贴脸盲墙伪正例；3) 用纯绕墙测地 A* 子目标方向替代与测地方向冲突率达 `62.6%` 的穿墙欧氏直线 `goal_vec / sincos`；4) 预先提取翻转像素后的真 `CLIP-448` 特征 `pose_graph_448_flip` 与向量化左/中/右三扇区真实障碍距离，并修复 `sample_contrastive_items` 缩进错挂类下的潜伏缺陷。
+- 升级 [clip_encoder.py](file:///root/claude-code-backup-20261028/code/uav_rgb/proto/clip_encoder.py) 与 [direct_vln_data.py](file:///root/claude-code-backup-20261028/code/uav_rgb/proto/direct_vln_data.py)：实现纯零特权 BPE 起点/终点子句切分 `split_clip_clauses`（分离编码纯净终点句向量 `goal_eos_aligned`、起点句向量 `start_eos_aligned` 与终点实词掩码 `goal_token_mask`，空指令输出严格归零），提取轨迹真像素镜像缓存 `clip448_flip`、`prev_actions`、三扇区障碍距离，并对 `DAgger R2` 陷入原地摆头死循环的尾部冗余帧执行前缀对齐截断。
+- 重构 [direct_vln.py](file:///root/claude-code-backup-20261028/code/uav_rgb/proto/direct_vln.py) 与 [direct_dino_adapter.py](file:///root/claude-code-backup-20261028/code/uav_rgb/proto/direct_dino_adapter.py)：保持 `forward / act / step` 接口签名 100% 兼容，新增 `dual_stream=True` 双流解耦架构（去 Z-score 伪热点的终点减起点余弦对比亲和图、卷积后 2D 相机射线重注入、完全不接语言的 `VisualGeometryStream` 3x3 空间槽与三扇区净空预测头、`prev_action` 嵌入与单帧捷径 `35%` dropout、连续滑窗 `max_history` 截断、机体系自转补偿环形平滑子目标、吸顶高挂目标前视锚定航位推算与软进度门控两步确认停机）。
+- 升级 [run_vln.py](file:///root/claude-code-backup-20261028/code/uav_rgb/sim/3dgs/run_vln.py)、[train_direct_vln.py](file:///root/claude-code-backup-20261028/code/uav_rgb/proto/train_direct_vln.py)、[eval_direct_vln_suite.py](file:///root/claude-code-backup-20261028/code/uav_rgb/tools/eval_direct_vln_suite.py) 与根 [train.py](file:///root/claude-code-backup-20261028/code/uav_rgb/train.py)：实现全机载零特权双层闭环策略 `DirectDinoOnboardStudentPolicy`（高层看完整 `640x640` 宽垂直视场出绕墙子目标与到达意图，底层对等焦距针孔中心裁剪的 `480x640` 4:3 画面运行 46K 双帧光流与三扇区深度门控飞控器，显式传入 `depth=None, state=None`），修复 `save_checkpoint` 漏存 `aux_heads` 与预热期旁路锁死，在锁定同一套 `PARALLEL_LOCKED_ARGS` 下配置 `E10a`（P0 清洗对照）、`E10b`（路线 B 单网双流）与 `E10c`（路线 A 全机载双层耦合）三臂并行对比。
+- 升级 [video.py](file:///root/claude-code-backup-20261028/code/uav_rgb/sim/3dgs/video.py) 四宫格诊断视频：叠加 `14x14` 终点减起点亲和热力图与峰值准星、顶视图预测子目标箭头、状态栏 `stop_prob / tau`、预测进度、三扇区净空与 4 动作概率分布，并在真实 `3DGS + CF-SITL` GPU 冒烟中出片核验。
+- 扩充 [test_direct_vln.py](file:///root/claude-code-backup-20261028/code/uav_rgb/proto/test_direct_vln.py) 与 [test_direct_integration.py](file:///root/claude-code-backup-20261028/code/uav_rgb/sim/3dgs/test_direct_integration.py) 根因防回归单测（`33 + 4 + 25` 项全过，含 7 文件马尾辫 AST 最大嵌套 `<= 2` 门禁）。
+
+### 没做什么
+
+- 未触碰 `final` 封存航线（各场 `train` 第 71 条起）、`/root/rivermind-data/uav_rgb/downloads/AerialVLN/test.json` 与 `/root/rivermind-data/uav_rgb/t5-full-1155/test/`
+  - 原因：严格遵守封存测试集零接触铁律，防止污染最终报数证据。
+- 未删除 `exp-direct-clip-tf-closedloop-v2/v3/v4/v5` 与 `exp-direct-clip-tf-dagger-r2-20261207` 历史对照产物
+  - 原因：仅清理无引用的 `exp-sg-pgformer-20261207` 已释放 `28 GiB`（剩余 `35 GiB` 足以容纳真像素翻转缓存与 `E10` 三臂评测），保留 `E0..E9` 全部原始产物以便随时溯源核对。
+- 未重训底层 46K C++ `StudentPolicy` 权重（`E10c` 直接复用已定型的 `train_r2_subgoal/model/ckpt_best.bin`）
+  - 原因：该 46K 双帧深度飞控底座在同题基准给对绕墙子目标时已具备 `SR = 0.78` 至 `0.87`（未见公寓 `0.54`）的控制能力，通过 `640x640 -> 480x640` 等焦距针孔裁剪即可零失真对接，无需额外消耗 GPU 重训底层 CNN。
+- 未修改 `PARALLEL_LOCKED_ARGS` 中的 `batch_size=8`、`lr=2e-4`、`epochs=16`、`seed=0`、`model_dim=256` 等任何训练超参数
+  - 原因：严格遵守个人规范 §6.11，保证 `E10a / E10b / E10c` 三臂与 `E8c / E9c` 的闭环差异完全归因于根因修复与架构解耦。
+- 未将位姿图训练并发数强行拉到 `3` 进程同跑（保持 `PARALLEL_PG_MAX_JOBS = 2` 的 `2+1` 分批同超参并行）
+  - 原因：实测容器 `cgroup` 内存上限为 `68.0 GiB`（`/sys/fs/cgroup/memory.max = 73014444032`），单训练进程含真镜像缓存与位姿库约占 `23.9 GiB` 主机内存，`3` 进程同跑达 `71.7 GiB` 会触发容器 `cgroup` OOM，`2+1` 同超参分批控制在 `48 GiB` 以内且无需篡改任何超参。
+- 尚未获取 `E10a / E10b / E10c` 正式 16 轮训练与 7 基准闭环评测最终数值
+  - 原因：`setsid nohup` 守护流水线刚于 `20:28:36` 拉起，需约 `56` 分钟运行完成；按 `experiment-daemon-eta` 规范执行单次存活确认后立即停止轮询，待 `DONE` 落盘后再核验归档。
+
+### 待确认
+
+- 无阻塞项：用户已批准深度代码审计与重构方案，后续待 `21:24` 守护实验落盘 `DONE` 后对比 `E10b`（路线 B 单网络双流）与 `E10c`（路线 A 全机载双层耦合）的闭环胜出臂。
+
+### 验证到哪一步
+
+| 项 | 结果 |
+| --- | --- |
+| `vlm-venv/bin/python -m unittest proto/test_direct_vln.py proto/test_direct_dino_adapter.py` | 通过（`Ran 33 tests in 12.544s, OK`，含 7 文件马尾辫 AST 最大控制流嵌套 `<= 2` 门禁、双流逐步因果等价 `< 1e-5`、三扇区净空对文本严格不变、`839992` 剔除与 BPE 起止子句切分） |
+| `3dgs-venv/bin/python sim/3dgs/test_direct_integration.py` 与 `sim.3dgs.video._selftest()` | 通过（`Ran 4 tests in 1.797s, OK`；`_selftest` 输出 `{"3dgs_video": "PASS", "views_frames": 25}`） |
+| `.venv-tools/bin/python -m unittest tools/test_train_entry.py` 与 `.venv-tools/bin/python train.py direct_vln --check` | 通过（`Ran 25 tests in 1.212s, OK`；`--check` 退出码 `0`） |
+| `E10b` 与 `E10c` 在真实 GPU `3DGS + CF-SITL + uavrgb_infer + video.py` 上的 1 集闭环冒烟与关键帧目视核验 | 通过（两臂均 `rc=0, n_failed=0`，四宫格 `14x14` 热力图准星、顶视图预测子目标箭头与状态栏概率读数渲染无误，临时冒烟目录已清理） |
+| 全仓门禁 `bash tools/check.sh`（环境自检 + CMake/Ninja + `42/42` C++/CUDA CTests + `23` 个 Python 测试文件） | 通过（退出码 `0`） |
+| `setsid nohup` 正式守护流水线单次存活确认（`PID=1074891, PGID=1074891`） | 通过（`ps -o pid,pgid,etime,cmd -p 1074891` 确认存活，已进入 `proto/train_direct_vln.py --mode parallel_ablation`） |
+
+### 守护进程登记（单次存活确认，严禁轮询）
+
+- 启动时刻：`2026-12-07 20:28:36 +0800`
+- 输出根目录：`/root/rivermind-data/uav_rgb/exp-direct-vln-e10-20261207`
+- 启动命令：`env -u PYTHONHOME -u PYTHONPATH -u LD_LIBRARY_PATH UAVRGB_NAME=exp-direct-vln-e10-20261207 UAVRGB_EVAL_WORKERS=5 setsid nohup .venv-tools/bin/python train.py direct_vln >> /root/rivermind-data/uav_rgb/exp-direct-vln-e10-20261207/run.log 2>&1 < /dev/null &`
+- 进程号与进程组号：`PID = 1074891`，`PGID = 1074891`（`run.pid`：`/root/rivermind-data/uav_rgb/exp-direct-vln-e10-20261207/run.pid`）
+- 停止命令：`kill -- -1074891`
+- 日志与完成标记：[run.log](file:///root/rivermind-data/uav_rgb/exp-direct-vln-e10-20261207/run.log)、`/root/rivermind-data/uav_rgb/exp-direct-vln-e10-20261207/direct_train.log`、`/root/rivermind-data/uav_rgb/exp-direct-vln-e10-20261207/direct_eval.log`、`/root/rivermind-data/uav_rgb/exp-direct-vln-e10-20261207/DONE`
+- 阶段耗时拆解与预计完成时刻：
+  1. 增量预提取真像素水平镜像 `CLIP-448` 缓存（`clip448_flip` 约 `2.15` 万帧 + `pose_graph_448_flip` 3 训练场 `1.05` 万位姿）与双子句文本库刷新：约 `1.5` 分钟
+  2. `E10a / E10b / E10c` `2+1` 同超参并行训练（`PARALLEL_LOCKED_ARGS` 锁定 `batch_size=8, lr=2e-4, epochs=16, seed=0`）与离线语言因果核查：约 `14.0` 分钟
+  3. `5` 进程并行 `3DGS + CF-SITL` 闭环评测（3 臂 × 7 基准 = `21` 子任务，外加 `E10b / E10c` 空指令反事实 `cf_zero_val` 与 `cf_zero_fresh` 4 子任务，合计 `25` 子任务 / `408` 集闭环飞行与四宫格热力图录像）：约 `34.0` 分钟
+  4. 视频画廊 `index.html` 汇总与 `12%` 调度波动余量：约 `6.5` 分钟
+  5. 预计总耗时：约 **`56` 分钟**；预计完成时刻：**`2026-12-07 21:24`（北京时间，预计区间 `21:21` 至 `21:28`）**。
+
+### 风险与遗留
+
+- 磁盘余量监控：当前 `/root/rivermind-data` 剩余 `35 GiB`；真像素镜像特征缓存（约 `15.0 GiB`）与 `E10` 三臂权重及 `25` 组闭环视频（约 `9.5 GiB`）合计预计占用 `24.5 GiB`，跑完后预计剩余约 `10.5 GiB`；根分区 `/` 仅余 `1.1 GiB`，所有产物与缓存已强制落入 `/root/rivermind-data/uav_rgb`。
+- 纯白无纹理近墙视觉盲区：实机冒烟观察到距离 `< 0.25 m` 的纯白死墙（`lapvar = 0.1`）缺少纹理梯度，`E10c` 已引入高层 `CLIP-448` 三扇区净空（`< 0.58 m`）与底层 46K 双帧深度门控的保守双保险转向否决，需在 `21:24` 闭环汇总中重点核查走廊窄角碰撞率与 `SR` 增幅。

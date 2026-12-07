@@ -344,8 +344,26 @@ def _grounding_line(action, evidence):
             f" / used {bearing if bearing is not None else '?'}{conf_text}")
 
 
-def _told_line(action, evidence, vlm_episode):
-    """状态面板的一行：这一步被告知目标在哪个方向。罗盘、定位器和真值方位写成人话，VLM 沿用原来的诊断格式。"""
+def _told_line(action, evidence, vlm_episode, direct_entry=None):
+    """状态面板的一行：这一步被告知目标在哪个方向。罗盘、定位器、DirectVLN 与真值方位统一可读化输出。"""
+    if direct_entry or action.get("stop_prob") is not None:
+        d_ent = direct_entry or {}
+        sp = action.get("stop_prob", d_ent.get("raw_stop_prob"))
+        tau = d_ent.get("stop_threshold", 0.50)
+        parts = []
+        if isinstance(sp, (int, float)):
+            parts.append(f"stop {float(sp):.2f}/{float(tau):.2f}")
+        prog = d_ent.get("pred_progress")
+        if isinstance(prog, (int, float)):
+            parts.append(f"prog {float(prog):.2f}")
+        bb = d_ent.get("pred_subgoal_bin", action.get("bearing_bin"))
+        if isinstance(bb, int) and 0 <= bb <= 8:
+            parts.append(f"subgoal {BEARING_WORDS[bb]}")
+        sec = action.get("depth_sectors_pred") or d_ent.get("pred_clear_sectors_m")
+        if isinstance(sec, (list, tuple)) and len(sec) == 3:
+            parts.append(f"clr [{sec[0]:.1f},{sec[1]:.1f},{sec[2]:.1f}]m")
+        if parts:
+            return "DirectVLN: " + " | ".join(parts)
     if evidence.get("path_m") is not None:
         arrived = f" | arrived p={evidence['near_prob']:.2f}" if "near_prob" in evidence else ""
         return (f"{evidence.get('source', 'Compass')}: goal {BEARING_WORDS[evidence['bearing_bin']]}"
@@ -358,6 +376,45 @@ def _told_line(action, evidence, vlm_episode):
     if not isinstance(bearing, int) or not 0 <= bearing <= 8:
         return None
     return f"Given bearing: goal {BEARING_WORDS[bearing]}"
+
+
+def _overlay_direct_affinity(cv2, onboard_img, direct_entry):
+    """在 ONBOARD 画面上叠加半透明 14x14 终点-起点对比亲和热力图与峰值注视准星。"""
+    if onboard_img is None or not direct_entry:
+        return onboard_img
+    grid = direct_entry.get("affinity_grid")
+    if not isinstance(grid, list) or not grid:
+        return onboard_img
+    side = int(round(math.sqrt(len(grid))))
+    if side * side != len(grid) or side < 4:
+        return onboard_img
+    arr = np.asarray(grid, dtype=np.float32).reshape(side, side)
+    peak_val = float(arr.max())
+    if peak_val <= 0.25:
+        return onboard_img
+    norm = np.clip((arr - 0.15) / 2.6, 0.0, 1.0)
+    h, w = onboard_img.shape[:2]
+    heat_f = cv2.resize(norm, (w, h), interpolation=cv2.INTER_CUBIC)
+    heat_u8 = np.clip(heat_f * 255.0, 0, 255).astype(np.uint8)
+    cmap = cv2.applyColorMap(heat_u8, cv2.COLORMAP_TURBO)
+    alpha = (np.clip(heat_f, 0.0, 1.0)[..., None]) * 0.28
+    blended = np.clip(onboard_img.astype(np.float32) * (1.0 - alpha) + cmap.astype(np.float32) * alpha,
+                      0, 255).astype(np.uint8)
+    if peak_val >= 0.45:
+        py_i, px_i = divmod(int(arr.argmax()), side)
+        cx = int(round((px_i + 0.5) * w / side))
+        cy = int(round((py_i + 0.5) * h / side))
+        rad = max(8, w // 36)
+        cv2.circle(blended, (cx, cy), rad, (255, 255, 0), max(1, w // 320), cv2.LINE_AA)
+        cv2.drawMarker(blended, (cx, cy), (255, 255, 0), cv2.MARKER_CROSS, rad, max(1, w // 320))
+    return blended
+
+
+def _direct_prob_line(direct_entry) -> str:
+    probs = (direct_entry or {}).get("action_probs")
+    if not isinstance(probs, list) or len(probs) != 4:
+        return ""
+    return f"P(S/F/L/R)={probs[0]:.2f}/{probs[1]:.2f}/{probs[2]:.2f}/{probs[3]:.2f}"
 
 
 def _follow_back_m(occ, x, y, z, cam_yaw):
@@ -408,6 +465,9 @@ def compose_views_video(ep_dir, scene, renderer, mount, occ, out_path=None, png_
     actions = _read_jsonl(os.path.join(ep_dir, "actions.jsonl"))
     steps = {a["step"]: a for a in actions}
     grounding_steps = {a["step"]: a for a in _read_jsonl(os.path.join(ep_dir, "grounding_trace.jsonl"))}
+    direct_trace_path = os.path.join(ep_dir, "direct_dino_trace.jsonl")
+    direct_steps = ({a["step"]: a for a in _read_jsonl(direct_trace_path)}
+                    if os.path.isfile(direct_trace_path) else {})
     manifest_path = os.path.join(ep_dir, "episode_manifest.json")
     manifest = {}
     if os.path.isfile(manifest_path):
@@ -468,11 +528,13 @@ def compose_views_video(ep_dir, scene, renderer, mount, occ, out_path=None, png_
             t, step = float(row["t"]), int(row["step"])
             step_row = steps.get(step, {})
             evidence = grounding_steps.get(step, {})
+            direct_entry = direct_steps.get(step, {})
             note = f"sim {t:.2f}s"
             if i < len(frames):
                 path_xy.append((x, y))
                 if last_rgb_step != step:
-                    decision_rgb = _decision_rgb(cv2, ep_dir, step_row)
+                    raw_rgb = _decision_rgb(cv2, ep_dir, step_row)
+                    decision_rgb = _overlay_direct_affinity(cv2, raw_rgb, direct_entry)
                     last_rgb_step = step
                     landmark_label = None
                     source = evidence.get("trace_source")
@@ -500,7 +562,8 @@ def compose_views_video(ep_dir, scene, renderer, mount, occ, out_path=None, png_
                                  renderer.fov_deg, n2w)
                 if box is not None:
                     body_px.append((box[2] - box[0]) / s)      # 折算到原生 640 宽
-                cells = (onboard, follow, topmap.draw(path_xy, yaw, step_row.get("bearing_bin", evidence.get("bearing_bin")),
+                used_bb = step_row.get("bearing_bin", evidence.get("bearing_bin", direct_entry.get("pred_subgoal_bin")))
+                cells = (onboard, follow, topmap.draw(path_xy, yaw, used_bb,
                                                       evidence.get("goal_vec_m"), evidence.get("pose_est")))
             onboard, follow, top = cells
             label = "ONBOARD | RE-RENDERED"
@@ -535,15 +598,18 @@ def compose_views_video(ep_dir, scene, renderer, mount, occ, out_path=None, png_
                      f"{route_tag}step {step + 1}/{len(actions)}{stage_tag}",
                      f"pos ({x:5.2f},{y:5.2f},{z:4.2f})m{goal_tag}",
                      f"speed {speed:4.2f} m/s  yaw {math.degrees(yaw):6.1f} roll {roll:5.1f} pitch {pitch:5.1f} deg",
-                     _told_line(step_row, evidence, grounded) or f"sim t = {t:.2f}s"]
+                     _told_line(step_row, evidence, grounded, direct_entry) or f"sim t = {t:.2f}s"]
             flags = [(f"COLLISION @ step {hit['step'] + 1}", (0, 0, 255))] if hit and step >= hit["step"] else []
             proposed = step_row.get("action_proposed")
             executed = vl.ACTIONS[act] if isinstance(act, int) and 0 <= act < 4 else "?"
             proposed_name = vl.ACTIONS[proposed] if isinstance(proposed, int) and 0 <= proposed < 4 else None
             reason = step_row.get("stop_source") or step_row.get("action_intervention")
-            status = f"Model {proposed_name} -> executed {executed}" if proposed_name else ""
+            prob_tag = _direct_prob_line(direct_entry)
+            status = f"Model {proposed_name} -> executed {executed}" if proposed_name else prob_tag
+            if proposed_name and prob_tag:
+                status += f" | {prob_tag}"
             if reason or step_row.get("stop_requested"):
-                status += f" | {reason or 'STOP REQUESTED'}"
+                status = f"{status} | {reason or 'STOP REQUESTED'}" if status else (reason or "STOP REQUESTED")
             vl.panel(cv2, canvas, *br, lines,
                      int(act) if act is not None and 0 <= int(act) < 4 else None,
                      flags, segments, t - t0, span, hold_result if i >= len(frames) else "", s=s)

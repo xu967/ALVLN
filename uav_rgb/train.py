@@ -75,7 +75,7 @@ ENV_REGISTRY = {
     # ---- 零样本 VLM 基线 ----
     "UAVRGB_VLM_MODEL": "/root/rivermind-fs/data/Drone-PUR/models/UAV-PUR-4B",  # 只读挂载
     "UAVRGB_VLM_EVERY": "2",            # 每 2 步（1 Hz）问一次 VLM
-    "UAVRGB_DIRECT_ARMS": "E9a_clip448_e8c_online_dagger_r2,E9b_clip448_e8c_dagger_r2_corner_focus,E9c_clip448_e8c_warmstart_dagger_r2",   # direct_vln 模式同超参并行对比臂
+    "UAVRGB_DIRECT_ARMS": "E10a_clip448_p0_clean_control,E10b_clip448_dualstream_v2,E10c_clip448_geosubgoal_onboard",   # direct_vln 模式同超参并行对比臂（P0清洗对照 / 路线B双流单网 / 路线A全机载双层耦合）
     "UAVRGB_DIRECT_CACHE": "/root/rivermind-data/uav_rgb/cache/direct-vln-feats-v1",  # 冻结 DINO/CLIP448/位姿图特征缓存
     "UAVRGB_DIRECT_DAGGER_CKPT": "",    # 填 E8c best.pt 则先并行采集第二轮在线闭环恢复 DAgger（前 25 条训练航线）
     "UAVRGB_DIRECT_DAGGER_R2": "/root/rivermind-data/uav_rgb/t5-640-dagger-r2-e8c-20261207",  # 第二轮在线 DAgger 数据集目录
@@ -104,7 +104,7 @@ GROUP_EPISODES = {"fresh": 60, "holdout": 60, "final": 60, "seen_test": 13, "uns
 # 每个阶段在 RTX 2080 Ti 上的实测分钟数，--check 用它们报预计耗时。
 STAGE_MINUTES = {"collect": 7.5, "train": 6.5, "eval": 7.5, "vlm": 8.5, "gallery": 0.5,
                  "compass_data": 105.0, "compass_train": 30.0, "compass_eval": 2.0,  # compass_data 是 7 个场景（24.1 万个位姿）全部重做的时间
-                 "locator_eval": 6.0, "direct_dagger": 4.5, "direct_train": 10.0, "direct_eval": 12.0}
+                 "locator_eval": 6.0, "direct_dagger": 4.5, "direct_train": 14.0, "direct_eval": 34.0}
 # 闭环对照的标定：2026-12-02 单卡、4 个 run_vln、每个种子 6 条臂 × 153 集 = 918 集，
 # 种子 0 的闭环段 02:16:58→02:43:50 约 27 分钟（三个种子合计 2754 集、墙钟 101 分钟）。
 CLOSED_LOOP_MIN_PER_EPISODE = 0.0293

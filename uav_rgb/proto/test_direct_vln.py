@@ -457,6 +457,79 @@ class ClipCausalTransformerTests(unittest.TestCase):
             self.assertEqual(float(parsed["stop_disagreed"][0]), 1.0)
             self.assertAlmostEqual(float(parsed["raw_clearance_m"][0]), 0.24, places=4)
 
+    def test_dual_stream_causal_equivalence_and_language_invariant_sectors(self):
+        torch.manual_seed(31)
+        cfg = DirectVLNConfig(
+            model_dim=128, attn_heads=4, temporal_hidden=128, visual_dim=1280,
+            image_size=64, max_instruction_len=12, backbone="clip", clip_image_size=448,
+            temporal_arch="causal_transformer", temporal_layers=2,
+            fusion_layers=3, joint_fusion=True, dual_stream=True,
+            stop_threshold=0.50, min_stop_steps=6, stop_confirm_streak=2,
+            dropout=0.0, attn_dropout=0.0, text_dropout=0.0, ctrl_shortcut_dropout=0.0,
+        )
+        model = DirectVLN([PAD_TOKEN, UNK_TOKEN], cfg, encoder=_StubClipEncoder(), device="cpu").eval()
+        frames = torch.randint(0, 255, (1, 4, 3, 64, 64), dtype=torch.uint8)
+        tok_a = torch.tensor([[49406, 1416, 518, 12182, 49407, 49407, 49407, 49407, 49407, 49407, 49407, 49407]])
+        tok_b = torch.tensor([[49406, 8812, 912, 4321, 49407, 49407, 49407, 49407, 49407, 49407, 49407, 49407]])
+
+        full_a = model(frames, tok_a)
+        sec_a = model.predict_sector_dists(full_a["fused"]).clone()
+        full_b = model(frames, tok_b)
+        sec_b = model.predict_sector_dists(full_b["fused"]).clone()
+        self.assertEqual(set(full_a), {"action_logits", "stop_logit", "hidden", "fused", "temporal", "grid"})
+        self.assertGreater((full_a["action_logits"] - full_b["action_logits"]).abs().max().item(), 1e-4)
+        torch.testing.assert_close(sec_a, sec_b, atol=1e-6, rtol=1e-6)
+
+        hidden = None
+        for step in range(4):
+            step_res = model.act(frames[:, step], tok_a, hidden)
+            hidden = step_res["hidden"]
+            torch.testing.assert_close(step_res["action_logits"], full_a["action_logits"][:, step],
+                                       atol=1e-5, rtol=1e-5)
+            torch.testing.assert_close(step_res["stop_logit"], full_a["stop_logit"][:, step],
+                                       atol=1e-5, rtol=1e-5)
+            torch.testing.assert_close(step_res["sector_dists"], sec_a[:, step], atol=1e-5, rtol=1e-5)
+
+    @unittest.skipUnless(_HAS_TRANSFORMERS, "BPE 切分与训练根因回归测试需要 transformers；用 vlm-venv 跑")
+    def test_p0_leakage_flip_and_clause_split_fixes(self):
+        from proto import pose_graph_data as pgd
+        from proto.clip_encoder import DEFAULT_CLIP_DIR, load_clip_tokenizer, split_clip_clauses, tokenize_clip_instruction
+        from proto.train_direct_vln import _mirror_cached_or_rgb
+
+        self.assertNotIn("sage3d_839992", pgd.POSE_GRAPH_SCENES)
+        self.assertIn("sage3d_839992", pgd.FORBIDDEN_SCAN_SCENES)
+
+        vis_3d = torch.randn(3, 196, 1280)
+        vis_flip_3d = torch.randn(3, 196, 1280)
+        acts = torch.tensor([1, 2, 3])
+        prevs = torch.tensor([0, 3, 2])
+        bbs = torch.tensor([0, 1, 7])
+        scs = torch.tensor([[1.0, 0.0], [0.7, 0.7], [0.7, -0.7]])
+        secs = torch.tensor([[1.0, 2.0, 3.0], [0.5, 1.5, 2.5], [2.0, 2.0, 0.4]])
+
+        no_flip = _mirror_cached_or_rgb(vis_3d, acts, bbs, scs, vis_flip_seg=None, prev_act_seg=prevs, sec_seg=secs)
+        torch.testing.assert_close(no_flip[0], vis_3d)
+        self.assertEqual(no_flip[1].tolist(), [1, 2, 3])
+
+        true_flip = _mirror_cached_or_rgb(
+            vis_3d, acts, bbs, scs, vis_flip_seg=vis_flip_3d, prev_act_seg=prevs, sec_seg=secs)
+        torch.testing.assert_close(true_flip[0], vis_flip_3d)
+        self.assertEqual(true_flip[1].tolist(), [1, 3, 2])
+        self.assertEqual(true_flip[2].tolist(), [0, 7, 1])
+        self.assertEqual(true_flip[4].tolist(), [0, 2, 3])
+        torch.testing.assert_close(true_flip[5][0], torch.tensor([3.0, 2.0, 1.0]))
+
+        if os.path.isdir(DEFAULT_CLIP_DIR):
+            tok = load_clip_tokenizer(DEFAULT_CLIP_DIR)
+            ids = tokenize_clip_instruction(
+                "Take the book from the bedside table and place it near the refrigerator.", 64, DEFAULT_CLIP_DIR)
+            empty_ids = tokenize_clip_instruction("", 64, DEFAULT_CLIP_DIR)
+            split = split_clip_clauses(torch.tensor([ids, empty_ids]), DEFAULT_CLIP_DIR)
+            goal_words = [tok.decode([ids[i]]).strip().lower() for i in torch.where(split["goal_token_mask"][0])[0].tolist()]
+            self.assertIn("refrigerator", goal_words)
+            self.assertNotIn("book", goal_words)
+            self.assertEqual(float(split["has_goal"][1]), 0.0)
+
     def test_ponytail_ast_max_nesting_gate(self):
         import ast
         control = (ast.If, ast.For, ast.AsyncFor, ast.While, ast.Try, ast.With, ast.AsyncWith, ast.Match)

@@ -1,26 +1,28 @@
-# 项目进度（更新于 2026-12-07）
+# 项目进度（更新于 2026-12-07 20:30）
 
 ## 已完成的事项
 
-1. **端到端 `CLIP-448 + 图文联合自注意力 + 因果 ALiBi Transformer` 实现与规范落地**：新增 [clip_encoder.py](file:///root/claude-code-backup-20261028/code/uav_rgb/proto/clip_encoder.py)、[direct_vln_data.py](file:///root/claude-code-backup-20261028/code/uav_rgb/proto/direct_vln_data.py)、[pose_graph_data.py](file:///root/claude-code-backup-20261028/code/uav_rgb/proto/pose_graph_data.py)、[eval_direct_vln_suite.py](file:///root/claude-code-backup-20261028/code/uav_rgb/tools/eval_direct_vln_suite.py)，升级 [direct_vln.py](file:///root/claude-code-backup-20261028/code/uav_rgb/proto/direct_vln.py)、[direct_dino_adapter.py](file:///root/claude-code-backup-20261028/code/uav_rgb/proto/direct_dino_adapter.py)、[train_direct_vln.py](file:///root/claude-code-backup-20261028/code/uav_rgb/proto/train_direct_vln.py) 并接入根 [train.py](file:///root/claude-code-backup-20261028/code/uav_rgb/train.py) 的 `direct_vln` 模式；将大显存显卡同超参多实验并行规范写入个人 skill §6.11，全部模块通过 29 项单元测试与马尾辫 AST 最大嵌套 2 层门禁。
-2. **零泄漏特征缓存与锁死超参递进消融**：重渲染 45 集原生 `640x640` DAgger 轨迹，预提取 `DINO640 / CLIP224 / CLIP448 / pose_graph_448` 特征并剔除全部封存及闭环评测指令；通过 `E0` 至 `E8c` 受控实验定位出语言盲区、16 帧清零失忆、离散分类鞍点、`T=1` 首帧停机污染与采样转向偏置五项根因。
-3. **多基准 `3DGS + CF-SITL` 闭环大幅提分与全仓门禁通过**：`val_unseen_apt` 成功率由基线 `0.067` 提升至 `0.333`（`5.0x`）、`SPL` 由 `0.043` 提升至 `0.258`（`6.0x`）、碰撞率由 `0.33` 降至 `0.13`（置零指令回落至 `0.000`）；`sage_test_unseen` 成功率翻倍至 `0.154` 并攻克历史失败航线 `sage3d_839992/ti_0/0`（`NE = 0.43m, SPL = 0.934`）；`pairs_20` 同起点任务对原任务 `SR` 由 `0.000` 升至 `0.250`（`5` 次正确到停、`0` 次误停异目标）；全仓 [check.sh](file:///root/claude-code-backup-20261028/code/uav_rgb/tools/check.sh) 门禁通过。
-4. **第二轮在线闭环 DAgger 采集与特征缓存完成，显存分批并行修复后进入训练评测（2026-12-07 17:15）**：`6` 进程并行成功采集 `120` 集 `E8c` 在线恢复轨迹（`119` 集有效共 `13,694` 帧，含 `7,893` 帧 `57.6%` 策略分歧纠错帧与 `2,440` 帧 `17.8%` `<0.45m` 窄走廊近墙帧）并完成 `CLIP-448` 特征缓存落盘；修复 3 个常驻位姿图进程占满 `31.48 GiB` 显存的边界冲突（在不改任何超参前提下按 §6.11 改为 `PARALLEL_PG_MAX_JOBS=2` `2+1` 分批同超参并行 + 长序列融合激活重计算），已直接衔接重拉训练与闭环评测守护进程。
+1. **端到端 `CLIP-448 + 图文联合自注意力 + 因果 ALiBi Transformer` 基线体系与 `E0..E9c` 两轮闭环对照**：落地 [clip_encoder.py](file:///root/claude-code-backup-20261028/code/uav_rgb/proto/clip_encoder.py)、[direct_vln.py](file:///root/claude-code-backup-20261028/code/uav_rgb/proto/direct_vln.py)、[direct_vln_data.py](file:///root/claude-code-backup-20261028/code/uav_rgb/proto/direct_vln_data.py)、[pose_graph_data.py](file:///root/claude-code-backup-20261028/code/uav_rgb/proto/pose_graph_data.py)、[train_direct_vln.py](file:///root/claude-code-backup-20261028/code/uav_rgb/proto/train_direct_vln.py) 与 [eval_direct_vln_suite.py](file:///root/claude-code-backup-20261028/code/uav_rgb/tools/eval_direct_vln_suite.py)；于 `18:10` 完成 `E9a/E9b/E9c` 二轮在线闭环 DAgger（`E9c` 碰撞率降至 `0.067` 至 `0.231`，但总 `SR` 停留在 `0.000` 至 `0.200`），真实结果已归档入 [results.md](file:///root/claude-code-backup-20261028/code/uav_rgb/docs/results.md)。
+2. **四路多 Agent 并行深度代码根因审计**：并行完成算子表示审计、CF-SITL 动力学与可观测性复核、闭环轨迹关键帧核查与仓内 46K 两阶段强基线同题对标，精准定位出 `POSE_GRAPH_SCENES` 混入验证公寓 `sage3d_839992`、`_mirror_cached_or_rgb` 直接翻转 ViT 缓存特征造成 `31.55%` L2 畸变、位姿图 `87.45%` 的 `STOP=1` 正样本为视野外贴脸白墙帧、测地 A* 与穿墙欧氏辅助监督 `62.6%` 冲突、无监督 `dest_gate` 锁死起点词与逐帧 Z-score 永久伪造假热点、`DAgger R2` 死转污染及缺少 `prev_action` / 语言隔离三扇区净空门控 / 迟滞死区等九大根因；审计报告已同步至 `/root/rivermind-data/exchange/direct_vln_deep_audit_and_redesign_20261207.md`。
+3. **数据盘无引用废弃产物清理**：核查软链依赖后清理已终止的 `/root/rivermind-data/uav_rgb/exp-sg-pgformer-20261207`（释放 `28.0 GiB`，可用空间恢复至 `35 GiB`，完整保留 `E0..E9` 历史评测产物）。
+4. **`E10a / E10b / E10c` 根治重构、四宫格可解释性视频升级与全量门禁测试通过**：彻底修复全部 4 处训练污染缺陷与验证集泄漏，实现双短语零特权 BPE 切分、真像素翻转特征提取、双流物理正交解耦 `DirectVLN-v2`（路线 B，`E10b`）、全机载双层 `GeoSubgoal-VLN + 46K 双帧深度局控器` 零特权耦合（路线 A，`E10c`）以及 [video.py](file:///root/claude-code-backup-20261028/code/uav_rgb/sim/3dgs/video.py) `14x14` 热力图与概率面板叠加；`33` 项 `proto` 单测（含 7 文件马尾辫 AST `<=2` 门禁）、`4` 项集成单测、`25` 项 `train.py` 单测、`3DGS + CF-SITL` 实机出片冒烟与全仓 `bash tools/check.sh`（`42/42` C++/CUDA CTests + `23` 个 Python 测试文件）全部 `PASS`。
+5. **`E10a / E10b / E10c` 同超参并行守护流水线已脱离会话启动（单次存活已确认）**：
+   - 启动时刻：`2026-12-07 20:28:36 +0800`
+   - 输出目录：`/root/rivermind-data/uav_rgb/exp-direct-vln-e10-20261207`
+   - 启动命令：`env -u PYTHONHOME -u PYTHONPATH -u LD_LIBRARY_PATH UAVRGB_NAME=exp-direct-vln-e10-20261207 UAVRGB_EVAL_WORKERS=5 setsid nohup .venv-tools/bin/python train.py direct_vln >> /root/rivermind-data/uav_rgb/exp-direct-vln-e10-20261207/run.log 2>&1 < /dev/null &`
+   - 进程标识：`PID = 1074891`，`PGID = 1074891`（`run.pid`：`/root/rivermind-data/uav_rgb/exp-direct-vln-e10-20261207/run.pid`）
+   - 停止命令：`kill -- -1074891`
+   - 日志与完成标记：`/root/rivermind-data/uav_rgb/exp-direct-vln-e10-20261207/run.log`、`direct_train.log`、`direct_eval.log`、`/root/rivermind-data/uav_rgb/exp-direct-vln-e10-20261207/DONE`
+   - 预计总耗时与完成时刻：真像素镜像缓存与双子句文本库增量预提约 `1.5` 分钟 + `E10a/E10b/E10c` `2+1` 同超参并行训练约 `14` 分钟 + `5` 进程 `7` 基准及 `E10b/E10c` 空指令反事实闭环评测（共 `25` 个子任务、`408` 集）约 `34` 分钟 + 视频画廊汇总 `0.5` 分钟 + `12%` 余量，总计约 **`56` 分钟**，预计 **`21:24`（北京时间，区间 `21:21` 至 `21:28`）** 完成。
 
 ## 关键决策
 
-1. **采用 4 层全词元图文联合自注意力 + 连续米级几何预对齐**：实验证明在小步数纯离散三分类下跨房间图文融合会停留在 `0.303` 随机鞍点；改为保留 `CLIP-448` 局部空间特征与完整 BPE 词元联合自注意力，并在 GPU 常驻库上联合监督米级 `goal_vec`、`log_path` 与同位姿双目标边际损失后，同图异目标动作准确率升至 `0.838`。
-2. **解耦帧级视觉到达头与时序停机头并对齐前向动作先验**：单帧位姿图只训练 `visual_stop_logit(fused)` 而不触碰时序停机头，配合 `min_stop_steps = 5` 彻底消除第 `0` 步起飞误停；同时按 `70%` 真实前飞比例校正位姿图类别权重，消除过度左右转向。
-3. **保留双工作点供下游按需选用**：`E8c`（标准零调参 `tau = 0.50`）提供最高召回与总成功率（`val_unseen_apt SR = 0.333`），`E8b`（验证集校准 `tau = 0.72`）提供最高停机精确率与同起点抗干扰能力（`pairs_20 SR = 0.250`，`same_start_pairs` 零早停）。
-4. **解耦轨迹微调期粗粒度 `45°` 桶前飞偏置与在线窄角纠错监督**：诊断发现 `E8c` 在窄走廊以 `15°–20°` 斜贴墙面擦碰源于 `T=1` 位姿图 `bin 0`（`±22.5°`）以高权重覆盖了刹停教师 `±12°` 转向；因此在 `E9b / E9c` 中将轨迹期位姿图正则收敛至融合层 `8` 桶方位、米级几何与帧级视觉到达头，把飞控动作头完全交给包含 `120` 集 `E8c` 在线恢复轨迹的真实 `CF-SITL` 序列监督。
+1. **彻底隔离验证公寓并废除 ViT 特征层镜像翻转**：`POSE_GRAPH_SCENES` 仅保留 `840139 / 841012 / 841150` 三套训练公寓；水平镜像增广律改用预先对翻转像素 RGB 提取的 `clip448_flip` 与 `pose_graph_448_flip` 真实特征，消除 `31.55%` 位置编码畸变。
+2. **统一纯绕墙测地监督与视场一致停机标签**：剔除穿墙欧氏直线 `goal_vec` 监督，全部对齐绕墙 A* 测地子目标方向；位姿图 `STOP=1` 严格限定为 `near & (bearing_bin == 0)`，并截断 `DAgger R2` 尾部原地死转冗余帧。
+3. **起止双短语解耦与去 Z-score 伪热点**：从 `token_ids` 零特权分离编码终点子句 `goal_eos_aligned` 与起点子句 `start_eos_aligned`，用终点实词掩码直接监督 `dest_gate`，改用绝对余弦对比亲和度，使空指令与白墙响应严格归零。
+4. **同超参三臂并行对决与容器 cgroup 内存边界保护**：容器 `cgroup` 内存上限实测为 `68.0 GiB`（`12` 核 CPU），训练按 `PARALLEL_PG_MAX_JOBS=2` 执行 `2+1` 同超参分批并行（峰值主机内存约 `48 GiB < 68 GiB`、显存约 `13.5 GiB < 32 GiB`），闭环评测按 `5` 进程并行，严格锁定 `PARALLEL_LOCKED_ARGS`（`batch_size=8, lr=2e-4, epochs=16, seed=0`）同时检验 P0 清洗对照 `E10a`、路线 B 单网双流 `E10b` 与路线 A 全机载双层耦合 `E10c`（`640x640 -> 480x640` 等焦距针孔中心裁剪，显式传入 `depth=None, state=None`）。
 
 ## 未完成的待办
 
-1. **正在后台运行中的同超参 `E9` 并行训练与 7 基准闭环评测守护进程（待 `17:43` 左右验收）**：
-   - 已完成阶段：`120` 集在线 DAgger R2 采集（`/root/rivermind-data/uav_rgb/t5-640-dagger-r2-e8c-20261207/DONE`）与 `119/119` 集 `CLIP-448` 特征缓存已全部完成并直接复用
-   - 输出目录：`/root/rivermind-data/uav_rgb/exp-direct-clip-tf-dagger-r2-20261207`
-   - 启动命令：`UAVRGB_NAME=exp-direct-clip-tf-dagger-r2-20261207 UAVRGB_EVAL_WORKERS=5 UAVRGB_DIRECT_DAGGER_CKPT=/root/rivermind-data/uav_rgb/exp-direct-clip-tf-ablation-v5-20261207/E8b_v5_tau050/best.pt UAVRGB_DIRECT_DAGGER_R2=/root/rivermind-data/uav_rgb/t5-640-dagger-r2-e8c-20261207 setsid nohup .venv-tools/bin/python train.py direct_vln >> /root/rivermind-data/uav_rgb/exp-direct-clip-tf-dagger-r2-20261207/run.log 2>&1 < /dev/null &`
-   - 进程信息：`PID = 934380`，`PGID = 934380`，停止命令：`kill -- -934380`
-   - 日志与完成标记：[run.log](file:///root/rivermind-data/uav_rgb/exp-direct-clip-tf-dagger-r2-20261207/run.log)、[direct_train.log](file:///root/rivermind-data/uav_rgb/exp-direct-clip-tf-dagger-r2-20261207/direct_train.log)、`/root/rivermind-data/uav_rgb/exp-direct-clip-tf-dagger-r2-20261207/DONE`
-   - 预计耗时与预计完成时刻：重拉于 `17:15`（北京时间），剩余训练加闭环评测约 `28` 分钟，预计 **`17:43`** 完成；跑完后汇总 `E9a / E9b / E9c` 对 `E8c` 的碰撞率与成功率增益并更新 `docs/results.md` 与交换目录报告。
-2. 引入更多独立三维室内场景扩充 Stage-0 图文空间预对齐场景覆盖度，提升完全未知新公寓（`unseen_3apts`）零样本成功率；待方法彻底定稿后解锁唯一一次 `final` 封存集正式报数。
+1. 等待守护流水线 `/root/rivermind-data/uav_rgb/exp-direct-vln-e10-20261207/DONE` 落盘（严禁轮询，预计 `21:24` 完成）。
+2. 待实验完成后，汇总 `E10a / E10b / E10c` 与 `E8c / E9c` 及两阶段强基线的同口径对比表（含 `pairs_20` 全量 `SR`、`pair-both`、`cf_zero_val`、`cf_zero_fresh` 与 `unseen_3apts`），更新 [results.md](file:///root/claude-code-backup-20261028/code/uav_rgb/docs/results.md) 并导出对比视频至交换目录。

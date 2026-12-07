@@ -34,6 +34,21 @@ DEFAULT_CLIP_MAX_LEN = 64
 CLIP_MEAN = (0.48145466, 0.4578275, 0.40821073)
 CLIP_STD = (0.26862954, 0.26130258, 0.27577711)
 _DTYPES = {"float32": torch.float32, "float16": torch.float16, "bfloat16": torch.bfloat16}
+_STOPWORDS = frozenset({
+    "a", "an", "the", "please", "take", "bring", "move", "carry", "fetch", "grab", "pick", "up",
+    "and", "then", "go", "head", "fly", "proceed", "place", "put", "set", "deliver", "store",
+    "hang", "leave", "return", "drop", "keep", "make", "use", "check", "checking", "after",
+    "it", "them", "one", "some", "this", "that", "there", "here", "from", "to", "toward", "towards",
+    "into", "onto", "for", "of", "in", "on", "at", "by", "with", "near", "nearby", "next", "under",
+    "beneath", "below", "above", "over", "beside", "behind", "front", "between", "around", "area",
+    "display", "displayed", "items", "item", "added", "comfort", "freshness", "needs", "airing",
+    "is", "are", "be", "can", "so", "as", ".", ",", ";", ":", "!", "?", "-", "'s",
+})
+_CLAUSE_PIVOTS = frozenset({
+    "place", "put", "set", "deliver", "store", "hang", "leave", "wipe", "return", "drop", ";",
+})
+_DIR_PIVOTS = frozenset({"to", "toward", "towards", "onto", "into"})
+_LOC_PIVOTS = frozenset({"next", "near", "under", "beside", "on", "in"})
 
 
 @lru_cache(maxsize=2)
@@ -41,6 +56,98 @@ def load_clip_tokenizer(clip_dir: str = DEFAULT_CLIP_DIR):
     from transformers import CLIPTokenizer, logging
     logging.set_verbosity_error()
     return CLIPTokenizer.from_pretrained(clip_dir)
+
+
+def _piece_roles(piece: str) -> tuple[bool, bool, bool, bool]:
+    clean = piece.replace("</w>", "").lower()
+    is_stop = (clean in _STOPWORDS) or not any(ch.isalnum() for ch in clean)
+    is_clause = (clean in _CLAUSE_PIVOTS) or (piece in (";", ";</w>"))
+    return is_stop, is_clause, (clean in _DIR_PIVOTS), (clean in _LOC_PIVOTS)
+
+
+@lru_cache(maxsize=2)
+def _bpe_role_tables(clip_dir: str = DEFAULT_CLIP_DIR) -> tuple[frozenset[int], frozenset[int], frozenset[int], frozenset[int]]:
+    vocab = load_clip_tokenizer(clip_dir).get_vocab()
+    stops, clauses, dirs, locs = set(), set(), set(), set()
+    for piece, idx in vocab.items():
+        s_flag, c_flag, d_flag, l_flag = _piece_roles(piece)
+        if s_flag:
+            stops.add(int(idx))
+        if c_flag:
+            clauses.add(int(idx))
+        if d_flag:
+            dirs.add(int(idx))
+        if l_flag:
+            locs.add(int(idx))
+    return frozenset(stops), frozenset(clauses), frozenset(dirs), frozenset(locs)
+
+
+def _first_valid_pivot(ids_row: list[int], is_content: torch.Tensor, eos_pos: int,
+                       pivot_ids: frozenset[int]) -> int:
+    for pos in range(1, eos_pos):
+        if ids_row[pos] in pivot_ids and bool(is_content[:pos].any()) and bool(is_content[pos + 1:].any()):
+            return pos
+    return -1
+
+
+def _pad_subclause_ids(sub_tokens: list[int], seq_len: int) -> tuple[list[int], float]:
+    if not sub_tokens:
+        return [BOS_TOKEN_ID] + [EOS_TOKEN_ID] * (seq_len - 1), 0.0
+    trimmed = sub_tokens[:max(1, seq_len - 2)]
+    padded = [BOS_TOKEN_ID, *trimmed] + [EOS_TOKEN_ID] * (seq_len - 1 - len(trimmed))
+    return padded, 1.0
+
+
+def _split_one_token_row(ids_row: list[int], valid_row: torch.Tensor,
+                         tables: tuple[frozenset[int], frozenset[int], frozenset[int], frozenset[int]]):
+    stop_ids, clause_ids, dir_ids, loc_ids = tables
+    seq_len = len(ids_row)
+    eos_pos = max(1, int(valid_row.sum().item()) - 1)
+    if eos_pos <= 1:
+        empty_ids, _ = _pad_subclause_ids([], seq_len)
+        return torch.zeros(seq_len, dtype=torch.bool), empty_ids, empty_ids, 0.0, 0.0
+
+    pos = torch.arange(seq_len)
+    inner = (pos > 0) & (pos < eos_pos)
+    is_content = torch.tensor([tok not in stop_ids for tok in ids_row], dtype=torch.bool) & inner
+    piv = _first_valid_pivot(ids_row, is_content, eos_pos, clause_ids)
+    if piv < 0:
+        piv = _first_valid_pivot(ids_row, is_content, eos_pos, dir_ids)
+    if piv < 0:
+        piv = _first_valid_pivot(ids_row, is_content, eos_pos, loc_ids)
+    if piv > 0:
+        goal_mask = is_content & (pos > piv)
+        goal_ids, has_g = _pad_subclause_ids(ids_row[piv + 1:eos_pos], seq_len)
+        start_ids, has_s = _pad_subclause_ids(ids_row[1:piv], seq_len)
+        return goal_mask, goal_ids, start_ids, has_g, has_s
+
+    fallback_mask = is_content if bool(is_content.any()) else inner
+    goal_ids, has_g = _pad_subclause_ids(ids_row[1:eos_pos], seq_len)
+    empty_ids, _ = _pad_subclause_ids([], seq_len)
+    return fallback_mask, goal_ids, empty_ids, has_g, 0.0
+
+
+def split_clip_clauses(token_ids: torch.Tensor, clip_dir: str = DEFAULT_CLIP_DIR) -> dict[str, torch.Tensor]:
+    """纯零特权 BPE 句法切分：从指令 token_ids 分离起点子句与终点子句及终点实词掩码。"""
+    tables = _bpe_role_tables(clip_dir)
+    cpu_ids = token_ids.detach().cpu()
+    valid = clip_valid_mask(cpu_ids)
+    g_masks, g_ids_list, s_ids_list, has_g_list, has_s_list = [], [], [], [], []
+    for row_idx, ids_row in enumerate(cpu_ids.tolist()):
+        gm, gi, si, hg, hs = _split_one_token_row(ids_row, valid[row_idx], tables)
+        g_masks.append(gm)
+        g_ids_list.append(gi)
+        s_ids_list.append(si)
+        has_g_list.append(hg)
+        has_s_list.append(hs)
+    dev = token_ids.device
+    return {
+        "goal_token_mask": torch.stack(g_masks).to(dev),
+        "goal_ids": torch.tensor(g_ids_list, dtype=torch.long, device=dev),
+        "start_ids": torch.tensor(s_ids_list, dtype=torch.long, device=dev),
+        "has_goal": torch.tensor(has_g_list, dtype=torch.float32, device=dev),
+        "has_start": torch.tensor(has_s_list, dtype=torch.float32, device=dev),
+    }
 
 
 def tokenize_clip_instruction(text: str, max_len: int = DEFAULT_CLIP_MAX_LEN,
@@ -172,21 +279,33 @@ class ClipMultimodalEncoder:
         combined = torch.cat([raw_patches, aligned_patches], dim=-1)
         return combined, self.grid
 
+    def _encode_eos_only(self, sub_ids: torch.Tensor, active: torch.Tensor) -> torch.Tensor:
+        sub_mask = clip_valid_mask(sub_ids)
+        sub_out = self.model.text_model(input_ids=sub_ids, attention_mask=sub_mask.long())
+        proj = F.normalize(self.model.text_projection(sub_out.pooler_output).float(), dim=-1)
+        return proj * active.unsqueeze(-1)
+
     @torch.no_grad()
     def encode_text_ids(self, token_ids: torch.Tensor) -> dict[str, torch.Tensor]:
-        """CLIP token_ids [B, L] -> 词元序列特征、对齐词元特征、EOS 句向量与有效掩码。"""
+        """CLIP token_ids [B, L] -> 词元序列特征、对齐词元特征、整句/起止子句 EOS 向量与终点词掩码。"""
         ids = token_ids.to(device=self.device, dtype=torch.long)
         mask = clip_valid_mask(ids)
         out = self.model.text_model(input_ids=ids, attention_mask=mask.long())
         word_raw = out.last_hidden_state
         word_aligned = F.normalize(self.model.text_projection(word_raw).float(), dim=-1)
         eos_aligned = F.normalize(self.model.text_projection(out.pooler_output).float(), dim=-1)
+        clauses = split_clip_clauses(ids, self.weights_path)
+        goal_eos = self._encode_eos_only(clauses["goal_ids"], clauses["has_goal"])
+        start_eos = self._encode_eos_only(clauses["start_ids"], clauses["has_start"])
         float_mask = mask.to(word_raw.dtype).unsqueeze(-1)
         return {
             "word_raw": (word_raw * float_mask).float(),
             "word_aligned": (word_aligned * mask.float().unsqueeze(-1)),
             "eos_aligned": eos_aligned,
             "token_mask": mask,
+            "goal_eos_aligned": goal_eos,
+            "start_eos_aligned": start_eos,
+            "goal_token_mask": clauses["goal_token_mask"],
         }
 
     def __repr__(self) -> str:

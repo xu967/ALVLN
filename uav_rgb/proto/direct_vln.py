@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
-"""端到端直接视觉-语言导航策略（DirectVLN：支持 DINO+GRU 基线与 CLIP+长时序因果 Transformer）。
+"""端到端直接视觉-语言导航策略（DirectVLN：支持 DINO+GRU、CLIP+因果 Transformer 与双流解耦 DirectVLN-v2）。
 
-一条从原生 640x640 RGB 帧 + 自然语言指令直接输出 4 个高层飞行动作 + 独立 STOP 意图的端到端网络，
-运行时不读取任何深度、位姿、目标坐标、测地方位或真值标签。
+一条从原生 640x640 RGB 帧 + 自然语言指令直接输出飞行动作、局部测地子目标与独立 STOP 意图的机载网络，
+运行时不读取任何真值深度、真值位姿、目标坐标、测地方位或特权标签。
 
-支持两代单因素可控架构（共享统一 forward / act / checkpoint 接口）：
-1. backbone="dino", temporal_arch="gru"（T05 第一版基线 E0）：
-   冻结 DINOv3 640x640 + 自建词表双向 GRU + 单句向量查询交叉注意力 + 16 帧清零 GRU。
-2. backbone="clip", temporal_arch="gru" | "causal_transformer"（升级主线 E1..E5）：
-   - 视觉：冻结本地 CLIP ViT-B/32（224x224 7x7 或扩展输入 448x448 14x14，含 MaskCLIP 密集空间对齐）；
-   - 语言与融合：完整 CLIP BPE 词元序列 + 终点词元门控 + 相机射线几何位置编码 + 四查询空间交叉注意力；
-   - 时序：4 层 Pre-LN 因果 ALiBi Transformer（全轨迹训练与逐步闭环推理状态严格等价，消除 16 帧清零漂移）。
+支持三代同接口可控架构（共享统一 forward / act / checkpoint 接口）：
+1. backbone="dino", temporal_arch="gru"（T05 基线 E0）。
+2. backbone="clip", temporal_arch="gru" | "causal_transformer"（升级主线 E1..E10a）。
+3. backbone="clip", joint_fusion=True, dual_stream=True（双流物理正交解耦主线 E10b / E10c）：
+   - 语言解耦语义流（192 维）：纯零特权起点/终点子句分离 + 去 Z-score 伪热点的绝对余弦对比亲和图 + 显式 2D 射线编码；
+   - 语言隔离几何运动流（64 维）：仅接收 raw_patches 与相机射线，按 3 方位列 x 3 俯仰带池化并在时序层计算帧间视觉光流差分，
+     独立预测左/中/右三扇区障碍净空距离（结构上不受指令文本干扰）；
+   - 状态完备因果时序层：融合 prev_action 嵌入（训练期 20% 置空防自回归复读）与单帧捷径 35% dropout（打破无记忆退化），
+     内置测地子目标 8 桶头与到达进度头，支持单网安全门控直飞（路线 B）或驱动机载 46K 双帧深度局控器（路线 A）。
 """
 from __future__ import annotations
 
@@ -43,8 +45,11 @@ PAD_TOKEN = "<pad>"
 UNK_TOKEN = "<unk>"
 PAD_ID = 0
 UNK_ID = 1
+PREV_ACTION_NONE = 4
 DEFAULT_MAX_INSTRUCTION_LEN = 32
 DINO_SIZE = 640
+GEOM_SUBSPACE_DIM = 64
+SECTOR_MAX_DIST_M = 4.0
 
 _TOKEN_RE = re.compile(r"[a-z0-9]+")
 _VALID_BACKBONES = ("dino", "clip")
@@ -81,7 +86,7 @@ def encode_instruction(text: str, vocab: Sequence[str],
 
 @dataclass(frozen=True)
 class DirectVLNConfig:
-    """模型超参。默认值保持 T05 第一版行为，新增字段控制 CLIP 与长时序因果 Transformer。"""
+    """模型超参。默认值保持 T05 第一版行为，新增字段控制 CLIP、长时序因果 Transformer 与双流解耦。"""
 
     model_dim: int = 256
     text_embed_dim: int = 128
@@ -109,6 +114,12 @@ class DirectVLNConfig:
     fusion_layers: int = 1
     goal_film: bool = False
     joint_fusion: bool = False
+    dual_stream: bool = False
+    ctrl_shortcut_dropout: float = 0.35
+    clear_gate_m: float = 0.0
+    yaw_hysteresis: float = 0.0
+    min_stop_progress: float = 0.0
+    use_onboard_student: bool = False
 
     def __post_init__(self):
         if self.backbone not in _VALID_BACKBONES:
@@ -117,6 +128,8 @@ class DirectVLNConfig:
             raise ValueError(f"temporal_arch 必须是 {_VALID_TEMPORAL} 之一，收到 {self.temporal_arch!r}")
         if self.model_dim % self.attn_heads != 0:
             raise ValueError(f"model_dim={self.model_dim} 不能被 attn_heads={self.attn_heads} 整除")
+        if self.dual_stream and self.model_dim <= GEOM_SUBSPACE_DIM:
+            raise ValueError(f"dual_stream 要求 model_dim > {GEOM_SUBSPACE_DIM}，收到 {self.model_dim}")
         if self.backbone == "dino" and 2 * self.text_hidden != self.model_dim:
             raise ValueError(f"双向文本 GRU 输出 {2 * self.text_hidden} 必须等于 model_dim={self.model_dim}")
         if self.temporal_hidden != self.model_dim:
@@ -203,6 +216,37 @@ def _camera_ray_features(grid_side: int, fov_deg: float, device: torch.device,
     return geom.to(dtype), u.to(dtype), v.to(dtype)
 
 
+class VisualGeometryStream(nn.Module):
+    """完全不接收语言输入的视觉几何流：按 3 水平方位列 x 3 垂直俯仰带保留空间方位与近场结构。"""
+
+    def __init__(self, raw_dim: int = CLIP_RAW_DIM, out_dim: int = GEOM_SUBSPACE_DIM,
+                 fov_deg: float = 60.0, dropout: float = 0.1):
+        super().__init__()
+        self.fov_deg = float(fov_deg)
+        self.out_dim = int(out_dim)
+        slot_dim = 32
+        self.patch_encoder = nn.Sequential(
+            nn.LayerNorm(raw_dim + 8),
+            nn.Linear(raw_dim + 8, slot_dim),
+            nn.GELU(),
+        )
+        self.slot_proj = nn.Sequential(
+            nn.Linear(9 * slot_dim, 2 * out_dim),
+            nn.GELU(),
+            nn.Dropout(dropout),
+            nn.Linear(2 * out_dim, out_dim),
+            nn.LayerNorm(out_dim),
+        )
+
+    def forward(self, raw_patches: torch.Tensor, grid_side: int) -> torch.Tensor:
+        rays, _u, _v = _camera_ray_features(grid_side, self.fov_deg, raw_patches.device, raw_patches.dtype)
+        n_f = raw_patches.shape[0]
+        feat = self.patch_encoder(torch.cat([raw_patches, rays.expand(n_f, -1, -1)], dim=-1))
+        fmap = feat.transpose(1, 2).reshape(n_f, -1, grid_side, grid_side)
+        slots = F.adaptive_avg_pool2d(fmap, output_size=(3, 3)).flatten(1)
+        return self.slot_proj(slots)
+
+
 class _CrossModalQueryLayer(nn.Module):
     def __init__(self, model_dim: int, num_heads: int, dropout: float):
         super().__init__()
@@ -233,7 +277,7 @@ def _maskclip_spatial_affinity(aligned_patches: torch.Tensor, dest_aligned: torc
                                eos_aligned: torch.Tensor, word_aligned: torch.Tensor,
                                token_mask: torch.Tensor, u: torch.Tensor,
                                v: torch.Tensor, grid_side: int) -> tuple[torch.Tensor, torch.Tensor]:
-    """计算 14x14 MaskCLIP 语义亲和图与 12 维相机平面方位统计量。"""
+    """旧版单句 Z-score MaskCLIP 亲和图（仅保留给 dual_stream=False 的历史基线对照臂 E1..E10a）。"""
     sim_dest = torch.einsum("npd,nd->np", aligned_patches, dest_aligned)
     with torch.no_grad():
         sim_eos = torch.einsum("npd,nd->np", aligned_patches, eos_aligned)
@@ -272,17 +316,74 @@ def _maskclip_spatial_affinity(aligned_patches: torch.Tensor, dest_aligned: torc
     return patch_sims, geom_stats
 
 
+def _dual_phrase_spatial_affinity(aligned_patches: torch.Tensor, goal_vec: torch.Tensor,
+                                  start_vec: torch.Tensor, has_goal: torch.Tensor,
+                                  word_aligned: torch.Tensor, goal_word_mask: torch.Tensor,
+                                  u: torch.Tensor, v: torch.Tensor,
+                                  grid_side: int) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+    """去 Z-score 伪热点的起点/终点双短语绝对余弦对比亲和图：空指令或纯白墙输出严格归零。"""
+    sim_goal = torch.einsum("npd,nd->np", aligned_patches, goal_vec) * has_goal
+    sim_start = torch.einsum("npd,nd->np", aligned_patches, start_vec) * has_goal
+    with torch.no_grad():
+        compute_dt = torch.bfloat16 if aligned_patches.is_cuda else aligned_patches.dtype
+        word_sim = torch.bmm(
+            aligned_patches.to(compute_dt),
+            word_aligned.to(compute_dt).transpose(1, 2),
+        ).float()
+        word_sim = word_sim.masked_fill(~goal_word_mask.unsqueeze(1), 0.0)
+        sim_word_max = word_sim.max(dim=-1).values * has_goal.squeeze(-1).unsqueeze(-1)
+
+    # 减去起点物体激活，抑制起飞后看到身旁起点家具就提前触发 STOP
+    sim_contrast = (sim_goal - 0.45 * F.relu(sim_start - 0.18)) * has_goal
+    cal_sim = ((sim_contrast - 0.21) * 14.0).clamp(-4.0, 4.0) * has_goal
+    smooth_cal = F.avg_pool2d(
+        cal_sim.view(-1, 1, grid_side, grid_side), kernel_size=3, stride=1, padding=1
+    ).view(-1, grid_side * grid_side)
+    close_ind = torch.sigmoid((sim_goal - 0.265) * 18.0) * has_goal
+
+    attn = torch.softmax(smooth_cal * 1.5, dim=-1)
+    u_mean = (attn * u).sum(dim=-1) * has_goal.squeeze(-1)
+    v_mean = (attn * v).sum(dim=-1) * has_goal.squeeze(-1)
+    u_std = torch.sqrt(((attn * (u - u_mean.unsqueeze(-1)).pow(2)).sum(dim=-1)).clamp(min=1e-6))
+    v_std = torch.sqrt(((attn * (v - v_mean.unsqueeze(-1)).pow(2)).sum(dim=-1)).clamp(min=1e-6))
+    topk = max(1, aligned_patches.shape[1] // 10)
+    top_sim = sim_goal.topk(topk, dim=-1).values.mean(dim=-1)
+    max_sim = sim_goal.max(dim=-1).values
+    max_cal = smooth_cal.max(dim=-1).values
+    left_c = smooth_cal.masked_fill(u >= -0.2, -4.0).max(dim=-1).values * has_goal.squeeze(-1)
+    center_c = smooth_cal.masked_fill(u.abs() > 0.35, -4.0).max(dim=-1).values * has_goal.squeeze(-1)
+    right_c = smooth_cal.masked_fill(u <= 0.2, -4.0).max(dim=-1).values * has_goal.squeeze(-1)
+    close_area = close_ind.mean(dim=-1)
+
+    patch_sims = torch.stack([sim_goal, sim_start, sim_contrast, smooth_cal, sim_word_max, close_ind], dim=-1)
+    geom_stats = torch.stack([u_mean, v_mean, u_std, v_std, max_sim, top_sim, max_cal,
+                              left_c, center_c, right_c, left_c - right_c, close_area], dim=-1)
+    return patch_sims, geom_stats, smooth_cal
+
+
+def _inner_content_mask(token_mask: torch.Tensor) -> torch.Tensor:
+    """剔除 BOS(位置0) 与末尾 EOS，使词门控只落在真实词汇 token 上。"""
+    bsz, seq_len = token_mask.shape
+    lengths = token_mask.sum(dim=-1, keepdim=True)
+    pos = torch.arange(seq_len, device=token_mask.device).unsqueeze(0).expand(bsz, -1)
+    inner = token_mask & (pos > 0) & (pos < (lengths - 1))
+    return torch.where(inner.any(dim=-1, keepdim=True), inner, token_mask)
+
+
 class ClipJointPatchLanguageFusion(nn.Module):
-    """4 层图文全词元联合自注意力融合器：保留完整 14x14x1280 房间与语义特征，支持跨房间同图异目标精准路由。"""
+    """4 层图文全词元联合自注意力融合器：dual_stream=True 时启用双短语解耦、卷积后 2D 射线重注入与几何流隔离。"""
 
     def __init__(self, visual_dim: int = CLIP_VISUAL_DIM, model_dim: int = 256,
                  num_heads: int = 8, dropout: float = 0.1, fov_deg: float = 60.0,
-                 joint_layers: int = 4):
+                 joint_layers: int = 4, *, dual_stream: bool = False):
         super().__init__()
         if visual_dim != CLIP_VISUAL_DIM:
             raise ValueError(f"CLIP 联合融合要求 visual_dim={CLIP_VISUAL_DIM}，收到 {visual_dim}")
         self.model_dim = model_dim
         self.fov_deg = float(fov_deg)
+        self.dual_stream = bool(dual_stream)
+        out_sem_dim = (model_dim - GEOM_SUBSPACE_DIM) if self.dual_stream else model_dim
+
         self.img_proj = nn.Sequential(
             nn.LayerNorm(visual_dim + 6 + 8),
             nn.Dropout(max(dropout, 0.12)),
@@ -291,6 +392,7 @@ class ClipJointPatchLanguageFusion(nn.Module):
         )
         self.spatial_conv = nn.Conv2d(model_dim, model_dim, kernel_size=2, stride=2)
         self.spatial_norm = nn.LayerNorm(model_dim)
+        self.post_conv_ray_proj = nn.Linear(8, model_dim) if self.dual_stream else None
         self.eos_proj = nn.Sequential(nn.Linear(CLIP_ALIGNED_DIM, model_dim), nn.LayerNorm(model_dim))
         self.txt_proj = nn.Sequential(nn.Linear(2 * CLIP_ALIGNED_DIM + 2, model_dim), nn.LayerNorm(model_dim))
         self.dest_gate = nn.Sequential(nn.Linear(model_dim, model_dim // 2), nn.GELU(), nn.Linear(model_dim // 2, 1))
@@ -306,11 +408,33 @@ class ClipJointPatchLanguageFusion(nn.Module):
             nn.Linear(3 * model_dim, model_dim),
             nn.GELU(),
             nn.Dropout(dropout),
-            nn.Linear(model_dim, model_dim),
-            nn.LayerNorm(model_dim),
+            nn.Linear(model_dim, out_sem_dim),
+            nn.LayerNorm(out_sem_dim),
         )
+        self.geom_stream = VisualGeometryStream(CLIP_RAW_DIM, GEOM_SUBSPACE_DIM, fov_deg, dropout) if self.dual_stream else None
+        self.last_gate_logits: torch.Tensor | None = None
+        self.last_gate_mask: torch.Tensor | None = None
+        self.last_affinity_map: torch.Tensor | None = None
 
-    def _encode_words(self, text_pack: dict[str, torch.Tensor]) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+    def _resolve_dual_phrase_vectors(self, text_pack: dict[str, torch.Tensor],
+                                     dest_raw: torch.Tensor,
+                                     token_mask: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
+        has_words = (token_mask.sum(dim=-1, keepdim=True) > 2).float()
+        g_eos = text_pack.get("goal_eos_aligned")
+        s_eos = text_pack.get("start_eos_aligned")
+        g_wmask = text_pack.get("goal_token_mask")
+        if g_eos is None:
+            fallback_g = F.normalize(0.5 * text_pack["eos_aligned"].float() + 0.5 * dest_raw, dim=-1) * has_words
+            zeros_s = torch.zeros_like(fallback_g)
+            return fallback_g, zeros_s, has_words, _inner_content_mask(token_mask)
+        g_eos_f = g_eos.float()
+        has_g = ((g_eos_f.norm(dim=-1, keepdim=True) > 0.05).float()) * has_words
+        pure_goal = F.normalize(0.65 * g_eos_f + 0.35 * dest_raw, dim=-1) * has_g
+        pure_start = (s_eos.float() if s_eos is not None else torch.zeros_like(pure_goal)) * has_g
+        resolved_wmask = g_wmask if g_wmask is not None else _inner_content_mask(token_mask)
+        return pure_goal, pure_start, has_g, resolved_wmask
+
+    def _encode_words(self, text_pack: dict[str, torch.Tensor]):
         word_raw = text_pack["word_raw"].float()
         word_aligned = text_pack["word_aligned"].float()
         eos_aligned = text_pack["eos_aligned"].float()
@@ -319,45 +443,72 @@ class ClipJointPatchLanguageFusion(nn.Module):
         lengths = token_mask.sum(dim=-1, keepdim=True).clamp(min=1).float()
         positions = torch.arange(seq_len, device=word_raw.device, dtype=torch.float32).unsqueeze(0).expand(bsz, -1)
         rel_pos = (positions / lengths).clamp(max=1.0)
-        is_content = token_mask.clone()
-        is_content[:, 0] = False
-        gate_mask = torch.where(is_content.any(dim=-1, keepdim=True), is_content, token_mask)
+        gate_mask = _inner_content_mask(token_mask)
 
         pos_feats = torch.stack([rel_pos, 1.0 - rel_pos], dim=-1)
         words = self.txt_proj(torch.cat([word_raw, word_aligned, pos_feats], dim=-1))
-        gate_logits = self.dest_gate(words).squeeze(-1).masked_fill(~gate_mask, -1e4)
+        raw_gate = self.dest_gate(words).squeeze(-1)
+        gate_logits = raw_gate.masked_fill(~gate_mask, -1e4)
+        self.last_gate_logits = gate_logits
+        self.last_gate_mask = gate_mask
         weights = torch.softmax(gate_logits, dim=-1).unsqueeze(-1)
         dest_raw = F.normalize((weights * word_aligned).sum(dim=1), dim=-1)
-        goal_sem = F.normalize(eos_aligned + 0.65 * dest_raw, dim=-1)
-        eos_tok = (self.eos_proj(eos_aligned) + self.mod_embed[1]).unsqueeze(1)
-        return words + self.mod_embed[2], goal_sem, eos_tok
+        if not self.dual_stream:
+            goal_sem = F.normalize(eos_aligned + 0.65 * dest_raw, dim=-1)
+            eos_tok = (self.eos_proj(eos_aligned) + self.mod_embed[1]).unsqueeze(1)
+            zeros = torch.zeros_like(goal_sem)
+            ones = torch.ones((bsz, 1), device=goal_sem.device, dtype=goal_sem.dtype)
+            return words + self.mod_embed[2], goal_sem, zeros, ones, token_mask, eos_tok
 
-    def _fuse_frame_slice(self, vis_f: torch.Tensor, goal_sem: torch.Tensor, eos_aligned: torch.Tensor,
-                          word_aligned: torch.Tensor, token_mask: torch.Tensor, txt_trim: torch.Tensor,
-                          eos_tok: torch.Tensor, mask_trim: torch.Tensor, rays: torch.Tensor,
+        pure_goal, pure_start, has_g, g_wmask = self._resolve_dual_phrase_vectors(text_pack, dest_raw, token_mask)
+        eos_tok = (self.eos_proj(pure_goal) + self.mod_embed[1]).unsqueeze(1)
+        return words + self.mod_embed[2], pure_goal, pure_start, has_g, g_wmask, eos_tok
+
+    def _pool_spatial_tokens(self, dense_tok: torch.Tensor, grid_side: int) -> torch.Tensor:
+        if grid_side < 14 or grid_side % 2 != 0:
+            return dense_tok + self.mod_embed[0]
+        n_f = dense_tok.shape[0]
+        fmap = dense_tok.transpose(1, 2).reshape(n_f, self.model_dim, grid_side, grid_side)
+        pooled = self.spatial_conv(fmap).flatten(2).transpose(1, 2)
+        normed = self.spatial_norm(pooled)
+        if self.post_conv_ray_proj is not None:
+            coarse_rays, _, _ = _camera_ray_features(grid_side // 2, self.fov_deg, normed.device, normed.dtype)
+            normed = normed + self.post_conv_ray_proj(coarse_rays)
+        return normed + self.mod_embed[0]
+
+    def _fuse_frame_slice(self, vis_f: torch.Tensor, goal_sem: torch.Tensor, start_sem: torch.Tensor,
+                          has_g: torch.Tensor, eos_aligned: torch.Tensor, word_aligned: torch.Tensor,
+                          word_mask: torch.Tensor, txt_trim: torch.Tensor, eos_tok: torch.Tensor,
+                          mask_trim: torch.Tensor, rays: torch.Tensor,
                           u: torch.Tensor, v: torch.Tensor, grid_side: int) -> torch.Tensor:
         n_f = vis_f.shape[0]
+        raw_patches = vis_f[:, :, :CLIP_RAW_DIM]
         aligned_patches = vis_f[:, :, CLIP_RAW_DIM:]
-        patch_sims, geom_stats = _maskclip_spatial_affinity(
-            aligned_patches, goal_sem, eos_aligned, word_aligned, token_mask, u, v, grid_side)
-        img_in = torch.cat([vis_f, patch_sims, rays.expand(n_f, -1, -1)], dim=-1)
-        dense_tok = self.img_proj(img_in)
-        if grid_side >= 14 and grid_side % 2 == 0:
-            fmap = dense_tok.transpose(1, 2).reshape(n_f, self.model_dim, grid_side, grid_side)
-            pooled = self.spatial_conv(fmap).flatten(2).transpose(1, 2)
-            img_tok = self.spatial_norm(pooled) + self.mod_embed[0]
+        if self.dual_stream:
+            patch_sims, geom_stats, aff_map = _dual_phrase_spatial_affinity(
+                aligned_patches, goal_sem, start_sem, has_g, word_aligned, word_mask, u, v, grid_side)
+            self.last_affinity_map = aff_map.detach()
         else:
-            img_tok = dense_tok + self.mod_embed[0]
+            patch_sims, geom_stats = _maskclip_spatial_affinity(
+                aligned_patches, goal_sem, eos_aligned, word_aligned, word_mask, u, v, grid_side)
+            self.last_affinity_map = patch_sims[:, :, 2].detach()
+
+        img_in = torch.cat([vis_f, patch_sims, rays.expand(n_f, -1, -1)], dim=-1)
+        img_tok = self._pool_spatial_tokens(self.img_proj(img_in), grid_side)
         queries = self.readout_queries.expand(n_f, -1, -1)
         seq = torch.cat([queries, img_tok, eos_tok, txt_trim], dim=1)
         pad_prefix = mask_trim.new_zeros((n_f, 2 + img_tok.shape[1] + 1))
         pad_mask = torch.cat([pad_prefix, ~mask_trim], dim=1)
         enc = self.joint_norm(self.joint_encoder(seq, src_key_padding_mask=pad_mask))
         geom_embed = self.geom_mlp(geom_stats)
-        return self.out_proj(torch.cat([enc[:, 0], enc[:, 1], geom_embed], dim=-1))
+        sem_out = self.out_proj(torch.cat([enc[:, 0], enc[:, 1], geom_embed], dim=-1))
+        if not self.dual_stream:
+            return sem_out
+        geom_out = self.geom_stream(raw_patches, grid_side)
+        return torch.cat([sem_out, geom_out], dim=-1)
 
     def forward(self, visual_tokens: torch.Tensor, text_pack: dict[str, torch.Tensor], steps: int) -> torch.Tensor:
-        txt_tok, goal_sem, eos_tok = self._encode_words(text_pack)
+        txt_tok, goal_sem, start_sem, has_g, word_mask, eos_tok = self._encode_words(text_pack)
         eos_aligned = text_pack["eos_aligned"].float()
         word_aligned = text_pack["word_aligned"].float()
         token_mask = text_pack["token_mask"]
@@ -365,10 +516,13 @@ class ClipJointPatchLanguageFusion(nn.Module):
         if steps > 1:
             txt_tok = txt_tok.unsqueeze(1).expand(bsz, steps, -1, -1).reshape(bsz * steps, txt_tok.shape[1], -1)
             goal_sem = goal_sem.unsqueeze(1).expand(bsz, steps, -1).reshape(bsz * steps, -1)
+            start_sem = start_sem.unsqueeze(1).expand(bsz, steps, -1).reshape(bsz * steps, -1)
+            has_g = has_g.unsqueeze(1).expand(bsz, steps, -1).reshape(bsz * steps, -1)
             eos_tok = eos_tok.unsqueeze(1).expand(bsz, steps, -1, -1).reshape(bsz * steps, 1, -1)
             eos_aligned = eos_aligned.unsqueeze(1).expand(bsz, steps, -1).reshape(bsz * steps, -1)
             word_aligned = word_aligned.unsqueeze(1).expand(bsz, steps, -1, -1).reshape(
                 bsz * steps, word_aligned.shape[1], -1)
+            word_mask = word_mask.unsqueeze(1).expand(bsz, steps, -1).reshape(bsz * steps, -1)
             token_mask = token_mask.unsqueeze(1).expand(bsz, steps, -1).reshape(bsz * steps, -1)
 
         vis_f = visual_tokens.float()
@@ -386,18 +540,20 @@ class ClipJointPatchLanguageFusion(nn.Module):
         for s in range(0, n_frames, _FUSION_FRAME_CHUNK):
             e = s + _FUSION_FRAME_CHUNK
             args_slice = (
-                vis_f[s:e], goal_sem[s:e], eos_aligned[s:e], word_aligned[s:e],
-                token_mask[s:e], txt_trim[s:e], eos_tok[s:e], mask_trim[s:e],
+                vis_f[s:e], goal_sem[s:e], start_sem[s:e], has_g[s:e],
+                eos_aligned[s:e], word_aligned[s:e], word_mask[s:e],
+                txt_trim[s:e], eos_tok[s:e], mask_trim[s:e],
                 rays, u, v, grid_side,
             )
-            part = grad_checkpoint(self._fuse_frame_slice, *args_slice, use_reentrant=False) if use_ckpt else self._fuse_frame_slice(*args_slice)
+            part = (grad_checkpoint(self._fuse_frame_slice, *args_slice, use_reentrant=False)
+                    if use_ckpt else self._fuse_frame_slice(*args_slice))
             chunks.append(part)
         fused = chunks[0] if len(chunks) == 1 else torch.cat(chunks, dim=0)
         return fused.view(bsz, steps, self.model_dim)
 
 
 class ClipSpatialLanguageFusion(nn.Module):
-    """CLIP 空间语义对齐 + 终点词元门控 + 相机几何多查询跨模态融合。"""
+    """CLIP 空间语义对齐 + 终点词元门控 + 相机几何多查询跨模态融合（保留给 E1..E7b）。"""
 
     def __init__(self, visual_dim: int = CLIP_VISUAL_DIM, model_dim: int = 256,
                  num_heads: int = 8, dropout: float = 0.1, fov_deg: float = 60.0,
@@ -442,6 +598,7 @@ class ClipSpatialLanguageFusion(nn.Module):
             nn.Linear(model_dim, model_dim),
             nn.LayerNorm(model_dim),
         )
+        self.last_affinity_map: torch.Tensor | None = None
 
     def _encode_destination(self, text_pack: dict[str, torch.Tensor]) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
         word_raw = text_pack["word_raw"].float()
@@ -469,46 +626,8 @@ class ClipSpatialLanguageFusion(nn.Module):
         goal_cond = self.goal_proj(torch.cat([eos_aligned, dest_raw, dest_context], dim=-1))
         return words, goal_sem, goal_cond
 
-    def _spatial_affinity(self, aligned_patches: torch.Tensor, dest_aligned: torch.Tensor,
-                          eos_aligned: torch.Tensor, word_aligned: torch.Tensor,
-                          token_mask: torch.Tensor, u: torch.Tensor,
-                          v: torch.Tensor, grid_side: int) -> tuple[torch.Tensor, torch.Tensor]:
-        sim_dest = torch.einsum("npd,nd->np", aligned_patches, dest_aligned)
-        with torch.no_grad():
-            sim_eos = torch.einsum("npd,nd->np", aligned_patches, eos_aligned)
-            word_sim = torch.einsum("npd,nld->npl", aligned_patches, word_aligned)
-            word_sim = word_sim.masked_fill(~token_mask.unsqueeze(1), -1.0)
-            sim_word_max = word_sim.max(dim=-1).values
-
-        mean_s = sim_dest.mean(dim=-1, keepdim=True)
-        std_s = sim_dest.std(dim=-1, keepdim=True).clamp(min=0.02)
-        z_sim = ((sim_dest - mean_s) / std_s).clamp(-4.0, 4.0)
-        grid_map = z_sim.view(-1, 1, grid_side, grid_side)
-        smooth_z = F.avg_pool2d(grid_map, kernel_size=3, stride=1, padding=1).view(-1, grid_side * grid_side)
-        close_ind = torch.sigmoid((z_sim - 1.2) * 3.0)
-
-        attn = torch.softmax(smooth_z * 1.5, dim=-1)
-        u_mean = (attn * u).sum(dim=-1)
-        v_mean = (attn * v).sum(dim=-1)
-        u_std = torch.sqrt(((attn * (u - u_mean.unsqueeze(-1)).pow(2)).sum(dim=-1)).clamp(min=1e-6))
-        v_std = torch.sqrt(((attn * (v - v_mean.unsqueeze(-1)).pow(2)).sum(dim=-1)).clamp(min=1e-6))
-        topk = max(1, aligned_patches.shape[1] // 10)
-        top_sim = sim_dest.topk(topk, dim=-1).values.mean(dim=-1)
-        max_sim = sim_dest.max(dim=-1).values
-        max_z = smooth_z.max(dim=-1).values
-        left_z = smooth_z.masked_fill(u >= -0.2, -4.0).max(dim=-1).values
-        center_z = smooth_z.masked_fill(u.abs() > 0.35, -4.0).max(dim=-1).values
-        right_z = smooth_z.masked_fill(u <= 0.2, -4.0).max(dim=-1).values
-        close_area = close_ind.mean(dim=-1)
-
-        patch_sims = torch.stack([sim_dest, z_sim, smooth_z, sim_eos, sim_word_max, close_ind], dim=-1)
-        geom_stats = torch.stack([u_mean, v_mean, u_std, v_std, max_sim, top_sim, max_z,
-                                  left_z, center_z, right_z, left_z - right_z, close_area], dim=-1)
-        return patch_sims, geom_stats
-
     def forward(self, visual_tokens: torch.Tensor, text_pack: dict[str, torch.Tensor],
                 steps: int) -> torch.Tensor:
-        """visual_tokens [B*T, P, 1280], text_pack (batch B) -> fused [B, T, D]。"""
         words, dest_aligned, dest_context = self._encode_destination(text_pack)
         eos_aligned = text_pack["eos_aligned"].float()
         word_aligned = text_pack["word_aligned"].float()
@@ -531,8 +650,9 @@ class ClipSpatialLanguageFusion(nn.Module):
         rays, u, v = _camera_ray_features(grid_side, self.fov_deg, vis_f.device, vis_f.dtype)
         raw_patches = vis_f[:, :, :CLIP_RAW_DIM]
         aligned_patches = vis_f[:, :, CLIP_RAW_DIM:]
-        patch_sims, geom_stats = self._spatial_affinity(
+        patch_sims, geom_stats = _maskclip_spatial_affinity(
             aligned_patches, dest_aligned, eos_aligned, word_aligned, token_mask, u, v, grid_side)
+        self.last_affinity_map = patch_sims[:, :, 2].detach()
 
         struct_feats = self.struct_bottleneck(raw_patches)
         expanded_rays = rays.expand(vis_f.shape[0], -1, -1)
@@ -584,20 +704,28 @@ class _CausalTransformerBlock(nn.Module):
 
 
 class CausalALiBiTemporal(nn.Module):
-    """长时序因果 ALiBi Transformer：消除 16 帧清零失配，保证全集训练与逐步闭环推理状态等价。"""
+    """长时序因果 ALiBi Transformer：保证全轨迹训练与逐步闭环推理状态严格等价，支持 prev_action 注入与连续滑窗截断。"""
 
     def __init__(self, model_dim: int = 256, num_heads: int = 8, num_layers: int = 4,
-                 dropout: float = 0.1, max_history: int = 256):
+                 dropout: float = 0.1, max_history: int = 256, *, dual_stream: bool = False):
         super().__init__()
         self.model_dim = model_dim
         self.num_heads = num_heads
         self.max_history = max_history
+        self.dual_stream = bool(dual_stream)
         self.spawn_delta = nn.Sequential(nn.Linear(model_dim, model_dim), nn.LayerNorm(model_dim))
         self.motion_delta = nn.Sequential(nn.Linear(model_dim, model_dim), nn.LayerNorm(model_dim))
+        sem_dim = model_dim - GEOM_SUBSPACE_DIM
+        self.prev_action_embed = nn.Embedding(5, sem_dim) if self.dual_stream else None
+        if self.prev_action_embed is not None:
+            nn.init.normal_(self.prev_action_embed.weight, std=0.02)
+            with torch.no_grad():
+                self.prev_action_embed.weight[PREV_ACTION_NONE].zero_()
         self.blocks = nn.ModuleList([
             _CausalTransformerBlock(model_dim, num_heads, dropout) for _ in range(num_layers)
         ])
         self.out_norm = nn.LayerNorm(model_dim)
+        self.last_geom_pair: torch.Tensor | None = None
 
     def _build_bias(self, batch: int, seq_len: int, device: torch.device, dtype: torch.dtype) -> torch.Tensor:
         idx = torch.arange(seq_len, device=device)
@@ -607,18 +735,34 @@ class CausalALiBiTemporal(nn.Module):
         bias = (-slopes * dist.abs().unsqueeze(0)).masked_fill(causal_invalid.unsqueeze(0), float("-inf"))
         return bias.repeat(batch, 1, 1).to(dtype)
 
-    def forward(self, fused: torch.Tensor, hidden: torch.Tensor | None = None) -> tuple[torch.Tensor, torch.Tensor]:
+    def _inject_prev_action(self, fused: torch.Tensor, prev_actions: torch.Tensor | None) -> torch.Tensor:
+        if not self.dual_stream or self.prev_action_embed is None:
+            return fused
+        bsz, steps, _ = fused.shape
+        if prev_actions is None:
+            codes = torch.full((bsz, steps), PREV_ACTION_NONE, dtype=torch.long, device=fused.device)
+        else:
+            codes = prev_actions.to(device=fused.device, dtype=torch.long).clamp(0, PREV_ACTION_NONE)
+        sem_part = fused[:, :, :-GEOM_SUBSPACE_DIM] + self.prev_action_embed(codes)
+        return torch.cat([sem_part, fused[:, :, -GEOM_SUBSPACE_DIM:]], dim=-1)
+
+    def forward(self, fused: torch.Tensor, hidden: torch.Tensor | None = None,
+                prev_actions: torch.Tensor | None = None) -> tuple[torch.Tensor, torch.Tensor]:
         bsz, new_steps, _dim = fused.shape
-        seq = fused if (hidden is None or hidden.shape[1] == 0) else torch.cat([hidden, fused], dim=1)
+        step_in = self._inject_prev_action(fused, prev_actions)
+        seq = step_in if (hidden is None or hidden.shape[1] == 0) else torch.cat([hidden, step_in], dim=1)
         if seq.shape[1] > self.max_history:
-            keep_tail = seq[:, -(self.max_history - 1):, :]
-            seq = torch.cat([seq[:, :1, :], keep_tail], dim=1)
+            # 保持连续滑窗尾段，避免把第 0 帧与第 t-254 帧硬拼在 ALiBi 相对距离 1 上
+            seq = seq[:, -self.max_history:, :]
 
         total_len = seq.shape[1]
         prev_seq = torch.cat([seq[:, :1, :], seq[:, :-1, :]], dim=1)
+        if self.dual_stream:
+            cur_g = seq[:, -new_steps:, -GEOM_SUBSPACE_DIM:]
+            prv_g = prev_seq[:, -new_steps:, -GEOM_SUBSPACE_DIM:]
+            self.last_geom_pair = torch.cat([cur_g, cur_g - prv_g], dim=-1)
         delta_from_spawn = self.spawn_delta(seq - seq[:, :1, :])
         delta_from_prev = self.motion_delta(seq - prev_seq)
-        # 严禁使用绝对步下标编码（防止背诵第几步转弯或停机），仅靠因果 ALiBi 相对偏置与帧间差分建模时序演化
         x = seq + 0.25 * delta_from_spawn + 0.35 * delta_from_prev
         bias = self._build_bias(bsz, total_len, x.device, x.dtype)
         for block in self.blocks:
@@ -640,7 +784,7 @@ def _freeze_and_verify_backbone(encoder) -> torch.dtype:
 
 
 class DirectVLN(nn.Module):
-    """RGB 帧 + 自然语言指令 -> 4 动作 logits + 独立 STOP logit。"""
+    """RGB 帧 + 自然语言指令 -> 4 动作 logits + 独立 STOP logit（dual_stream 下同步内建子目标、进度与无语言三扇区净空头）。"""
 
     def __init__(self, vocab: Sequence[str], config: DirectVLNConfig | None = None, *,
                  encoder=None, device="cuda", dino_weights: str | None = None,
@@ -656,6 +800,7 @@ class DirectVLN(nn.Module):
         self.token_to_id = {word: i for i, word in enumerate(self.vocab)}
         self.device = torch.device(device)
         self._clip_weights = clip_weights or DEFAULT_CLIP_DIR
+        self._pending_prev_action: int | None = None
 
         if encoder is None and self.config.backbone == "dino":
             from proto.dino_encoder import DEFAULT_WEIGHTS, DinoV3Encoder
@@ -674,6 +819,9 @@ class DirectVLN(nn.Module):
         self.ctrl_proj = None
         self.vis_stop_pre = None
         self.vis_stop_head = None
+        self.subgoal_head = None
+        self.progress_head = None
+        self.sector_head = None
         if cfg.backbone == "dino":
             self.text_encoder = InstructionEncoder(len(self.vocab), cfg.text_embed_dim, cfg.text_hidden,
                                                    cfg.text_layers, cfg.text_dropout)
@@ -684,7 +832,8 @@ class DirectVLN(nn.Module):
             self.text_encoder = None
             self.fusion = ClipJointPatchLanguageFusion(
                 cfg.visual_dim, cfg.model_dim, cfg.attn_heads, cfg.attn_dropout,
-                fov_deg=cfg.fov_deg, joint_layers=max(3, cfg.fusion_layers))
+                fov_deg=cfg.fov_deg, joint_layers=max(3, cfg.fusion_layers),
+                dual_stream=cfg.dual_stream)
             self.stop_pre = nn.Sequential(
                 nn.LayerNorm(cfg.temporal_hidden),
                 nn.Linear(cfg.temporal_hidden, cfg.temporal_hidden),
@@ -714,16 +863,64 @@ class DirectVLN(nn.Module):
             )
             self.vis_stop_head = nn.Linear(cfg.temporal_hidden, 1)
 
+        if cfg.dual_stream:
+            self.subgoal_head = nn.Sequential(
+                nn.LayerNorm(cfg.temporal_hidden),
+                nn.Linear(cfg.temporal_hidden, cfg.temporal_hidden // 2),
+                nn.GELU(),
+                nn.Linear(cfg.temporal_hidden // 2, 8),
+            )
+            self.progress_head = nn.Sequential(
+                nn.LayerNorm(cfg.temporal_hidden),
+                nn.Linear(cfg.temporal_hidden, cfg.temporal_hidden // 2),
+                nn.GELU(),
+                nn.Linear(cfg.temporal_hidden // 2, 1),
+            )
+            # 严格语言隔离的三扇区障碍距离头：仅消费 [geom_t, geom_t - geom_{t-1}] (128 维)
+            self.sector_head = nn.Sequential(
+                nn.LayerNorm(2 * GEOM_SUBSPACE_DIM),
+                nn.Linear(2 * GEOM_SUBSPACE_DIM, 64),
+                nn.GELU(),
+                nn.Linear(64, 3),
+            )
+
         if cfg.temporal_arch == "gru":
             self.temporal = nn.GRU(cfg.model_dim, cfg.temporal_hidden, batch_first=True)
         if cfg.temporal_arch == "causal_transformer":
             self.temporal = CausalALiBiTemporal(cfg.model_dim, cfg.attn_heads, cfg.temporal_layers,
-                                                cfg.dropout, max_history=cfg.max_history)
+                                                cfg.dropout, max_history=cfg.max_history,
+                                                dual_stream=cfg.dual_stream)
 
         self.head_dropout = nn.Dropout(cfg.dropout)
         self.action_head = nn.Linear(cfg.temporal_hidden, cfg.num_actions)
         self.stop_head = nn.Linear(cfg.temporal_hidden, 1)
         self.to(self.device)
+
+    def set_prev_action(self, action_code: int | None) -> None:
+        """供闭环适配器在单步推理前注入上一步自身执行的动作（零外部特权）。"""
+        self._pending_prev_action = None if action_code is None else int(action_code)
+
+    def predict_subgoal_logits(self, temporal: torch.Tensor) -> torch.Tensor | None:
+        if self.subgoal_head is None:
+            return None
+        return self.subgoal_head(temporal.float())
+
+    def predict_progress_logit(self, temporal: torch.Tensor) -> torch.Tensor | None:
+        if self.progress_head is None:
+            return None
+        return self.progress_head(temporal.float()).squeeze(-1)
+
+    def predict_sector_dists(self, fused: torch.Tensor | None = None) -> torch.Tensor | None:
+        """输出左/中/右三扇区预测净空距离（米，[0, 4.0]），严格不受语言分支影响。"""
+        if self.sector_head is None:
+            return None
+        geom_pair = getattr(self.temporal, "last_geom_pair", None)
+        if geom_pair is None and fused is not None:
+            g = fused.float()[..., -GEOM_SUBSPACE_DIM:]
+            geom_pair = torch.cat([g, torch.zeros_like(g)], dim=-1)
+        if geom_pair is None:
+            return None
+        return SECTOR_MAX_DIST_M * torch.sigmoid(self.sector_head(geom_pair.float()))
 
     def encode_instruction_ids(self, text: str) -> list[int]:
         """供闭环 Adapter 统一调用的指令分词接口。"""
@@ -800,6 +997,7 @@ class DirectVLN(nn.Module):
     def reset_hidden(self, batch_size: int = 1, device=None) -> torch.Tensor:
         if batch_size < 1:
             raise ValueError(f"batch_size 必须 >= 1，收到 {batch_size}")
+        self._pending_prev_action = None
         target_dev = device if device is not None else self.device
         if self.config.temporal_arch == "causal_transformer":
             return torch.zeros(batch_size, 0, self.config.temporal_hidden, dtype=torch.float32, device=target_dev)
@@ -826,19 +1024,32 @@ class DirectVLN(nn.Module):
             return self.stop_head(self.stop_pre(dropped_vis)).squeeze(-1)
         return self.vis_stop_head(self.vis_stop_pre(dropped_vis)).squeeze(-1)
 
-    def _run_temporal_and_heads(self, fused: torch.Tensor, hidden, grid) -> dict:
+    def _ctrl_fused_input(self, fused: torch.Tensor) -> torch.Tensor:
+        if not (self.config.dual_stream and self.training and self.config.ctrl_shortcut_dropout > 0.0):
+            return fused
+        keep_prob = 1.0 - float(self.config.ctrl_shortcut_dropout)
+        keep = (torch.rand((fused.shape[0], 1, 1), device=fused.device) < keep_prob).to(fused.dtype)
+        return fused * (keep / max(keep_prob, 1e-4))
+
+    def _run_temporal_and_heads(self, fused: torch.Tensor, hidden, grid,
+                                prev_actions: torch.Tensor | None = None) -> dict:
         batch = fused.shape[0]
         hidden_in = self._normalize_hidden(hidden, batch, fused.device)
-        temporal, hidden_out = self.temporal(fused, hidden_in)
+        if isinstance(self.temporal, CausalALiBiTemporal):
+            temporal, hidden_out = self.temporal(fused, hidden_in, prev_actions=prev_actions)
+        else:
+            temporal, hidden_out = self.temporal(fused, hidden_in)
         dropped_temp = self.head_dropout(temporal)
         temp_stop = self.stop_head(self.stop_pre(dropped_temp)).squeeze(-1)
         if self.ctrl_proj is None:
             action_logits = self.action_head(dropped_temp)
             stop_logit = temp_stop
         else:
-            ctrl_feat = self.head_dropout(self.ctrl_proj(torch.cat([fused, temporal], dim=-1)))
+            fused_ctrl = self._ctrl_fused_input(fused)
+            ctrl_feat = self.head_dropout(self.ctrl_proj(torch.cat([fused_ctrl, temporal], dim=-1)))
             action_logits = self.action_head(ctrl_feat)
-            stop_logit = 0.70 * self.visual_stop_logit(fused) + 0.30 * temp_stop
+            vis_w = 0.35 if self.config.dual_stream else 0.70
+            stop_logit = vis_w * self.visual_stop_logit(fused) + (1.0 - vis_w) * temp_stop
         return {
             "action_logits": action_logits,
             "stop_logit": stop_logit,
@@ -849,7 +1060,8 @@ class DirectVLN(nn.Module):
         }
 
     def forward_cached(self, visual_seq: torch.Tensor, token_ids: torch.Tensor | None = None,
-                       text_pack: dict[str, torch.Tensor] | None = None, hidden=None) -> dict:
+                       text_pack: dict[str, torch.Tensor] | None = None, hidden=None,
+                       prev_actions: torch.Tensor | None = None) -> dict:
         """训练加速入口：直接接收冻结主干预提特征 [B, T, P, V]，与 forward 共享全部可训练层。"""
         batch, steps, patches, vdim = visual_seq.shape
         flat_vis = visual_seq.reshape(batch * steps, patches, vdim).to(self.device)
@@ -859,17 +1071,21 @@ class DirectVLN(nn.Module):
             dev_text = {k: v.to(self.device) for k, v in text_pack.items()}
         with self._autocast():
             fused = self._fuse_modalities(flat_vis, norm_ids, dev_text, batch, steps)
-        return self._run_temporal_and_heads(fused, hidden, getattr(self.encoder, "grid", None))
+        return self._run_temporal_and_heads(fused, hidden, getattr(self.encoder, "grid", None), prev_actions=prev_actions)
 
     def forward(self, frames, instruction_tokens, hidden=None) -> dict:
         frames = self._normalize_frames(frames)
         batch, steps = frames.shape[0], frames.shape[1]
         token_ids = self._normalize_tokens(instruction_tokens, batch)
+        prev_act = None
+        if self._pending_prev_action is not None and steps == 1:
+            prev_act = torch.full((batch, 1), self._pending_prev_action, dtype=torch.long, device=self.device)
+            self._pending_prev_action = None
         with self._autocast():
             flat = frames.reshape(batch * steps, *frames.shape[2:])
             visual_tokens, grid = self.encoder.encode(flat)
             fused = self._fuse_modalities(visual_tokens, token_ids, None, batch, steps)
-        return self._run_temporal_and_heads(fused, hidden, grid)
+        return self._run_temporal_and_heads(fused, hidden, grid, prev_actions=prev_act)
 
     @torch.no_grad()
     def act(self, frames, instruction_tokens, hidden=None) -> dict:
@@ -879,7 +1095,7 @@ class DirectVLN(nn.Module):
         action_prob = torch.softmax(action_logits, dim=-1)
         stop_prob = torch.sigmoid(stop_logit)
         action = action_prob.argmax(dim=-1)
-        return {
+        result = {
             "action": action,
             "action_name": [ACTION_NAMES[i] for i in action.tolist()],
             "action_prob": action_prob,
@@ -889,6 +1105,19 @@ class DirectVLN(nn.Module):
             "stop_logit": stop_logit,
             "hidden": out["hidden"],
         }
+        aff = getattr(self.fusion, "last_affinity_map", None)
+        if aff is not None:
+            result["affinity_map"] = aff[-1].float()
+        if self.config.dual_stream:
+            sub_logits = self.predict_subgoal_logits(out["temporal"][:, -1])
+            prog_logit = self.predict_progress_logit(out["temporal"][:, -1])
+            sec_dists = self.predict_sector_dists(out["fused"][:, -1])
+            result["subgoal_logits"] = sub_logits
+            result["subgoal_probs"] = torch.softmax(sub_logits, dim=-1)
+            result["subgoal_bin"] = sub_logits.argmax(dim=-1)
+            result["progress_prob"] = torch.sigmoid(prog_logit)
+            result["sector_dists"] = sec_dists[:, -1] if (sec_dists is not None and sec_dists.ndim == 3) else sec_dists
+        return result
 
     def trainable_parameters(self):
         return (param for param in self.parameters() if param.requires_grad)
@@ -914,6 +1143,7 @@ class DirectVLN(nn.Module):
             "config": self.config.to_dict(),
             "backbone": self.config.backbone,
             "temporal_arch": self.config.temporal_arch,
+            "dual_stream": self.config.dual_stream,
             "vocab_size": CLIP_VOCAB_SIZE if self.config.backbone == "clip" else len(self.vocab),
             "num_trainable_parameters": self.num_trainable_parameters(),
             "num_frozen_dino_parameters": self.num_frozen_parameters(),
@@ -925,12 +1155,12 @@ class DirectVLN(nn.Module):
 
     def __repr__(self) -> str:
         return (f"DirectVLN(backbone={self.config.backbone}, temporal={self.config.temporal_arch}, "
-                f"dim={self.config.model_dim}, trainable={self.num_trainable_parameters():,}, "
-                f"frozen={self.num_frozen_parameters():,})")
+                f"dual_stream={self.config.dual_stream}, dim={self.config.model_dim}, "
+                f"trainable={self.num_trainable_parameters():,}, frozen={self.num_frozen_parameters():,})")
 
 
 def load_policy_from_checkpoint(path: str, device="cuda", *, encoder=None, map_location="cpu"):
-    """从 checkpoint 恢复 DirectVLN（自动识别 DINO 基线或 CLIP + 因果 Transformer）。"""
+    """从 checkpoint 恢复 DirectVLN（自动识别 DINO 基线、CLIP 因果 Transformer 与双流 DirectVLN-v2）。"""
     ckpt = torch.load(path, map_location=map_location, weights_only=False)
     config = DirectVLNConfig.from_dict(ckpt["config"])
     dino = ckpt.get("dino", {})

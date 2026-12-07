@@ -78,8 +78,9 @@ THREADS = 8
 MIN_FREE_GPU_MB = 2000        # 显存门禁
 SELECT_METRIC = "action_macro_f1"   # 单跑默认保持旧契约；并行消融统一锁定 combined
 PARALLEL_MAX_JOBS = 3         # 非位姿图臂按 3 进程同超参并行，峰值显存 < 8 GiB（遵守 6.11 规范）
-PARALLEL_PG_MAX_JOBS = 2      # 位姿图常驻库单进程约 8.5–10 GiB 显存，32 GiB 卡按 2 进程分批同超参并行（留 >11 GiB 余量，绝不改 batch_size）
-NAV_BALANCED_PRIOR = (1.0, 0.75, 1.35, 1.35)   # 与 train.py UAVRGB_S1_CLASS_WEIGHTS 一致，避免高倍率抬升 SAFE_NEUTRAL 抢占转向
+PARALLEL_PG_MAX_JOBS = 2      # 位姿图常驻库单进程约 7–9 GiB 显存，32 GiB 卡按 2 进程分批同超参并行（绝不改 batch_size）
+NAV_BALANCED_PRIOR = (0.90, 1.05, 1.025, 1.025)   # 均衡动作先验，防止 DAgger 高频转向标签叠加 1.8x 转向偏置压垮 FORWARD_SLOW
+PREV_ACTION_DROPOUT = 0.20    # 训练期以 20% 概率将 prev_action 置为 PREV_ACTION_NONE(4)，防止自回归复读死循环
 
 # 同超参单因素递进消融表：相邻两臂只变动一个算法或数据自变量，其余超参全部锁定在 PARALLEL_LOCKED_ARGS
 PARALLEL_LOCKED_ARGS = {
@@ -212,6 +213,36 @@ ABLATION_ARMS = {
         "use_dagger": True, "use_dagger_r2": True, "use_paraphrases": True,
         "use_pose_graph": True, "pg_gpu_warmup_steps": 0,
         "corner_focus": True, "pg_spatial_only": True, "init_from_e8c": True,
+    },
+    # E10a：P0 数据/标签/泄漏根因清洗对照臂（剔除 839992 位姿图泄漏 + 真像素翻转特征 + 视场内 STOP=1 + 纯测地监督 + 截断死转尾段）
+    "E10a_clip448_p0_clean_control": {
+        "backbone": "clip", "clip_image_size": 448, "temporal_arch": "causal_transformer", "temporal_layers": 4,
+        "fusion_layers": 4, "joint_fusion": True, "full_episode": True,
+        "aux_supervision": True, "calibrate_stop": False,
+        "use_dagger": True, "use_dagger_r2": True, "use_paraphrases": True,
+        "use_pose_graph": True, "pg_gpu_warmup_steps": 4000,
+        "corner_focus": False, "pg_spatial_only": False, "dual_stream": False,
+        "subgoal_focus": False, "use_onboard_student": False,
+    },
+    # E10b（路线 B）：单 PyTorch 双流物理正交解耦 DirectVLN-v2（起止双短语去伪热点 + prev_action + 无语言三扇区净空门控 + 迟滞死区 + 软进度2步停机）
+    "E10b_clip448_dualstream_v2": {
+        "backbone": "clip", "clip_image_size": 448, "temporal_arch": "causal_transformer", "temporal_layers": 4,
+        "fusion_layers": 4, "joint_fusion": True, "full_episode": True,
+        "aux_supervision": True, "calibrate_stop": False,
+        "use_dagger": True, "use_dagger_r2": True, "use_paraphrases": True,
+        "use_pose_graph": True, "pg_gpu_warmup_steps": 4000,
+        "corner_focus": True, "pg_spatial_only": True, "dual_stream": True,
+        "subgoal_focus": False, "use_onboard_student": False,
+    },
+    # E10c（路线 A）：全机载零特权双层耦合（高层 DirectVLN-v2 专精绕墙测地子目标与软进度到达 + 底层 46K 双帧光流与三扇区深度安全飞控器）
+    "E10c_clip448_geosubgoal_onboard": {
+        "backbone": "clip", "clip_image_size": 448, "temporal_arch": "causal_transformer", "temporal_layers": 4,
+        "fusion_layers": 4, "joint_fusion": True, "full_episode": True,
+        "aux_supervision": True, "calibrate_stop": False,
+        "use_dagger": True, "use_dagger_r2": True, "use_paraphrases": True,
+        "use_pose_graph": True, "pg_gpu_warmup_steps": 4000,
+        "corner_focus": True, "pg_spatial_only": True, "dual_stream": True,
+        "subgoal_focus": True, "use_onboard_student": True,
     },
 }
 # ==============================================================================
@@ -463,31 +494,53 @@ def _pick_episode_text(ep: dvd.Episode, rng: random.Random, use_paraphrases: boo
 
 def _stack_text_pack(texts: list[str], text_bank: dict) -> dict[str, torch.Tensor]:
     entries = [text_bank[t] for t in texts]
-    return {
+    pack = {
         "word_raw": torch.stack([e["word_raw"] for e in entries]).float(),
         "word_aligned": torch.stack([e["word_aligned"] for e in entries]).float(),
         "eos_aligned": torch.stack([e["eos_aligned"] for e in entries]).float(),
         "token_mask": torch.stack([e["token_mask"] for e in entries]),
     }
+    if all("goal_eos_aligned" in e for e in entries):
+        pack["goal_eos_aligned"] = torch.stack([e["goal_eos_aligned"] for e in entries]).float()
+        pack["start_eos_aligned"] = torch.stack([e["start_eos_aligned"] for e in entries]).float()
+        pack["goal_token_mask"] = torch.stack([e["goal_token_mask"] for e in entries])
+    return pack
+
+
+def _swap_left_right_actions(act_t: torch.Tensor) -> torch.Tensor:
+    out = act_t.clone()
+    out[act_t == 2] = 3
+    out[act_t == 3] = 2
+    return out
 
 
 def _mirror_cached_or_rgb(vis_seg: torch.Tensor, act_seg: torch.Tensor,
-                          bb_seg: torch.Tensor, sc_seg: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
-    """对不含左右方位词的样本做水平镜像等变增广，严格交换 YAW_LEFT(2) 与 YAW_RIGHT(3)。"""
-    if vis_seg.ndim == 3:
-        side = int(math.isqrt(vis_seg.shape[1]))
-        vis_m = vis_seg.view(vis_seg.shape[0], side, side, vis_seg.shape[2]).flip(dims=[2]).reshape_as(vis_seg)
-    else:
-        vis_m = vis_seg.flip(dims=[-1])
-    act_m = act_seg.clone()
-    act_m[act_seg == 2] = 3
-    act_m[act_seg == 3] = 2
+                          bb_seg: torch.Tensor, sc_seg: torch.Tensor, *,
+                          vis_flip_seg: torch.Tensor | None = None,
+                          prev_act_seg: torch.Tensor | None = None,
+                          sec_seg: torch.Tensor | None = None):
+    """对不含左右方位词的样本做零畸变水平镜像增广：严禁直接翻转 3D ViT 缓存特征张量，仅使用真像素翻转缓存或 4D RGB 像素。"""
+    can_flip = (vis_flip_seg is not None) or (vis_seg.ndim == 4)
+    if not can_flip:
+        return vis_seg, act_seg, bb_seg, sc_seg, prev_act_seg, sec_seg
+    vis_m = vis_flip_seg if vis_flip_seg is not None else vis_seg.flip(dims=[-1])
+    act_m = _swap_left_right_actions(act_seg)
+    prev_m = _swap_left_right_actions(prev_act_seg) if prev_act_seg is not None else None
     bb_m = bb_seg.clone()
     valid_b = bb_seg < 8
     bb_m[valid_b] = (8 - bb_seg[valid_b]) % 8
     sc_m = sc_seg.clone()
     sc_m[:, 1] = -sc_m[:, 1]
-    return vis_m, act_m, bb_m, sc_m
+    sec_m = sec_seg[:, [2, 1, 0]] if sec_seg is not None else None
+    return vis_m, act_m, bb_m, sc_m, prev_m, sec_m
+
+
+def _apply_prev_action_dropout(prev_seg: torch.Tensor, rng: random.Random | None,
+                               drop_prob: float) -> torch.Tensor:
+    if rng is None or drop_prob <= 0.0:
+        return prev_seg
+    mask = torch.tensor([rng.random() < drop_prob for _ in range(int(prev_seg.numel()))], dtype=torch.bool)
+    return torch.where(mask, torch.full_like(prev_seg, dv.PREV_ACTION_NONE), prev_seg)
 
 
 def _resolve_sample_tokens(ep: dvd.Episode, chosen_text: str, text_bank: dict | None,
@@ -503,21 +556,25 @@ def _resolve_sample_tokens(ep: dvd.Episode, chosen_text: str, text_bank: dict | 
 
 def collate_sequence_batch(store: list[torch.Tensor], episodes: list[dvd.Episode],
                            samples: list[tuple[int, int, int]], *,
+                           flip_store: list[torch.Tensor] | None = None,
+                           prev_action_dropout: float = 0.0,
                            use_paraphrases: bool = False, rng: random.Random | None = None,
                            text_bank: dict | None = None, aux_stop_target: bool = False,
                            backbone: str = "dino", vocab: list[str] | None = None,
                            max_len: int = 32, clip_dir: str = DEFAULT_CLIP_DIR) -> dict:
-    """统一拼装定长 clip 或变长全轨迹 batch（含 padding mask 与稠密辅助标签）。"""
+    """统一拼装定长 clip 或变长全轨迹 batch（含零畸变真镜像特征、prev_action、三扇区净空与纯测地辅助标签）。"""
     max_t = max(seg_len for _, _, seg_len in samples)
     feat_tail = store[0].shape[1:]
     vis_batch = torch.zeros((len(samples), max_t, *feat_tail), dtype=store[0].dtype)
     actions = torch.zeros((len(samples), max_t), dtype=torch.long)
+    prev_actions = torch.full((len(samples), max_t), dv.PREV_ACTION_NONE, dtype=torch.long)
     stops = torch.zeros((len(samples), max_t), dtype=torch.float32)
     bearings = torch.full((len(samples), max_t), dvd.UNKNOWN_BEARING, dtype=torch.long)
     sincos = torch.zeros((len(samples), max_t, 2), dtype=torch.float32)
     closeness = torch.zeros((len(samples), max_t), dtype=torch.float32)
     clearance = torch.zeros((len(samples), max_t), dtype=torch.float32)
     raw_clearance = torch.full((len(samples), max_t), 1.5, dtype=torch.float32)
+    sector_dists = torch.full((len(samples), max_t, 3), 1.5, dtype=torch.float32)
     disagreed = torch.zeros((len(samples), max_t), dtype=torch.float32)
     stop_disagreed = torch.zeros((len(samples), max_t), dtype=torch.float32)
     valid = torch.zeros((len(samples), max_t), dtype=torch.bool)
@@ -529,21 +586,31 @@ def collate_sequence_batch(store: list[torch.Tensor], episodes: list[dvd.Episode
         actual = end - start
         chosen_text = _pick_episode_text(ep, rng, use_paraphrases) if rng is not None else ep.text
         vis_seg = store[ep_idx][start:end]
+        vis_flip_seg = flip_store[ep_idx][start:end] if flip_store is not None else None
         act_seg = torch.from_numpy(ep.actions[start:end])
+        raw_prev = ep.prev_actions[start:end] if getattr(ep, "prev_actions", np.zeros(0)).size >= end else np.zeros(actual, dtype=np.int64)
+        prev_seg = torch.from_numpy(raw_prev)
         bb_seg = torch.from_numpy(ep.bearing_bins[start:end])
         sc_seg = torch.from_numpy(ep.goal_sincos[start:end])
+        sec_seg = (torch.from_numpy(ep.sector_dists[start:end])
+                   if getattr(ep, "sector_dists", np.zeros((0, 3))).shape[0] >= end
+                   else torch.full((actual, 3), 1.5, dtype=torch.float32))
         lower_words = set(dv.tokenize_instruction(chosen_text))
         if rng is not None and not (lower_words & {"left", "right"}) and rng.random() < 0.5:
-            vis_seg, act_seg, bb_seg, sc_seg = _mirror_cached_or_rgb(vis_seg, act_seg, bb_seg, sc_seg)
+            vis_seg, act_seg, bb_seg, sc_seg, prev_seg, sec_seg = _mirror_cached_or_rgb(
+                vis_seg, act_seg, bb_seg, sc_seg,
+                vis_flip_seg=vis_flip_seg, prev_act_seg=prev_seg, sec_seg=sec_seg)
 
         vis_batch[row_idx, :actual] = vis_seg
         actions[row_idx, :actual] = act_seg
+        prev_actions[row_idx, :actual] = _apply_prev_action_dropout(prev_seg, rng, prev_action_dropout)
         stop_arr = ep.Goal_stops if aux_stop_target else ep.stops
         stops[row_idx, :actual] = torch.from_numpy(stop_arr[start:end])
         bearings[row_idx, :actual] = bb_seg
         sincos[row_idx, :actual] = sc_seg
         closeness[row_idx, :actual] = torch.from_numpy(ep.closeness[start:end])
         clearance[row_idx, :actual] = torch.from_numpy(ep.clearance[start:end])
+        sector_dists[row_idx, :actual] = sec_seg
         if ep.raw_clearance_m.size >= end:
             raw_clearance[row_idx, :actual] = torch.from_numpy(ep.raw_clearance_m[start:end])
         if ep.disagreed.size >= end:
@@ -560,12 +627,14 @@ def collate_sequence_batch(store: list[torch.Tensor], episodes: list[dvd.Episode
         "visual": vis_batch,
         "tokens": torch.stack(token_rows),
         "actions": actions,
+        "prev_actions": prev_actions,
         "stops": stops,
         "bearings": bearings,
         "sincos": sincos,
         "closeness": closeness,
         "clearance": clearance,
         "raw_clearance": raw_clearance,
+        "sector_dists": sector_dists,
         "disagreed": disagreed,
         "stop_disagreed": stop_disagreed,
         "valid": valid,
@@ -577,23 +646,27 @@ def collate_sequence_batch(store: list[torch.Tensor], episodes: list[dvd.Episode
 
 def collate_pose_graph_contrastive(pg_sampler, rng: random.Random, text_bank: dict,
                                    count: int = 32) -> dict:
-    """打包 32 个同位姿多目标对比样本（50% 前进、45% 转向、5% 到达停机，彻底对齐真实飞行动作先验）。"""
+    """打包 32 个同位姿多目标对比样本（仅使用真像素翻转缓存做无畸变镜像）。"""
     items = pg_sampler.sample_contrastive_items(rng, target_count=count)
-    vis_rows, act_rows, stop_rows, bb_rows, sc_rows, cl_rows, tok_rows, texts = [], [], [], [], [], [], [], []
+    vis_rows, act_rows, stop_rows, bb_rows, sc_rows, cl_rows, sec_rows, tok_rows, texts = [], [], [], [], [], [], [], [], []
     for it in items:
         vis_s = it["visual"]
+        vis_f = it.get("visual_flip")
         act_s = torch.tensor([it["action"]], dtype=torch.long)
         bb_s = torch.tensor([it["bearing"]], dtype=torch.long)
         sc_s = torch.tensor([it["sincos"]], dtype=torch.float32)
+        sec_s = it.get("sector_dists", torch.full((1, 3), 1.5, dtype=torch.float32))
         words = set(dv.tokenize_instruction(it["text"]))
         if not (words & {"left", "right"}) and rng.random() < 0.5:
-            vis_s, act_s, bb_s, sc_s = _mirror_cached_or_rgb(vis_s, act_s, bb_s, sc_s)
+            vis_s, act_s, bb_s, sc_s, _, sec_s = _mirror_cached_or_rgb(
+                vis_s, act_s, bb_s, sc_s, vis_flip_seg=vis_f, sec_seg=sec_s)
         vis_rows.append(vis_s)
         act_rows.append(act_s)
         stop_rows.append(torch.tensor([it["stop"]], dtype=torch.float32))
         bb_rows.append(bb_s)
         sc_rows.append(sc_s)
         cl_rows.append(torch.tensor([it["closeness"]], dtype=torch.float32))
+        sec_rows.append(sec_s)
         texts.append(it["text"])
         tok_rows.append(torch.tensor(text_bank[it["text"]]["token_ids"], dtype=torch.long))
     return {
@@ -601,11 +674,13 @@ def collate_pose_graph_contrastive(pg_sampler, rng: random.Random, text_bank: di
         "tokens": torch.stack(tok_rows),
         "text_pack": _stack_text_pack(texts, text_bank),
         "actions": torch.stack(act_rows),
+        "prev_actions": torch.full((len(items), 1), dv.PREV_ACTION_NONE, dtype=torch.long),
         "stops": torch.stack(stop_rows),
         "bearings": torch.stack(bb_rows),
         "sincos": torch.stack(sc_rows),
         "closeness": torch.stack(cl_rows),
         "clearance": torch.full((len(items), 1), 0.65, dtype=torch.float32),
+        "sector_dists": torch.stack(sec_rows),
         "valid": torch.ones((len(items), 1), dtype=torch.bool),
     }
 def _pack_pg_items(items: list[dict], text_bank: dict) -> dict:
@@ -659,9 +734,40 @@ def _compute_pg_contrastive_loss(model: dv.DirectVLN, pg_sampler, rng: random.Ra
     return ce_trip + 0.85 * margin_trip + 0.45 * (far_stop + near_bce + 0.5 * near_margin) + 0.45 * aux_pg
 
 
+def _dest_gate_word_loss(model: dv.DirectVLN, text_pack: dict | None, ref: torch.Tensor) -> torch.Tensor:
+    """用零特权 BPE 切分出的终点词掩码直接监督 dest_gate，消除对起点家具与停用词的误锁死。"""
+    if text_pack is None or "goal_token_mask" not in text_pack:
+        return ref.sum() * 0.0
+    gate_logits = getattr(getattr(model, "fusion", None), "last_gate_logits", None)
+    if gate_logits is None:
+        return ref.sum() * 0.0
+    target_mask = text_pack["goal_token_mask"].to(device=gate_logits.device, dtype=torch.float32)
+    if target_mask.shape != gate_logits.shape:
+        return ref.sum() * 0.0
+    denom = target_mask.sum(dim=-1, keepdim=True)
+    has_g = (denom.squeeze(-1) > 0.5)
+    if not bool(has_g.any()):
+        return ref.sum() * 0.0
+    q = target_mask[has_g] / denom[has_g].clamp(min=1.0)
+    log_p = F.log_softmax(gate_logits[has_g].float(), dim=-1)
+    return -(q * log_p).sum(dim=-1).mean()
+
+
+def _pg_dual_extra_loss(model: dv.DirectVLN, pg_out: dict, pg_batch: dict) -> torch.Tensor:
+    ref = pg_out["fused"]
+    if not getattr(model.config, "dual_stream", False):
+        return ref.sum() * 0.0
+    loss_gate = _dest_gate_word_loss(model, pg_batch.get("text_pack"), ref)
+    pred_sec = model.predict_sector_dists(pg_out["fused"])
+    if pred_sec is None or "sector_dists" not in pg_batch:
+        return 0.35 * loss_gate
+    loss_sec = F.smooth_l1_loss(pred_sec, pg_batch["sector_dists"].to(pred_sec.device))
+    return 0.35 * loss_gate + 0.45 * loss_sec
+
+
 def _gpu_pg_step_loss(model: dv.DirectVLN, aux_heads: AuxSupervisionHeads | None,
                       pg_batch: dict) -> tuple[torch.Tensor, float, float]:
-    """GPU 常驻同位姿双目标对损失：同时监督动作、跨指令边际、帧级到达停机与连续米级几何。"""
+    """GPU 常驻同位姿双目标对损失：同时监督动作/方位对比边际、视场内帧级到达与无语言三扇区净空。"""
     pg_out = model.forward_cached(pg_batch["visual"], None, pg_batch["text_pack"])
     act_logits = pg_out["action_logits"][:, 0].float()
     vis_stop = model.visual_stop_logit(pg_out["fused"])[:, 0].float()
@@ -669,7 +775,7 @@ def _gpu_pg_step_loss(model: dv.DirectVLN, aux_heads: AuxSupervisionHeads | None
     acts = pg_batch["actions"][:, 0]
     stops = pg_batch["stops"][:, 0]
 
-    pg_act_w = act_logits.new_tensor([1.0, 5.2, 0.52, 0.52])
+    pg_act_w = act_logits.new_tensor(NAV_BALANCED_PRIOR)
     act_ce = F.cross_entropy(act_logits, acts, weight=pg_act_w)
     k = int(pg_batch["pair_count"].item())
     z1, z2 = act_logits[:k], act_logits[k:]
@@ -682,24 +788,30 @@ def _gpu_pg_step_loss(model: dv.DirectVLN, aux_heads: AuxSupervisionHeads | None
     pair_margin = ((F.relu(1.0 - (s1_own - s2_on_a1)) + F.relu(1.0 - (s2_own - s1_on_a2))) * diff).sum() / diff.sum().clamp(min=1.0)
     stop_bce = F.binary_cross_entropy_with_logits(vis_stop, stops, pos_weight=vis_stop.new_tensor(8.0))
     metric_aux = aux_heads.pg_metric_loss(fused_flat, pg_batch) if aux_heads is not None else act_ce * 0.0
+    dual_extra = _pg_dual_extra_loss(model, pg_out, pg_batch)
 
     preds = act_logits.detach().argmax(-1)
     acc = float((preds == acts).float().mean())
     both_ok = float((((preds[:k] == a1) & (preds[k:] == a2) & (a1 != a2)).float().sum() / diff.sum().clamp(min=1.0)))
-    total = act_ce + 0.65 * pair_margin + 0.60 * stop_bce + metric_aux
+    if getattr(model.config, "dual_stream", False):
+        # 双流模式下预热期不锁死 ctrl_proj/action_head，仅通过融合层方位/米级进度/帧级到达与三扇区几何对齐空间表征
+        total = 0.60 * stop_bce + metric_aux + dual_extra
+        return total, acc, both_ok
+    total = act_ce + 0.65 * pair_margin + 0.60 * stop_bce + metric_aux + dual_extra
     return total, acc, both_ok
 
 
 def _gpu_pg_spatial_loss(model: dv.DirectVLN, aux_heads: AuxSupervisionHeads | None,
                          pg_batch: dict) -> torch.Tensor:
-    """轨迹微调期仅对融合层 8 桶方位/连续米级向量/帧级到达头施加多房间对比正则，不拿 45° 宽桶覆盖 ±12° 走廊转向头。"""
+    """轨迹微调期仅对融合层 8 桶测地方位/测地距离/视场内到达与三扇区净空施加多房间正则，不覆盖 ±12° 转向头。"""
     pg_out = model.forward_cached(pg_batch["visual"], None, pg_batch["text_pack"])
     vis_stop = model.visual_stop_logit(pg_out["fused"])[:, 0].float()
     fused_flat = pg_out["fused"][:, 0].float()
     stops = pg_batch["stops"][:, 0]
     stop_bce = F.binary_cross_entropy_with_logits(vis_stop, stops, pos_weight=vis_stop.new_tensor(8.0))
+    dual_extra = _pg_dual_extra_loss(model, pg_out, pg_batch)
     if aux_heads is None:
-        return stop_bce
+        return stop_bce + dual_extra
     metric_aux = aux_heads.pg_metric_loss(fused_flat, pg_batch)
     b_logits = aux_heads.fused_bearing(fused_flat)
     bb = pg_batch["bearings"][:, 0]
@@ -710,11 +822,15 @@ def _gpu_pg_spatial_loss(model: dv.DirectVLN, aux_heads: AuxSupervisionHeads | N
     s1 = z1.gather(1, b1.unsqueeze(1)).squeeze(1) - z2.gather(1, b1.unsqueeze(1)).squeeze(1)
     s2 = z2.gather(1, b2.unsqueeze(1)).squeeze(1) - z1.gather(1, b2.unsqueeze(1)).squeeze(1)
     pair_margin = ((F.relu(1.0 - s1) + F.relu(1.0 - s2)) * diff).sum() / diff.sum().clamp(min=1.0)
-    return 0.60 * stop_bce + 0.65 * pair_margin + metric_aux
+    return 0.60 * stop_bce + 0.65 * pair_margin + metric_aux + dual_extra
 
 
 def _collect_spatial_warmup_params(model: dv.DirectVLN, aux_heads: AuxSupervisionHeads | None) -> list:
-    modules = [model.fusion, model.ctrl_proj, model.action_head, model.vis_stop_pre, model.vis_stop_head, aux_heads]
+    if getattr(model.config, "dual_stream", False):
+        # 严禁在 T=1 冻结 temporal 的预热阶段训练 ctrl_proj 与 action_head，防止训出绕过时序层的 80% 单帧记忆旁路
+        modules = [model.fusion, model.vis_stop_pre, model.vis_stop_head, model.sector_head, aux_heads]
+    else:
+        modules = [model.fusion, model.ctrl_proj, model.action_head, model.vis_stop_pre, model.vis_stop_head, aux_heads]
     params = []
     for mod in modules:
         if mod is not None:
@@ -760,8 +876,40 @@ def run_pg_grounding_warmup(model: dv.DirectVLN, aux_heads: AuxSupervisionHeads 
 
 def _forward_batch(model: dv.DirectVLN, batch: dict, use_cached: bool) -> dict:
     if use_cached:
-        return model.forward_cached(batch["visual"], batch["tokens"], batch.get("text_pack"))
+        return model.forward_cached(
+            batch["visual"], batch["tokens"], batch.get("text_pack"),
+            prev_actions=batch.get("prev_actions"),
+        )
     return model(batch["visual"], batch["tokens"])
+
+
+def _dual_stream_builtin_loss(model: dv.DirectVLN | None, out: dict, batch: dict,
+                              valid: torch.Tensor, *, subgoal_focus: bool = False) -> torch.Tensor:
+    """监督双流 DirectVLN-v2 内建的测地子目标 8 桶头、到达进度头、无语言三扇区净空头与终点词门控。"""
+    ref = out["temporal"]
+    if model is None or not getattr(model.config, "dual_stream", False):
+        return ref.sum() * 0.0
+    dev = ref.device
+    temp_valid = ref.float().reshape(-1, ref.shape[-1])[valid]
+    sub_logits = model.predict_subgoal_logits(temp_valid)
+    prog_logit = model.predict_progress_logit(temp_valid)
+    bearings = batch["bearings"].reshape(-1).to(dev)[valid]
+    closeness = batch["closeness"].reshape(-1).to(dev)[valid]
+    has_bin = bearings.ne(dvd.UNKNOWN_BEARING)
+
+    loss_sub = (F.cross_entropy(sub_logits[has_bin], bearings[has_bin], label_smoothing=0.05)
+                if (sub_logits is not None and bool(has_bin.any())) else ref.sum() * 0.0)
+    loss_prog = (F.smooth_l1_loss(torch.sigmoid(prog_logit), closeness)
+                 if prog_logit is not None else ref.sum() * 0.0)
+    pred_sec = model.predict_sector_dists(out["fused"])
+    if pred_sec is not None and "sector_dists" in batch:
+        sec_true = batch["sector_dists"].reshape(-1, 3).to(dev)[valid]
+        loss_sec = F.smooth_l1_loss(pred_sec.reshape(-1, 3)[valid], sec_true)
+    else:
+        loss_sec = ref.sum() * 0.0
+    loss_gate = _dest_gate_word_loss(model, batch.get("text_pack"), ref)
+    w_sub = 1.45 if subgoal_focus else 0.75
+    return w_sub * loss_sub + 0.85 * loss_prog + 0.55 * loss_sec + 0.35 * loss_gate
 
 
 def _committed_turn_oscillation_loss(action_logits_seq: torch.Tensor, actions_seq: torch.Tensor,
@@ -785,7 +933,8 @@ def _committed_turn_oscillation_loss(action_logits_seq: torch.Tensor, actions_se
 
 def loss_parts(out: dict, batch: dict, class_weights: torch.Tensor, pos_weight: torch.Tensor,
                stop_loss_weight: float, aux_heads: AuxSupervisionHeads | None = None,
-               *, corner_focus: bool = False) -> dict:
+               *, corner_focus: bool = False, model: dv.DirectVLN | None = None,
+               subgoal_focus: bool = False) -> dict:
     device = out["action_logits"].device
     valid = batch["valid"].reshape(-1).to(device)
     action_logits = out["action_logits"].float().reshape(-1, len(dv.ACTION_NAMES))[valid]
@@ -811,8 +960,11 @@ def loss_parts(out: dict, batch: dict, class_weights: torch.Tensor, pos_weight: 
     else:
         action_loss = F.cross_entropy(action_logits, actions, weight=class_weights)
         stop_loss = F.binary_cross_entropy_with_logits(stop_logit, stops, pos_weight=pos_weight)
-    aux_loss = aux_heads.loss(out, batch, valid) if aux_heads is not None else action_loss * 0.0
-    total = action_loss + stop_loss_weight * stop_loss + aux_loss
+    ext_aux = aux_heads.loss(out, batch, valid) if aux_heads is not None else action_loss * 0.0
+    builtin_aux = _dual_stream_builtin_loss(model, out, batch, valid, subgoal_focus=subgoal_focus)
+    aux_loss = ext_aux + builtin_aux
+    act_scale = 0.55 if subgoal_focus else 1.0
+    total = act_scale * action_loss + stop_loss_weight * stop_loss + aux_loss
     return {
         "total": total,
         "action_loss": action_loss.detach(),
@@ -1088,10 +1240,11 @@ def _compute_combined_loss(model: dv.DirectVLN, batch: dict, use_cached: bool,
                            pg_sampler, rng: random.Random, text_bank: dict | None,
                            pg_contrastive: bool = False, gpu_pg_bank=None,
                            gpu_gen: torch.Generator | None = None, step_idx: int = 0,
-                           corner_focus: bool = False, pg_spatial_only: bool = False) -> tuple[torch.Tensor, dict]:
+                           corner_focus: bool = False, pg_spatial_only: bool = False,
+                           subgoal_focus: bool = False) -> tuple[torch.Tensor, dict]:
     out = _forward_batch(model, batch, use_cached)
     parts = loss_parts(out, batch, class_weights, pos_weight, stop_loss_weight, aux_heads,
-                       corner_focus=corner_focus)
+                       corner_focus=corner_focus, model=model, subgoal_focus=subgoal_focus)
     if gpu_pg_bank is not None and gpu_gen is not None:
         pg_batch = gpu_pg_bank.sample_paired_gpu_batch(gpu_gen, step_idx, pair_count=96)
         if pg_spatial_only:
@@ -1106,7 +1259,8 @@ def _compute_combined_loss(model: dv.DirectVLN, batch: dict, use_cached: bool,
         return 0.50 * parts["total"] + 0.50 * pg_loss, parts
     pg_batch = collate_pose_graph_contrastive(pg_sampler, rng, text_bank, count=32)
     pg_out = _forward_batch(model, pg_batch, True)
-    pg_parts = loss_parts(pg_out, pg_batch, class_weights, pos_weight, stop_loss_weight, aux_heads)
+    pg_parts = loss_parts(pg_out, pg_batch, class_weights, pos_weight, stop_loss_weight, aux_heads,
+                          model=model, subgoal_focus=subgoal_focus)
     return 0.5 * parts["total"] + 0.5 * pg_parts["total"], parts
 
 
@@ -1117,20 +1271,24 @@ def train_epoch(model: dv.DirectVLN, episodes: list[dvd.Episode], store: list[to
                 steps_per_epoch: int, full_episode: bool, use_cached: bool,
                 use_paraphrases: bool, text_bank: dict | None,
                 aux_heads: AuxSupervisionHeads | None, trainable_params: list,
+                flip_store: list[torch.Tensor] | None = None,
                 pg_sampler=None, pg_contrastive: bool = False,
                 gpu_pg_bank=None, gpu_gen: torch.Generator | None = None,
-                corner_focus: bool = False, pg_spatial_only: bool = False) -> dict:
+                corner_focus: bool = False, pg_spatial_only: bool = False,
+                subgoal_focus: bool = False) -> dict:
     model.train()
     if aux_heads is not None:
         aux_heads.train()
     totals = {"loss": 0.0, "action_loss": 0.0, "stop_loss": 0.0, "aux_loss": 0.0, "frames": 0, "correct": 0}
     started = time.monotonic()
+    prev_drop = PREV_ACTION_DROPOUT if getattr(model.config, "dual_stream", False) else 0.0
 
     for step_idx in range(steps_per_epoch):
         samples = _build_step_samples(
             episodes, clip_index, rng, batch_size, clip_len, full_episode, model.config.max_history)
         batch = collate_sequence_batch(
-            store, episodes, samples, use_paraphrases=use_paraphrases, rng=rng,
+            store, episodes, samples, flip_store=flip_store, prev_action_dropout=prev_drop,
+            use_paraphrases=use_paraphrases, rng=rng,
             text_bank=text_bank, aux_stop_target=(aux_heads is not None),
             backbone=model.config.backbone, vocab=model.vocab,
             max_len=model.config.max_instruction_len)
@@ -1140,7 +1298,8 @@ def train_epoch(model: dv.DirectVLN, episodes: list[dvd.Episode], store: list[to
                 model, batch, use_cached, class_weights, pos_weight,
                 stop_loss_weight, aux_heads, pg_sampler, rng, text_bank,
                 pg_contrastive, gpu_pg_bank, gpu_gen, step_idx,
-                corner_focus=corner_focus, pg_spatial_only=pg_spatial_only)
+                corner_focus=corner_focus, pg_spatial_only=pg_spatial_only,
+                subgoal_focus=subgoal_focus)
         total_loss.backward()
         if grad_clip > 0:
             torch.nn.utils.clip_grad_norm_(trainable_params, grad_clip)
@@ -1186,7 +1345,8 @@ def backbone_meta(model: dv.DirectVLN, dino_sha: str, clip_sha: str) -> tuple[di
     return dino_info, clip_info
 
 
-def save_checkpoint(path: str, model: dv.DirectVLN, meta: dict, dino_info: dict, clip_info: dict) -> str:
+def save_checkpoint(path: str, model: dv.DirectVLN, meta: dict, dino_info: dict, clip_info: dict,
+                    aux_heads: AuxSupervisionHeads | None = None) -> str:
     payload = {
         "format": "t05.direct-vln.checkpoint.v2",
         "saved_at": utc_now(),
@@ -1198,6 +1358,8 @@ def save_checkpoint(path: str, model: dv.DirectVLN, meta: dict, dino_info: dict,
         "clip": clip_info,
         "meta": meta,
     }
+    if aux_heads is not None:
+        payload["aux_heads_state"] = {k: v.detach().cpu().clone() for k, v in aux_heads.state_dict().items()}
     torch.save(payload, path)
     return sha256_file(path)
 
@@ -1296,6 +1458,8 @@ def _build_model_and_stores(args, train_eps: list[dvd.Episode], val_eps: list[dv
                             vocab: list[str], device: torch.device):
     max_len = DEFAULT_CLIP_MAX_LEN if args.backbone == "clip" else dv.DEFAULT_MAX_INSTRUCTION_LEN
     vdim = CLIP_VISUAL_DIM if args.backbone == "clip" else 768
+    is_dual = bool(getattr(args, "dual_stream", False))
+    onboard_stu = bool(getattr(args, "use_onboard_student", False))
     config = dv.DirectVLNConfig(
         model_dim=LOCKED_MODEL_DIM if hasattr(args, "model_dim") else 256,
         attn_heads=args.attn_heads,
@@ -1315,7 +1479,13 @@ def _build_model_and_stores(args, train_eps: list[dvd.Episode], val_eps: list[dv
         fusion_layers=args.fusion_layers,
         goal_film=args.goal_film,
         joint_fusion=args.joint_fusion,
-        min_stop_steps=5 if (args.calibrate_stop or args.aux_supervision) else 0,
+        dual_stream=is_dual,
+        use_onboard_student=onboard_stu,
+        min_stop_steps=6 if is_dual else (5 if (args.calibrate_stop or args.aux_supervision) else 0),
+        stop_confirm_streak=2 if is_dual else 1,
+        min_stop_progress=0.45 if is_dual else 0.0,
+        clear_gate_m=0.62 if (is_dual and not onboard_stu) else 0.0,
+        yaw_hysteresis=0.14 if (is_dual and not onboard_stu) else 0.0,
     )
     attach_tokens_for_backbone(train_eps, vocab, args.backbone, max_len, args.clip_dir)
     attach_tokens_for_backbone(val_eps, vocab, args.backbone, max_len, args.clip_dir)
@@ -1324,6 +1494,9 @@ def _build_model_and_stores(args, train_eps: list[dvd.Episode], val_eps: list[dv
         meta = json.load(open(os.path.join(args.feature_cache, "cache_meta.json"), encoding="utf-8"))
         variant = "dino640" if args.backbone == "dino" else f"clip{args.clip_image_size}"
         train_store = dvd.load_cached_visual_store(args.feature_cache, variant, train_eps)
+        flip_dir = os.path.join(args.feature_cache, f"{variant}_flip")
+        flip_store = (dvd.load_cached_visual_store(args.feature_cache, f"{variant}_flip", train_eps)
+                      if os.path.isdir(flip_dir) and dvd._missing_cache_count(flip_dir, train_eps) == 0 else None)
         val_store = dvd.load_cached_visual_store(args.feature_cache, variant, val_eps)
         text_bank = (torch.load(os.path.join(args.feature_cache, "clip_text_bank.pt"),
                                 map_location="cpu", weights_only=False)
@@ -1333,7 +1506,7 @@ def _build_model_and_stores(args, train_eps: list[dvd.Episode], val_eps: list[dv
         stub = dvd.CachedBackboneStub(wpath, nparam)
         model = dv.DirectVLN(vocab, config, encoder=stub, device=device,
                              dino_weights=args.dino_weights, clip_weights=args.clip_dir)
-        return model, train_store, val_store, text_bank, meta["dino_sha256"], meta["clip_sha256"]
+        return model, train_store, flip_store, val_store, text_bank, meta["dino_sha256"], meta["clip_sha256"]
 
     train_store = load_frames(train_eps, args.threads, "train")
     val_store = load_frames(val_eps, args.threads, "val")
@@ -1341,7 +1514,7 @@ def _build_model_and_stores(args, train_eps: list[dvd.Episode], val_eps: list[dv
                          dino_dtype=args.dino_dtype, clip_weights=args.clip_dir)
     d_sha = DinoV3Encoder.sha256(args.dino_weights) if os.path.isfile(args.dino_weights) else "none"
     c_sha = clip_dir_sha256(args.clip_dir)
-    return model, train_store, val_store, None, d_sha, c_sha
+    return model, train_store, None, val_store, None, d_sha, c_sha
 
 
 LOCKED_MODEL_DIM = 256
@@ -1364,7 +1537,8 @@ def run_train(args) -> int:
         train_eps = train_eps + dag_eps
     if args.use_dagger_r2:
         dag_r2_eps = dvd.scan_episodes(
-            args.dagger_r2_root, "train", tag="dagger_r2", drop_collision_frames=True, relabel_braking=True)
+            args.dagger_r2_root, "train", tag="dagger_r2",
+            drop_collision_frames=True, relabel_braking=True, drop_spin_stalls=True)
         train_eps = train_eps + dag_r2_eps
     val_eps = dvd.scan_episodes(args.val_root, "val", tag="val")
 
@@ -1377,7 +1551,7 @@ def run_train(args) -> int:
     random.seed(args.seed)
     np.random.seed(args.seed)
     use_cached = bool(args.feature_cache)
-    model, train_store, val_store, text_bank, dino_sha, clip_sha = _build_model_and_stores(
+    model, train_store, flip_store, val_store, text_bank, dino_sha, clip_sha = _build_model_and_stores(
         args, train_eps, val_eps, vocab, device)
     aux_heads = AuxSupervisionHeads(model.config.model_dim).to(device) if args.aux_supervision else None
     init_path = args.init_ckpt or (DEFAULT_E8C_INIT_CKPT if args.init_from_e8c else "")
@@ -1386,6 +1560,8 @@ def run_train(args) -> int:
             raise SystemExit(f"热启动权重不存在：{init_path}")
         init_payload = torch.load(init_path, map_location="cpu", weights_only=False)
         model.load_state_dict(init_payload["model_state"], strict=True)
+        if aux_heads is not None and "aux_heads_state" in init_payload:
+            aux_heads.load_state_dict(init_payload["aux_heads_state"], strict=False)
         print(f"[{args.arm or 'train'}] 已从 {init_path} 加载热启动权重", flush=True)
     pg_sampler = None
     gpu_pg_bank = None
@@ -1431,9 +1607,10 @@ def run_train(args) -> int:
             steps_per_epoch=args.steps_per_epoch, full_episode=args.full_episode,
             use_cached=use_cached, use_paraphrases=args.use_paraphrases,
             text_bank=text_bank, aux_heads=aux_heads, trainable_params=trainable_params,
-            pg_sampler=pg_sampler, pg_contrastive=args.pg_contrastive,
+            flip_store=flip_store, pg_sampler=pg_sampler, pg_contrastive=args.pg_contrastive,
             gpu_pg_bank=gpu_pg_bank, gpu_gen=gpu_gen,
-            corner_focus=args.corner_focus, pg_spatial_only=args.pg_spatial_only)
+            corner_focus=args.corner_focus, pg_spatial_only=args.pg_spatial_only,
+            subgoal_focus=args.subgoal_focus)
         scheduler.step()
         peak_mb = round(torch.cuda.max_memory_allocated() / 2 ** 20, 1)
 
@@ -1445,7 +1622,7 @@ def run_train(args) -> int:
         improved = score is not None and (best_score is None or score > best_score + args.min_delta)
         if improved:
             best_score, best_epoch, stale_epochs = score, epoch, 0
-            save_checkpoint(best_path, model, {"epoch": epoch, "score": score}, dino_info, clip_info)
+            save_checkpoint(best_path, model, {"epoch": epoch, "score": score}, dino_info, clip_info, aux_heads=aux_heads)
         else:
             stale_epochs += 1
 
@@ -1461,7 +1638,7 @@ def run_train(args) -> int:
         }
         epoch_records.append(rec)
         append_jsonl(curves_path, rec)
-        save_checkpoint(last_path, model, {"epoch": epoch, "score": score}, dino_info, clip_info)
+        save_checkpoint(last_path, model, {"epoch": epoch, "score": score}, dino_info, clip_info, aux_heads=aux_heads)
         print(f"[{args.arm or 'train'} ep {epoch:02d}/{args.epochs}] "
               f"loss={tr_epoch['loss']:.4f} val_acc={rec['val_acc']:.4f} "
               f"mF1={rec['val_macro_f1']:.4f} stopAUC={rec['val_stop_auc']:.4f} "
@@ -1563,15 +1740,22 @@ def run_parallel_ablation(args) -> int:
     print(f"[suite] 启动同超参并行消融：{suite_dir} | GPU={gpu['device']} ({gpu['free_mb_at_start']} MB free)", flush=True)
 
     arm_names = [a.strip() for a in args.arms.split(",") if a.strip()] if args.arms else list(ABLATION_ARMS)
-    train_eps = dvd.scan_episodes(args.train_root, "train", tag="train")
-    val_eps = dvd.scan_episodes(args.val_root, "val", tag="val")
-    dagger_eps = dvd.scan_episodes(args.dagger_root, "train", tag="dagger", drop_collision_frames=True)
+    train_eps = dvd.scan_episodes(args.train_root, "train", tag="train", with_sector_dists=False)
+    val_eps = dvd.scan_episodes(args.val_root, "val", tag="val", with_sector_dists=False)
+    dagger_eps = dvd.scan_episodes(
+        args.dagger_root, "train", tag="dagger", drop_collision_frames=True, with_sector_dists=False)
     if any(ABLATION_ARMS[a].get("use_dagger_r2") for a in arm_names):
-        r2_eps = dvd.scan_episodes(args.dagger_r2_root, "train", tag="dagger_r2", drop_collision_frames=True)
+        r2_eps = dvd.scan_episodes(
+            args.dagger_r2_root, "train", tag="dagger_r2",
+            drop_collision_frames=True, drop_spin_stalls=True, with_sector_dists=False)
         dagger_eps = dagger_eps + r2_eps
+    need_dino = any(ABLATION_ARMS[a]["backbone"] == "dino" for a in arm_names)
+    need_c224 = any(ABLATION_ARMS[a]["backbone"] == "clip" and ABLATION_ARMS[a].get("clip_image_size") == 224
+                    for a in arm_names)
     cache_meta = dvd.build_all_feature_caches(
         args.feature_cache or DEFAULT_CACHE_DIR, [*train_eps, *val_eps], dagger_eps,
-        dino_weights=args.dino_weights, clip_dir=args.clip_dir, device=args.device)
+        dino_weights=args.dino_weights, clip_dir=args.clip_dir, device=args.device,
+        need_dino=need_dino, need_clip224=need_c224)
     cache_sec = round(time.monotonic() - t0, 2)
     print(f"[suite] 冻结主干特征缓存就绪（耗时 {cache_sec}s），并行启动指定同超参实验组", flush=True)
 
@@ -1646,7 +1830,7 @@ def run_overfit(args) -> int:
     vocab = dv.build_vocabulary([ep.text for ep in train_eps]) if args.backbone == "dino" else [dv.PAD_TOKEN, dv.UNK_TOKEN]
 
     device = torch.device(args.device)
-    model, store, val_store, text_bank, d_sha, c_sha = _build_model_and_stores(
+    model, store, _flip_store, val_store, text_bank, d_sha, c_sha = _build_model_and_stores(
         args, selected, val_eps, vocab, device)
     stats = label_stats(selected)
     cw = torch.tensor(class_weights_from_counts(stats["action_counts"], mode=args.action_weighting),
@@ -1730,6 +1914,9 @@ def parse_args(argv=None):
     parser.add_argument("--corner-focus", action="store_true")
     parser.add_argument("--pg-spatial-only", action="store_true")
     parser.add_argument("--init-from-e8c", action="store_true")
+    parser.add_argument("--dual-stream", action="store_true")
+    parser.add_argument("--subgoal-focus", action="store_true")
+    parser.add_argument("--use-onboard-student", action="store_true")
     parser.add_argument("--model-dim", type=int, default=LOCKED_MODEL_DIM)
     parser.add_argument("--attn-heads", type=int, default=8)
     parser.add_argument("--dropout", type=float, default=0.1)

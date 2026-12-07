@@ -158,6 +158,51 @@ class TestDirectIntegration(unittest.TestCase):
             self.assertEqual(rows[1]["action_intervention"], "dagger_corner_rescue")
             self.assertEqual(rows[2]["action_intervention"], "dagger_veto_premature_stop")
             self.assertEqual(rows[3]["action_intervention"], "dagger_goal_stop")
+            for act_c in (2, 2, 3, 3, 2, 2):
+                dagger.note_executed(act_c)
+            self.assertGreaterEqual(dagger._osc_streak, 2)
+
+    def test_onboard_student_policy_crops_4_3_and_passes_zero_privilege(self):
+        import numpy as np
+
+        class _FakeStudentProc:
+            prev_dim = 15
+            last_stop_requested = False
+            last_depth_sectors = (1.8, 1.4, 0.9)
+            last_near_obs_prob = 0.12
+
+            def __init__(self):
+                self.seen_sizes = []
+                self.seen_kw = []
+
+            def validate_inputs(self, _cond):
+                return {"status": "ok"}
+
+            def reset(self):
+                pass
+
+            def act(self, msg, **kw):
+                self.seen_sizes.append((msg["width"], msg["height"]))
+                self.seen_kw.append(kw)
+                return 1, 0.4, [0.05, 0.80, 0.10, 0.05]
+
+        adapter = _StubAdapter([
+            {"kind": "action", "action_code": 2, "stop_requested": False, "stop_prob": 0.12, "latency_ms": 1.5, "reason": None},
+            {"kind": "task_stop", "action_code": 0, "stop_requested": True, "stop_prob": 0.88, "latency_ms": 1.5, "reason": None},
+        ])
+        adapter.last_subgoal_bin = 1
+        adapter.last_near_goal = 0
+        fake_stu = _FakeStudentProc()
+        policy = run.DirectDinoOnboardStudentPolicy(adapter, fake_stu, "place towel on sofa")
+        rgb_sq = np.full((640, 640, 3), 120, dtype=np.uint8)
+        act0, _ms0 = policy(rgb_sq, "FORBIDDEN_DEPTH", "FORBIDDEN_STATE")
+        self.assertEqual(act0, 1)
+        self.assertFalse(policy.stop_requested)
+        self.assertEqual(fake_stu.seen_sizes[0], (640, 480))
+        self.assertEqual(fake_stu.seen_kw[0], {"prev_action": 0, "bearing_bin": 1, "near_goal": 0})
+        act1, _ms1 = policy(rgb_sq, "FORBIDDEN_DEPTH", "FORBIDDEN_STATE")
+        self.assertEqual(act1, 0)
+        self.assertTrue(policy.stop_requested)
 
 
 if __name__ == "__main__":
