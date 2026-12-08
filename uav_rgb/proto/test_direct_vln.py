@@ -523,12 +523,26 @@ class ClipCausalTransformerTests(unittest.TestCase):
             tok = load_clip_tokenizer(DEFAULT_CLIP_DIR)
             ids = tokenize_clip_instruction(
                 "Take the book from the bedside table and place it near the refrigerator.", 64, DEFAULT_CLIP_DIR)
+            single_ids = tokenize_clip_instruction(
+                "Fly near the armchair in the living room.", 64, DEFAULT_CLIP_DIR)
+            from_to_ids = tokenize_clip_instruction(
+                "Fly from the sofa to the kitchen counter.", 64, DEFAULT_CLIP_DIR)
             empty_ids = tokenize_clip_instruction("", 64, DEFAULT_CLIP_DIR)
-            split = split_clip_clauses(torch.tensor([ids, empty_ids]), DEFAULT_CLIP_DIR)
+            split = split_clip_clauses(
+                torch.tensor([ids, empty_ids, single_ids, from_to_ids]), DEFAULT_CLIP_DIR)
             goal_words = [tok.decode([ids[i]]).strip().lower() for i in torch.where(split["goal_token_mask"][0])[0].tolist()]
             self.assertIn("refrigerator", goal_words)
             self.assertNotIn("book", goal_words)
             self.assertEqual(float(split["has_goal"][1]), 0.0)
+            single_words = [tok.decode([single_ids[i]]).strip().lower()
+                            for i in torch.where(split["goal_token_mask"][2])[0].tolist()]
+            self.assertEqual(float(split["has_start"][2]), 0.0)
+            self.assertIn("armchair", single_words)
+            from_to_words = [tok.decode([from_to_ids[i]]).strip().lower()
+                             for i in torch.where(split["goal_token_mask"][3])[0].tolist()]
+            self.assertEqual(float(split["has_start"][3]), 1.0)
+            self.assertIn("kitchen", from_to_words)
+            self.assertNotIn("sofa", from_to_words)
 
     def test_ponytail_ast_max_nesting_gate(self):
         import ast

@@ -94,13 +94,31 @@ def episode_camera(scene, width=None, height=None):
                              require_square=width is not None or height is not None)
 
 
+def _maybe_upgrade_arc_turn(action_code, stop_requested, subgoal_bin, sectors, arc_turn):
+    """开阔走廊前向微调时升级为协调弧线转弯 CF_EXEC_ARC_LEFT(4)/ARC_RIGHT(5)，消除急停点头并保持视觉基线。"""
+    if not arc_turn or stop_requested or action_code not in (2, 3) or sectors is None:
+        return action_code
+    d_left, d_center, d_right = (float(sectors[0]), float(sectors[1]), float(sectors[2]))
+    if d_center < 1.15:
+        return action_code
+    if subgoal_bin is not None and subgoal_bin not in (0, 1, 7):
+        return action_code
+    if action_code == 2 and d_left >= 0.75:
+        return 4
+    if action_code == 3 and d_right >= 0.75:
+        return 5
+    return action_code
+
+
 class DirectDinoEpisodePolicy:
     name = "direct_dino"
 
-    def __init__(self, adapter, instruction):
+    def __init__(self, adapter, instruction, *, rgb_transform=None, arc_turn=False):
         self.adapter = adapter
         self.adapter.reset()
         self.instruction = instruction
+        self.rgb_transform = rgb_transform
+        self.arc_turn = bool(arc_turn)
         self.stop_requested = False
         self.stop_prob = None
         self.last_decision = {}
@@ -125,7 +143,8 @@ class DirectDinoEpisodePolicy:
             note_fn(action)
 
     def __call__(self, rgb, _depth, _state):
-        result = self.adapter.step(rgb, self.instruction)
+        rgb_in = self.rgb_transform(rgb) if self.rgb_transform is not None else rgb
+        result = self.adapter.step(rgb_in, self.instruction)
         if result.kind == "invalid":
             raise RuntimeError("direct_dino policy failure: " + str(result.reason))
         self.stop_requested = result.stop_requested
@@ -134,8 +153,10 @@ class DirectDinoEpisodePolicy:
         sectors = getattr(self.adapter, "last_sector_dists", None)
         if sectors is not None:
             decision["depth_sectors_pred"] = [round(float(v), 3) for v in sectors]
+        final_code = _maybe_upgrade_arc_turn(
+            result.action_code, self.stop_requested, self.last_bearing_bin, sectors, self.arc_turn)
         self.last_decision = decision
-        return result.action_code, result.latency_ms
+        return final_code, result.latency_ms
 
 
 class DirectDinoOnboardStudentPolicy:
@@ -143,15 +164,18 @@ class DirectDinoOnboardStudentPolicy:
 
     name = "direct_dino"
 
-    def __init__(self, adapter, student_proc, instruction):
+    def __init__(self, adapter, student_proc, instruction, *, rgb_transform=None, arc_turn=False):
         self.adapter = adapter
         self.adapter.reset()
         self.instruction = instruction
+        self.rgb_transform = rgb_transform
+        self.arc_turn = bool(arc_turn)
         self._cur_bb = 8
         self._cur_ng = 0
         self.student_adapter = collect_3dgs.StudentAdapter(
             student_proc,
             goal_fn=lambda _rgb_in, _st: (self._cur_bb, self._cur_ng),
+            allow_student_stop=False,
         )
         self.stop_requested = False
         self.stop_prob = None
@@ -181,13 +205,14 @@ class DirectDinoOnboardStudentPolicy:
         self.student_adapter.note_executed(action)
 
     def __call__(self, rgb, _depth, _state):
-        result = self.adapter.step(rgb, self.instruction)
+        rgb_in = self.rgb_transform(rgb) if self.rgb_transform is not None else rgb
+        result = self.adapter.step(rgb_in, self.instruction)
         if result.kind == "invalid":
             raise RuntimeError("direct_dino policy failure: " + str(result.reason))
         self.stop_prob = result.stop_prob
         self._cur_bb = int(getattr(self.adapter, "last_subgoal_bin", 8))
         self._cur_ng = 1 if result.stop_requested else int(getattr(self.adapter, "last_near_goal", 0))
-        rgb_4_3 = _crop_square_to_4_3(rgb)
+        rgb_4_3 = _crop_square_to_4_3(rgb_in)
         # 显式传入 depth=None, state=None，从构造上杜绝任何仿真器特权信号进入机载局控层
         stu_act, stu_ms = self.student_adapter(rgb_4_3, None, None)
         if result.stop_requested:
@@ -195,11 +220,14 @@ class DirectDinoOnboardStudentPolicy:
             self.stop_requested = True
         else:
             final_act = int(stu_act)
-            self.stop_requested = bool(self.student_adapter.stop_requested)
+            # 停机权完全归属知晓语言目标的高层 DirectVLN，禁止无语言底层控制器提前误停
+            self.stop_requested = False
             vln_sec = getattr(self.adapter, "last_sector_dists", None)
-            if not self.stop_requested and final_act == 1 and vln_sec is not None and float(vln_sec[1]) < 0.58:
+            if final_act == 1 and vln_sec is not None and float(vln_sec[1]) < 0.58:
                 final_act = 2 if float(vln_sec[0]) >= float(vln_sec[2]) else 3
-        self.note_executed(final_act)
+            stu_sec = getattr(self.student_adapter.student, "last_depth_sectors", None) or vln_sec
+            final_act = _maybe_upgrade_arc_turn(
+                final_act, self.stop_requested, self._cur_bb, stu_sec, self.arc_turn)
         self.last_decision = {
             **self.student_adapter.last_decision,
             "stop_prob": result.stop_prob,
@@ -687,9 +715,14 @@ def run_scene(path, args, params, lexical_grounder=None, catalog=None, catalog_p
     if not runnable:
         return rows, failures
     identity = collect_3dgs.scene_identity(scene)
+    if bool(getattr(args, "level_horizon", False)):
+        scene["camera"] = {**(scene.get("camera") or {}), "level_horizon": True}
     gaussians = (scene_mod.read_gaussian_ply(scene["ply_path"])
                  if scene.get("collision", {}).get("source", "gaussians") == "gaussians" else None)
-    occ = collision_mod.from_scene(scene, gaussians=gaussians)
+    coll_model = getattr(args, "collision_model", "v1")
+    occ = (collision_mod.from_scene(scene, gaussians=gaussians)
+           if coll_model == "v1"
+           else collision_mod.from_scene(scene, gaussians=gaussians, collision_model=coll_model))
     del gaussians
     if manual_instruction is not None:
         spawn = scene["spawn"]
@@ -810,10 +843,11 @@ def run_scene(path, args, params, lexical_grounder=None, catalog=None, catalog_p
                 goal_fn = _g0_subgoal
 
         rgb_tf = (lambda img: np.zeros_like(img)) if blind_rgb else None
+        use_arc = bool(getattr(args, "arc_turn", False)) and not collect_mode
         dagger_meta = None
         if args.policy == "direct_dino":
             if collect_mode:
-                direct_ep = DirectDinoEpisodePolicy(direct_dino_adapter, supplied_text)
+                direct_ep = DirectDinoEpisodePolicy(direct_dino_adapter, supplied_text, rgb_transform=rgb_tf)
                 expert = planner_mod.OccAstarTeacher(
                     occ_planner, policy_goal, stop_radius=radius, hold_s=args.hold, clearance=clearance)
                 beta = float(getattr(args, "dagger_beta", 0.25))
@@ -826,9 +860,13 @@ def run_scene(path, args, params, lexical_grounder=None, catalog=None, catalog_p
                     "student_ckpt_sha256": collect_3dgs._sha256(args.ckpt),
                 }
             elif student_proc is not None:
-                policy = DirectDinoOnboardStudentPolicy(direct_dino_adapter, student_proc, supplied_text)
+                policy = DirectDinoOnboardStudentPolicy(
+                    direct_dino_adapter, student_proc, supplied_text,
+                    rgb_transform=rgb_tf, arc_turn=use_arc)
             else:
-                policy = DirectDinoEpisodePolicy(direct_dino_adapter, supplied_text)
+                policy = DirectDinoEpisodePolicy(
+                    direct_dino_adapter, supplied_text,
+                    rgb_transform=rgb_tf, arc_turn=use_arc)
         elif args.policy == "student":
             if collect_mode:
                 expert = planner_mod.OccAstarTeacher(
@@ -1024,7 +1062,13 @@ def main(argv=None):
                    help="每次视觉定位输入的连续决策帧数；4 用于与默认单帧做配对对照")
     p.add_argument("--counterfactual", choices=("correct", "swap", "zero"), default="correct",
                    help="语言反事实模式：correct=原指令，swap=从同场景完整候选池换为同条件异目标指令，zero=空指令")
-    p.add_argument("--blind-rgb", action="store_true", help="将喂给 student 的图像全置黑（排除复读机/纯条件捷径）")
+    p.add_argument("--blind-rgb", action="store_true", help="将喂给策略的图像全置黑（排除复读机/纯条件捷径）")
+    p.add_argument("--level-horizon", action="store_true",
+                   help="启用基于机载 IMU 姿态的双轴电子云台消抖（消除加减速急停点头与横滚视觉抖动）")
+    p.add_argument("--arc-turn", action="store_true",
+                   help="开阔走廊轻度转向时下发 CF_EXEC_ARC_LEFT/RIGHT 协调弧线平滑转弯指令")
+    p.add_argument("--collision-model", choices=collision_mod.COLLISION_MODELS, default="v1",
+                   help="碰撞代理口径：v1=兼容旧平面栅格缺省；v2=圆柱机体包络+cf_sitl逐段折线扫掠精确碰撞")
     p.add_argument("--catalog", action="append", default=None,
                    help="--grounder lexical/phrase 时必填，每场景一个 uavrgb.vln_landmark_catalog.v1 JSON；可重复")
     p.add_argument("--teacher-clearance", choices=planner_mod.CLEARANCE_MODES, default="ray",
@@ -1269,7 +1313,12 @@ def main(argv=None):
         camera = row.get("camera")
         if camera is not None and camera not in cameras:
             cameras.append(camera)
-    report = {"metric_version": METRIC_VERSION if args.stop_mode == "explicit" else "3dgs.vln.v2",
+    base_mver = METRIC_VERSION if args.stop_mode == "explicit" else "3dgs.vln.v2"
+    full_mver = base_mver + "+coll.v2" if args.collision_model == "v2" else base_mver
+    report = {"metric_version": full_mver,
+              "collision_model": args.collision_model,
+              "level_horizon": bool(args.level_horizon),
+              "arc_turn": bool(args.arc_turn),
               "stage_metric_version": "sage.multi_stage.v1",
               "policy": args.policy, "ckpt": args.ckpt,
               "ckpt_sha256": ckpt_sha256,

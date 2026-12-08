@@ -200,6 +200,7 @@ class InstructionTests(unittest.TestCase):
         axis = torch.eye(8)
         site = object.__new__(locator.Site)
         site.sentences = ["a0", "a1", "b0", "b1", "c0", "odd"]
+        site.routes = [("train", f"tr_{i}") for i in range(6)]
         site.features = torch.stack([axis[0], axis[0], axis[1], axis[1], axis[2], axis[6] + 0.5 * axis[0]])
         site.text_goal = torch.tensor([0, 0, 1, 1, 2, 2])
         site.seen = torch.ones(6, dtype=torch.bool)
@@ -211,9 +212,25 @@ class InstructionTests(unittest.TestCase):
         self.assertEqual(site.pick_goal(" a0 ", site.features[0:1]), 0)   # 同一个目标还有别的例句，照样选对
         self.assertEqual(site.pick_goal("没见过的句子", axis[1:2]), 1)    # 不在例句里的句子直接用常备分类器
 
+    def test_whole_route_is_taken_out_not_just_the_flown_sentence(self):
+        # 「odd」「odd2」是同一条航线的两种说法，都标给 2 号。飞「odd」时只拿掉它自己，「odd2」会让分类器背出 2 号。
+        axis = torch.eye(8)
+        site = object.__new__(locator.Site)
+        site.sentences = ["a0", "a1", "b0", "c0", "odd", "odd2"]
+        site.routes = [("train", "tr_0"), ("train", "tr_1"), ("train", "tr_2"), ("train", "tr_3"),
+                       ("train", "tr_9"), ("train", "tr_9")]
+        site.features = torch.stack([axis[0], axis[0], axis[1], axis[2], axis[6] + 0.5 * axis[0], axis[6] + 0.4 * axis[0]])
+        site.text_goal = torch.tensor([0, 0, 1, 2, 2, 2])
+        site.seen = torch.ones(6, dtype=torch.bool)
+        site.names = axis[[3, 4, 5]]
+        site.classifier = locator.fit_goal_classifier(site.features, site.text_goal, site.names)
+        self.assertEqual(site.held_for(" odd ").tolist(), [False, False, False, False, True, True])
+        self.assertEqual(site.pick_goal("odd", site.features[4:5]), 0)
+
     def test_goal_posterior_uses_scaled_scores_and_held_out_classifier(self):
         site = object.__new__(locator.Site)
         site.sentences = ["lamp", "door", "clock"]
+        site.routes = [("train", "tr_0"), ("train", "tr_1"), ("train", "tr_2")]
         site.seen = torch.tensor([True, True, False])
         site.features = torch.eye(3)
         site.text_goal = torch.arange(3)

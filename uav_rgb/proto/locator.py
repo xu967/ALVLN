@@ -43,6 +43,9 @@ SPEED_MPS = 0.2            # 查场时瞄准点前瞻用的地速，与造数据
 CLASSIFIER_STEPS = 800     # 指令分类器全量训练的步数
 BEARING_UNKNOWN = 8        # 学生条件里的「不知道往哪」：没有指令，或估计位置到不了目标
 LIBRARY_CHUNK = 2048       # 图像库的 token 一次搬上显卡这么多行，约 0.5 GB
+# train 航线按 scene.json 顺序从 0 编号，第 55 条起是 holdout（55–69）与 final（70 起）。它们的例句不进分类器训练，
+# 否则封存航线的句子会被背下来（2026-12-08 审计：旧版只拿掉完全相同的那一句）。
+SEALED_FROM_ROUTE = 55
 # ----------------------------------------------------------------
 
 
@@ -132,6 +135,14 @@ def dead_reckon(pose, action, hold_s=HOLD_S):
                      wrap_deg(pose[2] + turn_deg)])
 
 
+def sealed_train_routes(scene_dir):
+    """图像库对应场地 scene.json 里第 SEALED_FROM_ROUTE 条起的 train 航线名（holdout 与 final）。"""
+    meta = compass.read_json(f"{scene_dir}/meta.json")
+    routes = compass.read_json(meta["scene_json"]).get("routes", [])
+    train = [route["name"] for route in routes if route.get("sage", {}).get("split") == "train"]
+    return set(train[SEALED_FROM_ROUTE:])
+
+
 class Site:
     """一个预扫描场地：图像库（描述子和位姿）、目标表、指令分类器。"""
 
@@ -145,13 +156,25 @@ class Site:
         self.pose = labels["pose"][:, [0, 1, 3]][rows].astype(float)                # x, y, yaw°
         self.descriptor = library_descriptors(scene_dir, rows, device)
         self.goals = compass.read_json(f"{scene_dir}/goals.json")
-        # 这个场地的例句，下面四样按行对应：原文、句向量、说的是第几个目标、进不进分类器的训练。
-        self.sentences = [ins["text"].strip() for goal in self.goals for ins in goal["instructions"]]
+        # 这个场地的例句，下面五样按行对应：原文、来自哪条航线、句向量、说的是第几个目标、进不进分类器的训练。
+        rows = [ins for goal in self.goals for ins in goal["instructions"]]
+        self.sentences = [ins["text"].strip() for ins in rows]
+        self.routes = [(ins.get("split"), ins.get("route")) for ins in rows]
+        sealed = sealed_train_routes(scene_dir)
+        sealed_rows = torch.tensor([split == "train" and route in sealed for split, route in self.routes],
+                                   dtype=torch.bool, device=device)
         self.features = sentence_feature(torch.as_tensor(text["tokens"], device=device), torch.as_tensor(text["length"], device=device))
         self.text_goal = torch.as_tensor(text["goal"], device=device)
-        self.seen = ~torch.as_tensor(text["heldout"], device=device)
+        self.seen = ~torch.as_tensor(text["heldout"], device=device) & ~sealed_rows
         self.names = encode_text([name_prompt(goal) for goal in self.goals])
         self.classifier = fit_goal_classifier(self.features[self.seen], self.text_goal[self.seen], self.names)
+
+    def held_for(self, sentence):
+        """要分的这句指令所属航线的全部例句（含它自己）。整条航线拿掉，免得同航线的换说法留在训练集里。"""
+        text = sentence.strip()
+        routes = {key for key, own in zip(self.routes, self.sentences) if own == text}
+        mask = [own == text or key in routes for key, own in zip(self.routes, self.sentences)]
+        return torch.tensor(mask, dtype=torch.bool, device=self.seen.device)
 
     def goal_of(self, features, classifier=None):
         """句向量 [T, 1024] -> 目标编号 [T]。"""
@@ -161,18 +184,18 @@ class Site:
     def pick_goal(self, sentence, feature):
         """一句指令和它的句向量 [1, 1024] -> 目标编号。
 
-        这一句要是就在例句里，先把它拿掉、重训分类器（约 1 秒）再分：要它认的句子，它不能训练过。
-        不这样做的话，闭环里飞的句子九成是训练句，训练句上选对 0.999，量到的只是背下来了没有。
+        这一句所属的航线要是有例句进了训练，先把整条航线的例句拿掉、重训分类器（约 1 秒）再分：
+        要它认的句子和同航线的换说法，它都不能训练过。只拿掉同一句时，量到的是「认出已见航线的换种说法」。
         """
-        same = torch.tensor([text == sentence.strip() for text in self.sentences], device=self.seen.device)
+        same = self.held_for(sentence)
         if not (same & self.seen).any():
             return int(self.goal_of(feature))
         rest = self.seen & ~same
         return int(self.goal_of(feature, fit_goal_classifier(self.features[rest], self.text_goal[rest], self.names)))
 
     def goal_posterior(self, sentence, feature):
-        """返回形状为 [G] 的目标概率，沿用选目标时的留句协议和分类器的 20 倍尺度。"""
-        same = torch.tensor([text == sentence.strip() for text in self.sentences], device=self.seen.device)
+        """返回形状为 [G] 的目标概率，沿用选目标时的整航线留出协议和分类器的 20 倍尺度。"""
+        same = self.held_for(sentence)
         weight, bias = self.classifier
         if (same & self.seen).any():
             rest = self.seen & ~same

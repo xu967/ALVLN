@@ -45,10 +45,10 @@ _STOPWORDS = frozenset({
     "is", "are", "be", "can", "so", "as", ".", ",", ";", ":", "!", "?", "-", "'s",
 })
 _CLAUSE_PIVOTS = frozenset({
-    "place", "put", "set", "deliver", "store", "hang", "leave", "wipe", "return", "drop", ";",
+    "place", "put", "set", "deliver", "store", "hang", "leave", "wipe", "return", "drop", "then", ";",
 })
 _DIR_PIVOTS = frozenset({"to", "toward", "towards", "onto", "into"})
-_LOC_PIVOTS = frozenset({"next", "near", "under", "beside", "on", "in"})
+_FROM_PIVOTS = frozenset({"from"})
 
 
 @lru_cache(maxsize=2)
@@ -62,30 +62,42 @@ def _piece_roles(piece: str) -> tuple[bool, bool, bool, bool]:
     clean = piece.replace("</w>", "").lower()
     is_stop = (clean in _STOPWORDS) or not any(ch.isalnum() for ch in clean)
     is_clause = (clean in _CLAUSE_PIVOTS) or (piece in (";", ";</w>"))
-    return is_stop, is_clause, (clean in _DIR_PIVOTS), (clean in _LOC_PIVOTS)
+    return is_stop, is_clause, (clean in _DIR_PIVOTS), (clean in _FROM_PIVOTS)
 
 
 @lru_cache(maxsize=2)
 def _bpe_role_tables(clip_dir: str = DEFAULT_CLIP_DIR) -> tuple[frozenset[int], frozenset[int], frozenset[int], frozenset[int]]:
     vocab = load_clip_tokenizer(clip_dir).get_vocab()
-    stops, clauses, dirs, locs = set(), set(), set(), set()
+    stops, clauses, dirs, froms = set(), set(), set(), set()
     for piece, idx in vocab.items():
-        s_flag, c_flag, d_flag, l_flag = _piece_roles(piece)
+        s_flag, c_flag, d_flag, f_flag = _piece_roles(piece)
         if s_flag:
             stops.add(int(idx))
         if c_flag:
             clauses.add(int(idx))
         if d_flag:
             dirs.add(int(idx))
-        if l_flag:
-            locs.add(int(idx))
-    return frozenset(stops), frozenset(clauses), frozenset(dirs), frozenset(locs)
+        if f_flag:
+            froms.add(int(idx))
+    return frozenset(stops), frozenset(clauses), frozenset(dirs), frozenset(froms)
 
 
 def _first_valid_pivot(ids_row: list[int], is_content: torch.Tensor, eos_pos: int,
                        pivot_ids: frozenset[int]) -> int:
     for pos in range(1, eos_pos):
         if ids_row[pos] in pivot_ids and bool(is_content[:pos].any()) and bool(is_content[pos + 1:].any()):
+            return pos
+    return -1
+
+
+def _first_dir_after_from(ids_row: list[int], is_content: torch.Tensor, eos_pos: int,
+                          dir_ids: frozenset[int], from_ids: frozenset[int]) -> int:
+    from_hits = [idx for idx in range(1, eos_pos) if ids_row[idx] in from_ids]
+    if not from_hits:
+        return -1
+    f0 = from_hits[0]
+    for pos in range(f0 + 1, eos_pos):
+        if ids_row[pos] in dir_ids and bool(is_content[f0 + 1:pos].any()) and bool(is_content[pos + 1:].any()):
             return pos
     return -1
 
@@ -100,7 +112,7 @@ def _pad_subclause_ids(sub_tokens: list[int], seq_len: int) -> tuple[list[int], 
 
 def _split_one_token_row(ids_row: list[int], valid_row: torch.Tensor,
                          tables: tuple[frozenset[int], frozenset[int], frozenset[int], frozenset[int]]):
-    stop_ids, clause_ids, dir_ids, loc_ids = tables
+    stop_ids, clause_ids, dir_ids, from_ids = tables
     seq_len = len(ids_row)
     eos_pos = max(1, int(valid_row.sum().item()) - 1)
     if eos_pos <= 1:
@@ -112,9 +124,7 @@ def _split_one_token_row(ids_row: list[int], valid_row: torch.Tensor,
     is_content = torch.tensor([tok not in stop_ids for tok in ids_row], dtype=torch.bool) & inner
     piv = _first_valid_pivot(ids_row, is_content, eos_pos, clause_ids)
     if piv < 0:
-        piv = _first_valid_pivot(ids_row, is_content, eos_pos, dir_ids)
-    if piv < 0:
-        piv = _first_valid_pivot(ids_row, is_content, eos_pos, loc_ids)
+        piv = _first_dir_after_from(ids_row, is_content, eos_pos, dir_ids, from_ids)
     if piv > 0:
         goal_mask = is_content & (pos > piv)
         goal_ids, has_g = _pad_subclause_ids(ids_row[piv + 1:eos_pos], seq_len)

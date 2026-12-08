@@ -204,6 +204,52 @@ class TestDirectIntegration(unittest.TestCase):
         self.assertEqual(act1, 0)
         self.assertTrue(policy.stop_requested)
 
+    def test_onboard_student_vetoes_blind_stop_and_supports_blind_rgb_and_arc_turn(self):
+        import numpy as np
+
+        class _PrematureStopStudentProc:
+            prev_dim = 15
+            last_stop_requested = True
+            last_depth_sectors = (1.6, 1.8, 1.5)
+            last_near_obs_prob = 0.05
+
+            def __init__(self):
+                self.seen_max = []
+                self.seen_prev = []
+
+            def validate_inputs(self, _cond):
+                return {"status": "ok"}
+
+            def reset(self):
+                pass
+
+            def act(self, msg, **kw):
+                import base64
+                raw = base64.b64decode(msg["data"]) if isinstance(msg["data"], str) else bytes(msg["data"])
+                self.seen_max.append(int(max(raw)))
+                self.seen_prev.append(kw["prev_action"])
+                return 2, 0.3, [0.05, 0.15, 0.75, 0.05]
+
+        adapter = _StubAdapter([
+            {"kind": "action", "action_code": 2, "stop_requested": False, "stop_prob": 0.08, "latency_ms": 1.0, "reason": None},
+            {"kind": "action", "action_code": 2, "stop_requested": False, "stop_prob": 0.10, "latency_ms": 1.0, "reason": None},
+        ])
+        adapter.last_subgoal_bin = 1
+        adapter.last_near_goal = 0
+        stu = _PrematureStopStudentProc()
+        policy = run.DirectDinoOnboardStudentPolicy(
+            adapter, stu, "fly to armchair",
+            rgb_transform=lambda img: np.zeros_like(img), arc_turn=True)
+        rgb_sq = np.full((640, 640, 3), 200, dtype=np.uint8)
+        act0, _ = policy(rgb_sq, None, None)
+        self.assertFalse(policy.stop_requested)
+        self.assertEqual(act0, 4)
+        self.assertEqual(stu.seen_max[0], 0)
+        policy.note_executed(act0)
+        act1, _ = policy(rgb_sq, None, None)
+        self.assertEqual(stu.seen_prev[1], 2)
+        self.assertEqual(act1, 4)
+
 
 if __name__ == "__main__":
     unittest.main()

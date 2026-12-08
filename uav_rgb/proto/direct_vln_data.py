@@ -29,6 +29,7 @@ from proto.dino_encoder import DEFAULT_WEIGHTS, DinoV3Encoder
 SCENE_ROOT = "/root/rivermind-data/uav_rgb/3dgs-scenes"
 IMAGE_SIZE = 640
 UNKNOWN_BEARING = 8
+TEXT_CLAUSE_VERSION = 2
 _RESCUE_INTERVENTIONS = frozenset(("dagger_corner_rescue", "dagger_veto_premature_stop", "dagger_unstall"))
 
 
@@ -383,6 +384,7 @@ def _extract_visual_set(encoder, episodes: list[Episode], out_subdir: str,
 
 def _store_text_entry(existing: dict, pos: int, text: str, ids_list: list[list[int]], pack: dict) -> None:
     existing[text] = {
+        "clause_ver": TEXT_CLAUSE_VERSION,
         "token_ids": ids_list[pos],
         "word_raw": pack["word_raw"][pos].to(torch.bfloat16).cpu(),
         "word_aligned": pack["word_aligned"][pos].to(torch.bfloat16).cpu(),
@@ -396,7 +398,12 @@ def _store_text_entry(existing: dict, pos: int, text: str, ids_list: list[list[i
 
 def _text_needs_update(existing: dict, text: str) -> bool:
     entry = existing.get(text)
-    return entry is None or "goal_eos_aligned" not in entry or "goal_token_mask" not in entry
+    return (
+        entry is None
+        or entry.get("clause_ver") != TEXT_CLAUSE_VERSION
+        or "goal_eos_aligned" not in entry
+        or "goal_token_mask" not in entry
+    )
 
 
 @torch.no_grad()
@@ -515,7 +522,12 @@ class CachedBackboneStub:
 
 
 def _load_one_cached_ep(sub: str, ep: Episode) -> torch.Tensor:
-    tensor = torch.load(os.path.join(sub, f"{ep.cache_id}.pt"), map_location="cpu", weights_only=True)
+    tensor = torch.load(
+        os.path.join(sub, f"{ep.cache_id}.pt"),
+        map_location="cpu",
+        weights_only=True,
+        mmap=True,
+    )
     return tensor[:len(ep)]
 
 

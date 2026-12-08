@@ -25,6 +25,8 @@ from cf_blackbox import (  # noqa: E402,F401  统一从参数单源导入
     CfBlackbox, CfBlackboxParams, DEFAULT_PARAMS_PATH,
     SAFE_NEUTRAL, FORWARD_SLOW, YAW_LEFT, YAW_RIGHT, VALID_ACTIONS,
 )
+ARC_LEFT, ARC_RIGHT = 4, 5
+SITL_VALID_ACTIONS = (SAFE_NEUTRAL, FORWARD_SLOW, YAW_LEFT, YAW_RIGHT, ARC_LEFT, ARC_RIGHT)
 # profile 算法与 Gazebo 链路（sim/tools/cf_sitl_exec.py）同一份：cf_sitl_v1:<参数 value sha8>:lib<N>
 from cf_sitl_exec import PROFILE_PREFIX as SITL_PROFILE_PREFIX, format_profile, params_values_sha256  # noqa: E402
 from . import scene as scene_mod  # noqa: E402
@@ -141,8 +143,10 @@ class CfSitlDynamics:
     """
 
     def __init__(self, scene, params=None, params_path=None, seed=0, proc=None,
-                 trace_dt=0.1, timeout_s=60.0, takeoff_max_s=15.0):
+                 trace_dt=0.1, timeout_s=60.0, takeoff_max_s=15.0, level_horizon=None):
         self.params = params or CfSitlParams.from_json(params_path)
+        cam_cfg = (scene or {}).get("camera") or {}
+        self.level_horizon = bool(cam_cfg.get("level_horizon", False) if level_horizon is None else level_horizon)
         self.proc_path = proc or CF_SITL_PROC
         if not os.path.isfile(self.proc_path):
             raise FileNotFoundError(f"cf_sitl_proc 不存在: {self.proc_path}（可用环境变量 CF_SITL_PROC 指定）")
@@ -252,8 +256,8 @@ class CfSitlDynamics:
         return self._state()
 
     def step(self, action, dt):
-        if isinstance(action, bool) or not isinstance(action, int) or action not in VALID_ACTIONS:
-            raise ValueError(f"cf_sitl 动作必须是 {VALID_ACTIONS} 之一，得到 {action!r}")
+        if isinstance(action, bool) or not isinstance(action, int) or action not in SITL_VALID_ACTIONS:
+            raise ValueError(f"cf_sitl 动作必须是 {SITL_VALID_ACTIONS} 之一，得到 {action!r}")
         dt = float(dt)
         if not math.isfinite(dt) or dt <= 0.0:
             raise ValueError(f"cf_sitl dt 必须有限且 > 0，得到 {dt!r}")
@@ -298,10 +302,12 @@ class CfSitlDynamics:
                 "quat": self.quat, "roll_deg": self.roll_deg, "pitch_deg": self.pitch_deg,
                 "exec_state": self.exec_state}
 
-    def camera_viewmat(self, nav_to_world=None):
-        """机载相机 world->camera：机体位姿 ⊗ e1_mini.json camera_mount（含 roll/pitch）。"""
+    def camera_viewmat(self, nav_to_world=None, level_horizon=None):
+        """机载相机 world->camera：机体位姿 ⊗ e1_mini.json camera_mount（level_horizon=True 启用双轴电子云台消抖）。"""
+        lvl = self.level_horizon if level_horizon is None else bool(level_horizon)
         return scene_mod.viewmat_from_quat((self.x, self.y, self.z), self.quat,
-                                           self.params.camera_mount, nav_to_world)
+                                           self.params.camera_mount, nav_to_world,
+                                           level_horizon=lvl)
 
     def profile(self):
         return self.params.profile()

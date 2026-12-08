@@ -361,13 +361,17 @@ def _action_diagnostics(actions, path_m):
     values = []
     for row in actions:
         value = row.get("action_executed", row.get("action"))
-        valid = isinstance(value, int) and not isinstance(value, bool) and 0 <= value <= 3
+        valid = isinstance(value, int) and not isinstance(value, bool) and 0 <= value <= 5
         values.append(value if valid else None)
     observed = sum(value is not None for value in values)
     pairs = [(a, b) for a, b in zip(values, values[1:]) if a is not None and b is not None]
     safe_steps = sum(value == SAFE_NEUTRAL for value in values if value is not None) if observed else None
     switches = sum(a != b for a, b in pairs) if pairs else None
-    reversals = sum({a, b} == {YAW_LEFT, YAW_RIGHT} for a, b in pairs) if pairs else None
+    left_turns, right_turns = (YAW_LEFT, 4), (YAW_RIGHT, 5)
+    reversals = (
+        sum((a in left_turns and b in right_turns) or (a in right_turns and b in left_turns) for a, b in pairs)
+        if pairs else None
+    )
     return {
         "action_steps_observed": observed,
         "action_pairs_observed": len(pairs),

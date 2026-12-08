@@ -31,6 +31,9 @@ SCENE_JSON_ROOT = "/root/rivermind-data/uav_rgb/3dgs-scenes"
 PAIRS_V2_ROOT = "/root/rivermind-data/uav_rgb/datasets/same-start-pairs-v2"
 POSE_GRAPH_SCENES = ("sage3d_840139", "sage3d_841012", "sage3d_841150")
 FORBIDDEN_SCAN_SCENES = ("sage3d_839992", "sage3d_840139", "sage3d_841012", "sage3d_841150")
+POSE_GRAPH_DIR_NAME = "pose_graph_448_v2"
+POSE_GRAPH_FLIP_DIR_NAME = "pose_graph_448_flip_v2"
+TEXT_CLAUSE_VERSION = 2
 POSES_PER_SCENE = 3500
 ROLLOUT_STEPS = 18
 UNREACHABLE = 255
@@ -72,10 +75,17 @@ def _collect_forbidden_eval_texts() -> tuple[set[str], dict[str, set[str]]]:
 
 
 def _load_and_pad_square_jpeg(path: str) -> torch.Tensor:
+    """保持等焦距针孔中心 4:3 射线几何，用平滑边缘均值+边界延拓替代上下倒置反射伪影。"""
     with Image.open(path) as img:
         arr = np.array(img.convert("RGB"), dtype=np.uint8, copy=True)
     chw = torch.from_numpy(arr).permute(2, 0, 1).unsqueeze(0).float() / 255.0
-    padded = F.pad(chw, (0, 0, 40, 40), mode="reflect")
+    w = chw.shape[-1]
+    top_mean = chw[:, :, :4, :].mean(dim=(2, 3), keepdim=True).expand(-1, -1, 40, w)
+    bot_mean = chw[:, :, -4:, :].mean(dim=(2, 3), keepdim=True).expand(-1, -1, 40, w)
+    rep = F.pad(chw, (0, 0, 40, 40), mode="replicate")
+    top_band = 0.35 * rep[:, :, :40, :] + 0.65 * top_mean
+    bot_band = 0.35 * rep[:, :, -40:, :] + 0.65 * bot_mean
+    padded = torch.cat([top_band, chw, bot_band], dim=2)
     upscaled = F.interpolate(padded, size=(640, 640), mode="bilinear", align_corners=False)
     return (upscaled.squeeze(0) * 255.0).clamp(0, 255).to(torch.uint8)
 
@@ -157,7 +167,7 @@ def _encode_one_pose_scene(clip_enc: ClipMultimodalEncoder, sname: str, out_dir:
     if flip_horizontal:
         sectors = sectors[:, [2, 1, 0]]
     payload = {
-        "pose_indices": chosen,
+        "pose_indices": torch.from_numpy(np.asarray(chosen, dtype=np.int64)),
         "features": torch.cat(feat_chunks, dim=0),
         "sector_dists": torch.from_numpy(sectors),
     }
@@ -171,6 +181,7 @@ def _encode_one_pose_scene(clip_enc: ClipMultimodalEncoder, sname: str, out_dir:
 def _store_text_chunk(text_bank: dict, chunk_t: list[str], ids_list: list[list[int]], pack: dict) -> None:
     for idx, txt in enumerate(chunk_t):
         text_bank[txt] = {
+            "clause_ver": TEXT_CLAUSE_VERSION,
             "token_ids": ids_list[idx],
             "word_raw": pack["word_raw"][idx].to(torch.bfloat16).cpu(),
             "word_aligned": pack["word_aligned"][idx].to(torch.bfloat16).cpu(),
@@ -196,31 +207,44 @@ def _append_missing_texts(clip_enc: ClipMultimodalEncoder, missing_texts: list[s
     print(f"[pose-graph] 更新 {len(missing_texts)} 条双子句指令特征写入文本库（总计 {len(text_bank)} 条）", flush=True)
 
 
+def _load_pose_scene_pt(pt_path: str) -> dict:
+    return torch.load(pt_path, map_location="cpu", weights_only=True, mmap=True)
+
+
 def _ensure_sector_dists_in_saved(sname: str, pt_path: str, *, flipped: bool = False) -> None:
-    saved = torch.load(pt_path, map_location="cpu", weights_only=False)
+    saved = _load_pose_scene_pt(pt_path)
     if "sector_dists" in saved:
         return
-    idx = saved["pose_indices"]
+    idx = np.asarray(saved["pose_indices"], dtype=np.int64)
     poses_np = np.load(f"{COMPASS_V4_ROOT}/{sname}/labels.npz")["pose"][idx]
     sectors = compute_scene_sector_distances(sname, poses_np[:, :2], np.deg2rad(poses_np[:, 3]))
     if flipped:
         sectors = sectors[:, [2, 1, 0]]
-    saved["sector_dists"] = torch.from_numpy(sectors)
+    saved_out = {
+        "pose_indices": torch.from_numpy(idx),
+        "features": saved["features"].clone(),
+        "sector_dists": torch.from_numpy(sectors),
+    }
     tmp_p = pt_path + ".tmp"
-    torch.save(saved, tmp_p)
+    torch.save(saved_out, tmp_p)
     os.replace(tmp_p, pt_path)
 
 
 def _needs_text_refresh(text_bank: dict, txt: str) -> bool:
     entry = text_bank.get(txt)
-    return entry is None or "goal_eos_aligned" not in entry or "goal_token_mask" not in entry
+    return (
+        entry is None
+        or entry.get("clause_ver") != TEXT_CLAUSE_VERSION
+        or "goal_eos_aligned" not in entry
+        or "goal_token_mask" not in entry
+    )
 
 
 @torch.no_grad()
 def ensure_pose_graph_cache(cache_dir: str, clip_dir: str, device: str = "cuda") -> str:
     """提取并缓存 3 套训练公寓各 3500 个非验证位姿的原图/真镜像 CLIP-448 空间特征与双子句文本特征。"""
-    pg_dir = os.path.join(cache_dir, "pose_graph_448")
-    pg_flip_dir = os.path.join(cache_dir, "pose_graph_448_flip")
+    pg_dir = os.path.join(cache_dir, POSE_GRAPH_DIR_NAME)
+    pg_flip_dir = os.path.join(cache_dir, POSE_GRAPH_FLIP_DIR_NAME)
     os.makedirs(pg_dir, exist_ok=True)
     os.makedirs(pg_flip_dir, exist_ok=True)
     forbidden_texts, sealed_routes = _collect_forbidden_eval_texts()
@@ -314,16 +338,16 @@ class PoseGraphRolloutSampler:
     """同位姿异目标对比采样器：严格剔除 839992，且仅在目标位于前向视场锥 (bin 0) 时标 STOP=1。"""
 
     def __init__(self, cache_dir: str):
-        pg_dir = os.path.join(cache_dir, "pose_graph_448")
-        pg_flip_dir = os.path.join(cache_dir, "pose_graph_448_flip")
+        pg_dir = os.path.join(cache_dir, POSE_GRAPH_DIR_NAME)
+        pg_flip_dir = os.path.join(cache_dir, POSE_GRAPH_FLIP_DIR_NAME)
         forbidden_texts, sealed_routes = _collect_forbidden_eval_texts()
         self.graphs: list[ScenePoseGraph] = []
 
         for sname in POSE_GRAPH_SCENES:
-            saved = torch.load(os.path.join(pg_dir, f"{sname}.pt"), map_location="cpu", weights_only=False)
+            saved = _load_pose_scene_pt(os.path.join(pg_dir, f"{sname}.pt"))
             flip_p = os.path.join(pg_flip_dir, f"{sname}.pt")
-            saved_f = torch.load(flip_p, map_location="cpu", weights_only=False) if os.path.isfile(flip_p) else saved
-            idx = saved["pose_indices"]
+            saved_f = _load_pose_scene_pt(flip_p) if os.path.isfile(flip_p) else saved
+            idx = np.asarray(saved["pose_indices"], dtype=np.int64)
             lab = np.load(f"{COMPASS_V4_ROOT}/{sname}/labels.npz")
             goals_doc = json.load(open(f"{COMPASS_V4_ROOT}/{sname}/goals.json", encoding="utf-8"))
             gmap = _filter_goal_texts(goals_doc, forbidden_texts, sealed_routes[sname])
@@ -444,6 +468,7 @@ class _GpuSceneBank:
     near: torch.Tensor
     path_m: torch.Tensor
     text_goal: torch.Tensor
+    text_uid: torch.Tensor
     text_flippable: torch.Tensor
     word_raw: torch.Tensor
     word_aligned: torch.Tensor
@@ -452,6 +477,7 @@ class _GpuSceneBank:
     goal_eos_aligned: torch.Tensor
     start_eos_aligned: torch.Tensor
     goal_token_mask: torch.Tensor
+    near_contrast_triples: torch.Tensor
 
 
 def _is_flippable_text(txt: str) -> bool:
@@ -459,36 +485,68 @@ def _is_flippable_text(txt: str) -> bool:
     return ("left" not in low) and ("right" not in low)
 
 
-def _append_bank_text_entry(gid: int, txt: str, entry: dict, lists: dict[str, list]) -> None:
+def _append_bank_text_entry(gid: int, txt: str, entry: dict,
+                            txt_to_uid: dict[str, int], lists: dict[str, list]) -> None:
     lists["t_goals"].append(gid)
     lists["flippable"].append(_is_flippable_text(txt))
-    lists["w_raw"].append(entry["word_raw"])
-    lists["w_aln"].append(entry["word_aligned"])
-    lists["eos_aln"].append(entry["eos_aligned"])
-    lists["t_mask"].append(entry["token_mask"])
-    lists["g_eos"].append(entry.get("goal_eos_aligned", entry["eos_aligned"]))
-    lists["s_eos"].append(entry.get("start_eos_aligned", torch.zeros_like(entry["eos_aligned"])))
-    lists["g_mask"].append(entry.get("goal_token_mask", entry["token_mask"]))
+    uid = txt_to_uid.get(txt)
+    if uid is None:
+        uid = len(txt_to_uid)
+        txt_to_uid[txt] = uid
+        lists["w_raw"].append(entry["word_raw"])
+        lists["w_aln"].append(entry["word_aligned"])
+        lists["eos_aln"].append(entry["eos_aligned"])
+        lists["t_mask"].append(entry["token_mask"])
+        lists["g_eos"].append(entry.get("goal_eos_aligned", entry["eos_aligned"]))
+        lists["s_eos"].append(entry.get("start_eos_aligned", torch.zeros_like(entry["eos_aligned"])))
+        lists["g_mask"].append(entry.get("goal_token_mask", entry["token_mask"]))
+    lists["t_uids"].append(uid)
+
+
+def _build_near_contrast_triples(in_fov_near: np.ndarray, pm_np: np.ndarray,
+                                 bb_np: np.ndarray, t_goals: list[int]) -> np.ndarray:
+    """预构造同位姿 (pose_idx, 真到达指令t_pos, 异目标远距指令t_neg) 三元组，强化视场到达对比辨别。"""
+    t_goals_arr = np.asarray(t_goals, dtype=np.int64)
+    goal_to_t: dict[int, np.ndarray] = {}
+    for gid in np.unique(t_goals_arr):
+        goal_to_t[int(gid)] = np.where(t_goals_arr == gid)[0]
+    valid_gids = np.asarray(sorted(goal_to_t), dtype=np.int64)
+    p_rows, g_cols = np.where(in_fov_near[:, valid_gids] > 0.5)
+    if p_rows.size == 0:
+        return np.zeros((0, 3), dtype=np.int64)
+    rng_np = np.random.default_rng(20261208)
+    triples = []
+    for k in range(int(p_rows.size)):
+        p_i = int(p_rows[k])
+        g_true = int(valid_gids[int(g_cols[k])])
+        far_g = valid_gids[(pm_np[p_i, valid_gids] > 2.0) & (bb_np[p_i, valid_gids] != UNREACHABLE)]
+        g_neg = int(far_g[int(rng_np.integers(far_g.size))]) if far_g.size > 0 else g_true
+        if g_neg != g_true:
+            t_pos = int(goal_to_t[g_true][int(rng_np.integers(goal_to_t[g_true].size))])
+            t_neg = int(goal_to_t[g_neg][int(rng_np.integers(goal_to_t[g_neg].size))])
+            triples.append((p_i, t_pos, t_neg))
+    return np.asarray(triples, dtype=np.int64) if triples else np.zeros((0, 3), dtype=np.int64)
 
 
 def _build_gpu_scene_bank(sname: str, pg_dir: str, pg_flip_dir: str, text_bank: dict,
                           forbidden_texts: set[str], sealed: set[str],
                           device: torch.device) -> _GpuSceneBank:
-    saved = torch.load(os.path.join(pg_dir, f"{sname}.pt"), map_location="cpu", weights_only=False)
+    saved = _load_pose_scene_pt(os.path.join(pg_dir, f"{sname}.pt"))
     flip_path = os.path.join(pg_flip_dir, f"{sname}.pt")
-    saved_flip = torch.load(flip_path, map_location="cpu", weights_only=False) if os.path.isfile(flip_path) else saved
-    idx = saved["pose_indices"]
+    saved_flip = _load_pose_scene_pt(flip_path) if os.path.isfile(flip_path) else saved
+    idx = np.asarray(saved["pose_indices"], dtype=np.int64)
     lab = np.load(f"{COMPASS_V4_ROOT}/{sname}/labels.npz")
     goals_doc = json.load(open(f"{COMPASS_V4_ROOT}/{sname}/goals.json", encoding="utf-8"))
     gmap = _filter_goal_texts(goals_doc, forbidden_texts, sealed)
 
     lists: dict[str, list] = {
-        "t_goals": [], "flippable": [], "w_raw": [], "w_aln": [],
+        "t_goals": [], "t_uids": [], "flippable": [], "w_raw": [], "w_aln": [],
         "eos_aln": [], "t_mask": [], "g_eos": [], "s_eos": [], "g_mask": [],
     }
+    txt_to_uid: dict[str, int] = {}
     for gid in sorted(gmap):
         for txt in gmap[gid]:
-            _append_bank_text_entry(gid, txt, text_bank[txt], lists)
+            _append_bank_text_entry(gid, txt, text_bank[txt], txt_to_uid, lists)
 
     poses_np = lab["pose"][idx]
     xy_yaw = np.stack([poses_np[:, 0], poses_np[:, 1], np.deg2rad(poses_np[:, 3])], axis=1).astype(np.float32)
@@ -496,15 +554,18 @@ def _build_gpu_scene_bank(sname: str, pg_dir: str, pg_flip_dir: str, text_bank: 
     pm_np = lab["path_m"][idx].astype(np.float32)
     # 关键修复：只有进入到达距离且目标处于前向视场锥 (bin 0, ±22.5°) 时才标 STOP=1，剔除 87.45% 贴脸盲墙正样本
     in_fov_near = (((lab["near"][idx] == 1) | (pm_np <= 0.85)) & (bb_np == 0)).astype(np.float32)
+    near_triples = _build_near_contrast_triples(in_fov_near, pm_np, bb_np, lists["t_goals"])
     gxy_np = np.asarray([[float(g["x"]), float(g["y"])] for g in goals_doc], dtype=np.float32)
     sec_t = saved.get("sector_dists")
     if sec_t is None:
         sec_t = torch.full((len(idx), 3), 1.5, dtype=torch.float32)
+    flip_feats = saved_flip["features"]
+    flip_cpu = flip_feats if flip_feats.dtype == torch.bfloat16 else flip_feats.to(dtype=torch.bfloat16)
 
     return _GpuSceneBank(
         name=sname,
         features=saved["features"].to(device=device, dtype=torch.bfloat16),
-        features_flip_cpu=saved_flip["features"].to(dtype=torch.bfloat16),
+        features_flip_cpu=flip_cpu,
         sector_dists=sec_t.to(device=device, dtype=torch.float32),
         pose_xy_yaw=torch.from_numpy(xy_yaw).to(device),
         goal_xy=torch.from_numpy(gxy_np).to(device),
@@ -512,6 +573,7 @@ def _build_gpu_scene_bank(sname: str, pg_dir: str, pg_flip_dir: str, text_bank: 
         near=torch.from_numpy(in_fov_near).to(device),
         path_m=torch.from_numpy(pm_np).to(device),
         text_goal=torch.tensor(lists["t_goals"], dtype=torch.long, device=device),
+        text_uid=torch.tensor(lists["t_uids"], dtype=torch.long, device=device),
         text_flippable=torch.tensor(lists["flippable"], dtype=torch.bool, device=device),
         word_raw=torch.stack(lists["w_raw"]).to(device=device, dtype=torch.bfloat16),
         word_aligned=torch.stack(lists["w_aln"]).to(device=device, dtype=torch.bfloat16),
@@ -520,6 +582,7 @@ def _build_gpu_scene_bank(sname: str, pg_dir: str, pg_flip_dir: str, text_bank: 
         goal_eos_aligned=torch.stack(lists["g_eos"]).to(device=device, dtype=torch.bfloat16),
         start_eos_aligned=torch.stack(lists["s_eos"]).to(device=device, dtype=torch.bfloat16),
         goal_token_mask=torch.stack(lists["g_mask"]).to(device=device),
+        near_contrast_triples=torch.from_numpy(near_triples).to(device=device, dtype=torch.long),
     )
 
 
@@ -527,8 +590,8 @@ class GpuPoseGraphBank:
     """GPU 常驻 3 训练公寓位姿库：0.1ms 采样同位姿双目标对，提供纯测地子目标方向与视场内到达监督。"""
 
     def __init__(self, cache_dir: str, text_bank: dict, device: torch.device):
-        pg_dir = os.path.join(cache_dir, "pose_graph_448")
-        pg_flip_dir = os.path.join(cache_dir, "pose_graph_448_flip")
+        pg_dir = os.path.join(cache_dir, POSE_GRAPH_DIR_NAME)
+        pg_flip_dir = os.path.join(cache_dir, POSE_GRAPH_FLIP_DIR_NAME)
         forbidden_texts, sealed_routes = _collect_forbidden_eval_texts()
         self.device = device
         self.scenes = [
@@ -540,7 +603,9 @@ class GpuPoseGraphBank:
                                 pair_count: int = 112) -> dict[str, torch.Tensor]:
         sc = self.scenes[scene_idx % len(self.scenes)]
         dev = self.device
-        n_cand = pair_count * 3
+        n_near = min(max(8, pair_count // 6), int(sc.near_contrast_triples.shape[0]))
+        n_rand = pair_count - n_near
+        n_cand = max(16, n_rand * 3)
         p_cand = torch.randint(sc.features.shape[0], (n_cand,), generator=gen, device=dev)
         t1_cand = torch.randint(sc.text_goal.shape[0], (n_cand,), generator=gen, device=dev)
         t2_cand = torch.randint(sc.text_goal.shape[0], (n_cand,), generator=gen, device=dev)
@@ -548,14 +613,21 @@ class GpuPoseGraphBank:
         ok = ((sc.bearing[p_cand, g1_cand] != UNREACHABLE)
               & (sc.bearing[p_cand, g2_cand] != UNREACHABLE)
               & (g1_cand != g2_cand))
-        p_sel = p_cand[ok][:pair_count]
-        t1_sel, t2_sel = t1_cand[ok][:pair_count], t2_cand[ok][:pair_count]
+        p_sel = p_cand[ok][:n_rand]
+        t1_sel, t2_sel = t1_cand[ok][:n_rand], t2_cand[ok][:n_rand]
+        if n_near > 0:
+            nc_idx = torch.randint(sc.near_contrast_triples.shape[0], (n_near,), generator=gen, device=dev)
+            nc = sc.near_contrast_triples[nc_idx]
+            p_sel = torch.cat([p_sel, nc[:, 0]], dim=0)
+            t1_sel = torch.cat([t1_sel, nc[:, 1]], dim=0)
+            t2_sel = torch.cat([t2_sel, nc[:, 2]], dim=0)
 
         do_flip = (torch.rand((p_sel.shape[0],), generator=gen, device=dev) < 0.5) & sc.text_flippable[t1_sel] & sc.text_flippable[t2_sel]
         flip_cat = torch.cat([do_flip, do_flip], dim=0)
 
         p_cat = torch.cat([p_sel, p_sel], dim=0)
         t_cat = torch.cat([t1_sel, t2_sel], dim=0)
+        u_cat = sc.text_uid[t_cat]
         g_cat = sc.text_goal[t_cat]
         bb = sc.bearing[p_cat, g_cat]
         nr = sc.near[p_cat, g_cat]
@@ -595,13 +667,13 @@ class GpuPoseGraphBank:
             "pair_count": torch.tensor(int(p_sel.shape[0]), device=dev),
             "visual": vis_feat.unsqueeze(1),
             "text_pack": {
-                "word_raw": sc.word_raw[t_cat],
-                "word_aligned": sc.word_aligned[t_cat],
-                "eos_aligned": sc.eos_aligned[t_cat],
-                "token_mask": sc.token_mask[t_cat],
-                "goal_eos_aligned": sc.goal_eos_aligned[t_cat],
-                "start_eos_aligned": sc.start_eos_aligned[t_cat],
-                "goal_token_mask": sc.goal_token_mask[t_cat],
+                "word_raw": sc.word_raw[u_cat],
+                "word_aligned": sc.word_aligned[u_cat],
+                "eos_aligned": sc.eos_aligned[u_cat],
+                "token_mask": sc.token_mask[u_cat],
+                "goal_eos_aligned": sc.goal_eos_aligned[u_cat],
+                "start_eos_aligned": sc.start_eos_aligned[u_cat],
+                "goal_token_mask": sc.goal_token_mask[u_cat],
             },
             "actions": act.unsqueeze(1),
             "stops": nr.unsqueeze(1),

@@ -32,13 +32,15 @@ def _rotate_vec2(cx: float, sy: float, rad: float) -> tuple[float, float]:
 
 
 def _circular_bin_from_probs(probs_8: list[float], prev_ema: tuple[float, float] | None,
-                             last_act: int, step_idx: int) -> tuple[int, tuple[float, float]]:
+                             last_act: int, step_idx: int,
+                             turn_scale: float = 1.0) -> tuple[int, tuple[float, float]]:
     cur_c = sum(float(p) * math.cos(k * math.pi / 4.0) for k, p in enumerate(probs_8[:8]))
     cur_s = sum(float(p) * math.sin(k * math.pi / 4.0) for k, p in enumerate(probs_8[:8]))
     if prev_ema is None:
         ema = (cur_c, cur_s)
     else:
-        rot = -_NOMINAL_TURN_RAD if last_act == 2 else (_NOMINAL_TURN_RAD if last_act == 3 else 0.0)
+        step_rad = _NOMINAL_TURN_RAD * float(turn_scale)
+        rot = -step_rad if last_act == 2 else (step_rad if last_act == 3 else 0.0)
         rc, rs = _rotate_vec2(prev_ema[0], prev_ema[1], rot)
         ema = (0.65 * cur_c + 0.35 * rc, 0.65 * cur_s + 0.35 * rs)
     mag = math.hypot(ema[0], ema[1])
@@ -74,6 +76,7 @@ class DirectDinoAdapter:
         self._step_index = 0
         self._stop_streak = 0
         self._last_executed = 0
+        self._last_turn_scale = 1.0
         self._max_progress = 0.0
         self._subgoal_ema: tuple[float, float] | None = None
         self._anchor_rem_m: float | None = None
@@ -90,8 +93,11 @@ class DirectDinoAdapter:
 
     def note_executed(self, action_code: int) -> None:
         code = int(action_code)
-        if 0 <= code < len(ACTION_NAMES):
-            self._last_executed = code
+        is_arc = code in (4, 5)
+        mapped = 2 if code == 4 else (3 if code == 5 else code)
+        if 0 <= mapped < len(ACTION_NAMES):
+            self._last_executed = mapped
+            self._last_turn_scale = 0.6 if is_arc else 1.0
 
     def _tokens(self, instruction):
         if not isinstance(instruction, str):
@@ -116,7 +122,7 @@ class DirectDinoAdapter:
         if "subgoal_probs" in out and out["subgoal_probs"] is not None:
             probs_8 = [float(v) for v in _row(out["subgoal_probs"])]
             bb, self._subgoal_ema = _circular_bin_from_probs(
-                probs_8, self._subgoal_ema, self._last_executed, self._step_index)
+                probs_8, self._subgoal_ema, self._last_executed, self._step_index, self._last_turn_scale)
             self.last_subgoal_bin = bb if has_text else 8
         if "sector_dists" in out and out["sector_dists"] is not None:
             sec = [float(v) for v in _row(out["sector_dists"])]

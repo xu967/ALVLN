@@ -78,9 +78,9 @@ THREADS = 8
 MIN_FREE_GPU_MB = 2000        # 显存门禁
 SELECT_METRIC = "action_macro_f1"   # 单跑默认保持旧契约；并行消融统一锁定 combined
 PARALLEL_MAX_JOBS = 3         # 非位姿图臂按 3 进程同超参并行，峰值显存 < 8 GiB（遵守 6.11 规范）
-PARALLEL_PG_MAX_JOBS = 2      # 位姿图常驻库单进程约 7–9 GiB 显存，32 GiB 卡按 2 进程分批同超参并行（绝不改 batch_size）
+PARALLEL_PG_MAX_JOBS = int(os.environ.get("UAVRGB_DIRECT_PG_JOBS", "3"))   # mmap 共享内存下 3 进程同超参并行约 25 GiB / 32 GiB 显存
 NAV_BALANCED_PRIOR = (0.90, 1.05, 1.025, 1.025)   # 均衡动作先验，防止 DAgger 高频转向标签叠加 1.8x 转向偏置压垮 FORWARD_SLOW
-PREV_ACTION_DROPOUT = 0.20    # 训练期以 20% 概率将 prev_action 置为 PREV_ACTION_NONE(4)，防止自回归复读死循环
+PREV_ACTION_DROPOUT = 0.35    # 训练期以 35% 概率将 prev_action 置为 PREV_ACTION_NONE(4)，抑制 Teacher-Forcing 自回归惯性依赖
 
 # 同超参单因素递进消融表：相邻两臂只变动一个算法或数据自变量，其余超参全部锁定在 PARALLEL_LOCKED_ARGS
 PARALLEL_LOCKED_ARGS = {
@@ -214,31 +214,31 @@ ABLATION_ARMS = {
         "use_pose_graph": True, "pg_gpu_warmup_steps": 0,
         "corner_focus": True, "pg_spatial_only": True, "init_from_e8c": True,
     },
-    # E10a：P0 数据/标签/泄漏根因清洗对照臂（剔除 839992 位姿图泄漏 + 真像素翻转特征 + 视场内 STOP=1 + 纯测地监督 + 截断死转尾段）
+    # E10a：P0 数据/标签/泄漏根因清洗对照臂（剔除 839992 位姿图泄漏 + 真像素翻转特征 + 视场内 STOP=1 + 纯测地监督 + 协议匹配停机校准）
     "E10a_clip448_p0_clean_control": {
         "backbone": "clip", "clip_image_size": 448, "temporal_arch": "causal_transformer", "temporal_layers": 4,
         "fusion_layers": 4, "joint_fusion": True, "full_episode": True,
-        "aux_supervision": True, "calibrate_stop": False,
+        "aux_supervision": True, "calibrate_stop": True,
         "use_dagger": True, "use_dagger_r2": True, "use_paraphrases": True,
         "use_pose_graph": True, "pg_gpu_warmup_steps": 4000,
         "corner_focus": False, "pg_spatial_only": False, "dual_stream": False,
         "subgoal_focus": False, "use_onboard_student": False,
     },
-    # E10b（路线 B）：单 PyTorch 双流物理正交解耦 DirectVLN-v2（起止双短语去伪热点 + prev_action + 无语言三扇区净空门控 + 迟滞死区 + 软进度2步停机）
+    # E10b（路线 B）：单 PyTorch 双流物理正交解耦 DirectVLN-v2（起止双短语去伪热点 + 无污染因果差分 + 无语言三扇区净空门控 + 软进度2步停机校准）
     "E10b_clip448_dualstream_v2": {
         "backbone": "clip", "clip_image_size": 448, "temporal_arch": "causal_transformer", "temporal_layers": 4,
         "fusion_layers": 4, "joint_fusion": True, "full_episode": True,
-        "aux_supervision": True, "calibrate_stop": False,
+        "aux_supervision": True, "calibrate_stop": True,
         "use_dagger": True, "use_dagger_r2": True, "use_paraphrases": True,
         "use_pose_graph": True, "pg_gpu_warmup_steps": 4000,
         "corner_focus": True, "pg_spatial_only": True, "dual_stream": True,
         "subgoal_focus": False, "use_onboard_student": False,
     },
-    # E10c（路线 A）：全机载零特权双层耦合（高层 DirectVLN-v2 专精绕墙测地子目标与软进度到达 + 底层 46K 双帧光流与三扇区深度安全飞控器）
+    # E10c（路线 A）：全机载零特权双层耦合（高层 DirectVLN-v2 专精绕墙测地子目标与软进度到达选模 + 底层 46K 双帧光流与三扇区深度安全飞控器）
     "E10c_clip448_geosubgoal_onboard": {
         "backbone": "clip", "clip_image_size": 448, "temporal_arch": "causal_transformer", "temporal_layers": 4,
         "fusion_layers": 4, "joint_fusion": True, "full_episode": True,
-        "aux_supervision": True, "calibrate_stop": False,
+        "aux_supervision": True, "calibrate_stop": True,
         "use_dagger": True, "use_dagger_r2": True, "use_paraphrases": True,
         "use_pose_graph": True, "pg_gpu_warmup_steps": 4000,
         "corner_focus": True, "pg_spatial_only": True, "dual_stream": True,
@@ -376,9 +376,14 @@ def selection_score(metrics: dict, metric: str) -> float | None:
     if metric == "stop_auc":
         return None if stop_auc is None else float(stop_auc)
     if metric == "combined":
-        if macro_f1 is None or stop_auc is None:
+        if metrics.get("use_onboard_student"):
+            sub_f1 = (metrics.get("subgoal") or {}).get("macro_f1")
+            primary_f1 = sub_f1 if sub_f1 is not None else macro_f1
+        else:
+            primary_f1 = macro_f1
+        if primary_f1 is None or stop_auc is None:
             return None
-        return 0.5 * float(macro_f1) + 0.5 * float(stop_auc)
+        return 0.5 * float(primary_f1) + 0.5 * float(stop_auc)
     raise ValueError(f"Unknown select metric: {metric}")
 
 
@@ -753,21 +758,60 @@ def _dest_gate_word_loss(model: dv.DirectVLN, text_pack: dict | None, ref: torch
     return -(q * log_p).sum(dim=-1).mean()
 
 
-def _pg_dual_extra_loss(model: dv.DirectVLN, pg_out: dict, pg_batch: dict) -> torch.Tensor:
+def _pg_subgoal_progress_loss(model: dv.DirectVLN, pg_out: dict,
+                              pg_batch: dict) -> tuple[torch.Tensor, float, float]:
+    """在多房间同位姿双目标对上直接监督机载 subgoal_head(8桶测地方位+同图异目标边际) 与 progress_head。"""
+    temp_flat = pg_out["temporal"][:, 0].float()
+    sub_logits = model.predict_subgoal_logits(temp_flat)
+    prog_logit = model.predict_progress_logit(temp_flat)
+    if sub_logits is None or prog_logit is None:
+        return temp_flat.sum() * 0.0, 0.0, 0.0
+    bb = pg_batch["bearings"][:, 0]
+    has_b = bb < 8
+    loss_sub = (F.cross_entropy(sub_logits[has_b], bb[has_b], label_smoothing=0.05)
+                if bool(has_b.any()) else temp_flat.sum() * 0.0)
+    k = int(pg_batch["pair_count"].item())
+    z1, z2 = sub_logits[:k], sub_logits[k:]
+    b1, b2 = bb[:k].clamp(0, 7), bb[k:].clamp(0, 7)
+    diff_b = ((bb[:k] < 8) & (bb[k:] < 8) & (b1 != b2)).float()
+    s1 = z1.gather(1, b1.unsqueeze(1)).squeeze(1) - z2.gather(1, b1.unsqueeze(1)).squeeze(1)
+    s2 = z2.gather(1, b2.unsqueeze(1)).squeeze(1) - z1.gather(1, b2.unsqueeze(1)).squeeze(1)
+    sub_pair_margin = ((F.relu(1.0 - s1) + F.relu(1.0 - s2)) * diff_b).sum() / diff_b.sum().clamp(min=1.0)
+    loss_prog = F.smooth_l1_loss(torch.sigmoid(prog_logit), pg_batch["closeness"][:, 0].float())
+
+    preds_b = sub_logits.detach().argmax(-1)
+    sub_acc = float((preds_b[has_b] == bb[has_b]).float().mean()) if bool(has_b.any()) else 0.0
+    both_b = float((((preds_b[:k] == b1) & (preds_b[k:] == b2)).float() * diff_b).sum() / diff_b.sum().clamp(min=1.0))
+    return (0.95 * loss_sub + 0.55 * sub_pair_margin + 0.75 * loss_prog), sub_acc, both_b
+
+
+def _pg_stop_contrast_loss(vis_stop: torch.Tensor, stops: torch.Tensor, k: int) -> torch.Tensor:
+    stop_bce = F.binary_cross_entropy_with_logits(vis_stop, stops, pos_weight=vis_stop.new_tensor(9.0))
+    s1, s2 = stops[:k], stops[k:]
+    pos_first = (s1 > 0.5) & (s2 < 0.5)
+    pos_second = (s2 > 0.5) & (s1 < 0.5)
+    m1 = F.relu(2.2 - (vis_stop[:k] - vis_stop[k:])) * pos_first.float()
+    m2 = F.relu(2.2 - (vis_stop[k:] - vis_stop[:k])) * pos_second.float()
+    denom = (pos_first.float().sum() + pos_second.float().sum()).clamp(min=1.0)
+    return stop_bce + 0.55 * ((m1.sum() + m2.sum()) / denom)
+
+
+def _pg_dual_extra_loss(model: dv.DirectVLN, pg_out: dict, pg_batch: dict) -> tuple[torch.Tensor, float, float]:
     ref = pg_out["fused"]
     if not getattr(model.config, "dual_stream", False):
-        return ref.sum() * 0.0
+        return ref.sum() * 0.0, 0.0, 0.0
     loss_gate = _dest_gate_word_loss(model, pg_batch.get("text_pack"), ref)
+    sub_prog_loss, sub_acc, sub_both = _pg_subgoal_progress_loss(model, pg_out, pg_batch)
     pred_sec = model.predict_sector_dists(pg_out["fused"])
     if pred_sec is None or "sector_dists" not in pg_batch:
-        return 0.35 * loss_gate
+        return (0.35 * loss_gate + sub_prog_loss), sub_acc, sub_both
     loss_sec = F.smooth_l1_loss(pred_sec, pg_batch["sector_dists"].to(pred_sec.device))
-    return 0.35 * loss_gate + 0.45 * loss_sec
+    return (0.35 * loss_gate + 0.45 * loss_sec + sub_prog_loss), sub_acc, sub_both
 
 
 def _gpu_pg_step_loss(model: dv.DirectVLN, aux_heads: AuxSupervisionHeads | None,
                       pg_batch: dict) -> tuple[torch.Tensor, float, float]:
-    """GPU 常驻同位姿双目标对损失：同时监督动作/方位对比边际、视场内帧级到达与无语言三扇区净空。"""
+    """GPU 常驻同位姿双目标对损失：同时监督动作/方位对比边际、同图真假到达对比与无语言三扇区净空。"""
     pg_out = model.forward_cached(pg_batch["visual"], None, pg_batch["text_pack"])
     act_logits = pg_out["action_logits"][:, 0].float()
     vis_stop = model.visual_stop_logit(pg_out["fused"])[:, 0].float()
@@ -786,49 +830,52 @@ def _gpu_pg_step_loss(model: dv.DirectVLN, aux_heads: AuxSupervisionHeads | None
     s2_own = z2.gather(1, a2.unsqueeze(1)).squeeze(1)
     s1_on_a2 = z1.gather(1, a2.unsqueeze(1)).squeeze(1)
     pair_margin = ((F.relu(1.0 - (s1_own - s2_on_a1)) + F.relu(1.0 - (s2_own - s1_on_a2))) * diff).sum() / diff.sum().clamp(min=1.0)
-    stop_bce = F.binary_cross_entropy_with_logits(vis_stop, stops, pos_weight=vis_stop.new_tensor(8.0))
+    stop_loss = _pg_stop_contrast_loss(vis_stop, stops, k)
     metric_aux = aux_heads.pg_metric_loss(fused_flat, pg_batch) if aux_heads is not None else act_ce * 0.0
-    dual_extra = _pg_dual_extra_loss(model, pg_out, pg_batch)
+    dual_extra, sub_acc, sub_both = _pg_dual_extra_loss(model, pg_out, pg_batch)
 
+    if getattr(model.config, "dual_stream", False):
+        # 双流模式下预热期冻结时序层与动作头，直接热身融合层、8桶子目标头、软进度头、帧级到达对比与三扇区几何头
+        total = 0.65 * stop_loss + metric_aux + dual_extra
+        return total, sub_acc, sub_both
     preds = act_logits.detach().argmax(-1)
     acc = float((preds == acts).float().mean())
     both_ok = float((((preds[:k] == a1) & (preds[k:] == a2) & (a1 != a2)).float().sum() / diff.sum().clamp(min=1.0)))
-    if getattr(model.config, "dual_stream", False):
-        # 双流模式下预热期不锁死 ctrl_proj/action_head，仅通过融合层方位/米级进度/帧级到达与三扇区几何对齐空间表征
-        total = 0.60 * stop_bce + metric_aux + dual_extra
-        return total, acc, both_ok
-    total = act_ce + 0.65 * pair_margin + 0.60 * stop_bce + metric_aux + dual_extra
+    total = act_ce + 0.65 * pair_margin + 0.65 * stop_loss + metric_aux + dual_extra
     return total, acc, both_ok
 
 
 def _gpu_pg_spatial_loss(model: dv.DirectVLN, aux_heads: AuxSupervisionHeads | None,
                          pg_batch: dict) -> torch.Tensor:
-    """轨迹微调期仅对融合层 8 桶测地方位/测地距离/视场内到达与三扇区净空施加多房间正则，不覆盖 ±12° 转向头。"""
+    """轨迹微调期对融合层、机载 8 桶测地子目标头、软进度头、同图真假到达与三扇区净空施加多房间正则，不覆盖 ±12° 转向头。"""
     pg_out = model.forward_cached(pg_batch["visual"], None, pg_batch["text_pack"])
     vis_stop = model.visual_stop_logit(pg_out["fused"])[:, 0].float()
     fused_flat = pg_out["fused"][:, 0].float()
     stops = pg_batch["stops"][:, 0]
-    stop_bce = F.binary_cross_entropy_with_logits(vis_stop, stops, pos_weight=vis_stop.new_tensor(8.0))
-    dual_extra = _pg_dual_extra_loss(model, pg_out, pg_batch)
+    k = int(pg_batch["pair_count"].item())
+    stop_loss = _pg_stop_contrast_loss(vis_stop, stops, k)
+    dual_extra, _, _ = _pg_dual_extra_loss(model, pg_out, pg_batch)
     if aux_heads is None:
-        return stop_bce + dual_extra
+        return stop_loss + dual_extra
     metric_aux = aux_heads.pg_metric_loss(fused_flat, pg_batch)
     b_logits = aux_heads.fused_bearing(fused_flat)
     bb = pg_batch["bearings"][:, 0]
-    k = int(pg_batch["pair_count"].item())
     z1, z2 = b_logits[:k], b_logits[k:]
     b1, b2 = bb[:k].clamp(0, 7), bb[k:].clamp(0, 7)
     diff = ((bb[:k] < 8) & (bb[k:] < 8) & (b1 != b2)).float()
     s1 = z1.gather(1, b1.unsqueeze(1)).squeeze(1) - z2.gather(1, b1.unsqueeze(1)).squeeze(1)
     s2 = z2.gather(1, b2.unsqueeze(1)).squeeze(1) - z1.gather(1, b2.unsqueeze(1)).squeeze(1)
     pair_margin = ((F.relu(1.0 - s1) + F.relu(1.0 - s2)) * diff).sum() / diff.sum().clamp(min=1.0)
-    return 0.60 * stop_bce + 0.65 * pair_margin + metric_aux + dual_extra
+    return 0.65 * stop_loss + 0.65 * pair_margin + metric_aux + dual_extra
 
 
 def _collect_spatial_warmup_params(model: dv.DirectVLN, aux_heads: AuxSupervisionHeads | None) -> list:
     if getattr(model.config, "dual_stream", False):
-        # 严禁在 T=1 冻结 temporal 的预热阶段训练 ctrl_proj 与 action_head，防止训出绕过时序层的 80% 单帧记忆旁路
-        modules = [model.fusion, model.vis_stop_pre, model.vis_stop_head, model.sector_head, aux_heads]
+        # 冻结 temporal/ctrl_proj/action_head 防单帧旁路，同时预热 fusion、subgoal_head、progress_head、vis_stop 与 sector_head
+        modules = [
+            model.fusion, model.subgoal_head, model.progress_head,
+            model.vis_stop_pre, model.vis_stop_head, model.sector_head, aux_heads,
+        ]
     else:
         modules = [model.fusion, model.ctrl_proj, model.action_head, model.vis_stop_pre, model.vis_stop_head, aux_heads]
     params = []
@@ -1075,11 +1122,40 @@ def compute_metrics(action_logits: torch.Tensor, stop_logit: torch.Tensor, actio
     }
 
 
+def _compute_subgoal_metrics(sub_logits: torch.Tensor, bearings: torch.Tensor) -> dict:
+    valid = bearings < 8
+    if not bool(valid.any()):
+        return {"frames": 0, "accuracy": None, "adjacent_accuracy": None, "macro_f1": None}
+    y = bearings[valid].long().numpy()
+    p = sub_logits[valid].float().argmax(-1).numpy()
+    circ_diff = np.minimum((p - y) % 8, (y - p) % 8)
+    f1s = []
+    for b_cls in range(8):
+        sup = int((y == b_cls).sum())
+        pred_c = int((p == b_cls).sum())
+        tp_c = int(((y == b_cls) & (p == b_cls)).sum())
+        if sup > 0:
+            f1_c = (2.0 * tp_c / (sup + pred_c)) if (sup + pred_c) > 0 else 0.0
+            f1s.append(f1_c)
+    return {
+        "frames": int(y.size),
+        "accuracy": float((p == y).mean()),
+        "adjacent_accuracy": float((circ_diff <= 1).mean()),
+        "macro_f1": float(np.mean(f1s)) if f1s else None,
+    }
+
+
 def _first_confirmed_stop_step(probs: np.ndarray, threshold: float,
-                               min_steps: int = 5, streak_needed: int = 1) -> int | None:
+                               min_steps: int = 5, streak_needed: int = 1,
+                               progress: np.ndarray | None = None,
+                               min_progress: float = 0.0) -> int | None:
     streak = 0
+    max_prog = 0.0
     for idx, val in enumerate(probs):
-        eligible = (idx >= min_steps) and (float(val) >= threshold)
+        if progress is not None and idx < len(progress):
+            max_prog = max(max_prog, float(progress[idx]))
+        prog_ok = (min_progress <= 0.0) or (progress is None) or (max_prog >= min_progress)
+        eligible = (idx >= min_steps) and prog_ok and (float(val) >= threshold)
         streak = (streak + 1) if eligible else 0
         if streak >= streak_needed:
             return idx
@@ -1087,11 +1163,16 @@ def _first_confirmed_stop_step(probs: np.ndarray, threshold: float,
 
 
 def _episode_first_crossing_stats(ep_probs: list[np.ndarray], episodes: list[dvd.Episode],
-                                  threshold: float, min_steps: int = 5, streak_needed: int = 1) -> dict:
+                                  threshold: float, min_steps: int = 5, streak_needed: int = 1,
+                                  ep_progress: list[np.ndarray] | None = None,
+                                  min_progress: float = 0.0) -> dict:
     goal_hits, premature_stops, missed_stops = 0, 0, 0
     stoppable_eps = sum(1 for ep in episodes if ep.stops.sum() > 0)
-    for probs, ep in zip(ep_probs, episodes):
-        first_t = _first_confirmed_stop_step(probs, threshold, min_steps=min_steps, streak_needed=streak_needed)
+    for ep_i, (probs, ep) in enumerate(zip(ep_probs, episodes)):
+        prog_arr = ep_progress[ep_i] if (ep_progress is not None and ep_i < len(ep_progress)) else None
+        first_t = _first_confirmed_stop_step(
+            probs, threshold, min_steps=min_steps, streak_needed=streak_needed,
+            progress=prog_arr, min_progress=min_progress)
         if first_t is None:
             missed_stops += int(ep.stops.sum() > 0)
             continue
@@ -1102,6 +1183,7 @@ def _episode_first_crossing_stats(ep_probs: list[np.ndarray], episodes: list[dvd
         "threshold": float(threshold),
         "min_stop_steps": min_steps,
         "stop_confirm_streak": streak_needed,
+        "min_stop_progress": float(min_progress),
         "stoppable_episodes": stoppable_eps,
         "total_episodes": len(episodes),
         "episode_goal_stop_hits": goal_hits,
@@ -1113,26 +1195,33 @@ def _episode_first_crossing_stats(ep_probs: list[np.ndarray], episodes: list[dvd
 
 
 def calibrate_stop_threshold(ep_probs: list[np.ndarray], all_stop_logits: torch.Tensor,
-                             all_stops: torch.Tensor, episodes: list[dvd.Episode]) -> tuple[float, dict]:
-    """按与 DirectDinoAdapter 完全一致的最小起飞步数规则，在固定网格与经验高分位点联合校准 STOP 阈值。"""
+                             all_stops: torch.Tensor, episodes: list[dvd.Episode], *,
+                             min_steps: int = 5, streak_needed: int = 1,
+                             ep_progress: list[np.ndarray] | None = None,
+                             min_progress: float = 0.0) -> tuple[float, dict]:
+    """按与 DirectDinoAdapter 完全一致的最小步数、连帧确认与软进度门控规则，在固定网格与经验分位点联合校准 STOP 阈值。"""
     best_tau = 0.50
     best_obj = -1e9
-    best_diag = _episode_first_crossing_stats(ep_probs, episodes, 0.50, min_steps=5, streak_needed=1)
+    best_diag = _episode_first_crossing_stats(
+        ep_probs, episodes, 0.50, min_steps=min_steps, streak_needed=streak_needed,
+        ep_progress=ep_progress, min_progress=min_progress)
     probs_flat = torch.sigmoid(all_stop_logits.float()).cpu().numpy()
     true_flat = all_stops.long().cpu().numpy()
-    fixed_grid = {round(step / 100.0, 3) for step in range(44, 84, 2)}
-    quant_grid = {round(float(q), 4) for q in np.quantile(probs_flat, np.linspace(0.92, 0.992, 24))}
-    candidates = [t for t in sorted(fixed_grid | quant_grid) if 0.42 <= t <= 0.82]
+    fixed_grid = {round(step / 100.0, 3) for step in range(28, 86, 2)}
+    quant_grid = {round(float(q), 4) for q in np.quantile(probs_flat, np.linspace(0.84, 0.995, 28))}
+    candidates = [t for t in sorted(fixed_grid | quant_grid) if 0.26 <= t <= 0.84]
 
     for tau in candidates:
-        ep_stat = _episode_first_crossing_stats(ep_probs, episodes, tau, min_steps=5, streak_needed=1)
+        ep_stat = _episode_first_crossing_stats(
+            ep_probs, episodes, tau, min_steps=min_steps, streak_needed=streak_needed,
+            ep_progress=ep_progress, min_progress=min_progress)
         pred = (probs_flat >= tau).astype(np.int64)
         tp = int(((pred == 1) & (true_flat == 1)).sum())
         fp = int(((pred == 1) & (true_flat == 0)).sum())
         fn = int(((pred == 0) & (true_flat == 1)).sum())
         frame_f1 = (2.0 * tp / (2.0 * tp + fp + fn)) if (2 * tp + fp + fn) > 0 else 0.0
         obj = (2.0 * ep_stat["episode_goal_stop_hits"]
-               - 1.0 * ep_stat["episode_premature_stops"]
+               - 1.15 * ep_stat["episode_premature_stops"]
                + 1.0 * frame_f1)
         if obj > best_obj and ep_stat["episode_goal_stop_hits"] > 0:
             best_obj = obj
@@ -1141,13 +1230,35 @@ def calibrate_stop_threshold(ep_probs: list[np.ndarray], all_stop_logits: torch.
     return best_tau, best_diag
 
 
+def _collect_eval_slice(row_i: int, ep_idx: int, start: int, seg_len: int,
+                        out: dict, model: dv.DirectVLN, episodes: list[dvd.Episode],
+                        bufs: dict) -> None:
+    logits_row = out["action_logits"][row_i, :seg_len].float().cpu()
+    slogit_row = out["stop_logit"][row_i, :seg_len].float().cpu()
+    bufs["act"].append(logits_row)
+    bufs["stop"].append(slogit_row)
+    bufs["y_act"].append(torch.from_numpy(episodes[ep_idx].actions[start:start + seg_len]))
+    bufs["y_stop"].append(torch.from_numpy(episodes[ep_idx].stops[start:start + seg_len]))
+    bufs["y_bb"].append(torch.from_numpy(episodes[ep_idx].bearing_bins[start:start + seg_len]))
+    bufs["steps"].append(torch.arange(start, start + seg_len))
+    bufs["ep_prob"][ep_idx].append(torch.sigmoid(slogit_row).numpy())
+    if getattr(model.config, "dual_stream", False):
+        temp_seg = out["temporal"][row_i, :seg_len]
+        sub_l = model.predict_subgoal_logits(temp_seg)
+        prog_l = model.predict_progress_logit(temp_seg)
+        if sub_l is not None:
+            bufs["sub"].append(sub_l.float().cpu())
+        if prog_l is not None:
+            bufs["ep_prog"][ep_idx].append(torch.sigmoid(prog_l.float()).cpu().numpy())
+
+
 @torch.no_grad()
 def evaluate_protocol(model: dv.DirectVLN, episodes: list[dvd.Episode], store: list[torch.Tensor],
                       class_weights: torch.Tensor, pos_weight: torch.Tensor, stop_loss_weight: float,
                       *, full_episode: bool, use_cached: bool = False, text_bank: dict | None = None,
                       clip_len: int = CLIP_LEN, batch_size: int = BATCH_CLIPS,
                       threshold: float | None = None) -> tuple[dict, dict]:
-    """支持 16 帧切块清零与全轨迹因果延续两种验证协议，并输出前16步 vs 17+步分层准确率。"""
+    """支持 16 帧切块清零与全轨迹因果延续两种验证协议，同步评测子目标方位、无教师动作依赖度与协议一致停机命中率。"""
     model.eval()
     active_tau = float(model.config.stop_threshold if threshold is None else threshold)
     if full_episode:
@@ -1156,9 +1267,13 @@ def evaluate_protocol(model: dv.DirectVLN, episodes: list[dvd.Episode], store: l
         samples = [(idx, s, min(clip_len, len(ep) - s))
                    for idx, ep in enumerate(episodes) for s in range(0, len(ep), clip_len)]
 
-    act_list, stop_list, y_act_list, y_stop_list = [], [], [], []
-    step_pos_list = []
-    ep_prob_map: dict[int, list[np.ndarray]] = {i: [] for i in range(len(episodes))}
+    bufs = {
+        "act": [], "stop": [], "y_act": [], "y_stop": [], "y_bb": [], "steps": [], "sub": [],
+        "no_prev_act": [],
+        "ep_prob": {i: [] for i in range(len(episodes))},
+        "ep_prog": {i: [] for i in range(len(episodes))},
+    }
+    is_dual = bool(getattr(model.config, "dual_stream", False))
 
     for offset in range(0, len(samples), batch_size):
         chunk = samples[offset:offset + batch_size]
@@ -1167,24 +1282,33 @@ def evaluate_protocol(model: dv.DirectVLN, episodes: list[dvd.Episode], store: l
             vocab=model.vocab, max_len=model.config.max_instruction_len)
         out = _forward_batch(model, batch, use_cached)
         for row_i, (ep_idx, start, seg_len) in enumerate(chunk):
-            logits_row = out["action_logits"][row_i, :seg_len].float().cpu()
-            slogit_row = out["stop_logit"][row_i, :seg_len].float().cpu()
-            act_list.append(logits_row)
-            stop_list.append(slogit_row)
-            y_act_list.append(torch.from_numpy(episodes[ep_idx].actions[start:start + seg_len]))
-            y_stop_list.append(torch.from_numpy(episodes[ep_idx].stops[start:start + seg_len]))
-            step_pos_list.append(torch.arange(start, start + seg_len))
-            ep_prob_map[ep_idx].append(torch.sigmoid(slogit_row).numpy())
+            _collect_eval_slice(row_i, ep_idx, start, seg_len, out, model, episodes, bufs)
+        if is_dual and use_cached:
+            batch_np = dict(batch, prev_actions=torch.full_like(batch["prev_actions"], dv.PREV_ACTION_NONE))
+            out_np = _forward_batch(model, batch_np, True)
+            bufs["no_prev_act"].extend(
+                out_np["action_logits"][r_i, :s_len].float().cpu()
+                for r_i, (_, _, s_len) in enumerate(chunk)
+            )
 
-    cat_act = torch.cat(act_list)
-    cat_stop = torch.cat(stop_list)
-    cat_y_act = torch.cat(y_act_list)
-    cat_y_stop = torch.cat(y_stop_list)
-    cat_steps = torch.cat(step_pos_list)
+    cat_act = torch.cat(bufs["act"])
+    cat_stop = torch.cat(bufs["stop"])
+    cat_y_act = torch.cat(bufs["y_act"])
+    cat_y_stop = torch.cat(bufs["y_stop"])
+    cat_y_bb = torch.cat(bufs["y_bb"])
+    cat_steps = torch.cat(bufs["steps"])
 
     metrics = compute_metrics(
         cat_act, cat_stop, cat_y_act, cat_y_stop, class_weights, pos_weight,
         stop_loss_weight, threshold=active_tau)
+    metrics["use_onboard_student"] = bool(getattr(model.config, "use_onboard_student", False))
+    if bufs["sub"]:
+        metrics["subgoal"] = _compute_subgoal_metrics(torch.cat(bufs["sub"]), cat_y_bb)
+    if bufs["no_prev_act"]:
+        np_preds = torch.cat(bufs["no_prev_act"]).argmax(-1)
+        metrics["closed_loop_proxy"] = {
+            "no_teacher_prev_action_acc": float((np_preds == cat_y_act).float().mean()),
+        }
     preds = cat_act.argmax(-1)
     early_mask = cat_steps < 16
     late_mask = cat_steps >= 16
@@ -1194,15 +1318,22 @@ def evaluate_protocol(model: dv.DirectVLN, episodes: list[dvd.Episode], store: l
         "steps_16_plus_frames": int(late_mask.sum()),
         "steps_16_plus_acc": float((preds[late_mask] == cat_y_act[late_mask]).float().mean()) if late_mask.any() else None,
     }
-    ep_probs = [np.concatenate(ep_prob_map[i]) for i in range(len(episodes))]
-    metrics["episode_stop_sim"] = _episode_first_crossing_stats(ep_probs, episodes, active_tau)
+    ep_probs = [np.concatenate(bufs["ep_prob"][i]) for i in range(len(episodes))]
+    ep_prog = ([np.concatenate(bufs["ep_prog"][i]) for i in range(len(episodes))]
+               if is_dual and all(bufs["ep_prog"][i] for i in range(len(episodes))) else None)
+    min_st = int(getattr(model.config, "min_stop_steps", 5)) or 5
+    streak_n = max(1, int(getattr(model.config, "stop_confirm_streak", 1)))
+    min_pg = float(getattr(model.config, "min_stop_progress", 0.0))
+    metrics["episode_stop_sim"] = _episode_first_crossing_stats(
+        ep_probs, episodes, active_tau, min_steps=min_st, streak_needed=streak_n,
+        ep_progress=ep_prog, min_progress=min_pg)
     metrics["episodes"] = len(episodes)
     metrics["evaluation"] = {
         "protocol": "full_episode_causal" if full_episode else "non_overlapping_clip_chunks",
         "clip_len": None if full_episode else clip_len,
         "hidden_reset_per_chunk": not full_episode,
     }
-    raw_pack = {"ep_probs": ep_probs, "stop_logits": cat_stop, "stops": cat_y_stop,
+    raw_pack = {"ep_probs": ep_probs, "ep_progress": ep_prog, "stop_logits": cat_stop, "stops": cat_y_stop,
                 "action_logits": cat_act, "actions": cat_y_act}
     return metrics, raw_pack
 
@@ -1630,6 +1761,9 @@ def run_train(args) -> int:
             "epoch": epoch, "arm": args.arm, "train": tr_epoch,
             "val_acc": val_metrics["action"]["accuracy"],
             "val_macro_f1": val_metrics["action"]["macro_f1"],
+            "val_subgoal_acc": (val_metrics.get("subgoal") or {}).get("accuracy"),
+            "val_subgoal_macro_f1": (val_metrics.get("subgoal") or {}).get("macro_f1"),
+            "val_no_prev_acc": (val_metrics.get("closed_loop_proxy") or {}).get("no_teacher_prev_action_acc"),
             "val_stop_auc": val_metrics["stop"]["auc"],
             "val_stop_pr_auc": val_metrics["stop"]["pr_auc"],
             "selection_score": score, "best_score": best_score, "best_epoch": best_epoch,
@@ -1639,9 +1773,10 @@ def run_train(args) -> int:
         epoch_records.append(rec)
         append_jsonl(curves_path, rec)
         save_checkpoint(last_path, model, {"epoch": epoch, "score": score}, dino_info, clip_info, aux_heads=aux_heads)
+        sub_tag = f" subF1={rec['val_subgoal_macro_f1']:.4f}" if rec["val_subgoal_macro_f1"] is not None else ""
         print(f"[{args.arm or 'train'} ep {epoch:02d}/{args.epochs}] "
               f"loss={tr_epoch['loss']:.4f} val_acc={rec['val_acc']:.4f} "
-              f"mF1={rec['val_macro_f1']:.4f} stopAUC={rec['val_stop_auc']:.4f} "
+              f"mF1={rec['val_macro_f1']:.4f}{sub_tag} stopAUC={rec['val_stop_auc']:.4f} "
               f"peak={peak_mb}MB ({rec['epoch_seconds']}s)", flush=True)
 
         if (time.monotonic() - started) / 60.0 > args.max_minutes:
@@ -1661,12 +1796,18 @@ def run_train(args) -> int:
         clip_len=args.clip_len, batch_size=args.batch_size)
     stop_cal_diag = causal_val["episode_stop_sim"]
     if args.calibrate_stop:
+        cal_min_st = int(getattr(model.config, "min_stop_steps", 5)) or 5
+        cal_streak = max(1, int(getattr(model.config, "stop_confirm_streak", 1)))
+        cal_min_pg = float(getattr(model.config, "min_stop_progress", 0.0))
         best_tau, stop_cal_diag = calibrate_stop_threshold(
-            raw_pack["ep_probs"], raw_pack["stop_logits"], raw_pack["stops"], val_eps)
+            raw_pack["ep_probs"], raw_pack["stop_logits"], raw_pack["stops"], val_eps,
+            min_steps=cal_min_st, streak_needed=cal_streak,
+            ep_progress=raw_pack.get("ep_progress"), min_progress=cal_min_pg)
         model.config = dataclasses.replace(
-            model.config, stop_threshold=best_tau, min_stop_steps=5, stop_confirm_streak=1)
+            model.config, stop_threshold=best_tau, min_stop_steps=cal_min_st, stop_confirm_streak=cal_streak)
         save_checkpoint(best_path, model, {"epoch": best_epoch, "score": best_score,
-                                           "calibrated_stop_threshold": best_tau}, dino_info, clip_info)
+                                           "calibrated_stop_threshold": best_tau}, dino_info, clip_info,
+                        aux_heads=aux_heads)
         causal_val, _ = evaluate_protocol(
             model, val_eps, val_store, class_weights, pos_weight, args.stop_loss_weight,
             full_episode=True, use_cached=use_cached, text_bank=text_bank,
@@ -1713,6 +1854,10 @@ def run_train(args) -> int:
         "best_val": {
             "action_accuracy": primary_val["action"]["accuracy"],
             "action_macro_f1": primary_val["action"]["macro_f1"],
+            "subgoal_accuracy": (primary_val.get("subgoal") or {}).get("accuracy"),
+            "subgoal_adjacent_accuracy": (primary_val.get("subgoal") or {}).get("adjacent_accuracy"),
+            "subgoal_macro_f1": (primary_val.get("subgoal") or {}).get("macro_f1"),
+            "no_teacher_prev_action_acc": (primary_val.get("closed_loop_proxy") or {}).get("no_teacher_prev_action_acc"),
             "stop_precision": primary_val["stop"]["precision"],
             "stop_recall": primary_val["stop"]["recall"],
             "stop_f1": primary_val["stop"]["f1"],

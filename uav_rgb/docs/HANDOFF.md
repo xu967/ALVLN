@@ -59,3 +59,19 @@ bash tools/git_mirror_alvln.sh
 
 1. **跨公寓零样本结构泛化提升**：当前 `E8b/E8c` 在 4 个开发公寓的未见新航线、未见测试指令与未见验证轨迹上均取得 `2x–5x` 闭环提升，但在完全零样本的后 3 个新公寓（`unseen_3apts`：零轨迹、零位姿图样本）上仍受限于 4 个训练公寓的场景多样性。下一步可将开源大规模室内/室外 3DGS 或 Matterport/HM3D 多房间渲染轨迹纳入 Stage-0 图文米级预对齐，打破 4 公寓几何过拟合瓶颈。
 2. **闭环在线 Pure-Pursuit DAgger 第二轮微调**：以当前 `E8c`（`val_unseen_apt SR = 0.333`）作为采集策略，在训练公寓前 25 条航线上采集在线偏移恢复样本并微调 6 轮，进一步降低走廊拐角处的擦碰率。
+
+## 5. 2026-12-08 更新：E11b 结果与方向
+
+**E10 端到端动作脉冲主线判定失败，不要再以 `train.py direct_vln` 重跑三臂作为主线。** E11b（`exp-direct-vln-e11-20261208`）三臂 7 基准 + 四重反事实闭环 `DONE rc=0 failed=0 @ 06:03:12`：
+
+- 三臂最高 `val_unseen_apt` SR `1/15 = 6.7%`，`unseen_3apts` 全 `0/21`，`pairs_20` 最高 `2/40 = 5.0%`，`pair-both` 全 0，两两 McNemar 全部 `p=1.0`。
+- `E10b` 的 `val` OSR `46.7%` 但 SR `6.7%`、CR `86.7%`（14/15 碰撞）；`E10c` CR `86.7–100%`；`E10a` CR `40.0%` 但有 2 提前停 + 2 飞过未停。**高层能靠近目标，底层避障/停机是主瓶颈。**
+- 离线：`E10a` acc 0.612 / mF1 0.288；`E10b` acc 0.444 / mF1 0.281 / 子目标 0.835；`E10c` acc 0.397 / mF1 0.273 / 子目标 0.669；三臂 episode 到达停机均 `0/13`。动作 acc 全部低于恒前进 0.687，E10b/E10c 子目标低于恒“正前”0.875。
+- 完整表：`docs/results.md` 2026-12-08 E11b 节；过程：`docs/worklog/2026-12-08-0517-direct-vln-e11b-e10b-retrain-and-closedloop.md`。
+
+**下一步按 `docs/PLAN_2026-12-08_hierarchical_grounder.md` 执行**：
+1. **E12a**：`E10b` 高层 + 46K 控制器（`--onboard-student-ckpt`），先不改正到达规则；门禁 `val` CR ≤ 0.25、OSR ≥ 0.40。
+2. **E12b**：加到达规则（目标在画内 + 中心扇区 ≤ 0.9 m + 连续 2 步 → `near_goal=1` → 允许 46K 学生 STOP）；门禁 SR ≥ 0.4（15 集 pilot）、早停 ≤ 0.2、至少 1 条成功视频。
+3. **E12c/E13**：E10b 高层 vs 4B VLM grounder 对照；3DGS 数据工厂 + 小 grounder 蒸馏；E14 再加 UP/DOWN 与 3D 评测。
+
+**视频**：E10a `val_unseen_apt tr_14/15`（NE 0.76 m、SPL 0.92）已用同一 checkpoint/seed 重跑录像，路径 `/root/rivermind-data/uav_rgb/tmp/video-e10a-val-20261208/sage3d_839992/tr_14_15/views.mp4`，已确认 **1280×720、10 fps、175 帧（约 17.5 s）**，重跑结果为 `SUCCESS stop 0.76 m`；这是 1/15 的单条成功样例，不能代表总体 SR。E8b `ti_0_0`（NE 0.43、SPL 0.93）是历史备选，但 839992 曾进其位姿图，不能当当前干净结果。

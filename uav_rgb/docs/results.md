@@ -2,6 +2,117 @@
 
 本文件只记录真实跑出的命令、输出与指标，并与 `docs/worklog/` 的过程记录分开；追加不覆盖。
 
+## 2026-12-08 13:22 协议标定矩阵：E8c→E11b 掉分归因与主线基线
+
+同一批 89 集（`fresh15` 3 训练公寓 skip 25 limit 5 / `seen13` SAGE 测试航线 / `unseen21` 后 3 公寓 limit 8 / `pairs40` 同起点异目标），seed 0，`--videos 0`。不飞 `val_unseen_apt`（它是 DirectVLN 与 46K 的选模集）。v2 = `--collision-model v2 --level-horizon`。主矩阵 52 子任务 6 路、弧线归因 12 子任务 2 路同时跑，12:42–13:22 全部写出报告（主矩阵 `DONE` 里 `rc=1 ok=64/52` 是计数把补充臂也算进去了，52 个子任务都有 `vln_eval.json`，无 `FAIL`）。脚本与汇总：`/root/rivermind-data/uav_rgb/exp-calib-protocol-20261208/{run_matrix.sh,run_matrix_arcfix.sh,summarize.py,summary.md}`。
+
+| 臂 | fresh15 S/O/C | seen13 S/O/C | unseen21 S/O/C | pairs40 S/O/C | 合计 SR | pair-both |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| teacher v1 / v2 | 15/15/0 · 13/13/1 | 12/13/0 · 13/13/0 | 16/16/5 · 15/16/4 | 35/37/2 · 37/37/0 | 78 · 78 | 15 · 17 /20 |
+| gt_bearing v1 / v2 | 13/13/2 · 13/13/0 | 12/12/1 · 12/12/0 | 10/12/9 · 9/10/9 | 30/32/7 · 28/29/5 | 65 · 62 | 11 · 10 /20 |
+| locator v1 / v2 | 8/9/4 · 7/8/4 | 7/9/2 · 7/9/1 | 8/8/9 · 7/7/10 | 20/23/9 · 19/22/10 | 43 · 40 | 6 · 3 /20 |
+| e8c v1 | 1/2/5 | 2/4/4 | 0/0/7 | 3/9/11 | 6 | 0 |
+| e8c 只 coll v2 / 只 level / 只 arc / 全开 | | | | | 5 / 4 / 6 / 3 | 0 |
+| e10a v1 | 0/1/8 | 0/3/7 | 0/2/14 | 0/4/25 | 0 | 0 |
+| e10b v1 | 2/4/8 | 0/3/6 | 0/2/9 | 2/5/17 | 4 | 0 |
+| e10b v2 关 arc | 1/3/7 | 0/1/5 | 0/2/14 | 1/3/16 | 2 | 0 |
+| e10c v2 关 arc | 0/5/10 | 0/1/13 | 0/0/20 | 1/7/31 | 1 | 0 |
+| e12a（E10b 高层 + 46K）v2 关 arc | 1/2/10 | 0/0/11 | 0/0/18 | 1/3/35 | 2 | 0 |
+
+逐集精确 McNemar（按 组+key 对齐，89 集）：teacher v1↔v2 `6:6 p=1`；gt_bearing v1↔v2 `8:5 p=0.58`；locator v1↔v2 `8:5 p=0.58`；e8c v1↔coll2 `1:0 p=1`、↔level `3:1 p=0.63`、↔arc `0:0 p=1`、↔全开 `4:1 p=0.38`；e8c v1↔e10a v1 `6:0 p=0.031`；e8c v1↔e10b v1 `6:4 p=0.75`；locator v1↔e8c v1 `37:0 p=1.5e-11`；gt_bearing v2↔e12a `60:0 p=1.7e-18`；locator v2↔e12a `38:0 p=7.3e-12`。
+
+读法：
+1. **新协议不是掉分原因。** v1→v2 对 teacher / gt_bearing / locator 都不显著（gt_bearing 62/89、CR 14/89 = 0.157，满足"掉幅 ≤10 pp 且 CR ≤ 0.25"门禁），后续统一用 v2 + level_horizon。v1 复跑 gt_bearing 65、locator 43、e8c 6，与 11-30 旧数（65 / 44 / 6）一致，未提交代码没有改变旧路径行为。
+2. **弧线转弯缺陷（B1）不是 E10c 失败的主因。** E8c 打开 arc 逐集不变（0:0）；E10c 关掉 arc 后仍 1/89、CR 74/89。E10c / E12a 的问题在高层方位：同一个 46K 拿真值方位 62/89，拿 E10b/E10c 的子目标只有 1–2/89。
+3. **E10 的 P0 清洗比 E8c 更差。** 同协议 v1 下 e10a 0/89、e8c 6/89（p=0.031）。
+4. **E12a 门禁未过**（OSR ≥ 0.40 且 CR ≤ gt_bearing+0.10）：e12a 合计 OSR 5/89、CR 74/89。E12b 不再继续。
+5. 主线（locator + 46K）离天花板还差 22 集（40 vs 62）；`unseen21` 上 gt_bearing 也只有 9/21、CR 9/21，而 teacher 15/21，后 3 个新公寓里 46K 的避障也是瓶颈。
+
+决议（用户 2026-12-08 16:50 确认）：主线改为"已知场地"设定（locator 预建图像库 + 46K），零地图端到端降为支线；不改执行器 ARC 偏航系数，评测默认关闭 `--arc-turn`（`tools/eval_direct_vln_suite.py` 改为显式 `--arc-turn` 才开启）。
+
+### 主线新协议基线（fresh60 × 3 种子，v2 + level_horizon，17:04 完成）
+
+`/root/rivermind-data/uav_rgb/exp-locator-v2-baseline-20261208`（`run_main.sh`，48 子任务 8 路并行，16:52–17:04，`DONE rc=0 ok=48/48`）。4 个开发公寓 train 航线第 26–40 条。
+
+| 臂 | s0 | s1 | s2 | SR | OSR | CR | n |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| gt_bearing | 45/60 | 47/60 | 48/60 | 0.778 | 0.783 | 0.144 | 180 |
+| locator_true_goal | 42/60 | 42/60 | 46/60 | 0.722 | 0.733 | 0.189 | 180 |
+| locator | 30/60 | 34/60 | 35/60 | 0.550 | 0.561 | 0.172 | 180 |
+| no_bearing | 0/60 | 0/60 | 0/60 | 0.000 | 0.000 | 0.028 | 180 |
+
+McNemar：locator↔locator_true_goal `1:32 p=7.9e-9`，locator↔gt_bearing `9:50 p=5.3e-8`。选目标全对能多 31 集（+17 pp），是最大的一块。
+
+**口径警告（子代理 17:02 审计）**：这一轮 locator 的选目标仍用旧留出协议：`pick_goal` 只拿掉完全相同的那一句，同航线的兄弟句子与 holdout/final 航线（train 第 55 条起）的例句都在分类器训练集里，locator 行偏高。17:04 已改 `proto/locator.py`（封存航线例句不进训练，选目标时整条航线拿掉），新口径复测见下一节。
+
+### 整航线留出后的 locator 复测（17:14 完成）
+
+`/root/rivermind-data/uav_rgb/exp-locator-clean-20261208`（`run_clean.sh`，16 子任务 8 路并行，17:06–17:14，`DONE rc=0 ok=16/16`）。除选目标的留出协议外，场景、航线、种子、协议逐集相同。
+
+| 组 | n | 旧口径成功 | 新口径成功 | 新口径碰撞 | 旧成新败 : 新成旧败 | McNemar p |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| fresh60 × 3 种子 | 180 | 99（0.550） | **36（0.200）** | 25 | 65 : 2 | 3.1e-17 |
+| fresh15 | 15 | 7 | 4 | 3 | 3 : 0 | 0.25 |
+| seen13 | 13 | 7 | 4 | 1 | 3 : 0 | 0.25 |
+| unseen21 | 21 | 7 | 2 | 10 | 5 : 0 | 0.063 |
+| pairs40 | 40 | 19 | 7 | 7 | 12 : 0 | 4.9e-4 |
+
+读法：
+1. **locator 以前的成绩大半来自背同航线兄弟句。** 干净口径下 fresh60 成功率 0.200，给真目标时 0.722；选目标是唯一的大瓶颈（差 52 pp）。2026-11-29 至 12-08 所有 locator 闭环数（含主表 0.439、holdout、fresh 0.500）都带这个泄漏，不能再当方法成绩引用。
+2. 89 集合计 17/89，仍高于 E8c 端到端 6/89（同批集、DirectVLN 只训练前 25 条航线，无此泄漏）。
+3. 离线（子代理，`tmp/locator-x3-20261208/`）：整航线留出的选目标 top1 只有 0.27–0.30；66% 的开发句真目标在训练句里一句都没有，只能靠目标名字。
+
+### X3-B 库图视觉打分（离线，否决）
+
+整航线留出，A 半（659 句）选参、B 半（554 句）报数：分类器 top1/3/5 = 0.303/0.464/0.543，融合 CLIP-B/32 库图 CLS 相似度后 0.300/0.464/0.531，纯视觉 top1 0.079；SAGE 测试航线句 62 句 0.258 → 0.258。权重不稳定，增益在噪声内，不接进闭环。patch 存档于 `tmp/locator-x3-20261208/x3b/x3b_locator.patch`（未应用）。
+
+## 2026-12-08 E11b：E10b 单臂补训 + 三臂 7 基准与四重反事实闭环
+
+`E11` 于 `03:27` 因 E10b 三臂并行 OOM 失败；本轮以 `UAVRGB_DIRECT_PG_JOBS=1` 单臂补训 E10b，并修复 `tools/eval_direct_vln_suite.py` 的单子任务失败中止问题，随后对 `E10a / E10b / E10c` 跑 7 基准 + 四重反事实闭环（`collision_model=v2`、`level_horizon=True`、`arc_turn=True`、`seed=0`、6 workers）。
+
+### 1. 离线（`collect_val`：未见公寓 `sage3d_839992`，15 集 / 1019 帧）
+
+| 实验臂 | best epoch | 动作 acc | macro-F1 | 子目标 acc | STOP AUC | STOP PR-AUC | episode 到达停机 |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `E10a_clip448_p0_clean_control` | 3 | 0.612 | 0.288 | — | 0.759 | 0.036 | 0/13（早停 3、漏停 11） |
+| `E10b_clip448_dualstream_v2` | 9 | 0.444 | 0.281 | 0.835（邻桶 0.985） | 0.801 | 0.070 | 0/13（漏停 13） |
+| `E10c_clip448_geosubgoal_onboard` | 8 | 0.397 | 0.273 | 0.669（邻桶 0.948） | 0.811 | 0.067 | 0/13（漏停 13） |
+
+恒前进基线：动作 acc `0.687`、macro-F1 `0.204`；恒“正前”子目标基线：acc `0.875`。`E10a` 动作 acc 低于恒前进但 macro-F1 高于它；`E10c` 子目标 acc 低于恒“正前”，且选模指标 `0.5*subgoal_macro_f1 + 0.5*stop_auc` 选中了第 8 轮（子目标 acc 从第 5 轮的 0.849 塌到 0.669），说明选模被 13 个 STOP 正例的 AUC 波动带偏。
+
+### 2. 闭环（7 基准；SR / OSR / SPL / CR，`seed=0`，单种子）
+
+命令：`bash exp-direct-vln-e11-20261208/run_eval.sh`（`tools/eval_direct_vln_suite.py`，6 workers，`--with-counterfactuals`，`collision_model=v2 / level_horizon / arc_turn`）；`DONE: rc=0 failed=0 finished_at=06:03:12`，墙钟 `1408.15 s`。
+
+| 实验臂 | `task73` (1) | `val_unseen_apt` (15) | `fresh_unseen_routes` (15) | `sage_test_unseen` (13) | `same_start_pairs` (12) | `pairs_20` (40) | `unseen_3apts` (21) |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `E10a_clip448_p0_clean_control` | 0 / 0 / 0 / 100.0 | **6.7 / 26.7 / 6.2 / 40.0** | 0 / 6.7 / 0 / 53.3 | 0 / 15.4 / 0 / 76.9 | **8.3 / 8.3 / 7.6 / 41.7** | 2.5 / 7.5 / 2.3 / 60.0 | 0 / 0 / 0 / 66.7 |
+| `E10b_clip448_dualstream_v2` | 0 / 0 / 0 / 100.0 | **6.7 / 46.7 / 4.3 / 86.7** | **6.7 / 13.3 / 4.2 / 73.3** | 0 / 0 / 0 / 69.2 | **8.3 / 16.7 / 6.6 / 66.7** | **5.0 / 12.5 / 4.3 / 72.5** | 0 / 4.8 / 0 / 85.7 |
+| `E10c_clip448_geosubgoal_onboard` | 0 / 0 / 0 / 100.0 | **6.7 / 40.0 / 4.3 / 86.7** | 0 / 13.3 / 0 / 93.3 | 0 / 7.7 / 0 / 100.0 | 0 / 8.3 / 0 / 83.3 | 0 / 10.0 / 0 / 92.5 | 0 / 4.8 / 0 / 90.5 |
+
+失败归因（成功 / 提前停 / 飞过未停 / 原地摆头 / 碰撞或偏航）：
+- `E10a`：`val` 1/2/2/0/10；`fresh` 0/6/0/0/9；`pairs_20` 1/8/0/0/31；`unseen_3apts` 0/3/0/1/17。
+- `E10b`：`val` 1/0/0/0/14；`fresh` 1/3/0/0/11；`pairs_20` 2/5/1/0/32；`unseen_3apts` 0/2/1/0/18。
+- `E10c`：`val` 1/1/0/0/13；`fresh` 0/1/0/0/14；`pairs_20` 0/2/0/0/38；`unseen_3apts` 0/1/1/0/19。
+
+读法：
+1. **三臂都没有可用的闭环 SR**：最高 `val_unseen_apt` 1/15 = 6.7%，`unseen_3apts` 全 0，`pairs_20` 最高 2/40 = 5.0%。
+2. **OSR 明显高于 SR，失败主因是碰撞**：`E10b` 在 `val` 上 OSR 46.7%、SR 6.7%，14/15 集碰撞；`E10c` OSR 40.0%、SR 6.7%，13/15 碰撞；`E10a` OSR 26.7%、SR 6.7%，10/15 碰撞 + 2 提前停 + 2 飞过未停。即模型常能“靠近目标”，但停不下来/撞上去；`E10b/E10c` 的碰撞率（73.3–100%）显著高于 `E10a`（40.0–76.9%）。
+3. **同起点双成功全 0**：`same_start_pairs` 与 `pairs_20` 的 `pair-both` 均为 0；`pairs_20` 正确指令只成功 1–2/40，换指令后仍停在原目标 0–1/40；McNemar `p=1.0`（n 太小），没有语言条件化的证据。
+4. **三臂差异不显著**：所有两两 McNemar `p=1.0`；`E10b` 名义上 OSR 最高，但碰撞率也高，不能宣称优于 `E10a`。
+
+### 3. 四重反事实与 McNemar
+
+- `E10b cf_zero_val`：SR 0 / OSR 20.0 / CR 46.7；`cf_zero_fresh`：SR 0 / OSR 20.0 / CR 53.3。空指令下仍能到达 20% OSR，但正确指令 OSR 46.7%、CR 86.7%——语言改变了行为，但主要是“更激进地撞”。
+- `E10b cf_blind_val/fresh`：SR 0 / OSR 0 / CR 0；`Yaw_Spin_Stall` 13/15、12/15。全黑画面下策略原地摆头，不前进、不碰撞。
+- `E10c cf_zero_val/fresh`：SR 0 / OSR 0 / CR 0；`Yaw_Spin_Stall` 14/15、13/15。`cf_blind_val/fresh` 同样 0/0/0，摆头 14/15、13/15。空指令或全黑时路线 A 直接原地扫描。
+- `cf_swap_val/fresh` 只有 `n=1`：SAGE 场景没有同起点异目标对，`--counterfactual swap` 在 `val_unseen_apt/fresh` 上不可用（EVAL_STANDARD §5.7 已注明）；语言因果应看 `same_start_pairs`/`pairs_20` 的 `pair-both` 与 McNemar，而不是这两行。
+- 两两 McNemar：`E10a vs E10b`、`E10a vs E10c`、`E10b vs E10c` 在 7 个基准上全部 `p=1.0`。单种子、n=1–40，不能据此排臂。
+
+### 4. 成功集与视频
+
+E11b 全场 9 条成功集（E10a 3、E10b 5、E10c 1；分母各 117 集）：`E10a val tr_14/15`（NE 0.76 m、SPL 0.92）、`E10a pairs_20 p01_own/0`（NE 0.83、SPL 0.91）、`E10b fresh tr_30/18`（NE 0.25、SPL 0.63）、`E10b val tr_3/3`（NE 0.72、SPL 0.65）、`E10b pairs_20 p01_own/0` 与 `p03_own/0`、`E10c val tr_3/3`。评测默认 `--videos` 只录每个场景前 N 集，这些成功集都没有录像；已用 `E10a` 同一 checkpoint/seed 重跑 `val_unseen_apt` 15 集并全部录像（`/root/rivermind-data/uav_rgb/tmp/video-e10a-val-20261208`），目标视频为 `sage3d_839992/tr_14_15/views.mp4`，**已确认 1280×720、10 fps、175 帧（约 17.5 s）、1.5 MB，重跑结果为 `SUCCESS stop 0.76 m`（NE 0.756、SPL 0.925、32 步、0.43 切换/m）**。**注意：这是 1/15 的单条成功样例，不能代表总体 SR；E10b 的 fresh 成功样例未重跑录像。**
+
 ## 2026-12-07 18:10 第二轮在线闭环 DAgger（`E9a / E9b / E9c`）实测结果与四路多 Agent 根因审计发现
 
 在 3 套训练公寓（`840139 / 841012 / 841150`）的 `train` 前 25 条允许训练航线上以 `E8c` 策略采集 120 集（119 集非空共 13,694 帧）第二轮在线闭环恢复轨迹（`/root/rivermind-data/uav_rgb/t5-640-dagger-r2-e8c-20261207`），保持 `PARALLEL_LOCKED_ARGS` 全部超参数锁定不变，按 `2+1` 分批并行完成 `E9a / E9b / E9c` 训练与 5 进程 7 基准加置零反事实闭环评测（产物目录：`/root/rivermind-data/uav_rgb/exp-direct-clip-tf-dagger-r2-20261207`，`DONE rc=0`）。

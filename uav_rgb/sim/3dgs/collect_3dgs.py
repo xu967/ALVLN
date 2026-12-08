@@ -39,6 +39,7 @@ TOOLS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if TOOLS not in sys.path:
     sys.path.insert(0, TOOLS)
 from teacher import ACTIONS, TEACHER_VERSION, expert_action  # noqa: E402
+ACTION_LABELS = (*ACTIONS, "ARC_LEFT", "ARC_RIGHT")
 import split_manifest as sm  # noqa: E402
 import nav_cond  # noqa: E402   学生条件输入的名字（prev-action）与 Gazebo 线同一套
 
@@ -164,10 +165,11 @@ class StudentAdapter:
 
     name = "student"
 
-    def __init__(self, student, goal_fn=None, rgb_transform=None):
+    def __init__(self, student, goal_fn=None, rgb_transform=None, *, allow_student_stop=True):
         self.student = student
         self.goal_fn = goal_fn
         self.rgb_transform = rgb_transform
+        self.allow_student_stop = bool(allow_student_stop)
         pdim = getattr(student, "prev_dim", 0)
         req_cond = nav_cond.COND_VLN_NAV if pdim == nav_cond.VLN_NAV_DIM else nav_cond.COND_PREV_ACTION
         validate = getattr(student, "validate_inputs", None)
@@ -192,11 +194,12 @@ class StudentAdapter:
         self._last_avoid_dir = YAW_LEFT
 
     def note_executed(self, action):
-        """记录外层实际执行的动作，供下一步条件和视觉语言记忆使用。"""
-        self.last_executed = action
+        """记录外层实际执行的动作（协调弧线 4/5 归一为左/右转向 2/3），供下一步 4 维条件与记忆使用。"""
+        norm_act = YAW_LEFT if action == 4 else (YAW_RIGHT if action == 5 else action)
+        self.last_executed = norm_act
         note_step = getattr(self.goal_fn, "note_step", None)
         if note_step is not None:
-            note_step(action)
+            note_step(norm_act)
 
     @staticmethod
     def _has_visual_signal(rgb_in, sectors):
@@ -256,7 +259,10 @@ class StudentAdapter:
         proposed, infer_ms, probs = self.student.act(msg, **kw)
         model_stop = bool(getattr(self.student, "last_stop_requested", False))
         grounding = getattr(self.goal_fn, "last_vg", None)
-        self.stop_requested = model_stop if grounding is None else self.goal_fn.confirmed_target
+        if not self.allow_student_stop:
+            self.stop_requested = False
+        else:
+            self.stop_requested = model_stop if grounding is None else self.goal_fn.confirmed_target
         action, intervention = proposed, None
         if self.stop_requested:
             action, intervention = SAFE_NEUTRAL, "task_stop"
@@ -562,7 +568,7 @@ def run_episode(scene, out_dir, renderer, occ, params, policy, steps, hold_s, da
             # validity.physics_verified=False 让 preprocess 拒收；不改 cf_sitl。
             # state 的 vx/vy 是世界(nav)系（cf_blackbox / cf_sitl_proc 都是），投影到窗口末航向得机体系前向分量。
             vx_body = state["vx"] * math.cos(state["yaw"]) + state["vy"] * math.sin(state["yaw"])
-            back_streak = back_streak + 1 if (action == FORWARD_SLOW and vx_body < -ANOMALY_BACK_VX) else 0
+            back_streak = back_streak + 1 if (action in (FORWARD_SLOW, 4, 5) and vx_body < -ANOMALY_BACK_VX) else 0
             if back_streak >= ANOMALY_BACK_WINDOWS:
                 anomaly = {"step": i, "kind": "backward_under_forward", "windows": back_streak,
                            "vx_body_mps": round(vx_body, 3), "displacement_m": round(dist, 3)}
@@ -613,7 +619,8 @@ def run_episode(scene, out_dir, renderer, occ, params, policy, steps, hold_s, da
                 "action_end_ns": ts1,
             })
             rows_ok += 1
-            print(f"step {i}: {ACTIONS[action]} pos=({x:.2f},{y:.2f},{state['z']:.2f}) "
+            act_label = ACTION_LABELS[action] if 0 <= int(action) < len(ACTION_LABELS) else str(action)
+            print(f"step {i}: {act_label} pos=({x:.2f},{y:.2f},{state['z']:.2f}) "
                   f"yaw={yaw:.1f} d={dist:.2f} collide={collided} "
                   f"render={ms:.1f}ms infer={infer_ms}", file=sys.stderr)
             if anomaly is not None:

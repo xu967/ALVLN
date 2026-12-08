@@ -335,11 +335,11 @@ def _dual_phrase_spatial_affinity(aligned_patches: torch.Tensor, goal_vec: torch
 
     # 减去起点物体激活，抑制起飞后看到身旁起点家具就提前触发 STOP
     sim_contrast = (sim_goal - 0.45 * F.relu(sim_start - 0.18)) * has_goal
-    cal_sim = ((sim_contrast - 0.21) * 14.0).clamp(-4.0, 4.0) * has_goal
+    cal_sim = ((sim_contrast - 0.19) * 14.0).clamp(-4.0, 4.0) * has_goal
     smooth_cal = F.avg_pool2d(
         cal_sim.view(-1, 1, grid_side, grid_side), kernel_size=3, stride=1, padding=1
     ).view(-1, grid_side * grid_side)
-    close_ind = torch.sigmoid((sim_goal - 0.265) * 18.0) * has_goal
+    close_ind = torch.sigmoid((sim_goal - 0.235) * 16.0) * has_goal
 
     attn = torch.softmax(smooth_cal * 1.5, dim=-1)
     u_mean = (attn * u).sum(dim=-1) * has_goal.squeeze(-1)
@@ -746,21 +746,47 @@ class CausalALiBiTemporal(nn.Module):
         sem_part = fused[:, :, :-GEOM_SUBSPACE_DIM] + self.prev_action_embed(codes)
         return torch.cat([sem_part, fused[:, :, -GEOM_SUBSPACE_DIM:]], dim=-1)
 
+    def _forward_dual_stream(self, fused: torch.Tensor, hidden: torch.Tensor | None,
+                             prev_actions: torch.Tensor | None) -> tuple[torch.Tensor, torch.Tensor]:
+        """双流因果时序更新：先在纯视觉/语义空间计算无动作污染的帧间与起点差分，再注入 prev_action 并锚定真起点帧。"""
+        bsz, new_steps, _dim = fused.shape
+        has_hist = hidden is not None and hidden.shape[1] >= 3
+        spawn_raw = hidden[:, :1, :] if has_hist else fused[:, :1, :]
+        last_raw = hidden[:, 1:2, :] if has_hist else fused[:, :1, :]
+        past_x = hidden[:, 2:, :] if has_hist else fused[:, :0, :]
+
+        prev_raw = torch.cat([last_raw, fused[:, :-1, :]], dim=1)
+        cur_g = fused[:, :, -GEOM_SUBSPACE_DIM:]
+        prv_g = prev_raw[:, :, -GEOM_SUBSPACE_DIM:]
+        self.last_geom_pair = torch.cat([cur_g, cur_g - prv_g], dim=-1)
+
+        delta_from_spawn = self.spawn_delta(fused - spawn_raw)
+        delta_from_prev = self.motion_delta(fused - prev_raw)
+        step_x = self._inject_prev_action(fused, prev_actions) + 0.25 * delta_from_spawn + 0.35 * delta_from_prev
+        x_seq = torch.cat([past_x, step_x], dim=1)
+        if x_seq.shape[1] > self.max_history:
+            x_seq = x_seq[:, -self.max_history:, :]
+
+        bias = self._build_bias(bsz, x_seq.shape[1], x_seq.device, x_seq.dtype)
+        x = x_seq
+        for block in self.blocks:
+            x = block(x, bias)
+        out = self.out_norm(x)[:, -new_steps:, :]
+        next_hidden = torch.cat([spawn_raw, fused[:, -1:, :], x_seq], dim=1).detach()
+        return out, next_hidden
+
     def forward(self, fused: torch.Tensor, hidden: torch.Tensor | None = None,
                 prev_actions: torch.Tensor | None = None) -> tuple[torch.Tensor, torch.Tensor]:
+        if self.dual_stream:
+            return self._forward_dual_stream(fused, hidden, prev_actions)
         bsz, new_steps, _dim = fused.shape
-        step_in = self._inject_prev_action(fused, prev_actions)
-        seq = step_in if (hidden is None or hidden.shape[1] == 0) else torch.cat([hidden, step_in], dim=1)
+        seq = fused if (hidden is None or hidden.shape[1] == 0) else torch.cat([hidden, fused], dim=1)
         if seq.shape[1] > self.max_history:
             # 保持连续滑窗尾段，避免把第 0 帧与第 t-254 帧硬拼在 ALiBi 相对距离 1 上
             seq = seq[:, -self.max_history:, :]
 
         total_len = seq.shape[1]
         prev_seq = torch.cat([seq[:, :1, :], seq[:, :-1, :]], dim=1)
-        if self.dual_stream:
-            cur_g = seq[:, -new_steps:, -GEOM_SUBSPACE_DIM:]
-            prv_g = prev_seq[:, -new_steps:, -GEOM_SUBSPACE_DIM:]
-            self.last_geom_pair = torch.cat([cur_g, cur_g - prv_g], dim=-1)
         delta_from_spawn = self.spawn_delta(seq - seq[:, :1, :])
         delta_from_prev = self.motion_delta(seq - prev_seq)
         x = seq + 0.25 * delta_from_spawn + 0.35 * delta_from_prev

@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import subprocess
 import sys
@@ -27,7 +28,7 @@ SCENE_DIR = DATA_ROOT + "/3dgs-scenes"
 PAIRS_DIR = DATA_ROOT + "/datasets/same-start-pairs-v2"
 CF_SITL_PROC = DATA_ROOT + "/tmp/build-cf-sitl/cf_sitl_proc"
 GSPLAT_EXT_DIR = DATA_ROOT + "/torch-cache/extensions-sm75-20261109"
-EVAL_WORKERS = int(os.environ.get("UAVRGB_DIRECT_EVAL_WORKERS", "5"))   # 5 进程约占 8 GiB 显存与 10 核 CPU
+EVAL_WORKERS = int(os.environ.get("UAVRGB_DIRECT_EVAL_WORKERS", "6"))   # 6 进程约占 10 GiB 显存与 12 核 CPU
 EVAL_SEED = 0
 VIDEOS_PER_TASK = 2                                                     # 每组保留前 2 条四格对比视频
 
@@ -145,8 +146,8 @@ def _worker_env() -> dict[str, str]:
     return env
 
 
-def _run_single_eval_job(job: tuple[str, str, str, list[str], Path, str]) -> dict:
-    arm_name, bench_name, ckpt_path, bench_flags, out_root, cf_mode = job
+def _run_single_eval_job(job: tuple[str, str, str, list[str], Path, str, list[str]]) -> dict:
+    arm_name, bench_name, ckpt_path, bench_flags, out_root, cf_mode, extra_flags = job
     out_dir = out_root / arm_name / bench_name
     out_dir.parent.mkdir(parents=True, exist_ok=True)
     log_path = out_root / arm_name / f"{bench_name}.log"
@@ -159,6 +160,7 @@ def _run_single_eval_job(job: tuple[str, str, str, list[str], Path, str]) -> dic
             "--width", "640", "--height", "640",
             "--counterfactual", cf_mode,
             "--direct-dino-trace",
+            *extra_flags,
             *bench_flags,
             "--out", str(out_dir),
         ]
@@ -174,12 +176,110 @@ def _run_single_eval_job(job: tuple[str, str, str, list[str], Path, str]) -> dic
         "arm": arm_name,
         "benchmark": bench_name,
         "counterfactual": cf_mode,
+        "blind_rgb": bool(doc.get("blind_rgb", False)),
+        "collision_model": doc.get("collision_model", "v1"),
         "overall": doc["overall"],
         "supplied_goal_metrics": doc.get("supplied_goal_metrics"),
         "paired_supplied_goal_metrics": doc.get("paired_supplied_goal_metrics"),
         "failure_attribution": modes,
         "out_dir": str(out_dir),
     }
+
+
+def _run_single_eval_job_safe(job: tuple[str, str, str, list[str], Path, str, list[str]]) -> dict:
+    """单臂/单基准失败只记入 failures，不中止其余已排队的闭环子任务。"""
+    arm_name, bench_name = job[0], job[1]
+    try:
+        return _run_single_eval_job(job)
+    except Exception as exc:
+        return {
+            "arm": arm_name,
+            "benchmark": bench_name,
+            "counterfactual": job[5],
+            "blind_rgb": "--blind-rgb" in job[6],
+            "collision_model": "",
+            "overall": {},
+            "supplied_goal_metrics": None,
+            "paired_supplied_goal_metrics": None,
+            "failure_attribution": {"n_episodes": 0, "counts": {}, "rates": {}},
+            "out_dir": str(job[4] / arm_name / bench_name),
+            "error": f"{type(exc).__name__}: {exc}",
+        }
+
+
+def _exact_mcnemar_two_sided_p(b: int, c: int) -> float:
+    n = b + c
+    if n == 0:
+        return 1.0
+    k = min(b, c)
+    tail = sum(math.comb(n, i) for i in range(k + 1)) / (2.0 ** n)
+    return round(float(min(1.0, 2.0 * tail)), 6)
+
+
+def _load_success_by_key(ep_jsonl: Path) -> dict[str, bool]:
+    if not ep_jsonl.is_file():
+        return {}
+    rows = [json.loads(ln) for ln in ep_jsonl.read_text(encoding="utf-8").splitlines() if ln.strip()]
+    return {str(r.get("key") or idx): bool(r.get("success")) for idx, r in enumerate(rows)}
+
+
+def _mcnemar_between_dirs(dir_a: Path, dir_b: Path) -> dict | None:
+    sa = _load_success_by_key(dir_a / "episodes.jsonl")
+    sb = _load_success_by_key(dir_b / "episodes.jsonl")
+    common = sorted(set(sa) & set(sb))
+    if not common:
+        return None
+    b_wins = sum((not sa[k]) and sb[k] for k in common)
+    a_wins = sum(sa[k] and (not sb[k]) for k in common)
+    both_ok = sum(sa[k] and sb[k] for k in common)
+    return {
+        "n_aligned": len(common),
+        "both_success": both_ok,
+        "b_beats_a": b_wins,
+        "a_beats_b": a_wins,
+        "exact_mcnemar_p": _exact_mcnemar_two_sided_p(b_wins, a_wins),
+    }
+
+
+def _compare_arm_pair(out_root: Path, arm_a: str, arm_b: str, bench_names: list[str]) -> dict:
+    out = {}
+    for bname in bench_names:
+        stat = _mcnemar_between_dirs(out_root / arm_a / bname, out_root / arm_b / bname)
+        if stat is not None:
+            out[bname] = stat
+    return out
+
+
+def _compute_pairwise_mcnemar(out_root: Path, arm_names: list[str], bench_names: list[str]) -> dict:
+    pairs = [(arm_names[i], arm_names[j]) for i in range(len(arm_names)) for j in range(i + 1, len(arm_names))]
+    result = {}
+    for arm_a, arm_b in pairs:
+        comp = _compare_arm_pair(out_root, arm_a, arm_b, bench_names)
+        if comp:
+            result[f"{arm_a}__vs__{arm_b}"] = comp
+    return result
+
+
+def _append_counterfactual_jobs(jobs: list, arm_names: list[str], suite_dir: Path,
+                                out_root: Path, base_extra: list[str]) -> None:
+    cf_val_flags = [
+        "--scene", f"{SCENE_DIR}/{VAL_APARTMENT}/scene.json",
+        "--split", "train", "--limit", "15", "--seed", "201", "--videos", "1",
+    ]
+    cf_fresh_flags = [
+        *_scene_flags(TRAIN_APARTMENTS),
+        "--split", "train", "--skip", "25", "--limit", "5", "--seed", str(EVAL_SEED), "--videos", "1",
+    ]
+    cf_arms = arm_names[-2:] if len(arm_names) >= 2 else arm_names[-1:]
+    blind_extra = [*base_extra, "--blind-rgb"]
+    for cf_arm in cf_arms:
+        cf_ckpt = str(suite_dir / cf_arm / "best.pt")
+        jobs.append((cf_arm, "cf_zero_val", cf_ckpt, cf_val_flags, out_root, "zero", base_extra))
+        jobs.append((cf_arm, "cf_zero_fresh", cf_ckpt, cf_fresh_flags, out_root, "zero", base_extra))
+        jobs.append((cf_arm, "cf_swap_val", cf_ckpt, cf_val_flags, out_root, "swap", base_extra))
+        jobs.append((cf_arm, "cf_swap_fresh", cf_ckpt, cf_fresh_flags, out_root, "swap", base_extra))
+        jobs.append((cf_arm, "cf_blind_val", cf_ckpt, cf_val_flags, out_root, "correct", blind_extra))
+        jobs.append((cf_arm, "cf_blind_fresh", cf_ckpt, cf_fresh_flags, out_root, "correct", blind_extra))
 
 
 def _score_pair_group(out_root: Path, arm_names: list[str], group_name: str, out_file: str) -> dict[str, str]:
@@ -208,8 +308,15 @@ def main(argv=None) -> int:
     parser.add_argument("--arms", default="", help="逗号分隔的模型臂；空=suite 下全部含 best.pt 的臂")
     parser.add_argument("--benchmarks", default="", help="逗号分隔的评测集；空=全部 5 组")
     parser.add_argument("--workers", type=int, default=EVAL_WORKERS)
+    parser.add_argument("--collision-model", choices=("v1", "v2"), default="v2",
+                        help="3DGS 碰撞代理口径（默认 v2：圆柱机体包络+cf_sitl逐段折线扫掠）")
+    parser.add_argument("--no-level-horizon", action="store_true",
+                        help="关闭双轴电子云台水平增稳消融")
+    # 默认关闭：执行器 ARC 偏航杆量 0.069 低于固件死区 0.1，ARC 步实际不转向（2026-12-08 审计 B1，E10c 1193 步 dyaw 中位 ±0.05°）
+    parser.add_argument("--arc-turn", action="store_true",
+                        help="开启 CF_EXEC_ARC_LEFT/RIGHT 弧线转弯（当前执行器下不转向，只用于复现 E11b）")
     parser.add_argument("--with-counterfactuals", action="store_true",
-                        help="对最后一个模型臂额外加跑 swap 与 zero 语言反事实闭环")
+                        help="对主实验臂额外加跑 zero(空指令)、swap(交换指令) 与 blind_rgb(全黑无视觉) 四重反事实闭环")
     args = parser.parse_args(argv)
 
     suite_dir = Path(args.suite_dir).resolve()
@@ -227,35 +334,36 @@ def main(argv=None) -> int:
     if not arm_names:
         raise SystemExit(f"在 {suite_dir} 下未找到任何 */best.pt")
 
+    base_extra = ["--collision-model", args.collision_model]
+    if not args.no_level_horizon:
+        base_extra.append("--level-horizon")
+    if args.arc_turn:
+        base_extra.append("--arc-turn")
+
     jobs = []
     for arm in arm_names:
         ckpt = str(suite_dir / arm / "best.pt")
         for bname in chosen_bench:
-            jobs.append((arm, bname, ckpt, all_benchmarks[bname], out_root, "correct"))
+            jobs.append((arm, bname, ckpt, all_benchmarks[bname], out_root, "correct", base_extra))
 
     if args.with_counterfactuals and arm_names:
-        cf_val_flags = [
-            "--scene", f"{SCENE_DIR}/{VAL_APARTMENT}/scene.json",
-            "--split", "train", "--limit", "15", "--seed", "201", "--videos", "1",
-        ]
-        cf_fresh_flags = [
-            *_scene_flags(TRAIN_APARTMENTS),
-            "--split", "train", "--skip", "25", "--limit", "5", "--seed", str(EVAL_SEED), "--videos", "1",
-        ]
-        cf_arms = arm_names[-2:] if len(arm_names) >= 2 else arm_names[-1:]
-        for cf_arm in cf_arms:
-            cf_ckpt = str(suite_dir / cf_arm / "best.pt")
-            jobs.append((cf_arm, "cf_zero_val", cf_ckpt, cf_val_flags, out_root, "zero"))
-            jobs.append((cf_arm, "cf_zero_fresh", cf_ckpt, cf_fresh_flags, out_root, "zero"))
+        _append_counterfactual_jobs(jobs, arm_names, suite_dir, out_root, base_extra)
 
     t0 = time.monotonic()
-    print(f"[closed-loop] 启动 {len(jobs)} 个闭环评测子任务（并行度={args.workers}）", flush=True)
+    print(f"[closed-loop] 启动 {len(jobs)} 个闭环评测子任务（并行度={args.workers}, flags={base_extra}）", flush=True)
     with ThreadPoolExecutor(max_workers=args.workers) as pool:
-        job_results = list(pool.map(_run_single_eval_job, jobs))
+        job_results = list(pool.map(_run_single_eval_job_safe, jobs))
 
     grouped: dict[str, dict] = {arm: {} for arm in arm_names}
+    failures: dict[str, dict] = {}
     for item in job_results:
+        if item.get("error"):
+            failures.setdefault(item["arm"], {})[item["benchmark"]] = item["error"]
+            continue
         grouped[item["arm"]][item["benchmark"]] = {
+            "counterfactual": item["counterfactual"],
+            "blind_rgb": item["blind_rgb"],
+            "collision_model": item["collision_model"],
             "overall": item["overall"],
             "failure_attribution": item["failure_attribution"],
             "supplied_goal_metrics": item["supplied_goal_metrics"],
@@ -264,19 +372,28 @@ def main(argv=None) -> int:
         }
 
     pairs_info = _score_same_start_pairs(out_root, arm_names)
+    mcnemar_info = _compute_pairwise_mcnemar(out_root, arm_names, chosen_bench)
     summary = {
         "created_at": _utc_now(),
         "suite_dir": str(suite_dir),
         "out_root": str(out_root),
         "workers": args.workers,
+        "collision_model": args.collision_model,
+        "level_horizon": not args.no_level_horizon,
+        "arc_turn": bool(args.arc_turn),
         "wall_seconds": round(time.monotonic() - t0, 2),
         "results": grouped,
+        "failures": failures,
+        "pairwise_mcnemar": mcnemar_info,
         **pairs_info,
     }
     summary_path = out_root / "closed_loop_summary.json"
     summary_path.write_text(json.dumps(summary, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    (out_root / "DONE").write_text(f"rc=0 finished_at={_utc_now()}\n", encoding="utf-8")
-    print(f"[closed-loop] 全部完成（耗时 {summary['wall_seconds']}s），汇总：{summary_path}", flush=True)
+    failed = sum(len(v) for v in failures.values())
+    (out_root / "DONE").write_text(
+        f"rc={1 if failed else 0} failed={failed} finished_at={_utc_now()}\n", encoding="utf-8")
+    print(f"[closed-loop] 全部完成（耗时 {summary['wall_seconds']}s，失败子任务 {failed}），汇总：{summary_path}",
+          flush=True)
     return 0
 
 
