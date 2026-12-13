@@ -15,10 +15,15 @@
 """
 import importlib.util
 import inspect
+import json
 import os
 import sys
+import tempfile
 import unittest
+from pathlib import Path
+from unittest import mock
 
+import numpy as np
 import torch
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -68,6 +73,66 @@ class ActionWeightTests(unittest.TestCase):
                                           "combined"))
         with self.assertRaises(ValueError):
             selection_score(metrics, "unknown")
+
+
+@unittest.skipUnless(_HAS_TRANSFORMERS, "位姿图依赖 CLIP 编码器，需 vlm-venv")
+class PoseGraphSplitTests(unittest.TestCase):
+    def setUp(self):
+        from proto import pose_graph_data as pgd
+
+        self.pgd = pgd
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        paths = mock.patch.multiple(pgd, SCENE_JSON_ROOT=str(self.root), COMPASS_V4_ROOT=str(self.root),
+                                    FORBIDDEN_SCAN_SCENES=("train", "val"), POSE_GRAPH_SCENES=("train",))
+        paths.start()
+        self.addCleanup(paths.stop)
+        for name in ("train", "val"):
+            self.write_scene(name)
+        source = self.root / "train"
+        rows = [("r0", "train0"), ("r24", "train24"), ("r25", "train25"), ("r54", "train54"),
+                ("r55", "train55"), ("r70", "train70"), ("r0", "val0"), ("r0", "train25"),
+                ("r0", "not in original"), (None, "unknown")]
+        goals = [{"x": i, "y": 0.0, "instructions": [{"route": route, "text": text, "split": "train"}]}
+                 for i, (route, text) in enumerate(rows)]
+        (source / "goals.json").write_text(json.dumps(goals), encoding="utf-8")
+        labels = np.zeros((2, len(goals)), dtype=np.uint8)
+        np.savez(source / "labels.npz", pose=np.zeros((2, 5)), bearing_bin=labels, near=labels, path_m=labels + 3)
+        for variant in (pgd.POSE_GRAPH_DIR_NAME, pgd.POSE_GRAPH_FLIP_DIR_NAME):
+            (self.root / variant).mkdir()
+            torch.save({"pose_indices": torch.tensor([1]), "features": torch.ones(1, 2),
+                        "sector_dists": torch.ones(1, 3)}, self.root / variant / "train.pt")
+
+    def write_scene(self, name):
+        routes = [{"name": f"r{i}", "sage": {"split": "train", "instructions": [{"text": f"{name}{i}"}]}}
+                  for i in range(71)]
+        routes.insert(2, {"name": "test", "sage": {"split": "test", "instructions": []}})
+        routes[0]["sage"]["instructions"].extend([{"text": "val0"}, {"text": "train25"}])
+        (self.root / name).mkdir()
+        (self.root / name / "scene.json").write_text(json.dumps({"name": name, "routes": routes}), encoding="utf-8")
+
+    def test_cpu_and_tensor_samplers_filter_old_goal_table(self):
+        sampler = self.pgd.PoseGraphRolloutSampler(str(self.root))
+        self.assertEqual(sampler.graphs[0].goal_texts, {0: ["train0"], 1: ["train24"]})
+        entry = {k: torch.ones(2) for k in ("word_raw", "word_aligned", "eos_aligned", "token_mask")}
+        bank = {"train0": entry, "train24": entry, "train25": {}, "val0": {}}
+        tensors = self.pgd.GpuPoseGraphBank(str(self.root), bank, torch.device("cpu"))
+        self.assertEqual(tensors.scenes[0].text_goal.tolist(), [0, 1])
+
+    def test_cache_refresh_never_encodes_stale_evaluation_keys(self):
+        bank = {"train25": {}, "val0": {}, "train70": {}}
+        with mock.patch.object(self.pgd, "ClipMultimodalEncoder"), mock.patch.object(
+                self.pgd, "_append_missing_texts") as store:
+            self.pgd.ensure_pose_graph_cache(str(self.root), "unused", device="cpu", text_bank=bank)
+        self.assertEqual(store.call_args.args[1], ["", "train0", "train24"])
+        self.assertIs(store.call_args.args[2], bank)
+
+    def test_reused_validation_pose_is_rejected(self):
+        path = self.root / self.pgd.POSE_GRAPH_DIR_NAME / "train.pt"
+        torch.save({"pose_indices": torch.tensor([1, 10])}, path)
+        with self.assertRaisesRegex(ValueError, "验证位姿"):
+            self.pgd.PoseGraphRolloutSampler(str(self.root))
 
 
 class _TinyBackbone(torch.nn.Module):
@@ -420,7 +485,6 @@ class ClipCausalTransformerTests(unittest.TestCase):
 
     @unittest.skipUnless(_HAS_TRANSFORMERS, "训练损失与数据解析测试需要 transformers；用 vlm-venv 跑")
     def test_corner_focus_loss_and_stop_expert_priority(self):
-        import tempfile
         from PIL import Image
         from proto import direct_vln_data as dvd
         from proto.train_direct_vln import _committed_turn_oscillation_loss, loss_parts
@@ -554,7 +618,6 @@ class ClipCausalTransformerTests(unittest.TestCase):
                         if not isinstance(c, (ast.FunctionDef, ast.AsyncFunctionDef))]
             return max([nxt, *children])
 
-        from pathlib import Path
         for rel in ("proto/clip_encoder.py", "proto/direct_vln.py", "proto/direct_dino_adapter.py",
                     "proto/direct_vln_data.py", "proto/pose_graph_data.py",
                     "proto/train_direct_vln.py", "tools/eval_direct_vln_suite.py"):

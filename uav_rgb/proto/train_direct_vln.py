@@ -1698,12 +1698,12 @@ def run_train(args) -> int:
     gpu_pg_bank = None
     if args.use_pose_graph and args.feature_cache and (args.pg_gpu_warmup_steps > 0 or args.pg_spatial_only):
         from proto import pose_graph_data as pgd
-        pgd.ensure_pose_graph_cache(args.feature_cache, args.clip_dir, device=args.device)
+        pgd.ensure_pose_graph_cache(args.feature_cache, args.clip_dir, device=args.device, text_bank=text_bank)
         gpu_pg_bank = pgd.GpuPoseGraphBank(args.feature_cache, text_bank, device)
         run_pg_grounding_warmup(model, aux_heads, gpu_pg_bank, args.pg_gpu_warmup_steps, args.seed)
     elif args.use_pose_graph and args.feature_cache:
         from proto import pose_graph_data as pgd
-        pgd.ensure_pose_graph_cache(args.feature_cache, args.clip_dir, device=args.device)
+        pgd.ensure_pose_graph_cache(args.feature_cache, args.clip_dir, device=args.device, text_bank=text_bank)
         pg_sampler = pgd.PoseGraphRolloutSampler(args.feature_cache)
 
     cw_list = class_weights_from_counts(train_stats["action_counts"], mode=args.action_weighting)

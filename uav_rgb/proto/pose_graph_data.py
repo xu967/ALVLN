@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""跨房间测地位姿图空间接地与零泄漏特征缓存（严格隔离验证公寓 sage3d_839992）。
+"""跨房间测地位姿图空间接地与特征缓存（严格隔离验证公寓 sage3d_839992）。
 
 核心设计约束：
-1. 严禁场内泄漏：POSE_GRAPH_SCENES 仅含 3 套训练公寓（840139/841012/841150），完全剔除验证集公寓 839992，
-   同时将全部闭环评测集指令与 final 封存航线（train 第 71 条起）列入全局禁飞语料黑名单。
+1. 只从 3 套训练公寓的原始 train 前 25 条航线取例句，排除验证与开发集同文。
+   缓存只提供特征，不能决定哪条指令可以训练。
 2. 零畸变水平镜像：预先对翻转像素后的 RGB 图像提取真实 CLIP-448 特征（pose_graph_448_flip），
    严禁直接翻转非等变的 ViT 14x14 缓存特征张量。
 3. 视场一致到达标签与纯测地方向监督：仅当处于到达半径且目标位于前向视场锥（bearing_bin == 0）时才标 STOP=1，
@@ -25,12 +25,12 @@ import torch.nn.functional as F
 from PIL import Image
 
 from proto.clip_encoder import ClipMultimodalEncoder, tokenize_clip_instruction
+from proto.route_split import DEV_END, STUDENT_END, TRAIN_SCENES, train_routes
 
 COMPASS_V4_ROOT = "/root/rivermind-data/uav_rgb/datasets/compass-v4"
 SCENE_JSON_ROOT = "/root/rivermind-data/uav_rgb/3dgs-scenes"
-PAIRS_V2_ROOT = "/root/rivermind-data/uav_rgb/datasets/same-start-pairs-v2"
 POSE_GRAPH_SCENES = ("sage3d_840139", "sage3d_841012", "sage3d_841150")
-FORBIDDEN_SCAN_SCENES = ("sage3d_839992", "sage3d_840139", "sage3d_841012", "sage3d_841150")
+FORBIDDEN_SCAN_SCENES = TRAIN_SCENES
 POSE_GRAPH_DIR_NAME = "pose_graph_448_v2"
 POSE_GRAPH_FLIP_DIR_NAME = "pose_graph_448_flip_v2"
 TEXT_CLAUSE_VERSION = 2
@@ -38,40 +38,29 @@ POSES_PER_SCENE = 3500
 ROLLOUT_STEPS = 18
 UNREACHABLE = 255
 SECTOR_MAX_M = 4.0
-_LEFT_RIGHT_WORDS = frozenset({"left", "right"})
 
 
-def _add_scene_forbidden_texts(sname: str, vln_mod, scene_mod,
-                               forbidden_texts: set[str], sealed_routes: dict[str, set[str]]) -> None:
-    sc = scene_mod.load_scene(f"{SCENE_JSON_ROOT}/{sname}/scene.json")
-    train_routes = [r["name"] for r in sc.get("routes", []) if (r.get("sage") or {}).get("split") == "train"]
-    sealed_routes[sname] = set(train_routes[70:])
-
-    cands_tr = vln_mod.episodes(sc, splits=["train"])
-    fresh_eps = vln_mod.select_requests(cands_tr, all_instructions=False, limit=15, seed=0, skip=25)
-    forbidden_texts.update(ep["text"].strip() for ep in fresh_eps)
-    if sname == "sage3d_839992":
-        t73_eps = vln_mod.select_requests(cands_tr, all_instructions=False, limit=1, seed=0, skip=0)
-        val_eps = vln_mod.select_requests(cands_tr, all_instructions=False, limit=15, seed=201, skip=0)
-        forbidden_texts.update(ep["text"].strip() for ep in [*t73_eps, *val_eps])
-
-    pair_json = f"{PAIRS_V2_ROOT}/{sname}/scene.json"
-    if not os.path.isfile(pair_json):
-        return
-    psc = scene_mod.load_scene(pair_json)
-    p_eps = vln_mod.select_requests(vln_mod.episodes(psc), all_instructions=False, limit=None, seed=0, skip=0)
-    forbidden_texts.update(ep["text"].strip() for ep in p_eps)
+def _route_texts(scene: dict, names: set[str]) -> set[tuple[str, str]]:
+    return {(route["name"], ins["text"].strip())
+            for route in scene["routes"] if route["name"] in names and route["sage"]["split"] == "train"
+            for ins in route["sage"]["instructions"] if ins.get("text")}
 
 
-def _collect_forbidden_eval_texts() -> tuple[set[str], dict[str, set[str]]]:
-    """收集闭环评测集实际使用的指令与 final 封存航线名，确保训练语料零重叠。"""
-    vln_mod = importlib.import_module("sim.3dgs.vln")
-    scene_mod = importlib.import_module("sim.3dgs.scene")
-    forbidden_texts: set[str] = set()
-    sealed_routes: dict[str, set[str]] = {}
-    for sname in FORBIDDEN_SCAN_SCENES:
-        _add_scene_forbidden_texts(sname, vln_mod, scene_mod, forbidden_texts, sealed_routes)
-    return forbidden_texts, sealed_routes
+def _training_texts() -> dict[str, set[tuple[str, str]]]:
+    """按原场景核实航线和原文，开发集的同文也不能从另一条训练航线绕回来。"""
+    allowed, protected = {}, set()
+    for name in FORBIDDEN_SCAN_SCENES:
+        with open(f"{SCENE_JSON_ROOT}/{name}/scene.json", encoding="utf-8") as handle:
+            scene = json.load(handle)
+        routes = train_routes(scene)
+        if scene["name"] != name or len(routes) != len(set(routes)):
+            raise ValueError(f"{name}: 场景名不符或 train 航线重复，无法隔离训练集")
+        train = set(routes[:STUDENT_END]) if name in POSE_GRAPH_SCENES else set()
+        dev = set(routes[:DEV_END]) - train
+        protected.update(text for _, text in _route_texts(scene, dev))
+        if name in POSE_GRAPH_SCENES:
+            allowed[name] = _route_texts(scene, train)
+    return {name: {pair for pair in pairs if pair[1] not in protected} for name, pairs in allowed.items()}
 
 
 def _load_and_pad_square_jpeg(path: str) -> torch.Tensor:
@@ -127,25 +116,19 @@ def _select_train_pose_indices(n_poses: int, target_count: int) -> np.ndarray:
     return non_val[stride_idx]
 
 
-def _extract_goal_train_texts(ins_list: list[dict], forbidden_texts: set[str],
-                              sealed_route_names: set[str]) -> list[str]:
-    kept = []
-    for ins in ins_list:
-        txt = (ins.get("text") or "").strip()
-        if ins.get("split") == "train" and txt and ins.get("route") not in sealed_route_names and txt not in forbidden_texts:
-            kept.append(txt)
-    return list(dict.fromkeys(kept))
-
-
-def _filter_goal_texts(goals_doc: list[dict], forbidden_texts: set[str],
-                       sealed_route_names: set[str]) -> dict[int, list[str]]:
-    goal_to_texts: dict[int, list[str]] = {}
-    for g_idx, g_item in enumerate(goals_doc):
-        unique_kept = _extract_goal_train_texts(
-            g_item.get("instructions") or [], forbidden_texts, sealed_route_names)
-        if unique_kept:
-            goal_to_texts[g_idx] = unique_kept
-    return goal_to_texts
+def _training_goals(sname: str, allowed: set[tuple[str, str]]) -> tuple[list[dict], dict[int, list[str]]]:
+    with open(f"{COMPASS_V4_ROOT}/{sname}/goals.json", encoding="utf-8") as handle:
+        goals = json.load(handle)
+    by_goal = {}
+    for gid, goal in enumerate(goals):
+        rows = [(ins.get("route"), (ins.get("text") or "").strip())
+                for ins in goal.get("instructions", []) if ins.get("split") == "train"]
+        texts = dict.fromkeys(text for route, text in rows if text and (route, text) in allowed)
+        if texts:
+            by_goal[gid] = list(texts)
+    if not by_goal:
+        raise ValueError(f"{sname}: 没有来自训练航线的合法指令")
+    return goals, by_goal
 
 
 def _encode_one_pose_scene(clip_enc: ClipMultimodalEncoder, sname: str, out_dir: str,
@@ -208,7 +191,11 @@ def _append_missing_texts(clip_enc: ClipMultimodalEncoder, missing_texts: list[s
 
 
 def _load_pose_scene_pt(pt_path: str) -> dict:
-    return torch.load(pt_path, map_location="cpu", weights_only=True, mmap=True)
+    saved = torch.load(pt_path, map_location="cpu", weights_only=True, mmap=True)
+    idx = saved["pose_indices"]
+    if ((idx < 0) | (idx % 10 == 0)).any():
+        raise ValueError(f"{pt_path}: 位姿缓存包含无效或验证位姿，请重建")
+    return saved
 
 
 def _ensure_sector_dists_in_saved(sname: str, pt_path: str, *, flipped: bool = False) -> None:
@@ -241,27 +228,27 @@ def _needs_text_refresh(text_bank: dict, txt: str) -> bool:
 
 
 @torch.no_grad()
-def ensure_pose_graph_cache(cache_dir: str, clip_dir: str, device: str = "cuda") -> str:
+def ensure_pose_graph_cache(cache_dir: str, clip_dir: str, device: str = "cuda",
+                            *, text_bank: dict | None = None) -> str:
     """提取并缓存 3 套训练公寓各 3500 个非验证位姿的原图/真镜像 CLIP-448 空间特征与双子句文本特征。"""
     pg_dir = os.path.join(cache_dir, POSE_GRAPH_DIR_NAME)
     pg_flip_dir = os.path.join(cache_dir, POSE_GRAPH_FLIP_DIR_NAME)
     os.makedirs(pg_dir, exist_ok=True)
     os.makedirs(pg_flip_dir, exist_ok=True)
-    forbidden_texts, sealed_routes = _collect_forbidden_eval_texts()
+    allowed = _training_texts()
 
     missing_orig = [s for s in POSE_GRAPH_SCENES if not os.path.isfile(os.path.join(pg_dir, f"{s}.pt"))]
     missing_flip = [s for s in POSE_GRAPH_SCENES if not os.path.isfile(os.path.join(pg_flip_dir, f"{s}.pt"))]
-    all_new_texts: list[str] = [""]
+    requested = {""}
     for sname in POSE_GRAPH_SCENES:
-        goals_doc = json.load(open(f"{COMPASS_V4_ROOT}/{sname}/goals.json", encoding="utf-8"))
-        gmap = _filter_goal_texts(goals_doc, forbidden_texts, sealed_routes[sname])
-        for tlist in gmap.values():
-            all_new_texts.extend(tlist)
+        _, gmap = _training_goals(sname, allowed[sname])
+        requested.update(text for texts in gmap.values() for text in texts)
 
     text_bank_path = os.path.join(cache_dir, "clip_text_bank.pt")
-    text_bank = torch.load(text_bank_path, map_location="cpu", weights_only=False) if os.path.isfile(text_bank_path) else {}
-    all_candidates = sorted(set(all_new_texts) | set(text_bank.keys()))
-    missing_texts = [t for t in all_candidates if _needs_text_refresh(text_bank, t)]
+    if text_bank is None:
+        text_bank = torch.load(text_bank_path, map_location="cpu", weights_only=False) if os.path.isfile(text_bank_path) else {}
+    # 共享库还有验证、旧实验的条目，只刷新本次训练真正请求的键。
+    missing_texts = [t for t in sorted(requested) if _needs_text_refresh(text_bank, t)]
 
     if missing_orig or missing_flip or missing_texts:
         clip_enc = ClipMultimodalEncoder(weights_path=clip_dir, clip_image_size=448, device=device, dtype="bfloat16")
@@ -340,7 +327,7 @@ class PoseGraphRolloutSampler:
     def __init__(self, cache_dir: str):
         pg_dir = os.path.join(cache_dir, POSE_GRAPH_DIR_NAME)
         pg_flip_dir = os.path.join(cache_dir, POSE_GRAPH_FLIP_DIR_NAME)
-        forbidden_texts, sealed_routes = _collect_forbidden_eval_texts()
+        allowed = _training_texts()
         self.graphs: list[ScenePoseGraph] = []
 
         for sname in POSE_GRAPH_SCENES:
@@ -349,8 +336,7 @@ class PoseGraphRolloutSampler:
             saved_f = _load_pose_scene_pt(flip_p) if os.path.isfile(flip_p) else saved
             idx = np.asarray(saved["pose_indices"], dtype=np.int64)
             lab = np.load(f"{COMPASS_V4_ROOT}/{sname}/labels.npz")
-            goals_doc = json.load(open(f"{COMPASS_V4_ROOT}/{sname}/goals.json", encoding="utf-8"))
-            gmap = _filter_goal_texts(goals_doc, forbidden_texts, sealed_routes[sname])
+            goals_doc, gmap = _training_goals(sname, allowed[sname])
             valid_g = np.asarray(sorted(gmap.keys()), dtype=np.int64)
             bb = lab["bearing_bin"][idx]
             nr = lab["near"][idx]
@@ -529,15 +515,13 @@ def _build_near_contrast_triples(in_fov_near: np.ndarray, pm_np: np.ndarray,
 
 
 def _build_gpu_scene_bank(sname: str, pg_dir: str, pg_flip_dir: str, text_bank: dict,
-                          forbidden_texts: set[str], sealed: set[str],
-                          device: torch.device) -> _GpuSceneBank:
+                          allowed: set[tuple[str, str]], device: torch.device) -> _GpuSceneBank:
     saved = _load_pose_scene_pt(os.path.join(pg_dir, f"{sname}.pt"))
     flip_path = os.path.join(pg_flip_dir, f"{sname}.pt")
     saved_flip = _load_pose_scene_pt(flip_path) if os.path.isfile(flip_path) else saved
     idx = np.asarray(saved["pose_indices"], dtype=np.int64)
     lab = np.load(f"{COMPASS_V4_ROOT}/{sname}/labels.npz")
-    goals_doc = json.load(open(f"{COMPASS_V4_ROOT}/{sname}/goals.json", encoding="utf-8"))
-    gmap = _filter_goal_texts(goals_doc, forbidden_texts, sealed)
+    goals_doc, gmap = _training_goals(sname, allowed)
 
     lists: dict[str, list] = {
         "t_goals": [], "t_uids": [], "flippable": [], "w_raw": [], "w_aln": [],
@@ -592,10 +576,10 @@ class GpuPoseGraphBank:
     def __init__(self, cache_dir: str, text_bank: dict, device: torch.device):
         pg_dir = os.path.join(cache_dir, POSE_GRAPH_DIR_NAME)
         pg_flip_dir = os.path.join(cache_dir, POSE_GRAPH_FLIP_DIR_NAME)
-        forbidden_texts, sealed_routes = _collect_forbidden_eval_texts()
+        allowed = _training_texts()
         self.device = device
         self.scenes = [
-            _build_gpu_scene_bank(s, pg_dir, pg_flip_dir, text_bank, forbidden_texts, sealed_routes[s], device)
+            _build_gpu_scene_bank(s, pg_dir, pg_flip_dir, text_bank, allowed[s], device)
             for s in POSE_GRAPH_SCENES
         ]
 

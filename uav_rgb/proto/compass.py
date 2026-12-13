@@ -12,14 +12,18 @@
 训练超参数由 train.py 的配置区给出，这里的命令行不设默认值。
 """
 import argparse
+import hashlib
 import json
 import os
+from pathlib import Path
 import time
 
 import numpy as np
 import torch
 from torch import nn
 from torch.nn import functional as F
+
+from proto.route_split import TRAIN_SCENES, UNSEEN_SCENES, compass_route_roles, train_routes
 
 # ---------------------------------------------------------------- 固定设置
 CLIP_DIR = "/root/rivermind-data/uav_rgb/baselines/clip-vit-base-patch32/3d74acf9a28c67741b2f4f2ea7635f0aaf6f0268"
@@ -51,6 +55,42 @@ def text_is_heldout(index, sage_split):   # 指令未见：SAGE 的测试航线�
 def read_json(path):
     with open(path, encoding="utf-8") as f:
         return json.load(f)
+
+
+def instruction_index(scene_dir, *, train_slice=None):
+    """旧 v4 的目标与位姿仍是任务派生先验。逐行按原始场景复核指令，不信任旧的 heldout 补集。"""
+    meta = read_json(f"{scene_dir}/meta.json")
+    if not meta.get("scene_json"):
+        raise ValueError(f"{scene_dir}: 缺少建库场景来源")
+    source = Path(meta["scene_json"]).read_bytes()
+    if hashlib.sha256(source).hexdigest() != meta.get("scene_json_sha256"):
+        raise ValueError(f"{scene_dir}: 场景哈希缺失或已变更，请核对建库版本")
+    scene = json.loads(source)
+    if not meta.get("scene") or scene.get("name") != meta["scene"] or Path(scene_dir).name != meta["scene"]:
+        raise ValueError(f"{scene_dir}: 场景名与建库来源不符")
+    roles = compass_route_roles(scene)
+    allowed = None
+    if train_slice is not None:
+        allowed = set(train_routes(scene)[train_slice]) if scene["name"] in TRAIN_SCENES else set()
+    sources = {r["name"]: r["sage"] for r in scene["routes"]}
+    goals = read_json(f"{scene_dir}/goals.json")
+    rows = [(g, ins) for g, goal in enumerate(goals) for ins in goal["instructions"]]
+    if not rows or len(rows) != meta.get("n_instructions") or len(goals) != meta.get("n_goals"):
+        raise ValueError(f"{scene_dir}: 目标或指令数量与建库记录不一致")
+    keep, held = [], []
+    for i, (_, ins) in enumerate(rows):
+        route = ins.get("route")
+        if route not in roles or ins.get("split") != sources[route]["split"]:
+            raise ValueError(f"{scene_dir}: 第 {i} 行缺少合法的航线或 split")
+        if roles[route] == "sealed" or (allowed is not None and route not in allowed):
+            continue
+        if not any(ins["text"] == row["text"] for row in sources[route]["instructions"]):
+            raise ValueError(f"{scene_dir}: 第 {i} 行指令不属于原始航线")
+        keep.append(i)
+        held.append(roles[route] != "train" or text_is_heldout(i, ins["split"]))
+    if not keep and train_slice is None:
+        raise ValueError(f"{scene_dir}: 没有可用指令")
+    return goals, rows, np.asarray(keep, dtype=int), np.asarray(held, dtype=bool)
 
 
 def load_clip(device):
@@ -86,11 +126,18 @@ def cache_features(args):
     """每个场景写 clip_image.npy 和 clip_text.npz；已有就跳过。"""
     from PIL import Image
     device = torch.device("cuda")
+    scenes = sorted(name for name in os.listdir(args.data) if os.path.isfile(f"{args.data}/{name}/meta.json"))
+    if set(scenes) - set(TRAIN_SCENES + UNSEEN_SCENES):
+        raise ValueError("罗盘数据目录含未批准场景，请核对开发场地清单")
+    pending = [scene for scene in scenes if not os.path.isfile(f"{args.data}/{scene}/clip_text.npz")]
+    if not pending:
+        return
     vision, text_model, tokenizer = load_clip(device)
-    for scene in sorted(name for name in os.listdir(args.data) if os.path.isfile(f"{args.data}/{name}/meta.json")):
+    for scene in pending:
         scene_dir = f"{args.data}/{scene}"
-        if os.path.isfile(f"{scene_dir}/clip_text.npz"):
-            continue
+        _, rows, keep, held = instruction_index(scene_dir)
+        if len(rows) != len(keep):
+            raise ValueError(f"{scene_dir}: 旧库含封存航线，不允许补算全部指令，请在新目录建库")
         n_poses = read_json(f"{scene_dir}/meta.json")["n_poses"]
         tokens = np.zeros((n_poses, IMAGE_TOKENS, IMAGE_DIM), dtype=np.float16)
         for start in range(0, n_poses, 256):
@@ -99,11 +146,9 @@ def cache_features(args):
             tokens[start:start + len(frames)] = vision(pixel_values=clip_pixels(frames, device)).last_hidden_state.cpu().numpy()
         np.save(f"{scene_dir}/clip_image.npy", tokens)
 
-        rows = [(g, ins) for g, goal in enumerate(read_json(f"{scene_dir}/goals.json")) for ins in goal["instructions"]]
         features, lengths = encode_texts(text_model, tokenizer, [ins["text"] for _, ins in rows], device)
         np.savez(f"{scene_dir}/clip_text.npz", tokens=features.cpu().numpy(), length=lengths.cpu().numpy(),
-                 goal=np.array([g for g, _ in rows]),
-                 heldout=np.array([text_is_heldout(t, ins["split"]) for t, (_, ins) in enumerate(rows)]))
+                 goal=np.array([g for g, _ in rows]), heldout=held)
         print(f"{scene}: {n_poses} 张图，{len(rows)} 句指令", flush=True)
 
 
@@ -111,19 +156,28 @@ class SceneData:
     """一个场景的缓存特征、标签和留出划分，全部放在 GPU 上。"""
 
     def __init__(self, scene_dir, device):
-        labels = np.load(f"{scene_dir}/labels.npz")
-        text = np.load(f"{scene_dir}/clip_text.npz")
+        goals, rows, keep, held = instruction_index(scene_dir)
+        self.name = Path(scene_dir).name
+        self.map_prior = read_json(f"{scene_dir}/meta.json").get("map_prior", "legacy_all_routes")
         on_gpu = lambda array: torch.as_tensor(array, device=device)      # noqa: E731
-        self.name = os.path.basename(scene_dir)
-        self.image = on_gpu(np.load(f"{scene_dir}/clip_image.npy"))
-        self.text, self.text_len = on_gpu(text["tokens"]), on_gpu(text["length"])
-        self.text_goal, self.text_heldout = on_gpu(text["goal"]), on_gpu(text["heldout"])
-        self.pose = on_gpu(labels["pose"])                                 # x, y, z, yaw_deg, pitch_deg
-        self.goal_xy = on_gpu([[goal["x"], goal["y"]] for goal in read_json(f"{scene_dir}/goals.json")])
-        self.bearing = on_gpu(labels["bearing_bin"]).long()
-        self.near = on_gpu(labels["near"]).float()
-        self.path_m = on_gpu(labels["path_m"])
+        with np.load(f"{scene_dir}/clip_text.npz") as text:
+            if not {"goal", "tokens", "length", "heldout"}.issubset(text.files):
+                raise ValueError(f"{scene_dir}: 缓存缺少目标索引、文本特征或留出标记")
+            if not np.array_equal(text["goal"], [g for g, _ in rows]):
+                raise ValueError(f"{scene_dir}: 指令缓存目标索引与 goals.json 不符")
+            self.text, self.text_len = on_gpu(text["tokens"][keep]), on_gpu(text["length"][keep])
+            self.text_goal = on_gpu(text["goal"][keep])
+            self.text_heldout = on_gpu(held | text["heldout"][keep])
+        with np.load(f"{scene_dir}/labels.npz") as labels:
+            self.pose = on_gpu(labels["pose"])                        # x, y, z, yaw_deg, pitch_deg
+            self.bearing = on_gpu(labels["bearing_bin"]).long()
+            self.near = on_gpu(labels["near"]).float()
+            self.path_m = on_gpu(labels["path_m"])
         n_poses, n_goals = self.bearing.shape
+        if n_goals != len(goals):
+            raise ValueError(f"{scene_dir}: 方位标签与目标个数不符")
+        self.image = on_gpu(np.load(f"{scene_dir}/clip_image.npy"))
+        self.goal_xy = on_gpu([[goal["x"], goal["y"]] for goal in goals])
         self.pose_val = on_gpu([pose_is_val(n) for n in range(n_poses)])
         self.goal_heldout = on_gpu([goal_is_heldout(g) for g in range(n_goals)])
 
@@ -199,10 +253,15 @@ def loss_of(head, batch):
 
 
 def train(args):
+    if not set(args.scenes.split(",")) <= set(TRAIN_SCENES):
+        raise ValueError("隐式罗盘只能使用训练场景")
     device = torch.device("cuda")
     torch.manual_seed(args.seed)
     generator = torch.Generator(device=device).manual_seed(args.seed)
     scenes = [SceneData(f"{args.data}/{name}", device) for name in args.scenes.split(",")]
+    for scene in scenes:
+        if not (~scene.text_heldout & ~scene.goal_heldout[scene.text_goal]).any():
+            raise ValueError(f"{scene.name}: 没有能训练的目标指令")
     weights = torch.tensor([float(len(scene.image)) for scene in scenes])
     head = CompassHead(args.width, args.layers).to(device)
     optimizer = torch.optim.AdamW(head.parameters(), lr=args.lr, weight_decay=0.05)
@@ -232,7 +291,8 @@ def train(args):
             log.flush()
             print(json.dumps(row), flush=True)
     torch.save({"head": head.state_dict(), "width": args.width, "layers": args.layers,
-                "train_scenes": args.scenes.split(","), "steps": args.steps, "seed": args.seed}, f"{args.out}/compass.pt")
+                "train_scenes": args.scenes.split(","), "map_priors": {s.name: s.map_prior for s in scenes},
+                "steps": args.steps, "seed": args.seed}, f"{args.out}/compass.pt")
 
 
 def load_head(path, device):
@@ -338,14 +398,19 @@ SUMMARY_KEYS = ("bin_acc", "bin_within_1", "lcr_mean_recall", "pair_both_correct
 
 
 def evaluate(args):
+    if not set(args.seen.split(",")) <= set(TRAIN_SCENES):
+        raise ValueError("已见场地与罗盘训练场地清单不符")
+    if not set(filter(None, args.unseen.split(","))) <= set(UNSEEN_SCENES):
+        raise ValueError("新场地与罗盘开发场地清单不符")
     device = torch.device("cuda")
     head, saved = load_head(args.ckpt, device)
     _, text_model, tokenizer = load_clip(device)
     empty_text = encode_texts(text_model, tokenizer, [""], device)
     generator = torch.Generator(device=device).manual_seed(0)
-    report = {"ckpt": os.path.abspath(args.ckpt), "train_scenes": saved["train_scenes"], "tiers": {}}
+    report = {"ckpt": os.path.abspath(args.ckpt), "train_scenes": saved["train_scenes"], "tiers": {}, "map_priors": {}}
 
     def run(tier, scene, poses, goals, texts):
+        report["map_priors"][scene.name] = scene.map_prior
         triple = scene.sample(EVAL_SAMPLES, generator, poses, goals, texts)
         if len(triple[0]) == 0:
             return

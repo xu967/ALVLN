@@ -6,7 +6,7 @@
       --out $DATA_ROOT/uav_rgb/datasets/compass-v4/sage3d_839992
 
 定位罗盘拿它当检索库，隐式罗盘和位姿网络拿它当训练集。撒多少位姿看场地大小，规则在配置区（POSES、POSES_PER_CELL）。
-一张图配场景里的全部目标：同一张图、换一句指令，正确方向就不同，模型不读指令就学不对。
+一张图配允许建库的全部目标，排除封存航线：同一张图、换一句指令，正确方向就不同，模型不读指令就学不对。
 产物（--out 下）：
   images/<编号>.jpg   机载相机画面，分辨率取 scene.json 的 camera 段
   labels.npz          pose[N,5] = x, y, z, yaw_deg, pitch_deg；bearing_bin[N,G]（0..7，255 = 到不了）；
@@ -31,6 +31,8 @@ from PIL import Image
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, REPO_ROOT)
+from proto.route_split import compass_route_roles
+
 collision = importlib.import_module("sim.3dgs.collision")
 geodesic = importlib.import_module("sim.3dgs.geodesic")
 planner_mod = importlib.import_module("sim.3dgs.planner")
@@ -57,13 +59,23 @@ UNREACHABLE = 255
 _SHARED = {}                  # 打标签的子进程靠 fork 继承：planner、poses、radius
 
 
+def development_scene(scene):
+    """先裁掉封存航线，后续目标、参考路径、采样高度都从同一个子集读取。"""
+    roles = compass_route_roles(scene)
+    routes = [route for route in scene["routes"] if roles[route["name"]] != "sealed"]
+    if not routes:
+        raise ValueError(f"{scene['name']}: 没有可用于建库的航线")
+    return dict(scene, routes=routes, multi_stage_routes=[], spawn=routes[0]["spawn"], waypoint=routes[0]["waypoint"])
+
+
 def load_goals(scene):
     """航线终点去重后就是目标；指向同一个终点的指令都挂在它下面。多阶段任务有几个终点，不算单目标。"""
+    scene = development_scene(scene)
+    routes = scene["routes"]
     goals = {}
     for ep in vln.episodes(scene):
-        if ep.get("route_contract"):
-            continue
-        waypoint = scene["routes"][ep["route_index"]]["waypoint"]
+        route = routes[ep["route_index"]]
+        waypoint = route["waypoint"]
         key = (round(float(waypoint["x"]), 2), round(float(waypoint["y"]), 2))
         goal = goals.setdefault(key, {"x": float(waypoint["x"]), "y": float(waypoint["y"]),
                                       "objects": [], "instructions": []})
@@ -80,8 +92,13 @@ def route_band(planner, scene):
     按路程量而不是按直线距离量：墙外的空地离室内航线直线很近，但要绕到门洞才进得来，不该撒点
     （按直线距离撒，839992 的抽查里 12 张有 3 张是墙外的灰雾）。
     """
-    points = [xy for path in vln.sage_ref_paths(scene).values() for xy in path]
-    for route in scene["routes"]:
+    # 只读已准入航线内嵌的路径。sage_ref_paths 缺路径时会回查整个原始标注包。
+    points = []
+    for route in development_scene(scene)["routes"]:
+        path = vln._matching_reference_path(route, route.get("ref_path"))
+        if not path:
+            raise ValueError(f"{scene['name']}/{route['name']}: 缺少对齐的内嵌参考路径")
+        points.extend(path)
         points += [(route[end]["x"], route[end]["y"]) for end in ("spawn", "waypoint")]
     hard = planner.hard
     walk_m = np.full(hard.shape, np.inf)
@@ -187,10 +204,9 @@ def main():
     args = p.parse_args()
     if os.path.isdir(args.out) and os.listdir(args.out):
         p.error(f"--out {args.out} 不是空目录")
-    os.makedirs(args.out, exist_ok=True)
-
     started = time.time()
-    scene = scene_mod.load_scene(args.scene)
+    scene = development_scene(scene_mod.load_scene(args.scene))
+    os.makedirs(args.out, exist_ok=True)
     occ = collision.from_scene(scene)            # 与 run_vln 相同的碰撞口径和规划栅格，标签才和闭环真值同定义
     planner = planner_mod.OccPlanner(occ)
     radius = reach_radius_of(scene)
@@ -219,7 +235,7 @@ def main():
 
     reachable = bearing != UNREACHABLE
     meta = {
-        "schema": "uavrgb.compass_data.v1",
+        "schema": "uavrgb.compass_data.v1", "map_prior": "development_routes.v1",
         "scene": scene["name"], "scene_json": os.path.abspath(args.scene), "scene_json_sha256": sha256_file(args.scene),
         "n_poses": int(len(poses)), "n_goals": len(goals),
         "n_instructions": sum(len(goal["instructions"]) for goal in goals),
