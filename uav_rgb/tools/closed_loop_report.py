@@ -25,6 +25,8 @@ ARMS = {
     "teacher": "教师（A* + 真值位姿）",
     "gt_bearing": "学生 + 真值方位",
     "locator": "**学生 + 定位罗盘**",
+    "locator_x3c": "X3-C 终点短语与邻物",
+    "locator_x3d": "X3-D 类别与实例",
     "locator_true_goal": "消融：目标给真值，只靠定位",
     "locator_no_odometry": "消融：不做航位推算",
     "locator_near09": "消融：停机半径 0.9 m",
@@ -38,7 +40,7 @@ ARMS = {
 GROUPS = {
     "fresh": "前 4 个场地，第 26–40 条航线",
     "holdout": "前 4 个场地，第 56–70 条航线",
-    "final": "前 4 个场地，第 71 条之后（正式报数组）",
+    "final": "前 4 个场地，第 71 条之后（旧正式候选）",
     "seen_train": "前 4 个场地，学生练过的航线",
     "seen_test": "前 4 个场地，SAGE 测试航线",
     "unseen": "后 3 个场地",
@@ -46,7 +48,7 @@ GROUPS = {
 }
 TABLES = {
     "sr": "SR",
-    "oracle_sr": "Oracle SR",
+    "osr": "途中到达率 OSR",
     "spl": "SPL",
     "ndtw": "nDTW",
     "ne_mean_m": "平均终点误差 (m)",
@@ -70,7 +72,14 @@ def read_jsonl(path):
 def overall(run, arm, group):
     """这条臂在这组任务上的总体指标；没跑过就是空字典。"""
     path = os.path.join(run, arm, group, "vln_eval.json")
-    return read_json(path)["overall"] if os.path.isfile(path) else {}
+    if not os.path.isfile(path):
+        return {}
+    row = read_json(path)["overall"]
+    if row is None:
+        raise ValueError(f"{path} 没有正式评分，不能合并到闭环表")
+    if "osr" not in row and "oracle_sr" in row:
+        row["osr"] = row["oracle_sr"]
+    return row
 
 
 def both_rate(run, arm):
@@ -94,10 +103,34 @@ def cell(values):
     return f"{sum(values) / len(values):.3f}（{min(values):.3f}–{max(values):.3f}）"
 
 
+def check_protocols(runs):
+    """不同协议不能合并成多种子均值，同一运行目录下各臂还必须飞相同的任务。"""
+    protocols, locator_protocols, requests, maps = set(), set(), {}, {}
+    for run, arm, group in ((r, a, g) for r in runs for a in ARMS for g in GROUPS):
+        path = os.path.join(run, arm, group, "vln_eval.json")
+        if not os.path.isfile(path):
+            continue
+        doc = read_json(path)
+        fields = ("metric_version", "collision_model", "level_horizon", "arc_turn", "hold_s", "stop_mode")
+        protocols.add(tuple(doc.get(field) for field in fields))
+        items = doc.get("requests")
+        if requests.setdefault((run, group), items) != items:
+            raise ValueError(f"{run}/{arm}/{group} 请求清单与其他臂不一致")
+        if not arm.startswith("locator"):
+            continue
+        locator_protocols.add(doc.get("locator_protocol", "legacy"))
+        sources = doc.get("locator_maps")
+        if maps.setdefault(group, sources) != sources:
+            raise ValueError(f"{run}/{arm}/{group} 使用的地图先验或目标表不同")
+    if len(protocols) > 1 or len(locator_protocols) > 1:
+        raise ValueError("评测协议或定位器训练切分不同，请分别出表")
+
+
 def print_table(runs, key):
     arms = [arm for arm in ARMS if any(overall(run, arm, group) for run in runs for group in GROUPS)]
     groups = [group for group in GROUPS if any(overall(run, arm, group) for run in runs for arm in arms)]
-    episodes = [max(overall(run, arm, group).get("n", 0) for run in runs for arm in arms) for group in groups]
+    episodes = [max(row.get("n_requested", row.get("n", 0)) for row in
+                    (overall(run, arm, group) for run in runs for arm in arms)) for group in groups]
     head = [f"{GROUPS[group]} ({n})" for group, n in zip(groups, episodes)]
     if key == "sr":
         head.append("任务对两个都成功")
@@ -112,6 +145,7 @@ def print_table(runs, key):
 
 
 def table(args):
+    check_protocols(args.run)
     seeds = "，".join(os.path.basename(os.path.normpath(run)) for run in args.run)
     print(f"{len(args.run)} 个运行目录：{seeds}")
     for key in TABLES:
@@ -154,11 +188,18 @@ def explain(run_dir, row):
     off_m = sorted(math.hypot(said["pose_est"][0] - true["pose_before"]["x"], said["pose_est"][1] - true["pose_before"]["y"])
                    for said, true in pairs if said.get("pose_est") is not None)
     with_goal = [said for said in trace if said.get("goal_vec_m") is not None and said.get("pose_est") is not None]
-    goal_off_m = math.dist(chosen_goal_xy(with_goal[0]), (task["waypoint"]["x"], task["waypoint"]["y"])) if with_goal else None
+    candidates = row.get("goal_candidates") or []
+    rank = next((i for i, item in enumerate(candidates, 1) if row["goal_object"] in item["objects"]), None)
+    xy = chosen_goal_xy(with_goal[0]) if with_goal else None
+    if candidates and not row.get("abstained"):
+        xy = candidates[0]["x"], candidates[0]["y"]
+    waypoint = task.get("waypoint")
+    goal_off_m = math.dist(xy, (waypoint["x"], waypoint["y"])) if xy and waypoint else None
     ending = "success" if row["success"] else "collision" if row["collision"] else "wrong_stop" if row["stopped"] else "no_stop"
-    chosen = next((said["chosen_goal"] for said in trace if said.get("chosen_goal")), None)
+    chosen = row.get("chosen_goal") or next((said["chosen_goal"] for said in trace if said.get("chosen_goal")), None)
     return {"scene": row["scene"], "route": row["route_name"], "type": row["type"], "ending": ending,
-            "goal_off_m": goal_off_m, "goal_right": goal_off_m is not None and goal_off_m < REACH_M,
+            "goal_off_m": goal_off_m, "goal_right": goal_off_m is not None and goal_off_m <= row.get("reach_radius_m", REACH_M),
+            "has_candidates": bool(candidates), "instance_rank": rank,
             "wanted": row["goal_object"], "chosen": chosen,
             "same_class": bool(chosen) and same_class(row["goal_object"], chosen),
             "position_off_m": off_m[len(off_m) // 2] if off_m else None}
@@ -182,6 +223,10 @@ def print_summary(run_dir, rows):
           f"选错 {len(wrong)} 集，其中成功 {won(wrong)}、同类物体 {len(same)} 集"
           f"{f'（占错的 {len(same) / len(wrong):.0%}）' if wrong else ''}{unknown_note}；"
           f"定位误差（每集取中位数，再取各集的中位数）{where}")
+    ranked = [row["instance_rank"] for row in rows if row["has_candidates"]]
+    if ranked:
+        print(f"  目标表含标注实例 ID 的首选 {ranked.count(1)}/{len(ranked)}，"
+              f"前三项 {sum(rank in (1, 2, 3) for rank in ranked)}/{len(ranked)}")
     for scene in sorted({row["scene"] for row in rows}):
         here = [row for row in rows if row["scene"] == scene]
         endings = {kind: sum(row["ending"] == kind for row in here) for kind in ("success", "collision", "wrong_stop", "no_stop")}
@@ -200,6 +245,8 @@ def print_episodes(rows):
 
 def why(args):
     for run_dir in args.run:
+        if read_json(os.path.join(run_dir, "vln_eval.json")).get("manual_demo"):
+            raise ValueError("自由输入没有标注终点，不能计算选点成功率")
         told = [explain(run_dir, row) for row in read_jsonl(os.path.join(run_dir, "episodes.jsonl"))]
         rows = [row for row in told if row is not None]
         if len(rows) != len(told):

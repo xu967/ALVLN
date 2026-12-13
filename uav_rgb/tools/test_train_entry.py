@@ -212,10 +212,14 @@ class TrainEntryTests(unittest.TestCase):
 
     def test_group_names_are_checked_and_the_estimate_follows_the_groups(self):
         whole = self.main("--check")[1]
-        default_groups = [name for name in train.GROUP_EPISODES if name != "final"]
+        default_groups = ["fresh", "seen_test", "unseen", "pairs"]
         groups, arms = train._closed_loop_plan()
         self.assertEqual(list(groups), default_groups,
                          "默认不飞 final：正式报数组只能点名飞，不然手滑就把证据烧了")
+        self.assertIn(f"closed_loop {train._closed_loop_minutes():g}", whole)
+        self.assertEqual(train._closed_loop_minutes(), 20.4)  # 116 集 × 6 臂
+        os.environ["UAVRGB_EVAL_ARMS"] = "locator_near09,locator_hold2,locator_abstain"
+        _, arms = train._closed_loop_plan()
         for arm, flag, value in (
                 ("locator_near09", "--locator-near-radius", "0.9"),
                 ("locator_hold2", "--locator-near-hold", "2"),
@@ -223,9 +227,7 @@ class TrainEntryTests(unittest.TestCase):
             self.assertIn(arm, arms)
             self.assertIn(flag, arms[arm])
             self.assertEqual(arms[arm][arms[arm].index(flag) + 1], value)
-        self.assertIn(f"closed_loop {train._closed_loop_minutes():g}", whole)
-        # 独立锚点：默认 5 组合计每臂 234 集，9 臂 × 234 集 × 0.0293 分钟/集（4 进程）≈ 61.7。
-        self.assertEqual(train._closed_loop_minutes(), 61.7)
+        os.environ["UAVRGB_EVAL_ARMS"] = ""
         os.environ["UAVRGB_EVAL_GROUPS"] = "final"
         self.assertEqual(list(train._closed_loop_plan()[0]), ["final"], "点名才飞 final")
         self.assertIn(f"closed_loop {train._closed_loop_minutes():g}", self.main("--check")[1])
@@ -241,8 +243,8 @@ class TrainEntryTests(unittest.TestCase):
         output = self.main("--check")[1]
         groups, arms = train._closed_loop_plan()
         self.assertEqual(list(arms), ["teacher", "locator"])
-        self.assertEqual(train._closed_loop_minutes(), 13.7)
-        self.assertIn("closed_loop 13.7", output)
+        self.assertEqual(train._closed_loop_minutes(), 6.8)
+        self.assertIn("closed_loop 6.8", output)
         os.environ["UAVRGB_EVAL_ARMS"] = "locator,lcoator"
         with self.assertRaisesRegex(SystemExit, "lcoator"):
             train.main(["--check"])
@@ -265,22 +267,22 @@ class TrainEntryTests(unittest.TestCase):
         self.assertTrue(all(cmd[cmd.index("--skip") + 1] == "25" for cmd in pairs_made), "任务对的起点避开学生练过的航线")
 
         flights = [(cmd, gpu, log) for cmd, gpu, log in commands if "sim.3dgs.run_vln" in cmd]
-        arms = ("teacher", "gt_bearing", "no_bearing", "locator", "locator_true_goal", "locator_no_odometry",
-                "locator_near09", "locator_hold2", "locator_abstain")
+        arms = ("teacher", "gt_bearing", "no_bearing", "locator", "locator_x3c", "locator_true_goal")
         self.assertEqual(sorted(Path(cmd[cmd.index("--out") + 1]).relative_to(run_dir).as_posix() for cmd, _, _ in flights),
                          sorted(f"{arm}/{group}" for arm in arms
-                                for group in ("fresh", "holdout", "seen_test", "unseen", "pairs")))
+                                for group in ("fresh", "seen_test", "unseen", "pairs")))
         self.assertEqual({gpu for _, gpu, _ in flights}, {GPU, "0"}, "两张卡都用上")
         for cmd, _, log in flights:
             self.assertEqual(cmd[cmd.index("--seed") + 1], "0")
             self.assertEqual(log, cmd[cmd.index("--out") + 1] + ".log")
             self.assertEqual(cmd[0], str(self.paths["py_vlm"]), "定位器要 transformers，各臂统一用 vlm-venv")
         located = [cmd for cmd, _, _ in flights if "locator" in cmd]
-        self.assertEqual(len(located), 30)
-        for group, skipped in (("fresh", "25"), ("holdout", "55")):
-            flown = [cmd for cmd, _, _ in flights if cmd[cmd.index("--out") + 1].endswith(f"/{group}")]
-            self.assertTrue(all(cmd[cmd.index("--skip") + 1] == skipped and cmd[cmd.index("--limit") + 1] == "15" for cmd in flown),
-                            "两组都避开学生练过的前 25 条航线，互相也不重叠")
+        self.assertEqual(len(located), 12)
+        fresh = [cmd for cmd, _, _ in flights if cmd[cmd.index("--out") + 1].endswith("/fresh")]
+        self.assertTrue(all(cmd[cmd.index("--skip") + 1] == "25" and cmd[cmd.index("--limit") + 1] == "15"
+                            for cmd in fresh))
+        offline, = [cmd for cmd, _, _ in commands if "proto.locator" in cmd]
+        self.assertEqual(offline[offline.index("--scenes") + 1].split(","), list(train.COMPASS_TRAIN_SCENES))
         self.assertTrue(all(cmd[cmd.index("--locator-data") + 1] == os.environ["UAVRGB_COMPASS_DATA"] for cmd in located))
 
         score, _, score_log = commands[-1]
@@ -290,6 +292,42 @@ class TrainEntryTests(unittest.TestCase):
         summary = json.loads((run_dir / "summary.json").read_text())["locator"]
         self.assertEqual(summary["offline_eval"], {"position_median_m": 0.35})
         self.assertEqual(summary["closed_loop"]["locator_true_goal"]["unseen"], {"sr": 0.5, "arm": "locator_true_goal"})
+
+    def test_single_gpu_defaults_follow_uuid_but_multiple_cards_need_a_choice(self):
+        os.environ.pop("UAVRGB_GPU")
+        os.environ.pop("UAVRGB_GPU_TRAIN")
+        with mock.patch.object(train, "_visible_gpus", return_value={"0", GPU, "1", "GPU-second"}):
+            with self.assertRaisesRegex(SystemExit, "UAVRGB_GPU"):
+                self.main("--check")
+        self.main("--check")
+        self.assertEqual([os.environ[k] for k in ("UAVRGB_GPU", "UAVRGB_GPU_TRAIN")], [GPU, GPU])
+
+    def test_x3_protocol_and_independent_seeds(self):
+        os.environ.update(UAVRGB_EVAL_ARMS="locator,locator_x3c,locator_x3d", UAVRGB_EVAL_GROUPS="fresh",
+                          UAVRGB_EVAL_SEED="8", UAVRGB_INSTRUCTION_SEED="2",
+                          UAVRGB_VLM_MODEL=str(self.root / "nonexistent"))
+        with self.assertRaisesRegex(SystemExit, "UAVRGB_VLM_MODEL"):
+            self.main("--check")
+        os.environ["UAVRGB_VLM_MODEL"] = str(self.root)
+        commands = self.run_locator()
+        self.assertFalse(any("tools/make_same_start_pairs.py" in cmd for cmd, _, _ in commands))
+        flights = {Path(cmd[-1]).parent.name: cmd for cmd, _, _ in commands if "sim.3dgs.run_vln" in cmd}
+        self.assertEqual(set(flights), {"locator", "locator_x3c", "locator_x3d"})
+        for arm, cmd in flights.items():
+            self.assertEqual(cmd[cmd.index("--collision-model") + 1], "v2")
+            self.assertIn("--level-horizon", cmd)
+            self.assertNotIn("--arc-turn", cmd)
+            self.assertEqual(cmd[cmd.index("--seed") + 1], "8")
+            self.assertEqual(cmd[cmd.index("--instruction-seed") + 1], "2")
+            self.assertEqual("--locator-goal-llm" in cmd, arm == "locator_x3d")
+            self.assertEqual("--locator-text-match" in cmd, arm == "locator_x3c")
+
+    def test_pair_cache_must_match_protocol(self):
+        site = self.root / "pairs-data" / train.COMPASS_TRAIN_SCENES[0]
+        site.mkdir(parents=True)
+        (site / "scene.json").write_text("{}")
+        with self.assertRaisesRegex(SystemExit, "same_start.v3"):
+            self.main("--check")
 
     def test_compass_checkpoint_adds_the_implicit_compass_arms(self):
         self.main("--check")
@@ -389,9 +427,11 @@ class TrainEntryTests(unittest.TestCase):
 
         with mock.patch.object(train, "_run_cmd", side_effect=fake_run):
             self.assertEqual(self.main("direct_vln")[0], 0)
-        self.assertEqual(len(commands), 2)
-        self.assertIn("proto/train_direct_vln.py", commands[0][0])
-        self.assertIn("tools/eval_direct_vln_suite.py", commands[1][0])
+        self.assertEqual(len(commands), 6)
+        self.assertTrue(all("tools/make_same_start_pairs.py" in cmd for cmd, _ in commands[:-2]))
+        self.assertIn("proto/train_direct_vln.py", commands[-2][0])
+        self.assertIn("tools/eval_direct_vln_suite.py", commands[-1][0])
+        self.assertNotIn("pairs_20", os.environ["UAVRGB_DIRECT_BENCHMARKS"])
         summary = json.loads((self.root / "runs/unit/summary.json").read_text())
         self.assertEqual(summary["direct_vln"]["results"]["E8c"]["val_unseen_apt"]["overall"]["sr"], 0.333)
 
@@ -399,6 +439,7 @@ class TrainEntryTests(unittest.TestCase):
         ckpt = self.root / "e8c_best.pt"
         ckpt.write_bytes(b"e8c")
         r2_dir = self.root / "dagger_r2"
+        os.environ["UAVRGB_DIRECT_BENCHMARKS"] = "val_unseen_apt"
         os.environ["UAVRGB_DIRECT_DAGGER_CKPT"] = str(ckpt)
         os.environ["UAVRGB_DIRECT_DAGGER_R2"] = str(r2_dir)
         commands = []

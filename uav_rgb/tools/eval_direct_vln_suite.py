@@ -25,7 +25,7 @@ from pathlib import Path
 # ====================================================================== 配置区
 DATA_ROOT = "/root/rivermind-data/uav_rgb"
 SCENE_DIR = DATA_ROOT + "/3dgs-scenes"
-PAIRS_DIR = DATA_ROOT + "/datasets/same-start-pairs-v2"
+PAIRS_DIR = DATA_ROOT + "/datasets/same-start-pairs-v3"
 CF_SITL_PROC = DATA_ROOT + "/tmp/build-cf-sitl/cf_sitl_proc"
 GSPLAT_EXT_DIR = DATA_ROOT + "/torch-cache/extensions-sm75-20261109"
 EVAL_WORKERS = int(os.environ.get("UAVRGB_DIRECT_EVAL_WORKERS", "6"))   # 6 进程约占 10 GiB 显存与 12 核 CPU
@@ -78,26 +78,35 @@ def build_eval_benchmarks() -> dict[str, list[str]]:
             "--split", "test_Instruction_Unseen", "--split", "test_Trajectory_Unseen",
             "--seed", str(EVAL_SEED), "--videos", "1",
         ],
-        # 5. 同起点异目标配对集（直接检验目的性与语言驱动决策：每公寓 2 对共 12 集）
+        # 5. 各公寓真实共用起点的数量不同，整对评测，按实际请求数计分。
         "same_start_pairs": [
-            *_scene_flags(TRAIN_APARTMENTS, root=PAIRS_DIR),
-            "--limit", "4", "--seed", str(EVAL_SEED), "--videos", "2",
+            *_scene_flags(ALL_DEV_APARTMENTS, root=os.environ.get("UAVRGB_PAIRS_DATA", PAIRS_DIR)),
+            "--seed", str(EVAL_SEED), "--videos", "2",
         ],
     }
 
 
 def build_extended_benchmarks() -> dict[str, list[str]]:
-    """扩展验证集：4 公寓 20 对（40 集）大样本同起点任务对 + 后 3 个完全零样本新公寓（21 集）。"""
+    """按需扩展到三个新公寓。"""
     return {
-        "pairs_20": [
-            *_scene_flags(ALL_DEV_APARTMENTS, root=PAIRS_DIR),
-            "--limit", "10", "--seed", str(EVAL_SEED), "--videos", "0",
-        ],
         "unseen_3apts": [
             *_scene_flags(ZERO_SHOT_APARTMENTS),
             "--limit", "8", "--seed", str(EVAL_SEED), "--videos", "1",
         ],
     }
+
+
+def _pair_scene_paths(flags: list[str]) -> list[str]:
+    return [flags[i + 1] for i, flag in enumerate(flags) if flag == "--scene"]
+
+
+def _check_pair_scenes(flags: list[str]) -> None:
+    for name in _pair_scene_paths(flags):
+        path = Path(name)
+        if not path.is_file():
+            raise SystemExit(f"{path} 缺失，请先用 tools/make_same_start_pairs.py make 生成任务对")
+        if json.loads(path.read_text(encoding="utf-8")).get("pair_protocol") != "same_start.v3":
+            raise SystemExit(f"{path} 不是 same_start.v3，请指定新的 UAVRGB_PAIRS_DATA 目录")
 
 
 def classify_episode_outcome(row: dict) -> str:
@@ -171,6 +180,9 @@ def _run_single_eval_job(job: tuple[str, str, str, list[str], Path, str, list[st
             raise RuntimeError(f"闭环评测失败 {arm_name}/{bench_name} rc={res.returncode}，见 {log_path}")
 
     doc = json.loads(eval_json.read_text(encoding="utf-8"))
+    if bench_name == "same_start_pairs":
+        if not doc.get("requests") or doc.get("scenes") != _pair_scene_paths(bench_flags):
+            raise RuntimeError(f"{eval_json} 任务清单缺失或场景不匹配，请换用空输出目录")
     modes = summarize_failure_modes(out_dir / "episodes.jsonl")
     return {
         "arm": arm_name,
@@ -282,23 +294,18 @@ def _append_counterfactual_jobs(jobs: list, arm_names: list[str], suite_dir: Pat
         jobs.append((cf_arm, "cf_blind_fresh", cf_ckpt, cf_fresh_flags, out_root, "correct", blind_extra))
 
 
-def _score_pair_group(out_root: Path, arm_names: list[str], group_name: str, out_file: str) -> dict[str, str]:
-    pair_dirs = [str(out_root / arm / group_name) for arm in arm_names
-                 if (out_root / arm / group_name / "episodes.jsonl").is_file()]
-    if not pair_dirs:
+def _score_same_start_pairs(out_root: Path, arm_names: list[str]) -> dict[str, str]:
+    if not arm_names:
         return {}
+    pair_dirs = [str(out_root / arm / "same_start_pairs") for arm in arm_names]
     cmd = [sys.executable, "tools/make_same_start_pairs.py", "score", *pair_dirs]
     res = subprocess.run(cmd, cwd=str(REPO_ROOT), env=_worker_env(),
                          capture_output=True, text=True, check=False)
-    score_txt = out_root / out_file
+    score_txt = out_root / "same_start_pairs_score.txt"
     score_txt.write_text(res.stdout + ("\n" + res.stderr if res.stderr else ""), encoding="utf-8")
-    return {f"{group_name}_score_file": str(score_txt), f"{group_name}_score_table": res.stdout.strip()}
-
-
-def _score_same_start_pairs(out_root: Path, arm_names: list[str]) -> dict[str, str]:
-    info = _score_pair_group(out_root, arm_names, "same_start_pairs", "same_start_pairs_score.txt")
-    info.update(_score_pair_group(out_root, arm_names, "pairs_20", "pairs_20_score.txt"))
-    return info
+    if res.returncode:
+        raise RuntimeError(f"同起点计分失败 rc={res.returncode}，见 {score_txt}")
+    return {"same_start_pairs_score_file": str(score_txt), "same_start_pairs_score_table": res.stdout.strip()}
 
 
 def main(argv=None) -> int:
@@ -327,6 +334,13 @@ def main(argv=None) -> int:
     all_benchmarks = {**default_benchmarks, **build_extended_benchmarks()}
     chosen_bench = ([b.strip() for b in args.benchmarks.split(",") if b.strip()]
                     if args.benchmarks else list(default_benchmarks))
+    if "pairs_20" in chosen_bench:
+        parser.error("pairs_20 已停用，请改用 same_start_pairs 按 v3 的实际任务对计分")
+    unknown = sorted(set(chosen_bench) - all_benchmarks.keys())
+    if unknown:
+        parser.error(f"未知评测组 {unknown}")
+    if "same_start_pairs" in chosen_bench:
+        _check_pair_scenes(all_benchmarks["same_start_pairs"])
     if args.arms:
         arm_names = [a.strip() for a in args.arms.split(",") if a.strip()]
     else:
@@ -371,8 +385,15 @@ def main(argv=None) -> int:
             "out_dir": item["out_dir"],
         }
 
-    pairs_info = _score_same_start_pairs(out_root, arm_names)
-    mcnemar_info = _compute_pairwise_mcnemar(out_root, arm_names, chosen_bench)
+    pair_arms = [arm for arm in arm_names if "same_start_pairs" in grouped[arm]]
+    try:
+        pairs_info = _score_same_start_pairs(out_root, pair_arms)
+    except (OSError, RuntimeError) as exc:
+        failures["pair_scoring"] = {"same_start_pairs": str(exc)}
+        pairs_info = {}
+    # 同一初始位姿的两句有关联，不能再把它们当独立样本参加逐集检验。
+    independent = [name for name in chosen_bench if name != "same_start_pairs"]
+    mcnemar_info = _compute_pairwise_mcnemar(out_root, arm_names, independent)
     summary = {
         "created_at": _utc_now(),
         "suite_dir": str(suite_dir),
@@ -394,7 +415,7 @@ def main(argv=None) -> int:
         f"rc={1 if failed else 0} failed={failed} finished_at={_utc_now()}\n", encoding="utf-8")
     print(f"[closed-loop] 全部完成（耗时 {summary['wall_seconds']}s，失败子任务 {failed}），汇总：{summary_path}",
           flush=True)
-    return 0
+    return int(bool(failed))
 
 
 if __name__ == "__main__":

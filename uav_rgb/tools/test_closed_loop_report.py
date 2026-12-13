@@ -56,6 +56,33 @@ class TableTests(unittest.TestCase):
         self.assertIn("第 26–40 条航线 (60)", head)
         self.assertNotIn("后 3 个场地", head, "没跑过的组不出列")
 
+    def test_table_rejects_changed_protocol_or_requests(self):
+        with tempfile.TemporaryDirectory() as run:
+            doc = {"grounder": "locator", "collision_model": "v2", "locator_protocol": "train25.v1",
+                   "requests": [{"key": "s/tr1", "seed": 1}], "overall": {"n_requested": 2, "n": 1, "sr": 0.5}}
+            write_json(f"{run}/locator_x3c/fresh/vln_eval.json", doc)
+            path = f"{run}/locator_x3d/fresh/vln_eval.json"
+            write_json(path, doc)
+            report.check_protocols([run])
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                report.print_table([run], "sr")
+            self.assertIn("X3-D", out.getvalue())
+            self.assertIn("第 26–40 条航线 (2)", out.getvalue())
+            for change in ({"collision_model": "v1"}, {"locator_protocol": "legacy"}, {"requests": []},
+                           {"locator_maps": {"s": {"prior": "legacy_all_routes"}}}):
+                write_json(path, {**doc, **change})
+                self.assertRaises(ValueError, report.check_protocols, [run])
+
+    def test_osr_in_new_and_old_reports_and_reject_manual_demos(self):
+        with tempfile.TemporaryDirectory() as root:
+            path = f"{root}/locator/fresh/vln_eval.json"
+            for key in ("osr", "oracle_sr"):
+                write_json(path, {"overall": {key: 0.25}})
+                self.assertEqual(report.overall(root, "locator", "fresh")["osr"], 0.25)
+            write_json(path, {"manual_demo": True, "overall": None})
+            self.assertRaisesRegex(ValueError, "没有正式评分", report.overall, root, "locator", "fresh")
+
     def test_final_group_gets_its_own_column(self):
         with tempfile.TemporaryDirectory() as root:
             write_json(f"{root}/seed0/locator/final/vln_eval.json", {"overall": {"n": 60, "sr": 0.5}})
@@ -92,6 +119,10 @@ class WhyTests(unittest.TestCase):
             row = {"scene": "s", "dir": "/elsewhere/s/tr_1_0", "route_name": "tr_1", "type": "Area-based",
                    "goal_object": "lamp_1", "success": False, "collision": False, "stopped": True}
             told = report.explain(run_dir, row)
+            candidates = [{"objects": ["lamp_2"], "x": 0.5, "y": 5.0}, {"objects": ["desk", "lamp_1"]}]
+            result = report.explain(run_dir, dict(row, goal_candidates=candidates, reach_radius_m=0.5))
+            self.assertEqual(result["instance_rank"], 2)
+            self.assertTrue(result["goal_right"])
         self.assertEqual((told["ending"], told["goal_right"], told["wanted"], told["chosen"]), ("wrong_stop", False, "lamp_1", "lamp_2"))
         self.assertAlmostEqual(told["goal_off_m"], 3.0)
         self.assertAlmostEqual(told["position_off_m"], 0.3)        # 两步的误差是 0.3 和 0.1 m，取靠后的中位数
