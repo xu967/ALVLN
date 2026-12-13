@@ -7,6 +7,14 @@ HOLDOUT_END = 70   # 旧 holdout 已飞过，之后的正式候选也有借句�
 
 TRAIN_SCENES = ("sage3d_839992", "sage3d_840139", "sage3d_841012", "sage3d_841150")
 UNSEEN_SCENES = ("sage3d_840865", "sage3d_841980", "sage3d_839934")
+PAIR_TYPE = "Relative_Relationship"
+
+
+def relation_index(route):
+    """同起点配对与离线复算都取原航线的第一条有效关系句。"""
+    instructions = route["sage"].get("instructions") or []
+    return next((i for i, ins in enumerate(instructions) if ins.get("instruction_type") == PAIR_TYPE
+                 and (ins.get("text") or "").strip() and ins.get("start") and ins.get("end")), None)
 
 
 def train_routes(scene):

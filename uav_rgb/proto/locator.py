@@ -11,6 +11,7 @@ proto/compass.py 让一个网络把「图像 + 指令 -> 方位」整个背下�
 
 用 vlm-venv 跑，从仓库根：
   python -m proto.locator eval --data <compass 数据集> --scenes a,b --out eval.json    留出位姿上的定位误差和方位正确率、开发航线上的选目标正确率
+  python -m proto.locator instances --data <compass 数据集> --pairs <v3 任务目录> --out instances.json    四场开发航线的同类选点对照
 闭环：python -m sim.3dgs.run_vln --grounder locator --locator-data <compass 数据集> …
       消融加 --locator-goal true（给真目标坐标，只量定位）或 --locator-no-odometry（不做航位推算）
       加 --locator-pose-net <权重路径> 时第 1 步换成 proto/pose_net.py 的小网络直接回归位姿，不查图像库
@@ -210,25 +211,15 @@ def text_match_scores(sentence, goals, tables, encode_text):
     return score + torch.as_tensor(extra, dtype=score.dtype, device=score.device)
 
 
-class Site:
-    """一个预扫描场地：图像库（描述子和位姿）、目标表、指令分类器。"""
+class GoalCatalog:
+    """场地的目标表和指令分类器。只测选点时无须载入位姿和图像库。"""
 
-    def __init__(self, scene_dir, device, encode_text, library=None, text_match=False, goal_llm=None):
-        """encode_text：一组句子 -> 句向量 [T, 1024]。
-        library：只把这些位姿放进图像库（bool 掩码）；缺省全放。离线评测时把留出位姿排除在库外。
-        text_match：选目标时把 X3-C 的文本匹配分加到分类器上；关着时与旧版相同。
-        goal_llm：X3-D 按类别与实例打分，分类器只用来打破平局。
-        """
+    def __init__(self, scene_dir, device, encode_text, text_match=False, goal_llm=None):
         self.goal_source = goal_source(text_match, goal_llm)
         meta = compass.read_json(f"{scene_dir}/meta.json")
         self.map_source = {"prior": meta.get("map_prior", "legacy_all_routes"),
                            "scene_sha256": meta.get("scene_json_sha256"),
                            "goals_sha256": hashlib.sha256(Path(scene_dir, "goals.json").read_bytes()).hexdigest()}
-        with np.load(f"{scene_dir}/labels.npz") as labels:
-            poses = labels["pose"]
-        rows = np.arange(len(poses)) if library is None else np.flatnonzero(library)
-        self.pose = poses[rows][:, [0, 1, 3]].astype(float)
-        self.descriptor = library_descriptors(scene_dir, rows, device)
         # 目标表来自历史场地先验。候选只含地图数据，不能把评测指令交给选择器。
         self.goals = [{k: goal[k] for k in ("x", "y", "objects")}
                       for goal in compass.read_json(f"{scene_dir}/goals.json")]
@@ -270,6 +261,18 @@ class Site:
     def goal_posterior(self, sentence, feature):
         """归一化用于比较首选和次选，数值未经概率校准。"""
         return self.goal_scores(sentence, feature).softmax(0)
+
+
+class Site(GoalCatalog):
+    """定位使用预扫描图像库。离线评测时用 library 掩码排除留出位姿。"""
+
+    def __init__(self, scene_dir, device, encode_text, library=None, text_match=False, goal_llm=None):
+        super().__init__(scene_dir, device, encode_text, text_match, goal_llm)
+        with np.load(f"{scene_dir}/labels.npz") as labels:
+            poses = labels["pose"]
+        rows = np.arange(len(poses)) if library is None else np.flatnonzero(library)
+        self.pose = poses[rows][:, [0, 1, 3]].astype(float)
+        self.descriptor = library_descriptors(scene_dir, rows, device)
 
     def candidates(self, descriptor):
         """一帧的描述子 [768] -> 最像的 TOP_K 张库图的位姿 [K, 3]。"""
@@ -467,7 +470,16 @@ def main():
     for flag in ("--data", "--scenes", "--out"):
         evaluation.add_argument(flag, required=True)
     evaluation.add_argument("--goals", type=int, default=6, help="每个场景抽几个目标量方位正确率")
-    evaluate(p.parse_args())
+    instances = sub.add_parser("instances", help="复算 X3-D，检查同类排序与候选顺序的影响")
+    for flag in ("--data", "--pairs", "--out"):
+        instances.add_argument(flag, required=True, type=Path)
+    instances.add_argument("--model", help="本地 UAV-PUR-4B 目录")
+    args = p.parse_args()
+    if args.command == "eval":
+        return evaluate(args)
+    from proto import goal_llm, instance_eval
+    model = Locator(args.data, goal_llm_dir=args.model or goal_llm.MODEL_DIR)
+    instance_eval.evaluate(args, model, GoalCatalog)
 
 
 if __name__ == "__main__":

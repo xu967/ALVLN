@@ -23,7 +23,7 @@ import sys
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, REPO_ROOT)
-from proto.route_split import DEV_END, STUDENT_END, train_routes
+from proto.route_split import DEV_END, PAIR_TYPE, STUDENT_END, relation_index, train_routes
 
 collision = importlib.import_module("sim.3dgs.collision")
 planner_mod = importlib.import_module("sim.3dgs.planner")
@@ -33,7 +33,6 @@ reach_radius_of = importlib.import_module("sim.3dgs.eval_3dgs").reach_radius_of
 # ---------------------------------------------------------------- 配置区
 PAIRS = 10                    # 每场景上限。真实共用起点不足时按实际对数报告
 SPLIT = "train"
-PAIR_TYPE = "Relative_Relationship"  # 固定关系句，避免更换目标时一起更换句式
 GOAL_GAP_M = 1.0              # 两个目标圈之间至少隔这么远；圈不相交才谈得上「只做对一个」
 # 新任务的放行规则，数值与 tools/scene_import_sage3d.py 给原航线用的相同
 CLEAR_MARGIN_M = 0.095        # 沿路最小净空 >= 机体半径 + 这个余量
@@ -56,13 +55,11 @@ def tasks_of(scene, skip=STUDENT_END):
     routes = [r for r in scene["routes"] if r["name"] in allowed and r["sage"]["split"] == SPLIT]
     tasks = []
     for route in routes:
-        instructions = route["sage"].get("instructions") or []
-        index = next((n for n, ins in enumerate(instructions) if ins.get("instruction_type") == PAIR_TYPE
-                      and (ins.get("text") or "").strip() and ins.get("start") and ins.get("end")), None)
+        index = relation_index(route)
         if index is None:
             print(f"{route['name']} 缺少有效 {PAIR_TYPE} 指令，跳过", file=sys.stderr)
             continue
-        tasks.append({"route": route, "instruction_index": index, "instruction": instructions[index]})
+        tasks.append({"route": route, "instruction_index": index, "instruction": route["sage"]["instructions"][index]})
     return tasks
 
 

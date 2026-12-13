@@ -22,6 +22,7 @@ MODEL_DIR = "/root/rivermind-fs/data/Drone-PUR/models/UAV-PUR-4B"
 CLASSIFIER_WEIGHT = 1e-3       # 分类器只在 LLM 打平时起作用
 INSTANCE_WEIGHT = 0.25         # A 半上选（0.1–1 之间 B 半 0.433–0.435，不敏感）
 NEIGHBOR_M, NEIGHBOR_N = 2.5, 6
+EVIDENCE_BATCH = 12            # 每个候选两条查询，仅离线对照用
 LETTERS = [chr(ord("A") + i) for i in range(26)]
 SYSTEM = ("An indoor drone receives one natural-language instruction and must fly to a single destination object "
           "in a pre-scanned room. The destination is where the drone should end up: if the instruction asks to "
@@ -31,6 +32,9 @@ ASK_KIND = ("Which object type is the destination? Answer with the object type n
             "nothing else.")
 ASK_INSTANCE = ("All candidates below are the same kind of object; which one is the destination? Use the nearby objects "
                 "mentioned in the instruction. Answer with the letter only.")
+ASK_MATCH = ("Does the neighborhood support this candidate as the destination? "
+             "Use only landmarks describing the destination, ignoring the starting point and carried items. "
+             "Answer Yes or No.")
 
 
 def destination_phrase(instruction):
@@ -126,6 +130,31 @@ class GoalLLM:
         logits = self.model(**enc, logits_to_keep=1).logits[0, -1].float()
         return members, torch.log_softmax(logits[self.letters[:len(members)]], 0) + math.log(len(members))
 
+    @torch.no_grad()
+    def _match_log_odds(self, prompts):
+        """每条提示独立比较 Yes 和 No。左侧补齐，最后一个 token 总是回答位置。"""
+        answers = [self.tokenizer.encode(word, add_special_tokens=False) for word in ("Yes", "No")]
+        if any(len(ids) != 1 for ids in answers):
+            raise ValueError("当前分词器无法用单个 token 比较 Yes 和 No")
+        yes, no = (ids[0] for ids in answers)
+        messages = [[{"role": "system", "content": SYSTEM}, {"role": "user", "content": prompt}]
+                    for prompt in prompts]
+        text = self.tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
+        enc = self.tokenizer(text, padding=True, padding_side="left", return_tensors="pt",
+                             add_special_tokens=False).to(self.device)
+        logits = self.model(**enc, logits_to_keep=1).logits[:, -1].float()
+        return logits[:, yes] - logits[:, no]
+
+    def instance_evidence(self, sentence, goals, members, kind_name):
+        """返回每个候选的两列分数。去掉参照物再问一次，量出模型对这处邻域本身的偏好。"""
+        neutral = f"Fly to the {kind_name}."
+        nearby = [neighbor_text(goals, i) or "nothing within 2.5 m" for i in members]
+        prompts = [f'Candidate: {kind_name}; near: {context}\nInstruction: "{text}"\n{ASK_MATCH}'
+                   for context in nearby for text in (sentence.strip(), neutral)]
+        batches = [self._match_log_odds(prompts[i:i + EVIDENCE_BATCH])
+                   for i in range(0, len(prompts), EVIDENCE_BATCH)]
+        return torch.cat(batches).reshape(len(members), 2)
+
     def _manual_kind(self, sentence, kinds, count):
         head, has_relation = destination_phrase(sentence)
         if not head:
@@ -140,21 +169,32 @@ class GoalLLM:
             raise ValueError(f"场地内有多处「{head}」，请补充相邻地标或相对位置，未起飞")
         return scores[:-1]
 
-    def scores(self, sentence, goals, classifier_log_prob):
-        """[G] 最终分数；classifier_log_prob 是分类器的 log_softmax（[G]，同设备）。"""
-        kinds = sorted(set().union(*[goal_kinds(g) for g in goals]))
-        count = {k: sum(k in goal_kinds(g) for g in goals) for k in kinds}
+    def category_scores(self, sentence, goals, classifier_log_prob):
+        """固定类别与分类器分数，供在线选点和离线实例对照共用。"""
+        categories = [goal_kinds(g) for g in goals]
+        kinds = sorted(set().union(*categories))
+        count = {k: sum(k in names for names in categories) for k in kinds}
         predict_kind = self._manual_kind if self.manual else self.kind_log_prob
         kind_lp = predict_kind(sentence, kinds, count)
-        member_of = torch.zeros(len(goals), len(kinds), dtype=torch.bool, device=self.device)
-        for j, g in enumerate(goals):
-            for k in goal_kinds(g):
-                member_of[j, kinds.index(k)] = True
-        per_goal = torch.where(member_of, kind_lp[None], torch.tensor(-1e4, device=self.device)).max(1).values
+        member_of = torch.tensor([[k in names for k in kinds] for names in categories], device=self.device)
+        per_goal = torch.where(member_of, kind_lp[None], -1e4).max(1).values
         score = per_goal + CLASSIFIER_WEIGHT * classifier_log_prob.float()
         top = kinds[int(kind_lp.argmax())]
-        members = [j for j, g in enumerate(goals) if top in goal_kinds(g)]
-        if len(members) > 1:
-            members, ratio = self.instance_log_ratio(sentence, goals, members, top)
-            score[torch.tensor(members, device=self.device)] += INSTANCE_WEIGHT * ratio
-        return score
+        return score, top, [j for j, names in enumerate(categories) if top in names]
+
+    def rank_instances(self, sentence, goals, prior, top, members):
+        if len(members) < 2:
+            return prior
+        chosen, ratio = self.instance_log_ratio(sentence, goals, members, top)
+        return add_instance_scores(prior, chosen, ratio)
+
+    def scores(self, sentence, goals, classifier_log_prob):
+        """[G] 最终分数。分类器传入同设备上的 log_softmax。"""
+        prior, top, members = self.category_scores(sentence, goals, classifier_log_prob)
+        return self.rank_instances(sentence, goals, prior, top, members)
+
+
+def add_instance_scores(prior, members, log_ratio):
+    score = prior.clone()
+    score[members] += INSTANCE_WEIGHT * log_ratio
+    return score
