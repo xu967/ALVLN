@@ -12,6 +12,8 @@ proto/compass.py 让一个网络把「图像 + 指令 -> 方位」整个背下�
 用 vlm-venv 跑，从仓库根：
   python -m proto.locator eval --data <compass 数据集> --scenes a,b --out eval.json    留出位姿上的定位误差和方位正确率、开发航线上的选目标正确率
   python -m proto.locator instances --data <compass 数据集> --pairs <v3 任务目录> --out instances.json    四场开发航线的同类选点对照
+  python -m proto.locator landmarks --root <数据盘> --out <新目录>    扫描格点 RGB，离线核对物体、观察与停靠
+  python -m proto.locator regions --help    用扫描 RGB 复核同类航点的目标与参照物区域
 闭环：python -m sim.3dgs.run_vln --grounder locator --locator-data <compass 数据集> …
       消融加 --locator-goal true（给真目标坐标，只量定位）或 --locator-no-odometry（不做航位推算）
       加 --locator-pose-net <权重路径> 时第 1 步换成 proto/pose_net.py 的小网络直接回归位姿，不查图像库
@@ -463,6 +465,12 @@ def evaluate(args):
     print(json.dumps(report["mean"], ensure_ascii=False, indent=1))
 
 
+def evaluate_instances(args):
+    from proto import goal_llm, instance_eval
+    model = Locator(args.data, goal_llm_dir=args.model or goal_llm.MODEL_DIR)
+    instance_eval.evaluate(args, model, GoalCatalog)
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="command", required=True)
@@ -474,12 +482,18 @@ def main():
     for flag in ("--data", "--pairs", "--out"):
         instances.add_argument(flag, required=True, type=Path)
     instances.add_argument("--model", help="本地 UAV-PUR-4B 目录")
+    scan = sub.add_parser("landmarks", help="构建独立扫描目录，离线核对开发航点")
+    regions = sub.add_parser("regions", help="在相同开发任务上复核 RGB 区域证据与消融")
+    for flag in ("--root", "--out"):
+        scan.add_argument(flag, required=True, type=Path)
+        regions.add_argument(flag, required=True, type=Path)
+    for flag in ("--scan", "--pairs", "--annotations", "--model"):
+        regions.add_argument(flag, required=True, type=Path)
     args = p.parse_args()
-    if args.command == "eval":
-        return evaluate(args)
-    from proto import goal_llm, instance_eval
-    model = Locator(args.data, goal_llm_dir=args.model or goal_llm.MODEL_DIR)
-    instance_eval.evaluate(args, model, GoalCatalog)
+    if args.command in ("eval", "instances"):
+        return {"eval": evaluate, "instances": evaluate_instances}[args.command](args)
+    from proto import landmarks, region_eval
+    return {"landmarks": landmarks.evaluate, "regions": region_eval.evaluate}[args.command](args)
 
 
 if __name__ == "__main__":
