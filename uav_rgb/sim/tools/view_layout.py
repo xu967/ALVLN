@@ -20,9 +20,17 @@ import subprocess
 W, H = 1280, 720
 CW, CH = 640, 360                                      # 每格尺寸
 CELL_TL, CELL_TR, CELL_BL, CELL_BR = (0, 0), (CW, 0), (0, CH), (CW, CH)
-ACTIONS = ("SAFE_NEUTRAL", "FORWARD_SLOW", "YAW_LEFT", "YAW_RIGHT")
-ACTION_BGR = ((200, 200, 200), (80, 200, 80), (230, 160, 40), (40, 160, 230))
+ACTIONS = ("SAFE_NEUTRAL", "FORWARD_SLOW", "YAW_LEFT", "YAW_RIGHT", "ARC_LEFT", "ARC_RIGHT")
+ACTION_BGR = ((200, 200, 200), (80, 200, 80), (230, 160, 40), (40, 160, 230),
+              (245, 215, 85), (85, 215, 245))
 WHITE = (235, 235, 235)
+
+
+def action_style(code):
+    """旧遥测用 -1 表示无有效动作，不能把它当成最后一个动作的下标。"""
+    if type(code) is int and 0 <= code < len(ACTIONS):
+        return ACTIONS[code], ACTION_BGR[code]
+    return (f"UNKNOWN {code}" if type(code) is int else "UNKNOWN"), (210, 105, 210)
 
 # 画质档位（BRIEF_VIZ_LAYOUT §6.2）：(画布, 显示视角渲染倍数 s, 3DGS 超采样, x264 CRF)。
 # record_views.compose / compose_views_video / make_demo_reel.build 只认这张表；入口脚本顶部一行选档位名。
@@ -104,7 +112,7 @@ def panel(cv2, canvas, x, y, lines, action, flags, segments, t_rel, span, result
 
     lines     文本行（标题、时间、步数、位置、速度…），每行 30 px；两域都是 5 行，
               再多会和 COLLISION / 结果大字叠在一起
-    action    当前动作 0..3（画色块 + 名字），None 不画
+    action    当前动作 0..5（画色块 + 名字），None 不画
     flags     [(text, bgr)]：色块下方的告警行（COLLISION / STUCK），每行 34 px
     segments  [(start, end, action)]：底部动作时间条，每步一段颜色；start/end 从视频起点算，
               单位随调用方（Gazebo 用 ns，3DGS 用 s），与 t_rel / span 一致即可
@@ -127,14 +135,15 @@ def panel(cv2, canvas, x, y, lines, action, flags, segments, t_rel, span, result
         draw_line(text, y + (34 + 30 * i) * s, 0.65, WHITE, 2)
     ay = y + (34 + 30 * len(lines) + 10) * s
     if action is not None:
-        cv2.rectangle(canvas, (x + 16 * s, ay - 24 * s), (x + 330 * s, ay + 10 * s), ACTION_BGR[action], -1)
-        cv2.putText(canvas, ACTIONS[action], (x + 24 * s, ay), font, 0.8 * s, (0, 0, 0), 2 * s)
+        name, color = action_style(action)
+        cv2.rectangle(canvas, (x + 16 * s, ay - 24 * s), (x + 330 * s, ay + 10 * s), color, -1)
+        cv2.putText(canvas, name, (x + 24 * s, ay), font, 0.8 * s, (0, 0, 0), 2 * s)
     for i, (text, color) in enumerate(flags):
         draw_line(text, ay + (50 + 34 * i) * s, 0.7, color, 2)
     bx0, bx1, by = x + 16 * s, x + (CW - 16) * s, y + 330 * s
     for st, en, a in segments:
         u0, u1 = bx0 + int((bx1 - bx0) * st / span), bx0 + int((bx1 - bx0) * en / span)
-        cv2.rectangle(canvas, (u0, by - 14 * s), (max(u1, u0 + 1), by), ACTION_BGR[a], -1)
+        cv2.rectangle(canvas, (u0, by - 14 * s), (max(u1, u0 + 1), by), action_style(a)[1], -1)
     u = bx0 + int((bx1 - bx0) * t_rel / span)
     cv2.line(canvas, (u, by - 20 * s), (u, by + 4 * s), (255, 255, 255), 2 * s)
     if result:

@@ -424,7 +424,7 @@ def run_episode(scene, out_dir, renderer, occ, params, policy, steps, hold_s, da
                 truncate_on_collision=False,
                 spawn_jitter=0.0, identity=None, split_policy=None,
                 dynamics="cf_blackbox", agl=None, spawn_two_layer=False, stop_after_safe=None,
-                stop_on_request=False):
+                stop_on_request=False, save_rgb=True):
     """跑一集，返回 (manifest, error)。产物写 out_dir；异常也尽量落 manifest。
 
     identity：scene_identity() 的结果（gid/scene_id/task_id）；None 时现算。
@@ -524,7 +524,8 @@ def run_episode(scene, out_dir, renderer, occ, params, policy, steps, hold_s, da
             n_low_quality += int(quality["low"])
             rgb_ok = True
             try:
-                _write_png(os.path.join(out_dir, "rgb_%05d.png" % i), rgb)
+                if save_rgb:
+                    _write_png(os.path.join(out_dir, "rgb_%05d.png" % i), rgb)
                 if save_depth:
                     np.save(os.path.join(out_dir, "depth", "depth_%05d.npy" % i),
                             depth)
@@ -593,7 +594,7 @@ def run_episode(scene, out_dir, renderer, occ, params, policy, steps, hold_s, da
                 "src": src,
                 "collision_point": hit_pt,
                 "rgb_ok": rgb_ok,
-                "frame": "rgb_%05d.png" % i,
+                "frame": ("rgb_%05d.png" % i) if save_rgb else None,
                 "rgb_ts": ts0,
                 "pose_ts": ts0,
                 "pose_before": {"x": x0, "y": y0, "z": z0},
@@ -742,6 +743,7 @@ def run_episode(scene, out_dir, renderer, occ, params, policy, steps, hold_s, da
             "depth_ref": "depth/depth_%05d.npy" if save_depth else None,
             "depth_format": "npy_float32_m" if save_depth else None,
             "camera": {"width": renderer.width, "height": renderer.height,
+                       "level_horizon": bool(getattr(dyn, "level_horizon", False)),
                        "fx": scene_mod.intrinsics(renderer.width, renderer.height,
                                                   renderer.fov_deg)[0, 0],
                        "fy": scene_mod.intrinsics(renderer.width, renderer.height,

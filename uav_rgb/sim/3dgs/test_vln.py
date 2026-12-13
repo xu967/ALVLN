@@ -1131,6 +1131,56 @@ class TestRunner(unittest.TestCase):
             self.assertEqual(rows[0]["stage_names"], ["chair", "lamp"])
             self.assertEqual(rows[0]["supplied_instruction_key"], rows[1]["key"])
 
+    def test_swap_pool_excludes_sealed_routes_even_when_they_match(self):
+        route = SCENE["routes"][0]
+        scene = {"name": "s", "routes": [dict(route, name=f"tr_{i}") for i in range(56)]}
+        args = SimpleNamespace(split=["train"], all_instructions=False, seed=0,
+                               limit=1, skip=25, counterfactual="swap")
+        with mock.patch.object(scene_mod, "load_scene", return_value=scene), mock.patch.object(vln, "swap_partners") as swap:
+            _, eps, _, size = runner._scene_requests("fixture", args)
+        self.assertEqual(eps[0]["route_name"], "tr_25")
+        self.assertEqual(size, 110)
+        self.assertNotIn("tr_55", {ep["route_name"] for ep in swap.call_args.args[2]})
+
+    def test_v3_pairs_share_noise_even_with_a_nonzero_skip(self):
+        scene = copy.deepcopy(SCENE)
+        scene.update(pair_protocol="same_start.v3", max_steps=80)
+        scene["routes"][0]["name"] = "p03_own"
+        scene["routes"][1]["name"] = "p03_other"
+        args = SimpleNamespace(split=None, all_instructions=False, seed=12, instruction_seed=0,
+                               limit=0, hold=0.5, skip=0)
+        with mock.patch.object(scene_mod, "load_scene", return_value=scene):
+            _, eps, _, _ = runner._scene_requests("fixture", args)
+            requests = runner._request_manifest(scene, eps, args)
+            self.assertEqual([r["seed"] for r in requests], [15, 15])
+            self.assertEqual([r["instruction_index"] for r in requests], [1, 0])
+            self.assertEqual(runner._request_manifest(scene, eps[1:], args), requests[1:])
+            args.instruction = "飞到茶桌旁的高脚椅前停下"
+            scene["spawn"] = {"x": 1, "y": 2, "z": 1.2}
+            _, eps, _, _ = runner._scene_requests("fixture", args)
+            self.assertIsNone(scene["waypoint"])
+            self.assertEqual(runner._request_manifest(scene, eps, args)[0]["seed"], 12)
+
+    def test_manual_locator_accepts_user_text_without_a_route_goal(self):
+        for text in ("飞到门旁的椅子前停下", "Go to the chair next to the door."):
+            with tempfile.TemporaryDirectory() as root, ExitStack() as stack:
+                stack.enter_context(mock.patch.object(runner, "run_scene", return_value=([{"success": None}], [])))
+                module = mock.Mock()
+                module.Locator.return_value.sites = {}
+                stack.enter_context(mock.patch.object(runner.importlib, "import_module", return_value=module))
+                stack.enter_context(contextlib.redirect_stdout(io.StringIO()))
+                stack.enter_context(contextlib.redirect_stderr(io.StringIO()))
+                args = ["--scene", "fixture", "--policy", "reactive", "--grounder", "locator",
+                        "--locator-data", root, "--instruction", text, "--out", root + "/demo"]
+                self.assertEqual(runner.main(args), 0)
+                report = json.loads(Path(root, "demo", "vln_eval.json").read_text())
+                self.assertTrue(report["manual_demo"])
+                self.assertIsNone(report["overall"])
+                self.assertIsNone(report["supplied_goal_metrics"])
+                self.assertRaises(SystemExit, runner.main, args + ["--locator-goal", "true", "--out", root + "/bad"])
+                self.assertRaises(SystemExit, runner.main, args + ["--locator-goal-llm", root,
+                                  "--locator-text-match", "--out", root + "/bad"])
+
     def test_manual_instruction_uses_vlm_without_waypoint_scoring(self):
         scene = {"name": "s", "ply_path": "unused.ply", "reach_radius_m": 0.5,
                  "max_steps": 8, "routes": [{"name": "stored", "spawn": {"x": 0.0, "y": 0.0, "z": 2.0},
@@ -1533,7 +1583,8 @@ class TestRunner(unittest.TestCase):
 
     def test_locator_goal_gets_the_image_and_the_executed_actions_but_never_the_true_pose(self):
         answer = {"bin": 7, "near": 0, "path_m": 3.456, "goal_vec": [2.0, -1.0], "pose": [1.0, 2.0, 30.0], "goal": "lamp_1"}
-        locator = mock.Mock(return_value=answer)
+        locator = mock.Mock(return_value=answer, goal_source="x3d", goal_candidates=[{"objects": ["lamp_1"]}],
+                            goal={"objects": ["lamp_1"]}, goal_margin=0.4)
         planner = object()
         goal_fn = runner.LocatorGoal(locator, "sage3d_1", planner, "Go to the lamp.")
         locator.start.assert_called_once_with("sage3d_1", planner, "Go to the lamp.", None)
@@ -1544,6 +1595,8 @@ class TestRunner(unittest.TestCase):
         goal_fn.note_step(dyn3dgs.YAW_LEFT)
         locator.note_action.assert_called_once_with(dyn3dgs.YAW_LEFT)
         row = goal_fn.trace[0]
+        self.assertEqual(row["goal_candidates"], locator.goal_candidates)
+        self.assertEqual((row["goal_source"], row["goal_margin"], row["abstained"]), ("x3d", 0.4, False))
         self.assertEqual((row["source"], row["bearing_bin"], row["path_m"], row["pose_est"]), ("Locator", 7, 3.46, [1.0, 2.0, 30.0]))
 
         locator.return_value = dict(answer, bin=8, path_m=None, goal_vec=None, goal=None)      # 空指令：没有目标

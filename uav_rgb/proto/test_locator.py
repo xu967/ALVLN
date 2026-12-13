@@ -3,7 +3,10 @@
 
   $DATA_ROOT/uav_rgb/3dgs-venv/bin/python proto/test_locator.py
 """
+import hashlib
 import importlib
+import json
+from pathlib import Path
 import os
 import sys
 import tempfile
@@ -15,7 +18,7 @@ import numpy as np
 import torch
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from proto import locator  # noqa: E402
+from proto import goal_llm, locator  # noqa: E402
 
 
 class PoseFusionTests(unittest.TestCase):
@@ -118,7 +121,7 @@ class LocatorExperimentTests(unittest.TestCase):
         made.candidates = mock.Mock(return_value=np.array([[0.0, 0.0, 0.0]]))
         made.sites["scene"] = SimpleNamespace(
             goals=[{"x": 0.8, "y": 0.0, "objects": ["lamp_1"]}, {"x": 1.0, "y": 1.0, "objects": ["door_1"]}],
-            pick_goal=mock.Mock(return_value=0), goal_posterior=mock.Mock())
+            goal_source="classifier", goal_scores=mock.Mock(return_value=torch.tensor([2.0, 1.0])))
         return made
 
     @mock.patch.object(locator.geodesic, "goal_field")
@@ -135,8 +138,9 @@ class LocatorExperimentTests(unittest.TestCase):
     def test_default_radius_and_goal_selection(self, label, _field):
         made = self.make_locator()
         made.start("scene", object(), "Go to the lamp.")
-        made.site.pick_goal.assert_called_once_with("Go to the lamp.", made.encode_text.return_value)
-        made.site.goal_posterior.assert_not_called()
+        made.site.goal_scores.assert_called_once_with("Go to the lamp.", made.encode_text.return_value)
+        self.assertEqual(made.goal_source, "classifier")
+        self.assertEqual([row["score"] for row in made.goal_candidates], [2.0, 1.0])
         self.assertEqual(made(None)["goal"], "lamp_1")
         self.assertEqual(label.call_args.args[-1], 0.7)
 
@@ -145,7 +149,7 @@ class LocatorExperimentTests(unittest.TestCase):
     def test_abstain_only_below_margin_and_resets_at_start(self, label, field):
         made = self.make_locator(abstain_margin=0.25)
         site = made.sites["scene"]
-        site.goal_posterior.side_effect = [torch.tensor([0.6, 0.4]), torch.tensor([0.375, 0.625])]
+        site.goal_scores.side_effect = [torch.tensor([0.6, 0.4]).log(), torch.tensor([0.375, 0.625]).log()]
         with mock.patch("builtins.print") as log:
             made.start("scene", object(), "Go to the lamp.")
             self.assertAlmostEqual(made.goal_margin, 0.2)
@@ -162,7 +166,49 @@ class LocatorExperimentTests(unittest.TestCase):
             out = made(None)
             self.assertEqual((out["bin"], out["near"], out["goal"]), (2, 1, "door_1"))
             log.assert_not_called()
-        site.pick_goal.assert_not_called()
+        self.assertEqual(site.goal_scores.call_count, 2)
+
+    @mock.patch.object(locator.geodesic, "goal_field")
+    def test_x3d_selection_margin_and_replay_share_one_ranking(self, _field):
+        made = self.make_locator(abstain_margin=0.1)
+        site = object.__new__(locator.Site)
+        site.goals = [{"x": float(i), "y": 0.0, "objects": [f"lamp_{i}"]} for i in range(4)]
+        site.features = torch.zeros(0, 2)
+        site.routes, site.sentences, site.seen = [], [], torch.zeros(0, dtype=torch.bool)
+        site.classifier = (torch.zeros(2, 4), torch.tensor([9., 0., 0., 0.]))
+        site.goal_source = "x3d"
+        scores = torch.tensor([1., 3., 1., 5.])
+        site.goal_llm = SimpleNamespace(scores=mock.Mock(return_value=scores))
+        made.sites["scene"] = site
+
+        made.start("scene", object(), "飞到门口的灯前")
+        self.assertEqual(made.goal_source, "x3d")
+        self.assertEqual(made.goal, site.goals[3])
+        self.assertEqual([row["index"] for row in made.goal_candidates], [3, 1, 0])
+        self.assertEqual(site.goal_llm.scores.call_count, 1)
+        self.assertAlmostEqual(made.goal_margin, float(scores.softmax(0)[3] - scores.softmax(0)[1]))
+        self.assertEqual(site.pick_goal("lamp", made.encode_text.return_value), 3)
+        self.assertTrue(torch.equal(site.goal_posterior("lamp", made.encode_text.return_value), scores.softmax(0)))
+
+    @mock.patch.object(locator.geodesic, "goal_field")
+    def test_empty_catalog_does_not_reuse_last_selection(self, _field):
+        made = self.make_locator()
+        made.start("scene", object(), "Fly to the lamp")
+        made.site.goals = []
+        made.start("scene", object(), "Fly to the lamp")
+        self.assertEqual((made.goal, made.goal_margin, made.goal_candidates, made.goal_source), (None, None, [], "none"))
+        self.assertEqual(made.site.goal_scores.call_count, 1)
+
+    def test_selector_conflict_is_rejected_before_loading_models(self):
+        with mock.patch.object(locator.compass, "load_clip") as load, self.assertRaisesRegex(ValueError, "X3-C"):
+            locator.Locator("unused", goal_llm_dir="model", goal_text_match=True)
+        load.assert_not_called()
+
+    def test_nonfinite_goal_scores_are_not_valid_choices(self):
+        made = self.make_locator()
+        made.sites["scene"].goal_scores.return_value = torch.tensor([float("nan"), 0.0])
+        with self.assertRaisesRegex(ValueError, "分数"):
+            made.start("scene", object(), "Fly to the lamp")
 
     @mock.patch.object(locator.geodesic, "goal_field")
     @mock.patch.object(locator.geodesic, "bearing_label", return_value=(2, 1, 0.2))
@@ -171,6 +217,101 @@ class LocatorExperimentTests(unittest.TestCase):
         goal_fn = runner.LocatorGoal(self.make_locator(), "scene", object(), "", (0.2, 0.0), near_hold=2)
         self.assertEqual(goal_fn(None, None), (2, 0))
         self.assertEqual(goal_fn(None, None), (2, 1))
+
+
+class InstructionSplitTests(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name) / locator.compass.TRAIN_SCENES[0]
+        self.root.mkdir()
+        self.scene = {"name": self.root.name, "routes": [
+            {"name": f"t{i}", "sage": {"split": "train"}} for i in range(73)]}
+        self.scene["routes"].insert(2, {"name": "test", "sage": {"split": "test_Instruction_Unseen"}})
+        routes = ["t0", "t24", "t24", "t25", "t25", "t39", "t40", "t54", "t55", "t70", "test"]
+        instructions = [{"route": r, "split": "test_Instruction_Unseen" if r == "test" else "train", "text": f"sentence {i}"}
+                        for i, r in enumerate(routes)]
+        self.write_json("goals.json", [{"x": 1.0, "y": 2.0, "objects": ["chair_0"], "instructions": instructions}])
+        for route in self.scene["routes"]:
+            route["sage"]["instructions"] = [ins for ins in instructions if ins["route"] == route["name"]]
+        self.save_scene()
+        n = len(routes)
+        np.savez(self.root / "clip_text.npz", tokens=np.ones((n, 1, 2)), length=np.ones(n, dtype=int),
+                 goal=np.zeros(n, dtype=int), heldout=np.arange(n) == 2)
+
+    def save_scene(self):
+        self.write_json("scene.json", self.scene)
+        source = self.root / "scene.json"
+        self.write_json("meta.json", {"scene_json": str(source), "scene": self.scene["name"],
+                                     "scene_json_sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
+                                     "n_goals": 1, "n_instructions": 11})
+
+    def write_json(self, name, value):
+        (self.root / name).write_text(json.dumps(value), encoding="utf-8")
+
+    def test_training_fresh_and_sealed_routes_are_disjoint(self):
+        train, _, _, seen = locator.instruction_rows(self.root, "cpu")
+        fresh, _, _, trainable = locator.instruction_rows(self.root, "cpu", development=True)
+        self.assertEqual([ins["route"] for ins in train], ["t0", "t24", "t24"])
+        self.assertEqual(seen.tolist(), [True, True, False])
+        self.assertEqual([ins["route"] for ins in fresh], ["t25", "t25", "t39"])
+        self.assertFalse(trainable.any())
+
+    def test_new_apartment_does_not_need_text_cache(self):
+        self.root = self.root.rename(self.root.with_name(locator.compass.UNSEEN_SCENES[0]))
+        self.scene["name"] = self.root.name
+        self.save_scene()
+        (self.root / "clip_text.npz").unlink()
+        train, _, _, _ = locator.instruction_rows(self.root, "cpu")
+        self.assertEqual(train, [])
+        report = locator.evaluate_site(self.root, "cpu", None, None, 1)
+        self.assertEqual(report, {"heldout_sentences": 0, "bearing_samples": 0})
+
+    @mock.patch.object(locator, "library_descriptors", return_value=torch.ones(2, 2))
+    def test_candidates_expose_only_map_information(self, _descriptors):
+        np.savez(self.root / "labels.npz", pose=np.zeros((2, 5)))
+        with mock.patch.object(locator, "CLASSIFIER_STEPS", 0):
+            site = locator.Site(self.root, "cpu", lambda texts: torch.ones(len(texts), 4))
+        self.assertEqual(set(site.goals[0]), {"x", "y", "objects"})
+        self.assertEqual(site.held_for("sentence 2").tolist(), [False, True, True])
+
+    @mock.patch.object(locator, "site_planner", return_value=(None, 1.0))
+    @mock.patch.object(locator, "bearing_counts", return_value=np.ones(5, dtype=int))
+    @mock.patch.object(locator, "library_descriptors", return_value=torch.ones(1, 2))
+    def test_offline_evaluation_uses_only_fresh_queries(self, _descriptors, _counts, _planner):
+        np.savez(self.root / "labels.npz", pose=np.zeros((2, 5)), bearing_bin=np.zeros((2, 1)))
+        with mock.patch.object(locator, "CLASSIFIER_STEPS", 0):
+            report = locator.evaluate_site(self.root, "cpu", lambda texts: torch.ones(len(texts), 4),
+                                           np.random.default_rng(0), 1)
+        self.assertEqual(report["train_sentences"], 2)
+        self.assertEqual(report["heldout_sentences"], 3)
+        self.assertEqual(report["heldout_routes"], 2)
+
+    def test_changed_scene_cannot_move_sealed_routes_into_training(self):
+        self.write_json("meta.json", {"scene_json": str(self.root / "scene.json"), "scene_json_sha256": "stale"})
+        with self.assertRaisesRegex(ValueError, "哈希"):
+            locator.instruction_rows(self.root, "cpu")
+
+    def test_cache_and_goal_table_must_agree(self):
+        np.savez(self.root / "clip_text.npz", goal=np.array([99]))
+        with self.assertRaisesRegex(ValueError, "缓存"):
+            locator.instruction_rows(self.root, "cpu")
+
+
+class ManualGoalTests(unittest.TestCase):
+    def test_separate_landmark_from_destination_in_both_languages(self):
+        self.assertEqual(goal_llm.destination_phrase("飞到茶桌旁的高脚椅前停下。"), ("高脚椅", True))
+        self.assertEqual(goal_llm.destination_phrase("飞到高脚椅旁的茶桌前停下。"), ("茶桌", True))
+        self.assertEqual(goal_llm.destination_phrase("去那扇门前悬停"), ("门", False))
+        self.assertEqual(goal_llm.destination_phrase("Fly to the chair next to the desk."), ("chair", True))
+
+    def test_manual_absence_and_unresolved_instances_do_not_start_a_flight(self):
+        model = object.__new__(goal_llm.GoalLLM)
+        model.kind_log_prob = mock.Mock(return_value=torch.tensor([-4., -1.]))
+        self.assertRaisesRegex(ValueError, "未匹配", model._manual_kind, "飞到钢琴前", ["lamp"], {"lamp": 1})
+        model.kind_log_prob.return_value = torch.tensor([-1., -4.])
+        self.assertRaisesRegex(ValueError, "多处", model._manual_kind, "去灯旁边", ["lamp"], {"lamp": 2})
+        self.assertEqual(model._manual_kind("去门旁的灯前停下", ["lamp"], {"lamp": 2}).tolist(), [-1.])
 
 
 class InstructionTests(unittest.TestCase):
@@ -199,6 +340,7 @@ class InstructionTests(unittest.TestCase):
         # 3 个目标。「odd」这句有一半像 0 号目标的例句，却标给了 2 号：只有背过它才会选 2 号。
         axis = torch.eye(8)
         site = object.__new__(locator.Site)
+        site.goal_llm, site.text_tables = None, None
         site.sentences = ["a0", "a1", "b0", "b1", "c0", "odd"]
         site.routes = [("train", f"tr_{i}") for i in range(6)]
         site.features = torch.stack([axis[0], axis[0], axis[1], axis[1], axis[2], axis[6] + 0.5 * axis[0]])
@@ -207,7 +349,8 @@ class InstructionTests(unittest.TestCase):
         site.names = axis[[3, 4, 5]]
         site.classifier = locator.fit_goal_classifier(site.features, site.text_goal, site.names)
         odd = site.features[5:6]
-        self.assertEqual(int(site.goal_of(odd)), 2)                       # 常备分类器背过这一句
+        weight, bias = site.classifier
+        self.assertEqual(int((odd @ weight * 20 + bias).argmax()), 2)    # 常备分类器背过这一句
         self.assertEqual(site.pick_goal("odd", odd), 0)                   # 拿掉它重训，就按它像谁来分
         self.assertEqual(site.pick_goal(" a0 ", site.features[0:1]), 0)   # 同一个目标还有别的例句，照样选对
         self.assertEqual(site.pick_goal("没见过的句子", axis[1:2]), 1)    # 不在例句里的句子直接用常备分类器
@@ -216,6 +359,7 @@ class InstructionTests(unittest.TestCase):
         # 「odd」「odd2」是同一条航线的两种说法，都标给 2 号。飞「odd」时只拿掉它自己，「odd2」会让分类器背出 2 号。
         axis = torch.eye(8)
         site = object.__new__(locator.Site)
+        site.goal_llm, site.text_tables = None, None
         site.sentences = ["a0", "a1", "b0", "c0", "odd", "odd2"]
         site.routes = [("train", "tr_0"), ("train", "tr_1"), ("train", "tr_2"), ("train", "tr_3"),
                        ("train", "tr_9"), ("train", "tr_9")]
@@ -229,6 +373,7 @@ class InstructionTests(unittest.TestCase):
 
     def test_goal_posterior_uses_scaled_scores_and_held_out_classifier(self):
         site = object.__new__(locator.Site)
+        site.goal_llm, site.text_tables = None, None
         site.sentences = ["lamp", "door", "clock"]
         site.routes = [("train", "tr_0"), ("train", "tr_1"), ("train", "tr_2")]
         site.seen = torch.tensor([True, True, False])
@@ -245,6 +390,25 @@ class InstructionTests(unittest.TestCase):
         self.assertTrue(torch.equal(kept_features, site.features[1:2]))
         self.assertEqual(kept_goal.tolist(), [1])
         self.assertTrue(torch.equal(posterior, alternate[1].softmax(0)))
+
+    def test_x3c_recognizes_destination_and_nearby_object(self):
+        text = "Carry the pillow from the sofa to the high chair next to the tea table."
+        self.assertEqual(locator.goal_phrase.split_instruction(text), ("high chair", "tea table", "sofa"))
+
+    def test_x3c_ranks_same_kind_by_neighbor_for_both_selection_and_abstention(self):
+        site = object.__new__(locator.Site)
+        site.goals = [{"x": x, "y": 0, "objects": [obj]}
+                      for x, obj in [(0, "chair_1"), (5, "chair_2"), (6, "tea_table_1")]]
+        site.features = torch.zeros(0, 2)
+        site.routes, site.sentences, site.seen = [], [], torch.zeros(0, dtype=torch.bool)
+        site.classifier = (torch.zeros(2, 3), torch.zeros(3))
+        site.goal_llm = None
+        site.encode_text = lambda texts: torch.ones(len(texts), 2)
+        site.text_tables = locator.text_match_tables(site.goals, site.encode_text)
+        query = "Fly to the chair next to the tea table."
+        feature = site.encode_text([query])
+        self.assertEqual(site.pick_goal(query, feature), 1)
+        self.assertEqual(int(site.goal_posterior(query, feature).argmax()), 1)
 
     def test_name_prompt_drops_instance_numbers(self):
         self.assertEqual(locator.name_prompt({"objects": ["downlights_16"]}), "Go to the downlights.")

@@ -103,7 +103,11 @@ def _banner_mask(text, width, s, max_lines=5, fallback="[See episode_manifest.js
             text = fallback
     max_width = width - 24 * s
     lines, cur = [], ""
-    for char in " ".join(text.split()):
+    for char in "\n".join(" ".join(line.split()) for line in text.splitlines()):
+        if char == "\n":
+            lines.append(cur)
+            cur = ""
+            continue
         if not cur or font.getlength(cur + char) <= max_width:
             cur += char
             continue
@@ -161,6 +165,14 @@ def _render(renderer, width, height, view=None, pose=None, ssaa=None):
         if ssaa is not None and old is not None:
             renderer.supersample = old
     return cv2.cvtColor(np.ascontiguousarray(rgb), cv2.COLOR_RGB2BGR)
+
+
+def _believed_goal(pose, vector):
+    x, y, yaw_deg = pose
+    ahead, left = vector
+    yaw = math.radians(yaw_deg)
+    return (x + ahead * math.cos(yaw) - left * math.sin(yaw),
+            y + ahead * math.sin(yaw) + left * math.cos(yaw))
 
 
 class _TopMap:
@@ -244,10 +256,10 @@ class _TopMap:
         return (int(round(self.w / 2 + (x - self.cx) / self.scale)),
                 int(round(self.h / 2 - (y - self.cy) / self.scale)))
 
-    def draw(self, path_xy, yaw, bearing_bin=None, goal_vec=None, pose_est=None):
+    def draw(self, path_xy, yaw, bearing_bin=None, goal_vec=None, pose_est=None, decision_pose=None):
         """轨迹 + 当前位置的四旋翼图标（e1_body.draw_top_icon，按比例、最小 18·s px；图右 = +x、图上 = +y）。
 
-        bearing_bin：这一步被告知的方位桶（0..7），画成从机体出发的 1 m 箭头。
+        bearing_bin：相对于决策时航向的方位桶（0..7），窗口内箭头不跟机体转。
         goal_vec：它认为的目标相对自己的位置（前、左，米），画成一个空心圈。
         pose_est：定位器认为自己在哪 [x, y, yaw°]，画成一个斜十字；给了它，目标圈就从这个位姿算起。
         """
@@ -257,18 +269,16 @@ class _TopMap:
         if len(pts) >= 2:
             cv2.polylines(img, [pts], False, MAP_TRAIL, 2 * self.s)
         x, y = path_xy[-1]
+        origin = pose_est or decision_pose or (x, y, math.degrees(yaw))
+        ox, oy, heading = origin
         if bearing_bin is not None and 0 <= bearing_bin < 8:
-            told = yaw + bearing_bin * math.pi / 4
-            cv2.arrowedLine(img, self.px(x, y), self.px(x + math.cos(told), y + math.sin(told)),
+            told = math.radians(heading) + bearing_bin * math.pi / 4
+            cv2.arrowedLine(img, self.px(ox, oy), self.px(ox + math.cos(told), oy + math.sin(told)),
                             MAP_TOLD, 2 * self.s, tipLength=0.3)
-        own_x, own_y, own_yaw = (x, y, yaw) if pose_est is None else (pose_est[0], pose_est[1], math.radians(pose_est[2]))
         if pose_est is not None:
-            cv2.drawMarker(img, self.px(own_x, own_y), MAP_TOLD, cv2.MARKER_TILTED_CROSS, 12 * self.s, 2 * self.s)
+            cv2.drawMarker(img, self.px(ox, oy), MAP_TOLD, cv2.MARKER_TILTED_CROSS, 12 * self.s, 2 * self.s)
         if goal_vec is not None:
-            ahead, left = goal_vec
-            believed = (own_x + ahead * math.cos(own_yaw) - left * math.sin(own_yaw),
-                        own_y + ahead * math.sin(own_yaw) + left * math.cos(own_yaw))
-            cv2.circle(img, self.px(*believed), 7 * self.s, MAP_TOLD, 2 * self.s)
+            cv2.circle(img, self.px(*_believed_goal(origin, goal_vec)), 7 * self.s, MAP_TOLD, 2 * self.s)
         e1_body.draw_top_icon(cv2, img, self.px(x, y), yaw, 1.0 / self.scale, min_px=18 * self.s)
         return img
 
@@ -324,6 +334,67 @@ def _decision_rgb(cv2, ep_dir, action):
         return None
     path = os.path.join(ep_dir, frame)
     return cv2.imread(path) if os.path.isfile(path) else None
+
+
+def _level_horizon(ep_dir, manifest, scene):
+    camera = manifest.get("camera") or {}
+    if "level_horizon" in camera:
+        return bool(camera["level_horizon"])
+    # 旧 VLN 只在批次报告记录命令行覆盖，复制的 scene.json 不含这次覆盖。
+    report = os.path.join(ep_dir, "..", "..", "vln_eval.json")
+    if manifest.get("vln") and os.path.isfile(report):
+        with open(report, encoding="utf-8") as f:
+            run = json.load(f)
+        if "level_horizon" in run:
+            return bool(run["level_horizon"])
+    return bool((scene.get("camera") or {}).get("level_horizon"))
+
+
+def _decision_windows(trace, steps, initial_quat):
+    """trace 第一条记录已经执行了 0.1 s。决策用上个窗口的终态，首步用起飞后的初始姿态。"""
+    ends = {row["step"]: row for row in trace}
+    states, segments = {}, []
+    previous = None
+    for step, end in ends.items():
+        # 旧档第一步可能没有初始姿态，用第一条可用记录，并标明实际重渲染时刻。
+        states[step] = previous or trace[0]
+        code = steps.get(step, {}).get("action_executed", end.get("action"))
+        segments.append((previous["t"] if previous else 0.0, end["t"], code))
+        previous = end
+    start = steps.get(0, {}).get("pose_before")
+    if initial_quat and start and "z" in start:
+        states[0] = {"pos": [start[k] for k in ("x", "y", "z")], "quat": initial_quat, "t": 0.0}
+    return states, segments
+
+
+def _onboard_frame(cv2, ep_dir, action, direct, state, renderer, mount, n2w, level):
+    raw = _decision_rgb(cv2, ep_dir, action)
+    if raw is not None:
+        h, w = raw.shape[:2]
+        ts = action.get("rgb_ts")
+        note = f"decision RGB {ts / 1e9:.2f}s" if ts is not None else "decision RGB"
+        label = f"ONBOARD | CAPTURED RGB {w}x{h} HFOV {renderer.fov_deg:.0f}deg"
+        return _overlay_direct_affinity(cv2, raw, direct), label, note
+    view = scene_mod.viewmat_from_quat(state["pos"], state["quat"], mount, n2w, level_horizon=level)
+    image = _render(renderer, renderer.width, renderer.height, view=view)
+    return image, "ONBOARD | RE-RENDERED", f"replay pose {state['t']:.2f}s"
+
+
+def _target_label(evidence, task, show_gt):
+    chosen = evidence.get("chosen_goal")
+    if chosen:
+        expected = task.get("supplied_goal_object")
+        if "supplied_goal_object" not in task and task.get("counterfactual") != "swap":
+            expected = task.get("goal_object")
+        reference = f"\nGT {expected}" if show_gt and expected else ""
+        return f"Selected {chosen}{reference}"
+    source = evidence.get("trace_source")
+    if source not in ("fresh", "inherited") or evidence.get("goal_mode") not in ("final", "subgoal"):
+        return ""
+    if not evidence.get("reason") or evidence.get("raw_bearing_bin") == 8:
+        return ""
+    prefix = "Reported" if source == "fresh" else "Last reported"
+    return f"{prefix}: {evidence['reason']}"
 
 
 def _grounding_line(action, evidence):
@@ -417,6 +488,23 @@ def _direct_prob_line(direct_entry) -> str:
     return f"P(S/F/L/R)={probs[0]:.2f}/{probs[1]:.2f}/{probs[2]:.2f}/{probs[3]:.2f}"
 
 
+def _action_status(action, executed, direct, hit):
+    fields = []
+    proposed = action.get("action_proposed")
+    if proposed is not None:
+        fields.append(f"Model {vl.action_style(proposed)[0]} -> {vl.action_style(executed)[0]}")
+    if action.get("stop_requested") or action.get("stop_source"):
+        fields.append(f"STOP {action.get('stop_source') or 'requested'}")
+    elif action.get("action_intervention"):
+        fields.append(action["action_intervention"])
+    if hit:
+        fields.append(f"COLLISION @ step {hit['step'] + 1}")
+    elif direct:
+        fields.append(_direct_prob_line(direct))
+    status = " | ".join(filter(None, fields))
+    return [(status, (0, 0, 255) if hit else vl.WHITE)] if status else []
+
+
 def _follow_back_m(occ, x, y, z, cam_yaw):
     """跟拍机位放在机体后方多远：从标准距离起依次拉近，直到机位和机体之间没有占据。"""
     if not occ.raw.size:
@@ -466,8 +554,7 @@ def compose_views_video(ep_dir, scene, renderer, mount, occ, out_path=None, png_
     steps = {a["step"]: a for a in actions}
     grounding_steps = {a["step"]: a for a in _read_jsonl(os.path.join(ep_dir, "grounding_trace.jsonl"))}
     direct_trace_path = os.path.join(ep_dir, "direct_dino_trace.jsonl")
-    direct_steps = ({a["step"]: a for a in _read_jsonl(direct_trace_path)}
-                    if os.path.isfile(direct_trace_path) else {})
+    direct_steps = {a["step"]: a for a in _read_jsonl(direct_trace_path)}
     manifest_path = os.path.join(ep_dir, "episode_manifest.json")
     manifest = {}
     if os.path.isfile(manifest_path):
@@ -475,6 +562,8 @@ def compose_views_video(ep_dir, scene, renderer, mount, occ, out_path=None, png_
             manifest = json.load(f)
     vln = manifest.get("vln") or scene.get("vln")
     scene = dict(scene, waypoint=_video_waypoint(vln, scene.get("waypoint")))
+    goal_visible = goal_visible and not (vln or {}).get("manual_demo") and not empty_instruction(vln)
+    level = _level_horizon(ep_dir, manifest, scene)
     instruction = instruction_banner(vln) if vln else instruction
     banner = _banner_mask(instruction, CW, s, max_lines=4) if instruction else None
     blind_rgb = bool((vln or {}).get("blind_rgb"))
@@ -484,42 +573,33 @@ def compose_views_video(ep_dir, scene, renderer, mount, occ, out_path=None, png_
     stem = os.path.splitext(os.path.basename(out_path))[0]
     os.makedirs(os.path.dirname(os.path.abspath(out_path)) or ".", exist_ok=True)
     os.makedirs(png_dir, exist_ok=True)
-    writer = vl.VideoSink(cv2, out_path, VIEW_FPS, (W, H), q["crf"], log=log)
-    if not writer.isOpened():
-        raise RuntimeError(f"无法创建 {out_path}（{writer.backend}）")
-    seq = frames + [frames[-1]] * int(HOLD_END_S * VIEW_FPS)        # 末尾定格：画面不变，只多 result 字
+    hold_frames = int(HOLD_END_S * VIEW_FPS)
+    total = len(frames) + hold_frames
     terminal_reason = manifest.get("terminal_reason")
     hold_result = f"{result} | {terminal_reason}" if result and terminal_reason else (result or terminal_reason or "")
-    key_idx = sorted({int(round(k * (len(seq) - 1) / max(1, KEYFRAMES - 1))) for k in range(KEYFRAMES)})
+    key_idx = sorted({int(round(k * (total - 1) / max(1, KEYFRAMES - 1))) for k in range(KEYFRAMES)})
     keyframes, body_px = [], []
     pitch_follow = -math.degrees(math.atan2(FOLLOW_UP_M, FOLLOW_BACK_M))
     if pred_goal is None:
         pred_goal = ((vln or {}).get("grounding") or {}).get("policy_goal")
-    topmap, path_xy = _TopMap(scene, occ, extra_xy=[row["pos"][:2] for row in trace], s=s,
-                              pred_goal=pred_goal, goal_visible=goal_visible,
-                              shortest=_shortest_path(occ, scene)), []
+    selected = [_believed_goal(e["pose_est"], e["goal_vec_m"]) for e in grounding_steps.values()
+                if e.get("pose_est") and e.get("goal_vec_m")]
+    topmap = _TopMap(scene, occ, extra_xy=[row["pos"][:2] for row in trace] + selected, s=s,
+                     pred_goal=pred_goal, goal_visible=goal_visible,
+                     shortest=_shortest_path(occ, scene) if goal_visible else None)
     route = scene.get("route") or {}
     route_tag = f"route {route['index']} {route['name']}  " if route else ""
-    t0, t_end = float(trace[0]["t"]), float(trace[-1]["t"])
-    span = max(t_end - t0, 1e-3)
-    # 动作时间条：每步一段，起点 = 该步第一个 trace 样本的 t，终点 = 下一步起点 / t_end。
-    starts = {}
-    for row in trace:
-        starts.setdefault(int(row["step"]), float(row["t"]))
-    order = sorted(starts)
-    segments = [(starts[s] - t0, (starts[order[i + 1]] if i + 1 < len(order) else t_end) - t0,
-                 int(steps.get(s, {}).get("action_executed", 0)))
-                for i, s in enumerate(order)]
+    span = float(trace[-1]["t"])
+    states, segments = _decision_windows(trace, steps, manifest.get("initial_body_quat_wxyz"))
     # 3DGS 的 collision 是占据代理沿位移扫掠的判定，没有 Gazebo 那种 contact / stuck 之分，只有一种标记。
     hit = next((a for a in actions if a.get("collision")), None)
-    follow_label = "FOLLOW back %.1fm up %.1fm (E1 body %.2fm)" % (FOLLOW_BACK_M, FOLLOW_UP_M, e1_body.WIDTH_M)
-    cells = None
-    last_rgb_step, decision_rgb, landmark_label = None, None, None
     label_width = CW - 344 * s
-    cam_yaw, alpha = None, 1.0 - math.exp(-1.0 / (VIEW_FPS * FOLLOW_YAW_TAU_S))
-    follow_back = FOLLOW_BACK_M
-    try:
-        for i, row in enumerate(seq):
+    alpha = 1.0 - math.exp(-1.0 / (VIEW_FPS * FOLLOW_YAW_TAU_S))
+
+    def views():
+        path_xy = []
+        last_rgb_step, cam_yaw, follow_back = None, None, FOLLOW_BACK_M
+        for row in frames:
             x, y, z = (float(v) for v in row["pos"])
             w_, qx, qy, qz = (float(v) for v in row["quat"])
             yaw = math.atan2(2 * (w_ * qz + qx * qy), 1 - 2 * (qy * qy + qz * qz))
@@ -530,53 +610,37 @@ def compose_views_video(ep_dir, scene, renderer, mount, occ, out_path=None, png_
             evidence = grounding_steps.get(step, {})
             direct_entry = direct_steps.get(step, {})
             note = f"sim {t:.2f}s"
-            if i < len(frames):
-                path_xy.append((x, y))
-                if last_rgb_step != step:
-                    raw_rgb = _decision_rgb(cv2, ep_dir, step_row)
-                    decision_rgb = _overlay_direct_affinity(cv2, raw_rgb, direct_entry)
-                    last_rgb_step = step
-                    landmark_label = None
-                    source = evidence.get("trace_source")
-                    if (source in ("fresh", "inherited") and evidence.get("goal_mode") in ("final", "subgoal")
-                            and evidence.get("reason") and evidence.get("raw_bearing_bin") != 8):
-                        prefix = "Reported" if source == "fresh" else "Last reported"
-                        landmark_label = _banner_mask(f"{prefix}: {evidence['reason']}", label_width, s,
-                                                      max_lines=2, fallback="[See grounding_trace.jsonl]")
-                onboard = decision_rgb
-                if onboard is None:
-                    onboard = _render(renderer, renderer.width * s, renderer.height * s, ssaa=ssaa,
-                                      view=scene_mod.viewmat_from_quat((x, y, z), row["quat"], mount, n2w))
-                if cam_yaw is None:
-                    cam_yaw = yaw
-                d = yaw - cam_yaw
-                cam_yaw += alpha * math.atan2(math.sin(d), math.cos(d))      # 走最短角度差，跨 ±180° 不绕圈
-                # 拉近立即生效（不然这一帧在墙里），拉远用和偏航同一个低通，镜头不来回抽动。
-                clear_back = _follow_back_m(occ, x, y, z, cam_yaw)
-                follow_back = clear_back if clear_back < follow_back else follow_back + alpha * (clear_back - follow_back)
-                follow_pose = (x - follow_back * math.cos(cam_yaw), y - follow_back * math.sin(cam_yaw),
-                               z + FOLLOW_UP_M * follow_back / FOLLOW_BACK_M, math.degrees(cam_yaw), pitch_follow)
-                follow = _render(renderer, CW, CH, pose=follow_pose, ssaa=ssaa)
-                # 机体用跟随相机同一 view 矩阵投影（以前是黄线框，更早是固定画在格子中心的 6 px 圆）
-                box = _draw_body(follow, (x, y, z), row["quat"], scene_mod.viewmat_from_pose(*follow_pose, n2w),
-                                 renderer.fov_deg, n2w)
-                if box is not None:
-                    body_px.append((box[2] - box[0]) / s)      # 折算到原生 640 宽
-                used_bb = step_row.get("bearing_bin", evidence.get("bearing_bin", direct_entry.get("pred_subgoal_bin")))
-                cells = (onboard, follow, topmap.draw(path_xy, yaw, used_bb,
-                                                      evidence.get("goal_vec_m"), evidence.get("pose_est")))
-            onboard, follow, top = cells
-            label = "ONBOARD | RE-RENDERED"
-            onboard_note = note
-            if decision_rgb is not None:
-                h, w = decision_rgb.shape[:2]
-                label = f"ONBOARD | CAPTURED RGB {w}x{h} HFOV {renderer.fov_deg:.0f}deg"
-                rgb_ts = step_row.get("rgb_ts")
-                onboard_note = f"decision RGB {rgb_ts / 1e9:.2f}s" if rgb_ts is not None else "decision RGB"
-            if blind_rgb:
-                onboard_note += " | student RGB blanked"
+            path_xy.append((x, y))
+            if last_rgb_step != step:
+                onboard, label, onboard_note = _onboard_frame(
+                    cv2, ep_dir, step_row, direct_entry, states[step], renderer, mount, n2w, level)
+                onboard_note += " | student RGB blanked" if blind_rgb else ""
+                last_rgb_step = step
+                target = _target_label(evidence, vln or {}, goal_visible)
+                landmark_label = (_banner_mask(target, label_width, s, max_lines=2,
+                                               fallback="[See grounding_trace.jsonl]") if target else None)
+                px, py = states[step]["pos"][:2]
+                decision_pose = (px, py, step_row.get("yaw_before", math.degrees(yaw)))
+            if cam_yaw is None:
+                cam_yaw = yaw
+            d = yaw - cam_yaw
+            cam_yaw += alpha * math.atan2(math.sin(d), math.cos(d))      # 走最短角度差，跨 ±180° 不绕圈
+            # 拉近立即生效（不然这一帧在墙里），拉远用和偏航同一个低通，镜头不来回抽动。
+            clear_back = _follow_back_m(occ, x, y, z, cam_yaw)
+            follow_back = clear_back if clear_back < follow_back else follow_back + alpha * (clear_back - follow_back)
+            follow_pose = (x - follow_back * math.cos(cam_yaw), y - follow_back * math.sin(cam_yaw),
+                           z + FOLLOW_UP_M * follow_back / FOLLOW_BACK_M, math.degrees(cam_yaw), pitch_follow)
+            follow = _render(renderer, CW, CH, pose=follow_pose, ssaa=ssaa)
+            # 机体用跟随相机同一 view 矩阵投影（以前是黄线框，更早是固定画在格子中心的 6 px 圆）
+            box = _draw_body(follow, (x, y, z), row["quat"], scene_mod.viewmat_from_pose(*follow_pose, n2w),
+                             renderer.fov_deg, n2w)
+            if box is not None:
+                body_px.append((box[2] - box[0]) / s)      # 折算到原生 640 宽
+            used_bb = step_row.get("bearing_bin", evidence.get("bearing_bin", direct_entry.get("pred_subgoal_bin")))
+            top = topmap.draw(path_xy, yaw, used_bb, evidence.get("goal_vec_m"), evidence.get("pose_est"), decision_pose)
             canvas = np.zeros((H, W, 3), np.uint8)
-            vl.paste(cv2, canvas, follow, *tl, CW, CH, follow_label, note, s=s)
+            follow_label = f"FOLLOW back {follow_back:.2f}m | sim {t:.2f}s"
+            vl.paste(cv2, canvas, follow, *tl, CW, CH, follow_label, s=s)
             if banner is not None:
                 y0 = tl[1] + 32 * s
                 roi = canvas[y0:y0 + len(banner), tl[0]:tl[0] + CW]
@@ -596,37 +660,39 @@ def compose_views_video(ep_dir, scene, renderer, mount, occ, out_path=None, png_
             stage_tag = f" | stage {stage + 1}/{evidence['stage_count']}" if stage is not None and evidence.get("stage_count") else ""
             lines = [title or str(scene.get("name", "")),
                      f"{route_tag}step {step + 1}/{len(actions)}{stage_tag}",
-                     f"pos ({x:5.2f},{y:5.2f},{z:4.2f})m{goal_tag}",
+                     f"GT pos ({x:5.2f},{y:5.2f},{z:4.2f})m{goal_tag}",
                      f"speed {speed:4.2f} m/s  yaw {math.degrees(yaw):6.1f} roll {roll:5.1f} pitch {pitch:5.1f} deg",
                      _told_line(step_row, evidence, grounded, direct_entry) or f"sim t = {t:.2f}s"]
-            flags = [(f"COLLISION @ step {hit['step'] + 1}", (0, 0, 255))] if hit and step >= hit["step"] else []
-            proposed = step_row.get("action_proposed")
-            executed = vl.ACTIONS[act] if isinstance(act, int) and 0 <= act < 4 else "?"
-            proposed_name = vl.ACTIONS[proposed] if isinstance(proposed, int) and 0 <= proposed < 4 else None
-            reason = step_row.get("stop_source") or step_row.get("action_intervention")
-            prob_tag = _direct_prob_line(direct_entry)
-            status = f"Model {proposed_name} -> executed {executed}" if proposed_name else prob_tag
-            if proposed_name and prob_tag:
-                status += f" | {prob_tag}"
-            if reason or step_row.get("stop_requested"):
-                status = f"{status} | {reason or 'STOP REQUESTED'}" if status else (reason or "STOP REQUESTED")
-            vl.panel(cv2, canvas, *br, lines,
-                     int(act) if act is not None and 0 <= int(act) < 4 else None,
-                     flags, segments, t - t0, span, hold_result if i >= len(frames) else "", s=s)
+            flags = _action_status(step_row, act, direct_entry, hit if hit and step >= hit["step"] else None)
+            vl.panel(cv2, canvas, *br, lines, act, flags, segments, t, span, "", s=s)
             if landmark_label is not None:
                 lx, ly = br[0] + CW - label_width, br[1] + 162 * s
                 canvas[ly:ly + len(landmark_label), lx:lx + label_width] = landmark_label
-            if status:
-                cv2.putText(canvas, status, (br[0] + 16 * s, br[1] + 223 * s),
-                            cv2.FONT_HERSHEY_SIMPLEX, 0.5 * s, vl.WHITE, s, cv2.LINE_AA)
+            yield canvas
+        if hold_frames:
+            # 定格只更新结果一次，不能在最后一个动作之后继续移动跟拍相机。
+            vl.panel(cv2, canvas, *br, lines, act, flags, segments, t, span, hold_result, s=s)
+            for _ in range(hold_frames):
+                yield canvas
+
+    def encode():
+        for i, canvas in enumerate(views()):
             writer.write(canvas)
-            if i in key_idx:
-                path = os.path.join(png_dir, "%s_key_%02d.png" % (stem, len(keyframes)))
-                cv2.imwrite(path, canvas)
-                keyframes.append(path)
+            if i not in key_idx:
+                continue
+            path = os.path.join(png_dir, f"{stem}_key_{len(keyframes):02d}.png")
+            if not cv2.imwrite(path, canvas):
+                raise RuntimeError(f"无法写出关键帧 {path}")
+            keyframes.append(path)
+
+    writer = vl.VideoSink(cv2, out_path, VIEW_FPS, (W, H), q["crf"], log=log)
+    if not writer.isOpened():
+        raise RuntimeError(f"无法创建 {out_path}（{writer.backend}）")
+    try:
+        encode()
     finally:
         backend = writer.release()
-    return {"video": out_path, "frames": len(seq), "fps": VIEW_FPS, "keyframes": keyframes,
+    return {"video": out_path, "frames": total, "fps": VIEW_FPS, "keyframes": keyframes,
             "quality": q["name"], "backend": backend,
             "body_px": (round(float(np.median(body_px)), 1) if body_px else None)}
 
@@ -793,7 +859,7 @@ def episode_result(man, oracle=None, reach_radius_m=None, collided=False, action
                 return "COLLISION | UNSCORED MANUAL DEMO"
             if man.get("dynamics_anomaly"):
                 return "ANOMALY | UNSCORED MANUAL DEMO"
-            return ("VLM STOP | UNSCORED MANUAL DEMO" if man.get("stopped_by_agent")
+            return ("AGENT STOP | UNSCORED MANUAL DEMO" if man.get("stopped_by_agent")
                     else "NO STOP | UNSCORED MANUAL DEMO")
         if man.get("stopped_on_collision") or man.get("truncated_on_collision") or collided:
             return "COLLISION"

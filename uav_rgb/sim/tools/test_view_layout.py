@@ -41,7 +41,7 @@ def check_grid():
                 assert (u, v) not in covered, ("格子重叠", (u, v))
                 covered.add((u, v))
     assert len(covered) == (vl.W // 40) * (vl.H // 40), "四格应正好铺满 1280x720"
-    assert len(vl.ACTIONS) == len(vl.ACTION_BGR) == 4
+    assert len(vl.ACTIONS) == len(vl.ACTION_BGR) == 6
     print("  ok  四格 640x360 铺满 1280x720，不重叠")
 
 
@@ -87,6 +87,19 @@ def check_panel_layout():
     bad = [t for t, *_ in cv2.texts if any(ord(ch) > 127 for ch in t)]
     assert not bad, ("叠字含非 ASCII", bad)
     print("  ok  面板行距/色块/告警/时间条/结果字位置与颜色")
+
+
+def check_arc_and_unknown_codes():
+    codes = [0, 1, 2, 3, 4, 5, -1, 20, None]
+    segments = [(i, i + 1, a) for i, a in enumerate(codes)]
+    for code, label in [(4, "ARC_LEFT"), (5, "ARC_RIGHT"), (-1, "UNKNOWN -1"), (20, "UNKNOWN 20")]:
+        cv2 = _FakeCv2()
+        vl.panel(cv2, None, 0, 0, [], code, [], segments, 0, len(codes), "")
+        assert cv2.texts[0][0] == label
+        colors = [color for _, _, color in cv2.rects[1:]]
+        assert colors[:6] == list(vl.ACTION_BGR)
+        assert len(set(colors[6:])) == 1 and colors[-1] not in vl.ACTION_BGR
+    print("  ok  弧线转向和未知动作的色块与时间条")
 
 
 def check_onboard_label():
@@ -227,6 +240,7 @@ def check_paste_pixels():
 def main():
     check_grid()
     check_panel_layout()
+    check_arc_and_unknown_codes()
     check_onboard_label()
     check_quality_and_scale()
     check_paste_pixels()

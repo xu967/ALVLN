@@ -52,7 +52,7 @@ class TestEpisodeResult(unittest.TestCase):
         man = {"vln": {"manual_demo": True}, "waypoint": None, "stopped_by_agent": True}
         actions = [{"pose_before": {"x": 0.0, "y": 0.0}, "collision": False}]
         self.assertEqual(video.episode_result(man, _oracle((10.0, 0.0)), 1.0, actions=actions),
-                         "VLM STOP | UNSCORED MANUAL DEMO")
+                         "AGENT STOP | UNSCORED MANUAL DEMO")
         self.assertEqual(video.episode_result(man, _oracle((10.0, 0.0)), 1.0, collided=True, actions=actions),
                          "COLLISION | UNSCORED MANUAL DEMO")
         self.assertEqual(video.episode_result(dict(man, error="render failure")), "INVALID episode error")
@@ -210,8 +210,75 @@ class TestPurposeOverlays(unittest.TestCase):
         self.assertEqual(told(top.draw([(0.0, 0.0)], 0.0, bearing_bin=8)), plain, "方位未知时不画箭头")
         self.assertGreater(told(top.draw([(0.0, 0.0)], 0.0, pose_est=[1.0, 1.0, 90.0])), plain, "定位器认为的位姿画成斜十字")
 
+    def test_turning_during_a_step_does_not_rotate_the_decision_arrow(self):
+        scene = {"spawn": {"x": 0., "y": 0.}, "waypoint": WP}
+        top = video._TopMap(scene, SimpleNamespace(raw=np.empty(0)))
+        frame = top.draw([(1., 1.)], np.pi, bearing_bin=0, pose_est=[0., 0., 90.])
+        u, v = top.px(0., 1.)
+        self.assertTupleEqual(tuple(frame[v, u]), video.MAP_TOLD)
+        self.assertTrue(np.allclose(video._believed_goal([1., 1., 90.], [2., 1.]), [0., 3.]))
+
+    def test_target_label_distinguishes_model_choice_and_evaluation(self):
+        evidence = {"chosen_goal": "chair_4"}
+        task = {"goal_object": "chair_1", "supplied_goal_object": "chair_3", "counterfactual": "swap"}
+        self.assertEqual(video._target_label(evidence, task, True), "Selected chair_4\nGT chair_3")
+        self.assertEqual(video._target_label(evidence, task, False), "Selected chair_4")
+        self.assertEqual(video._target_label({}, task, True), "")
+
+    def test_immediate_stop_displays_the_reason_and_the_executed_neutral_action(self):
+        action = {"action_proposed": 1, "stop_requested": True,
+                  "stop_source": "student_head", "action_intervention": "task_stop"}
+        status = video._action_status(action, 0, {}, None)
+        self.assertEqual(status[0][0], "Model FORWARD_SLOW -> SAFE_NEUTRAL | STOP student_head")
+
 
 class TestVlnReplay(unittest.TestCase):
+    def test_old_runs_read_stabilization_from_the_matching_report(self):
+        with tempfile.TemporaryDirectory() as root:
+            ep = os.path.join(root, "scene", "route_0")
+            os.makedirs(ep)
+            with open(os.path.join(root, "vln_eval.json"), "w") as f:
+                json.dump({"level_horizon": True}, f)
+            man = {"vln": {"text": "go"}}
+            self.assertTrue(video._level_horizon(ep, man, {}))
+            man["camera"] = {"level_horizon": False}
+            self.assertFalse(video._level_horizon(ep, man, {}))
+
+    def test_missing_rgb_uses_one_stabilized_decision_pose_per_step_and_decodes_to_end(self):
+        import cv2
+
+        scene = {"spawn": {"x": 0., "y": 0.}, "waypoint": WP}
+        renderer = importlib.import_module("sim.3dgs.renderer").MockRenderer(scene)
+        pose = {"vel": [0., 0., 0.], "quat": [1, 0, 0, 0]}
+        trace = [dict(pose, step=i // 2, t=(i + 1) * .1, pos=[(i + 1) * .01, 0., 2.]) for i in range(4)]
+        actions = [{"step": 0, "action_proposed": 2, "action_executed": 4,
+                    "pose_before": {"x": 0., "y": 0., "z": 2.}, "action_intervention": "arc"},
+                   {"step": 1, "action_executed": 5}]
+        man = {"camera": {"level_horizon": True}, "initial_body_quat_wxyz": [1., 0., .05, 0.],
+               "vln": {"manual_demo": True, "supplied_text": "飞到茶桌旁的高脚椅前停下"}}
+        with (tempfile.TemporaryDirectory() as ep, mock.patch.object(video, "HOLD_END_S", .1),
+              mock.patch.object(video.vl, "panel", wraps=video.vl.panel) as panel,
+              mock.patch.object(video.scene_mod, "viewmat_from_quat", wraps=video.scene_mod.viewmat_from_quat) as view):
+            with open(os.path.join(ep, "episode_manifest.json"), "w") as f:
+                json.dump(man, f)
+            for name, rows in (("actions.jsonl", actions), ("trace.jsonl", trace)):
+                with open(os.path.join(ep, name), "w") as f:
+                    f.writelines(json.dumps(row) + "\n" for row in rows)
+            info = video.compose_views_video(ep, scene, renderer, None, SimpleNamespace(raw=np.empty(0)),
+                                             out_path=os.path.join(ep, "views.webm"), quality="low")
+            self.assertEqual([c.args[0][0] for c in view.call_args_list], [0., .02])
+            self.assertTrue(all(c.kwargs["level_horizon"] for c in view.call_args_list))
+            first = panel.call_args_list[0].args
+            self.assertNotIn("GT goal", first[4][2])
+            self.assertIn("Model YAW_LEFT -> ARC_LEFT | arc", first[6][0][0])
+            self.assertEqual(first[7], [(0., .2, 4), (.2, .4, 5)])
+            cap = cv2.VideoCapture(info["video"])
+            try:
+                self.assertEqual(info["frames"], 5)
+                self.assertEqual([cap.read()[0] for _ in range(6)], [True] * 5 + [False])
+            finally:
+                cap.release()
+
     def test_sparse_grounding_trace_does_not_repeat_an_old_observation(self):
         import cv2
 

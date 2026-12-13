@@ -13,7 +13,7 @@
   reactive  目标条件局部控制，只看当前深度、位姿和目标方向，不在线查询全局占据图或调用 A*
   forward  一直前进、从不喊停，不看指令：下界
 数据集评测里的 teacher/reactive 使用 scene waypoint 验证控制层，不能作为语言成绩。
-自由输入模式将用户指令交给 VLM Grounder 和零特权方位控制器，输出未评分演示轨迹。
+自由输入模式将用户指令交给 VLM 或已建库场地的 locator，输出未评分演示轨迹。
 student 模式只接受 prev_dim=15 的 VLN_NAV 权重，确保它实际接收 VLM 方位条件。
 
 ``--grounder lexical --catalog <JSON>`` 用独立地标目录验证指令换目标，仍不等同端到端语言学生。
@@ -33,6 +33,8 @@ import os
 import sys
 import time
 from dataclasses import replace
+
+from proto.route_split import DEV_END, train_routes
 
 from . import collect_3dgs
 from . import collision as collision_mod
@@ -510,6 +512,8 @@ class LocatorGoal:
         """goal_xy：消融用，跳过选目标，直接把真目标坐标交给定位器。"""
         locator.start(scene_name, planner, instruction, goal_xy)
         self.locator = locator
+        self.selection = {"goal_source": locator.goal_source, "goal_candidates": locator.goal_candidates,
+                          "goal_margin": locator.goal_margin, "abstained": locator.goal is None}
         self.near_hold, self.near_streak = near_hold, 0
         self.trace = []
 
@@ -527,7 +531,21 @@ class LocatorGoal:
                            "near_goal": near_goal, "path_m": out["path_m"] and round(out["path_m"], 2),
                            "goal_vec_m": round_all(out["goal_vec"], 2), "pose_est": round_all(out["pose"], 3),
                            "chosen_goal": out["goal"]})
+        if len(self.trace) == 1:
+            self.trace[0].update(self.selection)
         return out["bin"], near_goal
+
+
+def _start_locator(locator, name, planner, text, evaluation_goal, args):
+    given = (evaluation_goal["x"], evaluation_goal["y"]) if args.locator_goal == "true" else None
+    try:
+        goal = LocatorGoal(locator, name, planner, text, given, near_hold=args.locator_near_hold)
+    except Exception as exc:  # 每个请求都要入账，包括起飞前的模型错误
+        return None, {"failure_kind": "goal_selection", "error": f"{type(exc).__name__}: {exc}"}
+    if evaluation_goal is None and goal.selection["abstained"]:
+        return None, {**goal.selection, "failure_kind": "ambiguous_goal",
+                      "error": "目标不明确，未起飞。请补充附近的地标或相对位置。"}
+    return goal, None
 
 
 def _read_jsonl(path):
@@ -652,6 +670,36 @@ def _active_bearing_source(args):
     return learned.get(args.grounder, f"g0_{args.g0_mode}")
 
 
+def _instruction_seed(args):
+    seed = getattr(args, "instruction_seed", None)
+    return args.seed if seed is None else seed
+
+
+def _request_manifest(scene, episodes, args):
+    """保存实际请求，不能从成功落盘的集或场景的全部航线反推分母。"""
+    paired = scene.get("pair_protocol") == "same_start.v3"
+    requests = []
+    scene_sha = collect_3dgs._sha256(scene["path"]) if scene.get("path") else None
+    for n, ep in enumerate(episodes):
+        offset = n
+        if paired and not ep.get("manual_demo"):
+            offset = int(ep["route_name"].split("_")[0][1:])
+        route = scene
+        if ep.get("route_contract"):
+            route = scene["multi_stage_routes"][ep["multi_stage_index"]]
+        elif not ep.get("manual_demo"):
+            route = scene["routes"][ep["route_index"]]
+        budget = route.get("max_steps", scene.get("max_steps"))
+        requests.append({"scene": scene["name"], "scene_sha256": scene_sha,
+                         "key": ep["key"], "route_name": ep["route_name"],
+                         "source_route": route.get("source_route", ep["route_name"]),
+                         "instruction_index": ep["instruction_index"], "seed": args.seed + offset,
+                         "source_instruction_index": route.get("source_instruction_index", ep["instruction_index"]),
+                         "start_pose": route.get("spawn"),
+                         "step_budget": math.ceil(int(budget) * STEPS_HOLD_S / args.hold) if budget else None})
+    return requests
+
+
 def _scene_requests(path, args):
     """先固定本次运行的指令、种子顺序和交换目标，再加载模型及场景几何。"""
     scene = scene_mod.load_scene(path)
@@ -675,15 +723,19 @@ def _scene_requests(path, args):
         return scene, eps, {}, 0
     candidates = vln.episodes(scene, splits=args.split)
     eps = vln.select_requests(candidates, all_instructions=args.all_instructions,
-                              limit=args.limit, seed=args.seed, skip=getattr(args, "skip", 0))
-    partners = (vln.swap_partners(scene, eps, candidates)
-                if getattr(args, "counterfactual", "correct") == "swap" else {})
+                              limit=args.limit, seed=_instruction_seed(args), skip=getattr(args, "skip", 0))
+    partners = {}
+    if getattr(args, "counterfactual", "correct") == "swap":
+        # 表内的两侧已按同一规则选过。普通场景不能为凑对从后面的封存航线借句。
+        sealed = set(train_routes(scene)[DEV_END:]) if not scene.get("pair_protocol") else set()
+        candidates = [ep for ep in candidates if ep["split"] != "train" or ep["route_name"] not in sealed]
+        partners = vln.swap_partners(scene, eps, candidates)
     return scene, eps, partners, len(candidates)
 
 
 def run_scene(path, args, params, lexical_grounder=None, catalog=None, catalog_path=None,
               vlm_grounder=None, student_proc=None, prepared=None, compass=None, locator=None,
-              direct_dino_adapter=None):
+              direct_dino_adapter=None, requests=None):
     import numpy as np
     import random
     scene, eps, partners, _ = prepared or _scene_requests(path, args)
@@ -696,9 +748,12 @@ def run_scene(path, args, params, lexical_grounder=None, catalog=None, catalog_p
     collect_mode = bool(getattr(args, "collect", False))
     rows, failures = [], []
     runnable = []
+    planned = _request_manifest(scene, eps, args)
+    if requests is not None:
+        requests.extend(planned)
     for n, ep in enumerate(eps):
         instruction_ep = partners.get(ep["key"]) if cf_mode == "swap" else ep
-        ep = dict(ep, seed=args.seed + n)
+        ep = dict(ep, seed=planned[n]["seed"])
         if instruction_ep is None:
             failures.append({**ep, "scene": scene["name"], "failure_kind": "invalid_counterfactual_pair",
                              "error": "ValueError: swap 缺少同 split、同句式/阶段数/预算、同起点的异目标指令"})
@@ -741,7 +796,7 @@ def run_scene(path, args, params, lexical_grounder=None, catalog=None, catalog_p
                            f"renderer 是 {renderer.width}x{renderer.height}")
     occ_planner = planner_mod.OccPlanner(occ)
     radius = reach_radius_of(scene)
-    ref_paths = vln.sage_ref_paths(scene)
+    ref_paths = {} if manual_instruction is not None else vln.sage_ref_paths(scene)
     clearance = getattr(args, "teacher_clearance", "ray")
     blind_rgb = bool(getattr(args, "blind_rgb", False))
     rng = random.Random(args.seed)
@@ -816,9 +871,10 @@ def run_scene(path, args, params, lexical_grounder=None, catalog=None, catalog_p
         elif grounder_kind == "compass":
             goal_fn = CompassGoal(compass, supplied_text, args.compass_near_prob)
         elif grounder_kind == "locator":
-            true_goal = (evaluation_goal["x"], evaluation_goal["y"]) if args.locator_goal == "true" else None
-            goal_fn = LocatorGoal(locator, scene["name"], occ_planner, supplied_text, true_goal,
-                                  near_hold=args.locator_near_hold)
+            goal_fn, failure = _start_locator(locator, scene["name"], occ_planner, supplied_text, evaluation_goal, args)
+            if failure:
+                failures.append({**ep, "scene": scene["name"], "dir": ep_dir, **failure})
+                continue
         elif grounder_kind == "blind_unknown":
             goal_fn = lambda _rgb, _st: (grounder_mod.BEARING_SEARCH, 0)
         elif is_multi_stage:
@@ -895,7 +951,7 @@ def run_scene(path, args, params, lexical_grounder=None, catalog=None, catalog_p
         try:
             man, err = collect_3dgs.run_episode(
                 scene, ep_dir, renderer, occ, params, policy, steps, args.hold,
-                split=identity["split"], seed=args.seed + n, episode_id=n,
+                split=identity["split"], seed=ep["seed"], episode_id=n,
                 stop_on_collision=not collect_mode,
                 truncate_on_collision=collect_mode,
                 identity=identity,
@@ -903,6 +959,7 @@ def run_scene(path, args, params, lexical_grounder=None, catalog=None, catalog_p
                 dynamics="cf_sitl",
                 dynamics_path=getattr(args, "dynamics_params", None),
                 save_depth=bool(getattr(args, "save_depth", False)),
+                save_rgb=(collect_mode or n < args.videos),
                 dagger=dagger_meta,
                 stop_on_request=args.stop_mode == "explicit",
                 stop_after_safe=vln.STOP_STREAK if args.stop_mode == "legacy-safe" else None)
@@ -967,10 +1024,13 @@ def run_scene(path, args, params, lexical_grounder=None, catalog=None, catalog_p
             continue
         row = {**ep, "supplied_text": supplied_text,
                "supplied_instruction_key": supplied_key, "counterfactual": cf_mode,
-               "camera": camera,
+               "camera": camera, "reach_radius_m": radius,
                **supplied_goal_record,
                "scene": scene["name"], **m, "error": err, "dir": ep_dir,
                "terminal_reason": man.get("terminal_reason")}
+        if grounder_kind == "locator":
+            row.update(goal_fn.selection)
+            row["chosen_goal"] = "/".join(locator.goal["objects"]) if locator.goal else None
         if supplied_metrics is not None:
             row.update({f"supplied_goal_{key}": value for key, value in supplied_metrics.items()})
             if cf_mode == "swap" and not is_multi_stage:
@@ -992,7 +1052,7 @@ def run_scene(path, args, params, lexical_grounder=None, catalog=None, catalog_p
         result_metrics = supplied_metrics if cf_mode == "swap" and supplied_metrics is not None else m
         if ep.get("manual_demo"):
             badge = ("COLLISION | unscored manual demo" if m["collision"] else
-                     "VLM STOP | unscored manual demo" if m["stopped"] else
+                     "AGENT STOP | unscored manual demo" if m["stopped"] else
                      "NO STOP | unscored manual demo")
         else:
             badge = video_mod.navigation_result(result_metrics, empty=video_mod.empty_instruction(scene["vln"]),
@@ -1046,6 +1106,12 @@ def main(argv=None):
                    help="定位器连续多少步判为到达后才告诉学生（默认 1）")
     p.add_argument("--locator-abstain-margin", type=float, default=0.0,
                    help="选目标时前两名的概率差小于此值，则本集不给方位和到达信号（默认 0，关闭）")
+    p.add_argument("--locator-text-match", action="store_true",
+                   help="选目标加入终点短语与目标物体名匹配（proto/goal_phrase.py，X3-C）；只读指令与目标表")
+    p.add_argument("--locator-goal-llm", default=None,
+                   help="选目标改用本地语言模型（proto/goal_llm.py，X3-D），给模型目录，如 "
+                        "/root/rivermind-fs/data/Drone-PUR/models/UAV-PUR-4B；每集起飞时调一次，常驻约 8.3 GiB 显存；"
+                        "与 --locator-text-match 互斥；缺省不用")
     p.add_argument("--locator-pose-net", default=None,
                    help="定位改用 proto/pose_net.py 训出的小网络（机上跑得动的路线），不查图像库。"
                         "填权重路径，{scene} 处换成场景名，如 <目录>/{scene}/pose_net_w16.pt")
@@ -1090,9 +1156,10 @@ def main(argv=None):
                    help="显式相机宽度（与 --height 同给且必须相等；新主线原生正方形，如 640；缺省沿用 scene.camera.width）")
     p.add_argument("--height", type=int, default=None,
                    help="显式相机高度（与 --width 同给且必须相等；缺省沿用 scene.camera.height）")
-    p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--seed", type=int, default=0, help="仿真噪声种子，v3 同起点任务的两侧共用")
+    p.add_argument("--instruction-seed", type=int, help="独立控制句式轮换，省略时兼容旧命令，跟随 --seed")
     p.add_argument("--instruction", default=None,
-                   help="运行一条自由输入指令；需要 --grounder vlm 和 reactive/student 策略")
+                   help="运行一条自由输入指令；需要 --grounder vlm/locator 和 reactive/student 策略")
     p.add_argument("--spawn", type=float, nargs=3, metavar=("X", "Y", "Z"),
                    help="自由指令模式的起飞位置，使用 scene nav 坐标；缺省使用 scene 顶层 spawn")
     p.add_argument("--spawn-yaw-deg", type=float,
@@ -1146,6 +1213,14 @@ def main(argv=None):
         p.error("--locator-abstain-margin 必须在 [0, 1] 内")
     if args.locator_pose_net and args.grounder != "locator":
         p.error("--locator-pose-net 只用于 --grounder locator")
+    if args.locator_goal_llm and not (args.grounder == "locator" and os.path.isdir(args.locator_goal_llm)):
+        p.error("--locator-goal-llm 只用于 --grounder locator，且必须是存在的模型目录")
+    if args.locator_text_match and args.grounder != "locator":
+        p.error("--locator-text-match 只用于 --grounder locator")
+    if args.locator_text_match and args.locator_goal_llm:
+        p.error("--locator-text-match 和 --locator-goal-llm 不能同时开启")
+    if args.locator_goal == "true" and (args.locator_goal_llm or args.locator_text_match):
+        p.error("--locator-goal true 会绕过语言打分，不能与 X3-C/D 组合")
     if args.locator_goal == "true" and args.counterfactual != "correct":
         p.error("--locator-goal true 是「真目标坐标只量定位」的消融，只能配 --counterfactual correct；"
                 "和 swap/zero 组合会把原航线的真目标喂给换了指令的臂，指标会反过来")
@@ -1164,12 +1239,14 @@ def main(argv=None):
             p.error("--instruction 不能为空")
         if len(args.scene) != 1:
             p.error("--instruction 自由演示模式只接受一个 --scene")
-        if args.grounder != "vlm" or args.policy not in ("reactive", "student"):
-            p.error("--instruction 需要 --grounder vlm 和 --policy reactive/student")
+        if args.grounder not in ("vlm", "locator") or args.policy not in ("reactive", "student"):
+            p.error("--instruction 需要 --grounder vlm/locator 和 --policy reactive/student")
+        if args.locator_goal == "true":
+            p.error("--instruction 没有标注终点，不能传 --locator-goal true")
         if args.counterfactual != "correct" or args.collect or args.stop_mode != "explicit":
             p.error("--instruction 需要 correct 指令、评测模式和 --stop-mode explicit")
-        if args.split or args.all_instructions or args.limit:
-            p.error("--instruction 与 --split、--all-instructions、--limit 不兼容")
+        if args.split or args.all_instructions or args.limit or args.skip or args.instruction_seed is not None:
+            p.error("--instruction 与数据集筛选或句式轮换参数不兼容")
         if args.spawn is not None and not all(math.isfinite(value) for value in args.spawn):
             p.error("--spawn 的 X/Y/Z 必须是有限数")
         if args.spawn_yaw_deg is not None and not math.isfinite(args.spawn_yaw_deg):
@@ -1214,6 +1291,7 @@ def main(argv=None):
     student_proc = None
     ckpt_sha256 = None
     plans = {}
+    requests = []
     preflight = {}
     if args.counterfactual == "swap":
         for path in args.scene:
@@ -1273,7 +1351,9 @@ def main(argv=None):
         if needs_policy and args.grounder == "locator":
             locator = importlib.import_module("proto.locator").Locator(
                 args.locator_data, odometry=not args.locator_no_odometry, pose_net_path=args.locator_pose_net,
-                hold_s=args.hold, near_radius_m=args.locator_near_radius, abstain_margin=args.locator_abstain_margin)
+                hold_s=args.hold, near_radius_m=args.locator_near_radius, abstain_margin=args.locator_abstain_margin,
+                goal_text_match=args.locator_text_match, goal_llm_dir=args.locator_goal_llm,
+                manual=args.instruction is not None)
         for path in args.scene:
             scene_catalog, catalog_path = None, None
             if lexical_grounder is not None:
@@ -1286,7 +1366,7 @@ def main(argv=None):
             r, f = run_scene(path, args, params, lexical_grounder=lexical_grounder,
                              catalog=scene_catalog, catalog_path=catalog_path,
                              vlm_grounder=vlm_grounder, student_proc=student_proc, prepared=plans.get(path),
-                             compass=compass, locator=locator, direct_dino_adapter=direct_dino_adapter)
+                             compass=compass, locator=locator, direct_dino_adapter=direct_dino_adapter, requests=requests)
             rows += r
             failures += f
     finally:
@@ -1322,7 +1402,8 @@ def main(argv=None):
               "stage_metric_version": "sage.multi_stage.v1",
               "policy": args.policy, "ckpt": args.ckpt,
               "ckpt_sha256": ckpt_sha256,
-              "seed": args.seed, "collect": bool(args.collect),
+              "seed": args.seed, "instruction_seed": None if manual_demo else _instruction_seed(args),
+              "requests": requests, "collect": bool(args.collect),
               "teacher_clearance": args.teacher_clearance,
               "counterfactual": args.counterfactual, "blind_rgb": bool(args.blind_rgb),
               "hold_s": args.hold, "stop_mode": args.stop_mode,
@@ -1334,8 +1415,15 @@ def main(argv=None):
               "routes_skipped": args.skip,
               "grounder": args.grounder, "g0_mode": args.g0_mode,
               "locator_data": args.locator_data,
+              "locator_maps": {name: site.map_source for name, site in locator.sites.items()} if locator else None,
+              "locator_protocol": "train25.v1" if args.grounder == "locator" else None,
+              "locator_near_radius": args.locator_near_radius if args.grounder == "locator" else None,
+              "locator_near_hold": args.locator_near_hold if args.grounder == "locator" else None,
+              "locator_abstain_margin": args.locator_abstain_margin if args.grounder == "locator" else None,
               "locator_goal": args.locator_goal if args.grounder == "locator" else None,
               "locator_odometry": not args.locator_no_odometry if args.grounder == "locator" else None,
+              "locator_text_match": bool(args.locator_text_match) if args.grounder == "locator" else None,
+              "locator_goal_llm": args.locator_goal_llm if args.grounder == "locator" else None,
               "locator_pose_net": args.locator_pose_net,
               "compass_ckpt": args.compass_ckpt,
               "compass_near_prob": args.compass_near_prob if args.grounder == "compass" else None,
@@ -1369,7 +1457,7 @@ def main(argv=None):
               "failures": failures, "wall_s": round(time.monotonic() - started, 1)}
     with open(os.path.join(args.out, "vln_eval.json"), "w", encoding="utf-8") as f:
         json.dump(report, f, ensure_ascii=False, indent=2)
-    print(json.dumps(report["overall"], ensure_ascii=False))
+    print(json.dumps((rows or failures)[0] if manual_demo else report["overall"], ensure_ascii=False))
     return 1 if failures else 0
 
 

@@ -10,22 +10,25 @@ proto/compass.py 让一个网络把「图像 + 指令 -> 方位」整个背下�
 前提与 compass.py 相同：场地预先扫描过，有占据地图和图像库。换一个场地只要重新建库，不用训练图像模型。
 
 用 vlm-venv 跑，从仓库根：
-  python -m proto.locator eval --data <compass 数据集> --scenes a,b --out eval.json    留出位姿上的定位误差和方位正确率、留出句子上的选目标正确率
+  python -m proto.locator eval --data <compass 数据集> --scenes a,b --out eval.json    留出位姿上的定位误差和方位正确率、开发航线上的选目标正确率
 闭环：python -m sim.3dgs.run_vln --grounder locator --locator-data <compass 数据集> …
       消融加 --locator-goal true（给真目标坐标，只量定位）或 --locator-no-odometry（不做航位推算）
       加 --locator-pose-net <权重路径> 时第 1 步换成 proto/pose_net.py 的小网络直接回归位姿，不查图像库
 """
 import argparse
+import hashlib
 import importlib
 import json
 import math
+from pathlib import Path
 import re
 
 import numpy as np
 import torch
 from torch.nn import functional as F
 
-from proto import compass
+from proto import compass, goal_phrase
+from proto.route_split import FRESH_END, STUDENT_END
 
 geodesic = importlib.import_module("sim.3dgs.geodesic")
 
@@ -43,9 +46,12 @@ SPEED_MPS = 0.2            # 查场时瞄准点前瞻用的地速，与造数据
 CLASSIFIER_STEPS = 800     # 指令分类器全量训练的步数
 BEARING_UNKNOWN = 8        # 学生条件里的「不知道往哪」：没有指令，或估计位置到不了目标
 LIBRARY_CHUNK = 2048       # 图像库的 token 一次搬上显卡这么多行，约 0.5 GB
-# train 航线按 scene.json 顺序从 0 编号，第 55 条起是 holdout（55–69）与 final（70 起）。它们的例句不进分类器训练，
-# 否则封存航线的句子会被背下来（2026-12-08 审计：旧版只拿掉完全相同的那一句）。
-SEALED_FROM_ROUTE = 55
+# X3-C 文本匹配选目标：终点短语与目标物体名的词面重合（lex）、CLIP 句向量相似（name）、修饰物与目标周围
+# 1.5 m / 2.5 m 内物体名的词面重合（mod15 / mod），与分类器 log 概率加权。权重在整航线留出开发集 A 半上选，
+# B 半 top1 0.303 -> 0.366、top5 0.543 -> 0.735（未过 0.40 门禁）。默认关，Locator(goal_text_match=True) 打开。
+TEXT_MATCH_WEIGHTS = {"cls": 0.25, "lex": 8.0, "name": 1.0, "mod": 3.0, "mod15": 4.0}
+TEXT_MATCH_NEIGHBOR_M = (1.5, 2.5)     # mod15 / mod 的邻域半径
+TEXT_MATCH_NAME_SCALE = 100.0
 # ----------------------------------------------------------------
 
 
@@ -135,72 +141,135 @@ def dead_reckon(pose, action, hold_s=HOLD_S):
                      wrap_deg(pose[2] + turn_deg)])
 
 
-def sealed_train_routes(scene_dir):
-    """图像库对应场地 scene.json 里第 SEALED_FROM_ROUTE 条起的 train 航线名（holdout 与 final）。"""
-    meta = compass.read_json(f"{scene_dir}/meta.json")
-    routes = compass.read_json(meta["scene_json"]).get("routes", [])
-    train = [route["name"] for route in routes if route.get("sage", {}).get("split") == "train"]
-    return set(train[SEALED_FROM_ROUTE:])
+def instruction_rows(scene_dir, device, *, development=False):
+    """按原场景的航线顺序取例句或离线查询。新场地只用物体名，不训练场内例句。"""
+    subset = slice(STUDENT_END, FRESH_END) if development else slice(STUDENT_END)
+    _, rows, indices, held = compass.instruction_index(scene_dir, train_slice=subset)
+    if not len(indices):
+        empty = torch.empty(0, dtype=torch.long, device=device)
+        return [], torch.empty((0, 2 * compass.TEXT_DIM), device=device), empty, empty.bool()
+
+    with np.load(f"{scene_dir}/clip_text.npz") as text:
+        if not np.array_equal(text["goal"], [i for i, _ in rows]):
+            raise ValueError(f"{scene_dir}: 指令缓存与目标表不一致，请重建缓存")
+        tokens = torch.as_tensor(text["tokens"][indices], device=device)
+        lengths = torch.as_tensor(text["length"][indices], device=device)
+        labels = torch.as_tensor(text["goal"][indices], device=device)
+        seen = torch.as_tensor(~(held | text["heldout"][indices]), device=device)
+    return [rows[i][1] for i in indices], sentence_feature(tokens, lengths), labels, seen
+
+
+def goal_source(text_match, goal_llm):
+    if text_match and goal_llm:
+        raise ValueError("X3-C 文本匹配与 X3-D 语言模型只能选一种")
+    if goal_llm:
+        return "x3d"
+    return "x3c" if text_match else "classifier"
+
+
+def kind_of(name):
+    return re.sub(r"_\d+$", "", name)
+
+
+def kind_words(name):
+    return [goal_phrase.norm_word(w) for w in kind_of(name).replace("-", "_").split("_") if w]
+
+
+def lex_overlap(phrase_words, name):
+    """物体名（去编号）里的词有几成出现在短语里。"""
+    names = kind_words(name)
+    return sum(w in phrase_words for w in names) / len(names) if names and phrase_words else 0.0
+
+
+def text_match_tables(goals, encode_text):
+    """目标表 -> 文本匹配要用的表：物体类别、类别句向量、每个目标的类别、邻域类别、场地词表。只读目标名字和坐标。"""
+    kinds = sorted({kind_of(name) for goal in goals for name in goal["objects"]})
+    index = {kind: i for i, kind in enumerate(kinds)}
+    goal_kinds = [[index[kind_of(name)] for name in goal["objects"]] for goal in goals]
+    xy = np.array([[goal["x"], goal["y"]] for goal in goals])
+    apart = np.hypot(xy[:, None, 0] - xy[None, :, 0], xy[:, None, 1] - xy[None, :, 1])
+    neighbors = [[sorted({k for b in np.flatnonzero(apart[a] <= radius) for k in goal_kinds[b]}) for a in range(len(goals))]
+                 for radius in TEXT_MATCH_NEIGHBOR_M]
+    return {"kinds": kinds, "kind_feature": encode_text([f"the {kind.replace('_', ' ').replace('-', ' ')}" for kind in kinds]),
+            "goal_kinds": goal_kinds, "neighbors": neighbors,
+            "vocab": frozenset(w for kind in kinds for w in kind_words(kind))}
+
+
+def text_match_scores(sentence, goals, tables, encode_text):
+    """一句指令 -> [G]：除分类器以外各项的加权和（lex、name、mod15、mod）。"""
+    head, modifier, _ = goal_phrase.split_instruction(sentence, tables["vocab"])
+    head_words, mod_words = set(goal_phrase.words(head)), set(goal_phrase.words(modifier))
+    weights, kinds = TEXT_MATCH_WEIGHTS, tables["kinds"]
+    cos = (encode_text([head or sentence]) @ tables["kind_feature"].T)[0] / 2          # 两段各自归一化，除 2 得余弦
+    name = torch.stack([cos[ks].max() for ks in tables["goal_kinds"]])
+    score = weights["name"] * torch.log_softmax(TEXT_MATCH_NAME_SCALE * name, dim=0)
+    lex = [max(lex_overlap(head_words, n) for n in goal["objects"]) for goal in goals]
+    mod15 = [max(lex_overlap(mod_words, kinds[k]) for k in ks) if mod_words else 0.0 for ks in tables["neighbors"][0]]
+    mod = [max(lex_overlap(mod_words, kinds[k]) for k in ks) if mod_words else 0.0 for ks in tables["neighbors"][1]]
+    extra = weights["lex"] * np.array(lex) + weights["mod15"] * np.array(mod15) + weights["mod"] * np.array(mod)
+    return score + torch.as_tensor(extra, dtype=score.dtype, device=score.device)
 
 
 class Site:
     """一个预扫描场地：图像库（描述子和位姿）、目标表、指令分类器。"""
 
-    def __init__(self, scene_dir, device, encode_text, library=None):
+    def __init__(self, scene_dir, device, encode_text, library=None, text_match=False, goal_llm=None):
         """encode_text：一组句子 -> 句向量 [T, 1024]。
         library：只把这些位姿放进图像库（bool 掩码）；缺省全放。离线评测时把留出位姿排除在库外。
+        text_match：选目标时把 X3-C 的文本匹配分加到分类器上；关着时与旧版相同。
+        goal_llm：X3-D 按类别与实例打分，分类器只用来打破平局。
         """
-        labels = np.load(f"{scene_dir}/labels.npz")
-        text = np.load(f"{scene_dir}/clip_text.npz")
-        rows = np.arange(len(labels["pose"])) if library is None else np.flatnonzero(library)
-        self.pose = labels["pose"][:, [0, 1, 3]][rows].astype(float)                # x, y, yaw°
+        self.goal_source = goal_source(text_match, goal_llm)
+        meta = compass.read_json(f"{scene_dir}/meta.json")
+        self.map_source = {"prior": meta.get("map_prior", "legacy_all_routes"),
+                           "scene_sha256": meta.get("scene_json_sha256"),
+                           "goals_sha256": hashlib.sha256(Path(scene_dir, "goals.json").read_bytes()).hexdigest()}
+        with np.load(f"{scene_dir}/labels.npz") as labels:
+            poses = labels["pose"]
+        rows = np.arange(len(poses)) if library is None else np.flatnonzero(library)
+        self.pose = poses[rows][:, [0, 1, 3]].astype(float)
         self.descriptor = library_descriptors(scene_dir, rows, device)
-        self.goals = compass.read_json(f"{scene_dir}/goals.json")
-        # 这个场地的例句，下面五样按行对应：原文、来自哪条航线、句向量、说的是第几个目标、进不进分类器的训练。
-        rows = [ins for goal in self.goals for ins in goal["instructions"]]
-        self.sentences = [ins["text"].strip() for ins in rows]
-        self.routes = [(ins.get("split"), ins.get("route")) for ins in rows]
-        sealed = sealed_train_routes(scene_dir)
-        sealed_rows = torch.tensor([split == "train" and route in sealed for split, route in self.routes],
-                                   dtype=torch.bool, device=device)
-        self.features = sentence_feature(torch.as_tensor(text["tokens"], device=device), torch.as_tensor(text["length"], device=device))
-        self.text_goal = torch.as_tensor(text["goal"], device=device)
-        self.seen = ~torch.as_tensor(text["heldout"], device=device) & ~sealed_rows
+        # 目标表来自历史场地先验。候选只含地图数据，不能把评测指令交给选择器。
+        self.goals = [{k: goal[k] for k in ("x", "y", "objects")}
+                      for goal in compass.read_json(f"{scene_dir}/goals.json")]
+        if not self.goals:
+            return
+        examples, self.features, self.text_goal, self.seen = instruction_rows(scene_dir, device)
+        self.sentences = [ins["text"].strip() for ins in examples]
+        self.routes = [(ins["split"], ins["route"]) for ins in examples]
         self.names = encode_text([name_prompt(goal) for goal in self.goals])
         self.classifier = fit_goal_classifier(self.features[self.seen], self.text_goal[self.seen], self.names)
+        self.encode_text = encode_text
+        self.text_tables = text_match_tables(self.goals, encode_text) if text_match else None
+        self.goal_llm = goal_llm
 
     def held_for(self, sentence):
-        """要分的这句指令所属航线的全部例句（含它自己）。整条航线拿掉，免得同航线的换说法留在训练集里。"""
+        """自由输入可能正是某条例句，这时仍要留出它所属的整条航线。"""
         text = sentence.strip()
         routes = {key for key, own in zip(self.routes, self.sentences) if own == text}
-        mask = [own == text or key in routes for key, own in zip(self.routes, self.sentences)]
-        return torch.tensor(mask, dtype=torch.bool, device=self.seen.device)
+        return torch.tensor([key in routes for key in self.routes], dtype=torch.bool, device=self.features.device)
 
-    def goal_of(self, features, classifier=None):
-        """句向量 [T, 1024] -> 目标编号 [T]。"""
-        weight, bias = classifier or self.classifier
-        return (features @ weight * 20 + bias).argmax(1)
+    def goal_scores(self, sentence, feature):
+        """返回各候选的原始分数 [G]。选目标、弃权和回放必须使用同一次排序。"""
+        held = self.held_for(sentence)
+        weight, bias = self.classifier
+        if (held & self.seen).any():
+            keep = self.seen & ~held
+            weight, bias = fit_goal_classifier(self.features[keep], self.text_goal[keep], self.names)
+        logits = (feature @ weight * 20 + bias)[0]
+        if self.goal_llm is not None:
+            return self.goal_llm.scores(sentence, self.goals, logits.log_softmax(0))
+        if self.text_tables is None:
+            return logits
+        extra = text_match_scores(sentence, self.goals, self.text_tables, self.encode_text)
+        return TEXT_MATCH_WEIGHTS["cls"] * logits.log_softmax(0) + extra
 
     def pick_goal(self, sentence, feature):
-        """一句指令和它的句向量 [1, 1024] -> 目标编号。
-
-        这一句所属的航线要是有例句进了训练，先把整条航线的例句拿掉、重训分类器（约 1 秒）再分：
-        要它认的句子和同航线的换说法，它都不能训练过。只拿掉同一句时，量到的是「认出已见航线的换种说法」。
-        """
-        same = self.held_for(sentence)
-        if not (same & self.seen).any():
-            return int(self.goal_of(feature))
-        rest = self.seen & ~same
-        return int(self.goal_of(feature, fit_goal_classifier(self.features[rest], self.text_goal[rest], self.names)))
+        return int(self.goal_scores(sentence, feature).argmax())
 
     def goal_posterior(self, sentence, feature):
-        """返回形状为 [G] 的目标概率，沿用选目标时的整航线留出协议和分类器的 20 倍尺度。"""
-        same = self.held_for(sentence)
-        weight, bias = self.classifier
-        if (same & self.seen).any():
-            rest = self.seen & ~same
-            weight, bias = fit_goal_classifier(self.features[rest], self.text_goal[rest], self.names)
-        return (feature @ weight * 20 + bias).softmax(dim=1)[0]
+        """归一化用于比较首选和次选，数值未经概率校准。"""
+        return self.goal_scores(sentence, feature).softmax(0)
 
     def candidates(self, descriptor):
         """一帧的描述子 [768] -> 最像的 TOP_K 张库图的位姿 [K, 3]。"""
@@ -213,17 +282,24 @@ class Locator:
     hold_s = HOLD_S      # 类级默认：proto/test_locator.py 用 __new__ 绕过 __init__ 构造替身，note_action 要有这个值
 
     def __init__(self, data_root, device="cuda", odometry=True, pose_net_path=None, hold_s=HOLD_S,
-                 near_radius_m=NEAR_RADIUS_M, abstain_margin=0.0):
+                 near_radius_m=NEAR_RADIUS_M, abstain_margin=0.0, goal_text_match=False, goal_llm_dir=None, manual=False):
         """odometry=False 是消融：不做航位推算，每帧只信检索到的最像的那一张。
 
         pose_net_path：proto/pose_net.py 训出的权重，路径里的 {scene} 换成场景名。给了它，定位就不查图像库，
         改由这个小网络从画面直接回归位姿（机上跑得动的路线）；选目标和查场不变。
         hold_s：这一步动作的时长，run_vln 从 --hold 传进来；和 STEP_MOTION 的 0.5 s 不一致时按比例缩放。
         """
+        goal_source(goal_text_match, goal_llm_dir)  # 在加载模型前拒绝冲突选项
         self.data_root, self.device, self.odometry = data_root, torch.device(device), odometry
         self.hold_s = float(hold_s)
         self.near_radius_m, self.abstain_margin = near_radius_m, abstain_margin
         self.vision, self.text_model, self.tokenizer = compass.load_clip(self.device)
+        self.goal_text_match = bool(goal_text_match)
+        # X3-D：给了模型目录就在这里载入一次（约 8.3 GiB 显存），所有场地共用；每集只在 start 里选目标时调一次。
+        self.goal_llm = None
+        if goal_llm_dir:
+            from proto import goal_llm
+            self.goal_llm = goal_llm.GoalLLM(goal_llm_dir, self.device, manual=manual)
         self.sites = {}
         self.pose_net_path, self.estimators = pose_net_path, {}
 
@@ -236,31 +312,36 @@ class Locator:
         goal_xy 是消融用的：跳过选目标，直接飞向这个坐标（只量定位这一半）。
         """
         if scene_name not in self.sites:
-            self.sites[scene_name] = Site(f"{self.data_root}/{scene_name}", self.device, self.encode_text)
+            self.sites[scene_name] = Site(f"{self.data_root}/{scene_name}", self.device, self.encode_text,
+                                          text_match=self.goal_text_match, goal_llm=self.goal_llm)
         if self.pose_net_path and scene_name not in self.estimators:
             from proto import pose_net      # 用到才导入：pose_net 反过来要用本文件的离线评测函数
             self.estimators[scene_name] = pose_net.Estimator(self.pose_net_path.format(scene=scene_name), self.device)
         self.site, self.planner, self.estimator = self.sites[scene_name], planner, self.estimators.get(scene_name)
-        self.pose, self.misses, self.goal = None, 0, None
-        self.goal_margin = None
+        self.pose, self.misses, self.goal, self.field = None, 0, None, None
+        self.goal_source, self.goal_candidates, self.goal_margin = "none", [], None
         if goal_xy is not None:
+            self.goal_source = "given"
             self.goal = {"x": goal_xy[0], "y": goal_xy[1], "objects": ["given"]}
-        elif instruction.strip():
+        elif instruction.strip() and self.site.goals:
             self.goal = self._instruction_goal(scene_name, instruction)
         if self.goal is not None:
             self.field = geodesic.goal_field(planner, (self.goal["x"], self.goal["y"]))
 
     def _instruction_goal(self, scene_name, instruction):
-        feature = self.encode_text([instruction])
-        if self.abstain_margin == 0:
-            return self.site.goals[self.site.pick_goal(instruction, feature)]
-        posterior = self.site.goal_posterior(instruction, feature)
-        probs, indices = posterior.topk(min(2, len(posterior)))
+        self.goal_source = self.site.goal_source
+        scores = self.site.goal_scores(instruction, self.encode_text([instruction]))
+        if scores.shape != (len(self.site.goals),) or not torch.isfinite(scores).all():
+            raise ValueError(f"{scene_name}: 选目标分数缺失或无效")
+        # 分数相同沿用 argmax 的首项优先，保证打开弃权后不会改变排序。
+        indices = scores.argsort(descending=True, stable=True)[:3].tolist()
+        self.goal_candidates = [dict(self.site.goals[i], index=i, score=float(scores[i])) for i in indices]
+        probs = scores.softmax(0)[indices]
         self.goal_margin = float(probs[0] - (probs[1] if len(probs) > 1 else 0.0))
         if self.goal_margin < self.abstain_margin:
-            print(f"[locator] {scene_name} 弃权：top1-top2 概率差 {self.goal_margin:.4f} < {self.abstain_margin:g}", flush=True)
+            print(f"[locator] {scene_name} 弃权：前两项归一化分差 {self.goal_margin:.4f} < {self.abstain_margin:g}", flush=True)
             return None
-        return self.site.goals[int(indices[0])]
+        return self.site.goals[indices[0]]
 
     def note_action(self, action):
         if self.odometry and self.pose is not None:
@@ -283,6 +364,7 @@ class Locator:
                "pose": [x, y, yaw_deg], "goal": None}
         if self.goal is None:
             return out
+        out["goal"] = "/".join(self.goal["objects"])
         goal_xy = (self.goal["x"], self.goal["y"])
         label = geodesic.bearing_label(self.planner, self.field, (x, y), math.radians(yaw_deg), goal_xy,
                                        SPEED_MPS, self.near_radius_m)
@@ -291,8 +373,7 @@ class Locator:
         heading = math.radians(yaw_deg)
         east, north = goal_xy[0] - x, goal_xy[1] - y
         ahead_left = [east * math.cos(heading) + north * math.sin(heading), north * math.cos(heading) - east * math.sin(heading)]
-        return {**out, "bin": label[0], "near": label[1], "path_m": label[2], "goal_vec": ahead_left,
-                "goal": "/".join(self.goal["objects"])}
+        return {**out, "bin": label[0], "near": label[1], "path_m": label[2], "goal_vec": ahead_left}
 
 
 def bearing_counts(planner, goal_xy, poses, true_bins, radius):
@@ -324,47 +405,56 @@ def site_planner(scene_dir):
 
 
 def evaluate_site(scene_dir, device, encode_text, rng, goal_count):
-    """一个场地的离线成绩。rng 用来抽 goal_count 个目标量方位。"""
-    labels = np.load(f"{scene_dir}/labels.npz")
-    held = np.array([compass.pose_is_val(n) for n in range(len(labels["pose"]))])
+    """只用 fresh 的例句和对应目标做离线评测。没有开发航线的场地不计入均值。"""
+    queries, features, wanted, _ = instruction_rows(scene_dir, device, development=True)
+    if not queries:
+        return {"heldout_sentences": 0, "bearing_samples": 0}
+    with np.load(f"{scene_dir}/labels.npz") as labels:
+        poses, bearing_bin = labels["pose"], labels["bearing_bin"]
+    held = np.array([compass.pose_is_val(n) for n in range(len(poses))])
     site = Site(scene_dir, device, encode_text, library=~held)
-    queries = library_descriptors(scene_dir, np.flatnonzero(held), device)
-    found = site.pose[(queries @ site.descriptor.T).argmax(1).cpu().numpy()]
-    truth = labels["pose"][held][:, [0, 1, 3]]
+    descriptors = library_descriptors(scene_dir, np.flatnonzero(held), device)
+    found = site.pose[(descriptors @ site.descriptor.T).argmax(1).cpu().numpy()]
+    truth = poses[held][:, [0, 1, 3]]
     off_m = np.hypot(found[:, 0] - truth[:, 0], found[:, 1] - truth[:, 1])
     off_deg = np.abs(wrap_deg(found[:, 2] - truth[:, 2]))
 
     planner, radius = site_planner(scene_dir)
-    true_bins = labels["bearing_bin"][held]
-    picks = rng.choice(len(site.goals), size=min(goal_count, len(site.goals)), replace=False)
+    true_bins = bearing_bin[held]
+    targets = wanted.unique().cpu().numpy()
+    picks = rng.choice(targets, size=min(goal_count, len(targets)), replace=False)
     labelled, exact, within_1, sided, sided_right = sum(
         bearing_counts(planner, (site.goals[g]["x"], site.goals[g]["y"]), found, true_bins[:, g], radius) for g in picks)
 
     goal_xy = torch.tensor([[goal["x"], goal["y"]] for goal in site.goals], device=device)
-    picked, wanted = site.goal_of(site.features[~site.seen]), site.text_goal[~site.seen]
+    picked = torch.tensor([site.pick_goal(ins["text"], features[i:i + 1]) for i, ins in enumerate(queries)],
+                          device=device)
     goal_off = (goal_xy[picked] - goal_xy[wanted]).norm(dim=1)
     return {
+        "map_source": site.map_source,
         "library_poses": int((~held).sum()), "query_poses": int(held.sum()),
         "position_median_m": float(np.median(off_m)), "position_within_1m": float(np.mean(off_m < 1.0)),
         "yaw_median_deg": float(np.median(off_deg)), "yaw_within_22deg": float(np.mean(off_deg < 22.5)),
         "bin_acc": exact / labelled, "bin_within_1": within_1 / labelled,
         "lcr_acc": sided_right / sided, "bearing_samples": int(labelled),
-        "heldout_sentences": int(len(picked)),
+        "train_sentences": int(site.seen.sum()), "heldout_sentences": len(queries),
+        "heldout_routes": len({ins["route"] for ins in queries}),
         "goal_exact": float((picked == wanted).float().mean()),
         "goal_within_1m": float((goal_off < 1.0).float().mean()),
     }
 
 
 def evaluate(args):
-    """离线评测。定位：留出位姿（每 10 个留 1 个）不进图像库，单帧检索，没有航位推算。选目标：留出句子。"""
+    """离线评测。定位：留出位姿（每 10 个留 1 个）不进图像库，单帧检索，没有航位推算。选目标：整批开发航线不进训练。"""
     device = torch.device("cuda")
     _, text_model, tokenizer = compass.load_clip(device)
     encode_text = lambda sentences: sentence_feature(*compass.encode_texts(text_model, tokenizer, sentences, device))  # noqa: E731
     rng = np.random.default_rng(0)
     report = {name: evaluate_site(f"{args.data}/{name}", device, encode_text, rng, args.goals)
               for name in args.scenes.split(",")}
-    keys = [key for key, value in next(iter(report.values())).items() if isinstance(value, float)]
-    report["mean"] = {key: round(float(np.mean([row[key] for row in report.values()])), 4) for key in keys}
+    valid = [row for row in report.values() if row["heldout_sentences"]]
+    keys = [key for key, value in next(iter(valid), {}).items() if isinstance(value, float)]
+    report["mean"] = {key: round(float(np.mean([row[key] for row in valid])), 4) for key in keys}
     with open(args.out, "w", encoding="utf-8") as f:
         json.dump(report, f, ensure_ascii=False, indent=1)
     print(json.dumps(report["mean"], ensure_ascii=False, indent=1))
