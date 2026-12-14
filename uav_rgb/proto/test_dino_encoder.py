@@ -169,10 +169,20 @@ class CpuSmokeTests(unittest.TestCase):
     def test_uint8_hwc_equals_float_chw(self):
         torch.manual_seed(2)
         rgb = torch.randint(0, 256, (1, 640, 640, 3), dtype=torch.uint8)
-        float_chw = rgb.permute(0, 3, 1, 2).float() / 255.0
+        float_chw = rgb.permute(0, 3, 1, 2).contiguous().float() / 255.0
         from_u8, _ = self.enc.encode(rgb)
         from_float, _ = self.enc.encode(float_chw)
         self.assertLess((from_u8 - from_float).abs().max().item(), 1e-5)
+
+    def test_camera_and_png_share_bchw_layout(self):
+        generator = torch.Generator().manual_seed(421)
+        planes = torch.randint(256, (2, 3, 640, 640), dtype=torch.uint8, generator=generator)
+        camera = planes.permute(0, 2, 3, 1)
+        decoded = camera.contiguous()
+        for images in (camera, decoded, decoded.float() / 255.0):
+            actual = self.enc._to_bchw(images)
+            self.assertTrue(actual.is_contiguous())
+            self.assertTrue(torch.equal(actual, planes.float() / 255.0))
 
     def test_bad_inputs_are_rejected(self):
         with self.assertRaisesRegex(ValueError, "640"):
@@ -277,6 +287,17 @@ class GpuSmokeTests(unittest.TestCase):
         self.assertTrue(torch.isfinite(tokens).all())
         again, _ = self.enc.encode(image)
         self.assertTrue(torch.equal(tokens, again), "eval 模式下同一输入两次前向应完全一致")
+
+    def test_bfloat16_replay_matches_camera_view(self):
+        if not torch.cuda.is_bf16_supported():
+            self.skipTest("当前 GPU 不支持 bfloat16")
+        enc = dino_encoder.DinoV3Encoder(device="cuda", dtype="bfloat16")
+        generator = torch.Generator().manual_seed(421)
+        planes = torch.randint(256, (3, 640, 640), dtype=torch.uint8, generator=generator)
+        camera = planes.permute(1, 2, 0)
+        live, _ = enc.encode(camera)
+        replay, _ = enc.encode(camera.contiguous())
+        self.assertTrue(torch.equal(live, replay), "相同像素的相机视图和 PNG 回放特征不同")
 
     def test_gpu_matches_cpu(self):
         torch.manual_seed(4)

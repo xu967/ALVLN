@@ -363,6 +363,8 @@ class DinoV3Encoder:
         if x.shape[-2:] != (self.image_size, self.image_size):
             raise ValueError(f"输入必须是 {self.image_size}x{self.image_size}，收到 {tuple(x.shape[-2:])}；"
                              "缩放由调用方负责，编码器不隐式 resize")
+        # 相机和 PNG 解码的像素相同，步幅不同。统一为连续 BCHW，避免 BF16 回放改变动作。
+        x = x.contiguous()
         if x.dtype == torch.uint8:
             x = x.float() / 255.0
         else:
