@@ -40,6 +40,67 @@ def build(intent="after"):
 
 
 class TestDoorwayPolicy(unittest.TestCase):
+    def test_one_reverse_turn_only_if_it_reduces_the_overshoot(self):
+        for sign, action, opposite in ((1, pilot.RIGHT, pilot.LEFT), (-1, pilot.LEFT, pilot.RIGHT)):
+            for offset, expected in ((67, opposite), (47, pilot.FORWARD), (-66, pilot.FORWARD)):
+                policy, vision = build()
+                vision.distance.return_value = distance()
+                for pos in (255, 103):
+                    self.assertEqual(policy(panel(320 + sign * pos), None, None)[0], action)
+                    policy.note_executed(action)
+                self.assertEqual(policy(panel(320 - sign * offset), None, None)[0], expected)
+
+    def test_centering_history_requires_two_executed_turns(self):
+        for override in (pilot.LEFT, pilot.SAFE, pilot.FORWARD):
+            policy, vision = build()
+            vision.distance.return_value = distance()
+            policy(panel(575), None, None)
+            policy.note_executed(override)
+            policy(panel(423), None, None)
+            policy.note_executed(pilot.RIGHT)
+            self.assertEqual(policy(panel(253), None, None)[0], pilot.FORWARD)
+
+    def test_one_extra_stripe_cannot_authorize_a_reversal(self):
+        for index in range(3):
+            policy, vision = build()
+            vision.distance.return_value = distance()
+            images = [panel(575), panel(423), panel(253)]
+            images[index][:, 300:320] = 48
+            for image in images:
+                action, _ = policy(image, None, None)
+                policy.note_executed(action)
+            self.assertEqual(action, pilot.FORWARD)
+
+        policy, vision = build()
+        vision.distance.return_value = distance()
+        for image in (panel(575), panel(423)):
+            action, _ = policy(image, None, None)
+            policy.note_executed(action)
+        ambiguous = panel(320)
+        ambiguous[:, 232:274] = 48
+        self.assertEqual(policy(ambiguous, None, None)[0], pilot.FORWARD)
+
+    def test_reverse_only_within_calibrated_turn_count_and_angle(self):
+        for n, offset, expected in ((5, 67, pilot.LEFT), (6, 67, pilot.FORWARD),
+                                    (2, 52, pilot.FORWARD), (2, 53, pilot.LEFT)):
+            policy, vision = build()
+            vision.distance.return_value = distance()
+            for x in range(423 + 20 * (n - 1), 422, -20):
+                action, _ = policy(panel(x), None, None)
+                self.assertEqual(action, pilot.RIGHT)
+                policy.note_executed(action)
+            self.assertEqual(policy(panel(320 - offset), None, None)[0], expected)
+
+    def test_second_overshoot_does_not_start_a_turn_loop(self):
+        policy, vision = build()
+        vision.distance.return_value = distance()
+        actions = []
+        for x in (575, 423, 253, 65, 217, 387):
+            action, _ = policy(panel(x), None, None)
+            actions.append(action)
+            policy.note_executed(action)
+        self.assertEqual(actions, [pilot.RIGHT, pilot.RIGHT, pilot.LEFT, pilot.LEFT, pilot.LEFT, pilot.FORWARD])
+
     def test_destination_is_checked_before_selecting_a_side(self):
         from proto.doorway_vision import DoorwayVision
 

@@ -12,6 +12,8 @@ PANEL_SCORE = HALL_SCORE = .60
 MAX_TURNS = 25
 ENTER_GAP_PX, TRACK_GAP_PX = 74, 46
 ALIGN_DEG, TRACK_DEG = 10., 16.
+# 连转 2 至 5 窗后反转一窗，仿真标定的偏航幅度为 10.51 至 10.70 度，向上取整。
+REVERSE_DEG = 10.8
 # 按单目模型的 float32 精度比较，避免恰好等于阈值时被舍入到前进侧。
 CLEAR_M = float(np.float32(.80))
 EDGE_TURN_M, REBOUND_TURN_M = .50, .40
@@ -58,15 +60,21 @@ def _panel_edge(gray):
 
 def _panel_stripe(rgb, gray):
     """本公寓白门的深灰竖边。棕色的卫生间门框也很暗，须另查通道色差。"""
-    left, right = _longest_run(_panel_edge(gray))
+    spans = _runs(_panel_edge(gray))
+    left, right = _longest_run(spans)
     if right - left < 10:
-        return left, right, False
+        return left, right, False, False
     color = np.median(rgb[120:450, left:right], axis=(0, 1))
-    return left, right, np.ptp(color) <= .25 * max(float(color.max()), 1.)
+    neutral = np.ptp(color) <= .25 * max(float(color.max()), 1.)
+    unique = np.count_nonzero(spans[:, 1] - spans[:, 0] >= 10) == 1
+    return left, right, neutral, unique
 
 
-def _longest_run(mask):
-    spans = np.flatnonzero(np.diff(np.r_[False, mask, False])).reshape(-1, 2)
+def _runs(mask):
+    return np.flatnonzero(np.diff(np.r_[False, mask, False])).reshape(-1, 2)
+
+
+def _longest_run(spans):
     return max(spans, key=lambda span: span[1] - span[0], default=(0, 0))
 
 
@@ -98,7 +106,7 @@ def _passage(depth):
     line = np.median(depth[235:405], axis=0)
     clear = float(np.quantile(line[192:448], .2))
     far = line > max(6., .65 * float(line.max()))
-    left, right = _longest_run(far)
+    left, right = _longest_run(_runs(far))
     return clear, int(right - left), _bearing((left + right) / 2) if right > left else None
 
 
@@ -132,11 +140,24 @@ class DoorwayPolicy:
         self.ranges = []
         self.executed_edges = self.pending_edges = NO_EDGES
         self.forward_steps = 0
+        self.turn_run = self.center_turns = 0
+        self.pending_turn = SAFE
+        self.corrected = False
         self.remaining = math.inf
         self.stop_requested = False
         self.last_decision = {}
 
     def note_executed(self, action):
+        # 标定看连续执行的同向转动，图像证据只认对准唯一门边且未被覆盖的动作。
+        if action in (LEFT, RIGHT):
+            self.turn_run = self.turn_run + 1 if action == self.action else 1
+        else:
+            self.turn_run = 0
+        if self.turn_run and action == self.pending_turn:
+            self.center_turns = self.center_turns + 1 if action == self.action else 1
+        else:
+            self.center_turns = 0
+        self.pending_turn = SAFE
         self.action = action
         self.forward_steps = self.forward_steps + 1 if action == FORWARD else 0
         self.executed_edges = self.pending_edges if action == FORWARD else NO_EDGES
@@ -238,13 +259,20 @@ class DoorwayPolicy:
         if score < PANEL_SCORE or clear < .75 or np.std(gray) < 8:
             return LEFT, "find_door"
         stripe = _panel_stripe(rgb, gray)
-        left, right, valid = stripe
+        left, right, valid, unique = stripe
         angle = _bearing((left + right) / 2) if valid else None
         self.last_decision["stripe_deg"] = angle
         if angle is None:
             return LEFT, "find_axis"
+        turn = LEFT if angle < 0 else RIGHT
         if abs(angle) > ALIGN_DEG:
-            return (LEFT if angle < 0 else RIGHT), "center_stripe"
+            self.pending_turn = turn if unique else SAFE
+            return turn, "center_stripe"
+        # 连转后门边越过中线。只有反转一窗能缩小偏差时才纠正，同一次找门最多一次。
+        if (unique and not self.corrected and self.center_turns >= 2 and self.turn_run <= 5
+                and turn != self.action and 2 * abs(angle) > REVERSE_DEG):
+            self.corrected = True
+            return turn, "correct_stripe"
         # 转向后以竖边为准，避免两个方向估计先后触发相反的离散动作。
         if self.action not in (LEFT, RIGHT):
             heading = vanishing_angle(gray)
@@ -266,7 +294,7 @@ class DoorwayPolicy:
         if self.remaining < .90:
             estimate = min(estimate, self.remaining - .10)
         self.remaining = estimate
-        left, right, valid = stripe
+        left, right, valid, _ = stripe
         edge = int(right - left)
         history = self.executed_edges
         first, last = (r - l for l, r in history)
