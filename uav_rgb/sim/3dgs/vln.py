@@ -300,8 +300,8 @@ def trajectory(actions, oracle):
     return [(float(p0["x"]), float(p0["y"]))] + [(float(o["pose_gt"]["x"]), float(o["pose_gt"]["y"])) for o in oracle]
 
 
-def doorway_passages(trace, actions, doors):
-    """按模拟时间返回每扇 CAD 门首次正向穿越的 {door, step, t}。碰撞窗口整段排除。"""
+def doorway_passages(trace, actions, doors, *, require_crossing=False):
+    """返回首次正向过门时间。旧评测计触线，严格评测须随后进入异侧。碰撞窗整段排除。"""
     if not actions or not trace:
         return []
     cutoff = next((a.get("step", i) for i, a in enumerate(actions) if a.get("collision")), math.inf)
@@ -319,9 +319,18 @@ def doorway_passages(trace, actions, doors):
         (ax, ay), (bx, by) = door["line_xy_m"]
         nx, ny = door["forward_normal_xy"]
         dx, dy = bx - ax, by - ay
+        pending = None
         for (t0, x0, y0, _), (t1, x1, y1, step) in zip(samples, samples[1:]):
             side0 = (x0 - ax) * nx + (y0 - ay) * ny
             side1 = (x1 - ax) * nx + (y1 - ay) * ny
+            if pending is not None:
+                if side1 > 0:
+                    events.append(pending)
+                    break
+                along = (x1 - ax) * dx + (y1 - ay) * dy
+                if side1 < 0 or not 0 < along < dx * dx + dy * dy:
+                    pending = None
+                continue
             if not side0 < 0 <= side1:
                 continue
             fraction = -side0 / (side1 - side0)
@@ -329,7 +338,11 @@ def doorway_passages(trace, actions, doors):
             # 门框端点不算通过。刚好落在门线上的观测归于到达该点的轨迹段。
             along = (x - ax) * dx + (y - ay) * dy
             if 0 < along < dx * dx + dy * dy:
-                events.append({"door": name, "step": step, "t": t0 + fraction * (t1 - t0)})
+                hit = {"door": name, "step": step, "t": t0 + fraction * (t1 - t0)}
+                if require_crossing and side1 == 0:
+                    pending = hit
+                    continue
+                events.append(hit)
                 break
     return sorted(events, key=lambda event: (event["t"], event["door"]))
 

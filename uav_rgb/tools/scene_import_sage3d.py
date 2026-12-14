@@ -3,6 +3,7 @@
 
 一个场景一次：SCENE_ID=840865 python tools/scene_import_sage3d.py（或第 1 个参数给场景号）。每步落盘、可断点续跑（产物在就跳过）；
 任一步失败即停。只跑部分步骤：IMPORT_STEPS=align,scene（顺序固定，见 STEPS）。风格照 tools/scene_import_wanderland.py。
+已有 840865 时，可用装有 pxr 的 Python 单独跑 IMPORT_STEPS=doorway，在 IMPORT_OUT 生成带门扇的无路线副本。
 
 数据来源（2026-11-10 bench 调研，tmp/phase12-20261110/reports/bench.md）：
   场景 = HF spatialverse/SAGE-3D_InteriorGS_usdz（InteriorGS 的 NuRec usdz 镜像，CC-BY-NC-4.0，gated=False）；
@@ -25,8 +26,10 @@ from itertools import groupby
 import json
 import math
 import os
+from pathlib import Path
 import subprocess
 import sys
+import tempfile
 import time
 
 import numpy as np
@@ -808,9 +811,81 @@ def step_render(sid):
     write_json(os.path.join(out, "render_stats.json"), {"scene": sid, "montage": mpath, "views": stats})
 
 
+def door_meshes(usd_path):
+    """恢复原导入器跳过的门扇及门框。顶点沿用碰撞 PLY 的世界系，导航变换由环境统一做。"""
+    from pxr import Usd, UsdGeom
+
+    stage = Usd.Stage.Open(str(usd_path))
+    cache = UsdGeom.XformCache()
+    unit = UsdGeom.GetStageMetersPerUnit(stage)
+    for prim in stage.Traverse(Usd.TraverseInstanceProxies()):
+        name = str(prim.GetPath())
+        if not prim.IsA(UsdGeom.Mesh) or ("/Door_" not in name and not name.endswith("/Door")):
+            continue
+        mesh = UsdGeom.Mesh(prim)
+        xyz = np.asarray(mesh.GetPointsAttr().Get(), dtype=np.float64)
+        sizes = np.asarray(mesh.GetFaceVertexCountsAttr().Get())
+        indices = np.asarray(mesh.GetFaceVertexIndicesAttr().Get())
+        if (not len(sizes) or not np.all(sizes == 3) or len(indices) != 3 * len(sizes)
+                or indices.min() < 0 or indices.max() >= len(xyz)):
+            raise ValueError(f"{name} 不是有效的三角网格")
+        matrix = np.asarray(cache.GetLocalToWorldTransform(prim))
+        points = (xyz @ matrix[:3, :3] + matrix[3, :3]) * unit
+        if not np.isfinite(points).all():
+            raise ValueError(f"{name} 的顶点坐标无效")
+        yield points, indices.reshape(-1, 3)
+
+
+def step_doorway(sid):
+    from scene_import_wanderland import write_mesh_ply
+
+    task = importlib.import_module("sim.3dgs.doorway")
+    if scene_name(sid) != task.SCENE:
+        raise ValueError("穿门任务只登记了 840865")
+    src = Path(scene_dir(sid)).resolve()
+    output = Path(out_dir(sid))
+    dest = output.resolve()
+    if dest == src or src in dest.parents:
+        raise ValueError("请用独立的 IMPORT_OUT，不能写入源场景")
+    if output.is_symlink() or dest.exists():
+        raise FileExistsError(f"穿门副本必须写入新目录，已有 {output}")
+    scene = scene_mod.load_scene(str(src / "scene.json"))
+    if scene["name"] != task.SCENE or scene["collision"]["source"] != "mesh":
+        raise ValueError("需要 840865 的原始碰撞网格")
+    base = collision.read_ply_vertices(src / scene["collision"]["geometry"])
+    points, faces = [base["xyz"]], [base["faces"]]
+    offset = len(base["xyz"])
+    for xyz, triangles in door_meshes(Path(PUB_DIR) / "collision" / f"{sid}_collision.usd"):
+        points.append(xyz)
+        faces.append(triangles + offset)
+        offset += len(xyz)
+    if len(points) - 1 != 7:
+        raise ValueError(f"840865 应有 7 个门构件，实际找到 {len(points) - 1} 个")
+    mesh = dest / "collision_with_doors.ply"
+    # 白名单避免把历史路线、终点、配对协议或备注拷进无图任务。
+    keys = ("schema", "name", "source", "license", "nav_to_world", "world_up", "ground_z", "render", "fly_height_m")
+    copy = {k: scene[k] for k in keys}
+    copy.update(ply=scene["ply_path"], spawn=task.SPAWN, camera=task.CAMERA,
+                collision=dict(scene["collision"], geometry=str(mesh)), max_steps=task.STEPS, step_s=task.HOLD_S)
+    # 两个文件同时就绪后再发布，写盘中断时不留下半份场景。
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=dest.parent) as tmp:
+        staging = Path(tmp) / dest.name
+        staging.mkdir()
+        write_mesh_ply(staging / mesh.name, np.concatenate(points), np.concatenate(faces))
+        scene_mod.save_scene(copy, str(staging / "scene.json"))
+        staging.rename(dest)
+
+
 def main():
     if not SCENE_ID:
         raise SystemExit("用法：python tools/scene_import_sage3d.py <场景号>（或环境变量 SCENE_ID）；IMPORT_STEPS 选步骤")
+    if RUN_STEPS == ("doorway",):
+        step_doorway(SCENE_ID)
+        log(f"doorway: 写 {out_dir(SCENE_ID)}/scene.json")
+        return
+    if not RUN_STEPS or set(RUN_STEPS) - set(STEPS):
+        raise SystemExit(f"无效的 IMPORT_STEPS={RUN_STEPS}，可选 {STEPS} 或单独使用 doorway")
     os.makedirs(out_dir(SCENE_ID), exist_ok=True)
     fns = {"download": step_download, "convert": step_convert, "align": step_align, "scene": step_scene, "render": step_render}
     for name in STEPS:

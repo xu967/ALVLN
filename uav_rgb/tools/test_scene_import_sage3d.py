@@ -13,6 +13,8 @@ import stat
 import sys
 import tempfile
 import unittest
+from pathlib import Path
+from unittest.mock import patch
 
 import numpy as np
 
@@ -39,6 +41,73 @@ def wall_gaussians(segments, z=1.2, step=0.1):
     means = np.array(pts, dtype=np.float64)
     scales = np.tile([0.05, 0.05, 0.4], (len(means), 1))
     return means, scales, np.full(len(means), 0.9)
+
+
+class TestDoorwayImport(unittest.TestCase):
+    def test_doorway_is_an_explicit_standalone_step(self):
+        self.assertNotIn("doorway", imp.STEPS)
+        with tempfile.TemporaryDirectory() as tmp, patch.multiple(
+                imp, SCENES_DIR=tmp, OUT_ROOT=tmp, SCENE_ID="840865"), patch.object(imp, "step_scene") as step:
+            for steps in [("doorway", "scene"), ("doorawy",), ()]:
+                with patch.object(imp, "RUN_STEPS", steps), self.assertRaises(SystemExit):
+                    imp.main()
+            step.assert_not_called()
+
+    def test_never_overwrites_source_or_uses_another_apartment(self):
+        with patch.object(imp, "OUT_ROOT", imp.SCENES_DIR):
+            with self.assertRaisesRegex(ValueError, "源场景"):
+                imp.step_doorway("840865")
+        with self.assertRaisesRegex(ValueError, "840865"):
+            imp.step_doorway("different")
+
+    def test_rejects_existing_copy_or_symlink_before_reading_the_scene(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.multiple(
+                imp, SCENES_DIR=tmp, OUT_ROOT=os.path.join(tmp, "copies")):
+            dest = Path(imp.out_dir("840865"))
+            dest.mkdir(parents=True)
+            sentinel = dest / "scene.json"
+            sentinel.write_text("保留")
+            with patch.object(scene_mod, "load_scene", side_effect=AssertionError("不应读源场景")):
+                with self.assertRaises(FileExistsError):
+                    imp.step_doorway("840865")
+                self.assertEqual(sentinel.read_text(), "保留")
+                dest.rename(dest.with_name("previous"))
+                dest.symlink_to(Path(tmp) / "absent", target_is_directory=True)
+                with self.assertRaises(FileExistsError):
+                    imp.step_doorway("840865")
+                self.assertFalse(dest.exists())
+
+    def test_restores_doors_without_copying_route_annotations(self):
+        from scene_import_wanderland import write_mesh_ply
+        with tempfile.TemporaryDirectory() as tmp, patch.multiple(
+                imp, SCENES_DIR=tmp, OUT_ROOT=os.path.join(tmp, "copy")):
+            src = Path(imp.scene_dir("840865"))
+            src.mkdir()
+            (src / "scene.ply").touch()
+            triangle = np.eye(3)
+            write_mesh_ply(src / "old.ply", triangle, [[0, 1, 2]])
+            original = {"schema": "uavrgb.3dgs_scene.v1", "name": src.name, "ply": "scene.ply",
+                        "license": "research", "collision": {"geometry": "old.ply", "source": "mesh"},
+                        "routes": [{}], "waypoint": {"x": 0}, "pair_protocol": "test", "notes": ["旧路线"],
+                        "nav_to_world": imp.rz_matrix(180), "world_up": "z", "ground_z": .001,
+                        "camera": {}, "render": {}, "fly_height_m": 1.2, "source": "test"}
+            source = src / "scene.json"
+            source.write_text(json.dumps(original))
+            parts = [(triangle + i, np.array([[0, 1, 2]])) for i in range(1, 8)]
+            with patch.object(imp, "door_meshes", return_value=parts):
+                imp.step_doorway("840865")
+            self.assertEqual(json.loads(source.read_text()), original)
+            scene = scene_mod.load_scene(os.path.join(imp.out_dir("840865"), "scene.json"))
+            self.assertFalse(set(scene) & {"routes", "waypoint", "notes", "pair_protocol"})
+            self.assertEqual(scene["camera"]["width"], 640)
+            self.assertEqual(scene["spawn"]["yaw_deg"], 90)
+            self.assertEqual(scene["license"], "research")
+            mesh = collision.read_ply_vertices(scene["collision"]["geometry"])
+            np.testing.assert_array_equal(mesh["xyz"][:3], triangle)
+            np.testing.assert_array_equal(mesh["faces"], np.arange(24).reshape(-1, 3))
+            with patch.object(imp, "OUT_ROOT", os.path.join(tmp, "partial")), \
+                    patch.object(imp, "door_meshes", return_value=parts[:-1]), self.assertRaises(ValueError):
+                imp.step_doorway("840865")
 
 
 class TestGround(unittest.TestCase):
