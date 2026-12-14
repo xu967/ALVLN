@@ -19,10 +19,11 @@ MIN_PANEL_RANGE_M = float(np.float32(.30))
 # 当前镜头下，连续两次前进前的白门竖边仍窄，单目距离却可能已经触底。
 EARLY_EDGE_PX, LATE_EDGE_PX, NEAR_EDGE_PX = 80, 95, 160
 FRAME_BORDER_PX = 4
+NO_EDGES = ((0, 0), (0, 0))
 REBOUND_M = .62
 MIN_TRAVEL_M = 1.10
 MAX_MOTION_PX = 4.
-# 0.5 s 动作窗的仿真标定。刚起步的位移与巡航不同，只用于对准后的短段直行。
+# 0.5 s 动作窗的仿真标定。刚起步时不能用等步长投影。
 STARTUP_M = (.034, .156, .191, .175, .154)
 CRUISE_M = .15
 
@@ -73,6 +74,25 @@ def _growing_edge(first, last):
     return 10 < first <= EARLY_EDGE_PX and first < last <= LATE_EDGE_PX
 
 
+def _projected_step(history, current):
+    """连续、同侧的门边刚滑出画面时，检查前两帧是否支持再走一窗。"""
+    spans = (*history, current)
+    if current[0] == 0:
+        # 镜像后只检查右边界。前后两次都要向外移动，且相邻条纹仍重叠。
+        spans = tuple((640 - r, 640 - l) for l, r in spans)
+    (l0, r0), (l1, r1), (l2, r2) = spans
+    if not (r2 == 640 and 320 <= l0 < l1 < r0 < r1 and l1 < l2 < r1):
+        return False
+    # 针孔模型下宽度与距离成反比。各留 1 px 误差，当前裁边不参与估距。
+    width = r0 - l0
+    growth = r1 - l1 - width
+    if growth <= 2:
+        return False
+    low = CRUISE_M * ((width - 1) / (growth + 2) - 1)
+    high = CRUISE_M * ((width + 1) / (growth - 2) - 1)
+    return low > REBOUND_TURN_M and high <= .85
+
+
 def _passage(depth):
     """单目预测值有尺度偏差。用相对峰值找有纵深的连续开口，另测正前方的近障碍。"""
     line = np.median(depth[235:405], axis=0)
@@ -110,15 +130,17 @@ class DoorwayPolicy:
         self.turns = self.moves = self.braking = 0
         self.travel_m = 0.
         self.ranges = []
-        self.executed_edges = self.pending_edges = (0, 0)
+        self.executed_edges = self.pending_edges = NO_EDGES
+        self.forward_steps = 0
         self.remaining = math.inf
         self.stop_requested = False
         self.last_decision = {}
 
     def note_executed(self, action):
         self.action = action
-        self.executed_edges = self.pending_edges if action == FORWARD else (0, 0)
-        self.pending_edges = (0, 0)
+        self.forward_steps = self.forward_steps + 1 if action == FORWARD else 0
+        self.executed_edges = self.pending_edges if action == FORWARD else NO_EDGES
+        self.pending_edges = NO_EDGES
         if action in (LEFT, RIGHT):
             self.turns += 1
         elif action == FORWARD:
@@ -246,8 +268,9 @@ class DoorwayPolicy:
         self.remaining = estimate
         left, right, valid = stripe
         edge = int(right - left)
-        first, last = self.executed_edges
-        self.executed_edges = self.pending_edges = (0, 0)
+        history = self.executed_edges
+        first, last = (r - l for l, r in history)
+        self.executed_edges = self.pending_edges = NO_EDGES
         self.last_decision.update(remaining_m=estimate, edge_px=edge, previous_edges=[first, last])
         close_edge = estimate <= EDGE_TURN_M and edge >= NEAR_EDGE_PX
         complete = valid and min(left, 640 - right) >= FRAME_BORDER_PX
@@ -258,10 +281,13 @@ class DoorwayPolicy:
             rebound = False
         if min(estimate, clear) > MIN_PANEL_RANGE_M and not (close_edge or rebound):
             if complete:
-                self.pending_edges = (last, edge)
+                self.pending_edges = (history[-1], (int(left), int(right)))
             return FORWARD, "approach"
         # 已转入搜索，最多补这一窗。当前边可能已被裁切，单帧近障仍能否决。
         self.phase = "search"
         if growing and valid and clear > MIN_PANEL_RANGE_M and edge < NEAR_EDGE_PX:
             return FORWARD, "check_edge"
+        if (rebound and estimate > MIN_PANEL_RANGE_M and valid and edge < last and not close_edge
+                and self.forward_steps >= len(STARTUP_M) + 2 and _projected_step(history, (left, right))):
+            return FORWARD, "check_projection"
         return LEFT, "search"

@@ -268,6 +268,46 @@ class TestDoorwayPolicy(unittest.TestCase):
             case[index] = image
             self.assertEqual(self._approach_trace(case)[0][2], pilot.LEFT)
 
+    def _turn_at_border(self, spans, *, warmup=5, override=None, last_clear=.75):
+        policy, vision = build()
+        policy.phase = "approach"
+        steps = [(1.42 - .15 * i, (270, 310 + i)) for i in range(warmup)]
+        steps += list(zip((.67, .52, last_clear, .80), [*spans, (265, 305)]))
+        result = []
+        for i, (clear, (left, right)) in enumerate(steps):
+            rgb = np.full((640, 640, 3), 210, np.uint8)
+            rgb[:, left:right] = 48
+            vision.distance.return_value = distance(clear=clear)
+            action, _ = policy(rgb, None, None)
+            result.append((action, policy.last_decision["door_phase"]))
+            policy.note_executed(override if override is not None and i == warmup + 1 else action)
+        return result[-2:]
+
+    def test_clipped_edge_checks_one_step_only_in_cruise(self):
+        left = [(83, 163), (31, 128), (0, 83)]
+        right = [(640 - end, 640 - start) for start, end in left]
+        for spans in (left, right):
+            self.assertEqual(self._turn_at_border(spans),
+                             [(pilot.FORWARD, "check_projection"), (pilot.LEFT, "search")])
+            for warmup in (0, 4):
+                self.assertEqual(self._turn_at_border(spans, warmup=warmup)[0][0], pilot.LEFT)
+            for action in (pilot.SAFE, pilot.LEFT, pilot.RIGHT):
+                self.assertNotEqual(self._turn_at_border(spans, override=action)[0][1], "check_projection")
+            self.assertEqual(self._turn_at_border(spans, last_clear=.30)[0][0], pilot.LEFT)
+
+    def test_projection_requires_one_continuous_stripe_and_a_bounded_range(self):
+        for spans in (
+            [(455, 539), (505, 608), (3, 59)],    # 画面另一侧出现新边
+            [(455, 539), (505, 608), (0, 56)],
+            [(455, 539), (505, 608), (581, 637)],  # 接近图框但仍完整
+            [(455, 539), (505, 608), (610, 640)],  # 与此前的边不重叠
+            [(505, 589), (475, 578), (550, 640)],  # 反向移动
+            [(455, 539), (505, 615), (568, 640)],  # 估计下界太近
+            [(455, 539), (505, 601), (568, 640)],  # 估计上界太远
+        ):
+            with self.subTest(spans=spans):
+                self.assertEqual(self._turn_at_border(spans)[0], (pilot.LEFT, "search"))
+
     def test_before_does_not_advance_and_waits_for_a_fresh_stable_view(self):
         policy, vision = build("before")
         with patch.object(pilot, "pixel_motion", side_effect=[1., 12., 2., 1.]):
