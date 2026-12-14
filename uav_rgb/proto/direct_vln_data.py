@@ -284,7 +284,12 @@ def scan_episodes(root: str, expected_split: str, *, tag: str = "main",
     episodes: list[Episode] = []
     for man_path in manifests:
         ep_dir = os.path.dirname(man_path)
-        manifest = json.load(open(man_path, encoding="utf-8"))
+        with open(man_path, encoding="utf-8") as handle:
+            manifest = json.load(handle)
+        # 评测沿用场景的 train/val 划分，教师评测甚至带有完整动作标签。
+        policy = manifest.get("split_policy")
+        if isinstance(policy, str) and policy.startswith("diag-"):
+            raise SystemExit(f"诊断回合不能作训练或验证示范：{ep_dir} split_policy={policy}")
         split = manifest.get("split")
         if split != expected_split:
             raise SystemExit(f"split 不符合预期：{ep_dir} manifest.split={split} != {expected_split}")

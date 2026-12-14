@@ -169,6 +169,46 @@ def tokens(*ids):
     return torch.tensor([out], dtype=torch.long)
 
 
+class EpisodeSourceTests(unittest.TestCase):
+    def setUp(self):
+        from PIL import Image
+
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.episode = self.root / "room" / "0"
+        self.episode.mkdir(parents=True)
+        Image.new("RGB", (640, 640)).save(self.episode / "rgb.png")
+        rows = [
+            {"frame": "rgb.png", "action_expert": 1, "action_executed": 2, "stop_expert": False},
+            {"frame": "rgb.png", "action_expert": 0, "action_executed": 0, "stop_expert": False},
+            {"frame": "rgb.png", "action_expert": 0, "action_executed": 0, "stop_expert": True},
+        ]
+        (self.episode / "actions.jsonl").write_text("\n".join(map(json.dumps, rows)), encoding="utf-8")
+
+    def scan(self, split, policy=None):
+        from proto.direct_vln_data import scan_episodes
+
+        manifest = {"split": split, "camera": {"width": 640, "height": 640}, "vln": {"text": "出门后悬停"}}
+        if policy is not None:
+            manifest["split_policy"] = policy
+        (self.episode / "episode_manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+        return scan_episodes(str(self.root), split, with_sector_dists=False)
+
+    def test_diagnostic_runs_are_not_demonstrations_even_with_teacher_labels(self):
+        for split, policy in (("train", "diag-vln-eval"), ("val", "diag-vln-eval"),
+                              ("train", "diag-train-scene"), ("train", "diag-manual-split")):
+            with self.subTest(split=split, policy=policy), self.assertRaisesRegex(SystemExit, policy):
+                self.scan(split, policy)
+
+    def test_recorded_actions_and_stop_are_distinct_from_teacher_motion(self):
+        for split, policy in (("train", "geometry_gid"), ("val", None)):
+            episode, = self.scan(split, policy)
+            self.assertEqual(episode.actions.tolist(), [1, 0, 0])
+            self.assertEqual(episode.prev_actions.tolist(), [0, 2, 0])
+            self.assertEqual(episode.stops.tolist(), [0, 0, 1])
+
+
 class VocabularyTests(unittest.TestCase):
     def test_lowercase_tokenize(self):
         self.assertEqual(tokenize_instruction("Find the RED Ball, near Tea-Table!"),
