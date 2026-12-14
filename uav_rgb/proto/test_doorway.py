@@ -23,6 +23,13 @@ def panel(x=320, color=(48, 50, 52)):
     return rgb
 
 
+def stripe(width, *, clipped=False, color=(48, 50, 52)):
+    rgb = np.full((640, 640, 3), 210, np.uint8)
+    left = 640 - width if clipped else 220
+    rgb[:, left:left + width] = color
+    return rgb
+
+
 def build(intent="after"):
     vision = Mock()
     vision.instruction.return_value = intent, [1., 0., 0., 0.]
@@ -186,6 +193,45 @@ class TestDoorwayPolicy(unittest.TestCase):
             policy.note_executed(actions[-1])
         self.assertEqual(actions[:2], [pilot.FORWARD] * 2)
         self.assertNotEqual(actions[2], pilot.FORWARD)
+
+    def test_float32_depth_at_near_limit_cannot_advance(self):
+        for clear, allowed in [(.29, False), (.30, False), (.31, True)]:
+            policy, vision = build()
+            policy.phase = "approach"
+            vision.distance.return_value = distance(clear=clear)
+            with self.subTest(clear=clear):
+                self.assertEqual(policy(frame(1), None, None)[0] == pilot.FORWARD, allowed)
+
+    def _approach_trace(self, images, *, third=.75, executed=pilot.FORWARD):
+        policy, vision = build()
+        policy.phase = "approach"
+        actions, phases = [], []
+        for i, (image, clear) in enumerate(zip(images, (.67, .52, third, .80))):
+            vision.distance.return_value = distance(clear=clear)
+            action, _ = policy(image, None, None)
+            actions.append(action)
+            phases.append(policy.last_decision["door_phase"])
+            policy.note_executed(executed if i == 1 else action)
+        return actions, phases
+
+    def test_growing_edge_can_delay_the_turn_by_one_step(self):
+        images = [stripe(75), stripe(89), stripe(56, clipped=True), stripe(37, clipped=True)]
+        actions, phases = self._approach_trace(images)
+        self.assertEqual(actions, [pilot.FORWARD] * 3 + [pilot.LEFT])
+        self.assertEqual(phases, ["approach", "approach", "check_edge", "search"])
+        for action in (pilot.SAFE, pilot.LEFT, pilot.RIGHT):
+            self.assertNotIn("check_edge", self._approach_trace(images, executed=action)[1])
+        for near in (.10, .30):
+            self.assertNotEqual(self._approach_trace(images, third=near)[0][2], pilot.FORWARD)
+
+    def test_missing_or_ambiguous_edges_cannot_delay_a_turn(self):
+        images = [stripe(75), stripe(89), stripe(56, clipped=True)]
+        for index, image in [(0, stripe(75, clipped=True)), (1, stripe(89, clipped=True)),
+                             (0, stripe(75, color=(80, 45, 22))), (1, stripe(65)),
+                             (2, stripe(160)), (2, stripe(6)), (2, stripe(56, color=(80, 45, 22)))]:
+            case = images.copy()
+            case[index] = image
+            self.assertEqual(self._approach_trace(case)[0][2], pilot.LEFT)
 
     def test_before_does_not_advance_and_waits_for_a_fresh_stable_view(self):
         policy, vision = build("before")
