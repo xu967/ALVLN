@@ -4,8 +4,8 @@
 从仓库根、用 3dgs-venv 跑：
   python -m sim.3dgs.run_vln --policy teacher --out $D/exp-vln/teacher --videos 3 \
       --scene $D/3dgs-scenes/sage3d_839992/scene.json [--scene ...]
-  python -m sim.3dgs.run_vln --policy reactive --grounder vlm --scene <scene.json> \
-      --instruction '飞到走廊尽头并悬停' --spawn 0 0 1.5 --videos 1 --out <new-run-dir>
+  python -m sim.3dgs.run_vln --policy direct_dino --ckpt <best.pt> --scene <scene.json> \
+      --instruction '飞出卧室，在门外的走廊里悬停' --collision-model v2 --videos 1 --out <new-run-dir>
 每条航线缺省只取一句指令（句式按航线轮换），--all-instructions 取全部。
 
 策略：
@@ -13,7 +13,7 @@
   reactive  目标条件局部控制，只看当前深度、位姿和目标方向，不在线查询全局占据图或调用 A*
   forward  一直前进、从不喊停，不看指令：下界
 数据集评测里的 teacher/reactive 使用 scene waypoint 验证控制层，不能作为语言成绩。
-自由输入模式将用户指令交给 VLM 或已建库场地的 locator，输出未评分演示轨迹。
+自由输入支持无图 DirectVLN，也可指定旧的 VLM 或 locator 对照。自由指令没有标注目标，不评分。
 student 模式只接受 prev_dim=15 的 VLN_NAV 权重，确保它实际接收 VLM 方位条件。
 
 ``--grounder lexical --catalog <JSON>`` 用独立地标目录验证指令换目标，仍不等同端到端语言学生。
@@ -328,7 +328,7 @@ class DirectDinoDaggerPolicy(collect_3dgs.DaggerPolicy):
     def __call__(self, rgb, depth, state):
         self.last_expert, _ = self.expert(rgb, depth, state)
         self.last_stop_expert = bool(getattr(self.expert, "stop_requested", False))
-        student_act, infer_ms = self.direct_policy(rgb, depth, state)
+        student_act, infer_ms = self.direct_policy(rgb, None, None)
         student_stop = bool(self.direct_policy.stop_requested)
         exec_act, exec_stop, intervention = self._choose_execution(student_act, student_stop, state)
         self.stop_requested = exec_stop
@@ -666,6 +666,8 @@ def _episode_goal_waypoint(scene, episode):
 
 
 def _active_bearing_source(args):
+    if args.policy == "direct_dino":
+        return "direct_dino"
     learned = {"vlm": "vlm_grounder", "compass": "compass", "locator": "locator", "blind_unknown": "blind_unknown"}
     return learned.get(args.grounder, f"g0_{args.g0_mode}")
 
@@ -705,6 +707,8 @@ def _scene_requests(path, args):
     scene = scene_mod.load_scene(path)
     manual_instruction = getattr(args, "instruction", None)
     if manual_instruction is not None:
+        if getattr(args, "policy", None) == "direct_dino" and (scene.get("camera") or {}).get("level_horizon"):
+            raise ValueError("单目自由飞行不能用仿真姿态稳像，请关闭 scene.camera.level_horizon")
         manual_spawn = getattr(args, "spawn", None)
         spawn = dict(scene["spawn"])
         if manual_spawn is not None:
@@ -794,7 +798,9 @@ def run_scene(path, args, params, lexical_grounder=None, catalog=None, catalog_p
     if req_w is not None and (renderer.width, renderer.height) != (req_w, req_h):
         raise RuntimeError(f"相机分辨率未按请求生效：请求 {req_w}x{req_h}，"
                            f"renderer 是 {renderer.width}x{renderer.height}")
-    occ_planner = planner_mod.OccPlanner(occ)
+    # 自由飞行没有参考终点。碰撞代理属于仿真环境，DirectVLN 不需要规划器。
+    manual_direct = manual_instruction is not None and args.policy == "direct_dino"
+    occ_planner = None if manual_direct else planner_mod.OccPlanner(occ)
     radius = reach_radius_of(scene)
     ref_paths = {} if manual_instruction is not None else vln.sage_ref_paths(scene)
     clearance = getattr(args, "teacher_clearance", "ray")
@@ -861,7 +867,9 @@ def run_scene(path, args, params, lexical_grounder=None, catalog=None, catalog_p
                         "counterfactual": cf_mode, "blind_rgb": blind_rgb,
                         **({"grounding": grounding} if grounding is not None else {})}
         vlm_tracker = None
-        if grounder_kind == "vlm":
+        if args.policy == "direct_dino":
+            goal_fn = None
+        elif grounder_kind == "vlm":
             stage_instructions = [stage.get("instruction") or "" for stage in instruction_ep.get("stage_waypoints", [])]
             vlm_tracker = VlmBeliefTracker(vlm_grounder, supplied_text,
                                            update_every=getattr(args, "vlm_every", 2),
@@ -1060,9 +1068,10 @@ def run_scene(path, args, params, lexical_grounder=None, catalog=None, catalog_p
         print(f"[{scene['name']} {n + 1}/{len(eps)}] {badge:24s} {ep['type']:22s} {supplied_text}", file=sys.stderr)
         if n < args.videos:
             try:
+                source = "mapless RGB" if args.policy == "direct_dino" and not collect_mode else grounder_kind
                 video = video_mod.compose_views_video(
                     ep_dir, scene, renderer, params.camera_mount, occ,
-                    title=f"{args.policy} | {grounder_kind} | {scene['name']} | {ep['type']}", result=badge,
+                    title=f"{args.policy} | {source} | {scene['name']} | {ep['type']}", result=badge,
                     instruction=f"\"{supplied_text}\"",
                     pred_goal=policy_goal if grounding is not None else None,
                     goal_visible=not ep.get("manual_demo", False),
@@ -1159,7 +1168,7 @@ def main(argv=None):
     p.add_argument("--seed", type=int, default=0, help="仿真噪声种子，v3 同起点任务的两侧共用")
     p.add_argument("--instruction-seed", type=int, help="独立控制句式轮换，省略时兼容旧命令，跟随 --seed")
     p.add_argument("--instruction", default=None,
-                   help="运行一条自由输入指令；需要 --grounder vlm/locator 和 reactive/student 策略")
+                   help="自由输入一句指令。无图使用 direct_dino，旧对照使用 vlm/locator 配合 reactive/student")
     p.add_argument("--spawn", type=float, nargs=3, metavar=("X", "Y", "Z"),
                    help="自由指令模式的起飞位置，使用 scene nav 坐标；缺省使用 scene 顶层 spawn")
     p.add_argument("--spawn-yaw-deg", type=float,
@@ -1239,8 +1248,11 @@ def main(argv=None):
             p.error("--instruction 不能为空")
         if len(args.scene) != 1:
             p.error("--instruction 自由演示模式只接受一个 --scene")
-        if args.grounder not in ("vlm", "locator") or args.policy not in ("reactive", "student"):
-            p.error("--instruction 需要 --grounder vlm/locator 和 --policy reactive/student")
+        if args.policy == "direct_dino" and (args.level_horizon or args.arc_turn):
+            p.error("单目自由飞行只使用原始 RGB 和四种动作，请关闭 --level-horizon 和 --arc-turn")
+        grounded = args.grounder in ("vlm", "locator") and args.policy in ("reactive", "student")
+        if args.policy != "direct_dino" and not grounded:
+            p.error("--instruction 需要 direct_dino，或 vlm/locator 配合 reactive/student")
         if args.locator_goal == "true":
             p.error("--instruction 没有标注终点，不能传 --locator-goal true")
         if args.counterfactual != "correct" or args.collect or args.stop_mode != "explicit":
@@ -1413,7 +1425,7 @@ def main(argv=None):
               "camera": (cameras[0] if len(cameras) == 1 else (cameras or None)),
               "scenes": args.scene, "split_filter": args.split, "all_instructions": args.all_instructions,
               "routes_skipped": args.skip,
-              "grounder": args.grounder, "g0_mode": args.g0_mode,
+              "grounder": args.grounder, "g0_mode": None if args.policy == "direct_dino" else args.g0_mode,
               "locator_data": args.locator_data,
               "locator_maps": {name: site.map_source for name, site in locator.sites.items()} if locator else None,
               "locator_protocol": "train25.v1" if args.grounder == "locator" else None,

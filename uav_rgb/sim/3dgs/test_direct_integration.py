@@ -9,7 +9,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))
@@ -38,6 +38,93 @@ class _StubAdapter:
 
 
 class TestDirectIntegration(unittest.TestCase):
+    def test_doorway_policy_only_receives_rgb_and_executed_actions(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            scene, renderer, occ, params, identity = fixtures._mock_env(tmp)
+            executed = []
+
+            class Pilot:
+                name = "doorway_rgb"
+                stop_requested = True
+
+                def __call__(self, rgb, depth, state):
+                    if depth is not None or state is not None:
+                        raise AssertionError("泄漏渲染深度或位姿")
+                    return 1, 0.
+
+                def note_executed(self, action):
+                    executed.append(action)
+
+            folder = Path(tmp, "episode")
+            man, error = run.collect_3dgs.run_episode(
+                scene, str(folder), renderer, occ, params, Pilot(), 3, .5,
+                split=identity["split"], identity=identity, stop_on_request=True)
+            self.assertIsNone(error)
+            self.assertEqual(executed, [0])
+            self.assertEqual((man["executed_by"], man["beta"]), ("doorway_rgb", 0.))
+            self.assertIsNone(json.loads((folder / "actions.jsonl").read_text())["action_expert"])
+
+    def test_free_instruction_needs_no_route_planner_or_teacher(self):
+        text = "飞出卧室，在门外的走廊里悬停"
+        adapter = _StubAdapter([dict(kind="task_stop", action_code=0, stop_requested=True,
+                                     stop_prob=0.85, latency_ms=1.0)])
+        adapter.step = Mock(wraps=adapter.step)
+        cuda = SimpleNamespace(is_available=lambda: True, mem_get_info=lambda: (3 << 30, 4 << 30))
+        model = SimpleNamespace(config=SimpleNamespace(use_onboard_student=False))
+        mods = {"torch": SimpleNamespace(cuda=cuda),
+                "proto.direct_vln": SimpleNamespace(load_policy_from_checkpoint=lambda *a, **kw: (model, {})),
+                "proto.direct_dino_adapter": SimpleNamespace(DirectDinoAdapter=lambda *a, **kw: adapter)}
+        with tempfile.TemporaryDirectory() as tmp, contextlib.ExitStack() as stack:
+            scene, renderer, occ, params, _ = fixtures._mock_env(tmp)
+            ckpt = Path(tmp, "best.pt")
+            ckpt.write_bytes(b"stub")
+            run_episode = run.collect_3dgs.run_episode
+
+            def simulate(*args, **kw):
+                kw["dynamics"] = "cf_blackbox"
+                return run_episode(*args, **kw)
+
+            stack.enter_context(patch.dict(sys.modules, mods))
+            stack.enter_context(patch.object(run.CfSitlParams, "from_json", return_value=params))
+            stack.enter_context(patch.object(run.renderer_mod, "make_renderer", return_value=renderer))
+            stack.enter_context(patch.object(run.collision_mod, "from_scene", return_value=occ))
+            stack.enter_context(patch.object(run.collect_3dgs, "run_episode", side_effect=simulate))
+            stack.enter_context(patch.object(run.planner_mod, "OccPlanner", side_effect=AssertionError))
+            stack.enter_context(patch.object(run, "route_shortest_path_m", side_effect=AssertionError))
+            stack.enter_context(contextlib.redirect_stdout(io.StringIO()))
+            args = ["--policy", "direct_dino", "--ckpt", str(ckpt), "--instruction", text,
+                    "--scene", scene["path"], "--manual-steps", "3", "--out", tmp + "/demo"]
+            renderer.width = renderer.height = 640
+            self.assertEqual(run.main(args), 0)
+            report = json.loads(Path(tmp, "demo", "vln_eval.json").read_text())
+            row = json.loads(Path(tmp, "demo", "episodes.jsonl").read_text())
+            self.assertEqual(adapter.step.call_args.args[1], text)
+            self.assertEqual(report["active_bearing_source"], "direct_dino")
+            self.assertIsNone(report["overall"])
+            self.assertIsNone(row["supplied_goal_waypoint"])
+            self.assertIsNone(row["success"])
+            self.assertTrue(row["stopped"])
+            self.assertEqual(report["camera"]["width"], 640)
+
+    def test_manual_rgb_rejects_pose_stabilization_and_extra_actions(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ckpt = Path(tmp, "best.pt")
+            ckpt.touch()
+            base = ["--policy", "direct_dino", "--ckpt", str(ckpt), "--instruction", "出门后悬停",
+                    "--scene", "/no", "--out", tmp + "/demo"]
+            for flag in ("--level-horizon", "--arc-turn"):
+                err = io.StringIO()
+                with self.subTest(flag=flag), contextlib.redirect_stderr(err), self.assertRaises(SystemExit):
+                    run.main(base + [flag])
+                self.assertIn("单目", err.getvalue())
+
+    def test_manual_rgb_rejects_stabilization_from_scene(self):
+        args = SimpleNamespace(instruction="出门后停下", policy="direct_dino")
+        scene = {"camera": {"level_horizon": True}, "spawn": {}, "name": "s"}
+        with patch.object(run.scene_mod, "load_scene", return_value=scene):
+            with self.assertRaisesRegex(ValueError, "level_horizon"):
+                run._scene_requests("fixture.json", args)
+
     def test_direct_dino_cli_validates_checkpoint_and_flags_before_gpu_load(self):
         with tempfile.TemporaryDirectory() as tmp:
             ckpt = Path(tmp) / "best.pt"
@@ -82,6 +169,9 @@ class TestDirectIntegration(unittest.TestCase):
                         scene, str(out_dir), renderer, occ, params, policy, 10, 0.5,
                         split=identity["split"], identity=identity, stop_on_request=True)
                     self.assertTrue(man["stopped_by_agent"])
+                    self.assertEqual((man["executed_by"], man["beta"]), ("direct_dino", 0.0))
+                    self.assertTrue(all(json.loads(line)["action_expert"] is None
+                                        for line in (out_dir / "actions.jsonl").read_text().splitlines()))
                     self.assertIsNone(error)
                     acts = [json.loads(x)["action_executed"] for x in (out_dir / "actions.jsonl").read_text().splitlines()]
                     self.assertEqual(acts, [1, 2, 0])

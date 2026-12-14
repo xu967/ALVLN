@@ -367,17 +367,40 @@ def _decision_windows(trace, steps, initial_quat):
     return states, segments
 
 
-def _onboard_frame(cv2, ep_dir, action, direct, state, renderer, mount, n2w, level):
+def _onboard_frame(cv2, ep_dir, action, state, renderer, mount, n2w, level):
     raw = _decision_rgb(cv2, ep_dir, action)
     if raw is not None:
         h, w = raw.shape[:2]
         ts = action.get("rgb_ts")
         note = f"decision RGB {ts / 1e9:.2f}s" if ts is not None else "decision RGB"
         label = f"ONBOARD | CAPTURED RGB {w}x{h} HFOV {renderer.fov_deg:.0f}deg"
-        return _overlay_direct_affinity(cv2, raw, direct), label, note
+        return raw, label, note
     view = scene_mod.viewmat_from_quat(state["pos"], state["quat"], mount, n2w, level_horizon=level)
     image = _render(renderer, renderer.width, renderer.height, view=view)
     return image, "ONBOARD | RE-RENDERED", f"replay pose {state['t']:.2f}s"
+
+
+def compose_onboard_replay(folder, renderer, scene, manifest, actions, trace):
+    """按 10 Hz 姿态重放机载视角，含 READY 和实测末帧。每个决策时刻优先放原始 RGB。"""
+    import cv2
+    if not trace or any(not math.isclose(row["t"], i / VIEW_FPS, abs_tol=1e-8)
+                        for i, row in enumerate(trace, 1)):
+        raise ValueError("需要从 READY 后 0.1 s 开始的连续 10 Hz 遥测")
+    camera = manifest["camera"]
+    start = {"pos": [actions[0]["pose_before"][k] for k in "xyz"],
+             "quat": manifest["initial_body_quat_wxyz"], "t": 0.}
+    captured = {a["rgb_ts"]: a for a in actions}
+    path = os.path.join(folder, "onboard_replay.mp4")
+    writer = vl.VideoSink(cv2, path, VIEW_FPS, (renderer.width, renderer.height), crf=18)
+    try:
+        for sample in [start, *trace]:
+            action = captured.get(round(sample["t"] * 1e9), {})
+            frame, _, _ = _onboard_frame(cv2, folder, action, sample, renderer, camera["mount"],
+                                         scene.get("_nav_to_world"), camera["level_horizon"])
+            writer.write(frame)
+    finally:
+        writer.release()
+    return {"video": os.path.basename(path), "frames": len(trace) + 1, "fps": VIEW_FPS, "backend": writer.backend}
 
 
 def _target_label(evidence, task, show_gt):
@@ -420,10 +443,11 @@ def _told_line(action, evidence, vlm_episode, direct_entry=None):
     if direct_entry or action.get("stop_prob") is not None:
         d_ent = direct_entry or {}
         sp = action.get("stop_prob", d_ent.get("raw_stop_prob"))
-        tau = d_ent.get("stop_threshold", 0.50)
+        tau = d_ent.get("stop_threshold")
         parts = []
         if isinstance(sp, (int, float)):
-            parts.append(f"stop {float(sp):.2f}/{float(tau):.2f}")
+            threshold = f"/{tau:.2f}" if isinstance(tau, (int, float)) else ""
+            parts.append(f"stop {sp:.2f}{threshold}")
         prog = d_ent.get("pred_progress")
         if isinstance(prog, (int, float)):
             parts.append(f"prog {float(prog):.2f}")
@@ -447,38 +471,6 @@ def _told_line(action, evidence, vlm_episode, direct_entry=None):
     if not isinstance(bearing, int) or not 0 <= bearing <= 8:
         return None
     return f"Given bearing: goal {BEARING_WORDS[bearing]}"
-
-
-def _overlay_direct_affinity(cv2, onboard_img, direct_entry):
-    """在 ONBOARD 画面上叠加半透明 14x14 终点-起点对比亲和热力图与峰值注视准星。"""
-    if onboard_img is None or not direct_entry:
-        return onboard_img
-    grid = direct_entry.get("affinity_grid")
-    if not isinstance(grid, list) or not grid:
-        return onboard_img
-    side = int(round(math.sqrt(len(grid))))
-    if side * side != len(grid) or side < 4:
-        return onboard_img
-    arr = np.asarray(grid, dtype=np.float32).reshape(side, side)
-    peak_val = float(arr.max())
-    if peak_val <= 0.25:
-        return onboard_img
-    norm = np.clip((arr - 0.15) / 2.6, 0.0, 1.0)
-    h, w = onboard_img.shape[:2]
-    heat_f = cv2.resize(norm, (w, h), interpolation=cv2.INTER_CUBIC)
-    heat_u8 = np.clip(heat_f * 255.0, 0, 255).astype(np.uint8)
-    cmap = cv2.applyColorMap(heat_u8, cv2.COLORMAP_TURBO)
-    alpha = (np.clip(heat_f, 0.0, 1.0)[..., None]) * 0.28
-    blended = np.clip(onboard_img.astype(np.float32) * (1.0 - alpha) + cmap.astype(np.float32) * alpha,
-                      0, 255).astype(np.uint8)
-    if peak_val >= 0.45:
-        py_i, px_i = divmod(int(arr.argmax()), side)
-        cx = int(round((px_i + 0.5) * w / side))
-        cy = int(round((py_i + 0.5) * h / side))
-        rad = max(8, w // 36)
-        cv2.circle(blended, (cx, cy), rad, (255, 255, 0), max(1, w // 320), cv2.LINE_AA)
-        cv2.drawMarker(blended, (cx, cy), (255, 255, 0), cv2.MARKER_CROSS, rad, max(1, w // 320))
-    return blended
 
 
 def _direct_prob_line(direct_entry) -> str:
@@ -613,7 +605,7 @@ def compose_views_video(ep_dir, scene, renderer, mount, occ, out_path=None, png_
             path_xy.append((x, y))
             if last_rgb_step != step:
                 onboard, label, onboard_note = _onboard_frame(
-                    cv2, ep_dir, step_row, direct_entry, states[step], renderer, mount, n2w, level)
+                    cv2, ep_dir, step_row, states[step], renderer, mount, n2w, level)
                 onboard_note += " | student RGB blanked" if blind_rgb else ""
                 last_rgb_step = step
                 target = _target_label(evidence, vln or {}, goal_visible)
@@ -816,6 +808,9 @@ def video_policy(man):
     """标题里的策略名 = 谁执行了动作（manifest executed_by：teacher / student / forward）。
     旧 manifest 没有 executed_by 时按 teacher 字段（= 策略名）推断；以前只要有 teacher 字段就写 teacher，
     学生 eval 集（teacher=student）也被标成 teacher（FIXLIST D7）。"""
+    # 旧直飞评测误写成 teacher，DAgger 的 teacher 字段是 plan_action。
+    if man.get("teacher") == "direct_dino" and man.get("executed_by") in (None, "teacher"):
+        return "direct_dino"
     if man.get("executed_by"):
         if (man["executed_by"] == "teacher"
                 and man.get("teacher") in ("reactive_bearing", "reactive_goal")):

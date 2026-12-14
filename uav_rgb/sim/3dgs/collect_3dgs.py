@@ -487,6 +487,8 @@ def run_episode(scene, out_dir, renderer, occ, params, policy, steps, hold_s, da
     else:
         raise ValueError(f"dynamics 必须是 cf_blackbox 或 cf_sitl，得到 {dynamics!r}")
     actions, oracle, render_ms = [], [], []
+    rgb_only = policy.name in ("direct_dino", "doorway_rgb")
+    learned_policy = rgb_only or policy.name == "student"
     rows_ok, all_rgb_ok = 0, True
     stopped, truncated, hit_once = False, False, False
     # goal-stop（与 sim/tools/collect.py 同口径）：教师带 stop_radius（planner.OccAstarTeacher）时，
@@ -534,7 +536,11 @@ def run_episode(scene, out_dir, renderer, occ, params, policy, steps, hold_s, da
                 all_rgb_ok = False
                 raise RuntimeError(f"写 RGB 失败: {e}") from e
 
-            action, infer_ms = policy(rgb, depth, dyn)
+            # DAgger 教师保留监督所需的真值。无图策略在调用边界隔离深度和位姿。
+            if rgb_only:
+                action, infer_ms = policy(rgb, None, None)
+            else:
+                action, infer_ms = policy(rgb, depth, dyn)
             stop_requested = False
             if stop_on_request:
                 stop_requested = policy.stop_requested
@@ -546,7 +552,7 @@ def run_episode(scene, out_dir, renderer, occ, params, policy, steps, hold_s, da
             # 非 DAgger 的学生集（eval_3dgs 的 StudentAdapter）没有教师标签，action_expert 写 None，不再把学生动作记成标签
             # （preprocess 按 teacher 门禁拒收这类集，不会读到 None）。
             expert = (policy.last_expert if isinstance(policy, DaggerPolicy)
-                      else None if policy.name == "student" else action)
+                      else None if learned_policy else action)
             x0, y0, yaw0 = dyn.x, dyn.y, dyn.yaw
             z0 = dyn.z
             n_tr0 = len(getattr(dyn, "trace", None) or ())      # 本步开始前的 trace 长度（v2 逐段扫只取新增的点）
@@ -715,12 +721,11 @@ def run_episode(scene, out_dir, renderer, occ, params, policy, steps, hold_s, da
             # 谁执行了动作：缺省按策略名（forward 对照 / student = 学生自采或 eval_3dgs / 其余教师），DAgger 由 dagger
             # 字典覆盖；β = 执行教师动作的概率，学生执行缺省 0。以前学生 eval 集缺省写 teacher、β 1.0，与 teacher=student
             # 自相矛盾（R2-3DGS #2）。preprocess 只认 teacher 标签，executed_by/dagger_round/beta 进 episodes 表供溯源。
-            "executed_by": (dagger or {}).get("executed_by",
-                                              {"forward": "forward", "student": "student",
-                                               "reactive_bearing": "reactive", "reactive_goal": "reactive"}.get(
-                                                   policy.name, "teacher")),
+            "executed_by": (dagger or {}).get("executed_by", policy.name if learned_policy else
+                                              {"forward": "forward", "reactive_bearing": "reactive",
+                                               "reactive_goal": "reactive"}.get(policy.name, "teacher")),
             "dagger_round": (dagger or {}).get("dagger_round", 0),
-            "beta": (dagger or {}).get("beta", 0.0 if policy.name == "student" else 1.0),
+            "beta": (dagger or {}).get("beta", 0.0 if learned_policy else 1.0),
             "student_ckpt": (dagger or {}).get("student_ckpt"),
             "student_ckpt_sha256": (dagger or {}).get("student_ckpt_sha256"),
             "n_expert_executed": getattr(policy, "n_expert_exec", None),
@@ -804,8 +809,7 @@ def run_episode(scene, out_dir, renderer, occ, params, policy, steps, hold_s, da
                 ("3DGS 在线渲染，无 Gazebo；位姿由 E1 MINI 固件在环（cf_sitl_proc）推进，"
                  "高度由固件定高，相机位姿含 roll/pitch。" if dynamics == "cf_sitl" else
                  "3DGS 在线渲染，无 Gazebo；位姿由 cf_blackbox 推进，z 固定。"),
-                "碰撞是导航系 3D 体素占据代理（不透明度筛过的高斯椭球，沿每步位移扫掠），"
-                "不是真实接触真值。",
+                "碰撞按导航系体素占据沿位移扫掠，几何来源见 collision_proxy，不代表物理接触真值。",
             ],
         }
         _write_json_atomic(os.path.join(out_dir, "episode_manifest.json"), manifest)

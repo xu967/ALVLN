@@ -27,6 +27,25 @@ def _oracle(*xy):
 
 
 class TestVideoPolicyName(unittest.TestCase):
+    def test_pose_replay_uses_every_sample_and_no_end_freeze(self):
+        import cv2
+        cam = SimpleNamespace(width=8, height=6, fov_deg=60)
+        manifest = {"camera": {"mount": {}, "level_horizon": False},
+                    "initial_body_quat_wxyz": [1., 0., 0., 0.]}
+        action = {"pose_before": {"x": 0., "y": 0., "z": 1.2}, "frame": "rgb.png", "rgb_ts": 0}
+        trace = [{"t": i / 10, "pos": [i, 0., 1.2], "quat": [1., 0., 0., 0.]} for i in range(1, 9)]
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(video.vl, "VideoSink") as sink, \
+                mock.patch.object(video.scene_mod, "viewmat_from_quat", side_effect=lambda p, *a, **kw: p), \
+                mock.patch.object(video, "_render", side_effect=lambda *a, view: np.full((6, 8, 3), view[0])):
+            cv2.imwrite(os.path.join(folder, "rgb.png"), np.full((6, 8, 3), 77, dtype=np.uint8))
+            info = video.compose_onboard_replay(folder, cam, {}, manifest, [action], trace)
+            self.assertEqual(info["frames"], 9)
+            self.assertEqual([call.args[0][0, 0, 0] for call in sink.return_value.write.call_args_list],
+                             [77, 1, 2, 3, 4, 5, 6, 7, 8])
+            sink.return_value.release.assert_called_once()
+            with self.assertRaisesRegex(ValueError, "10 Hz"):
+                video.compose_onboard_replay(folder, cam, {}, manifest, [action], trace[1:])
+
     def test_top_map_is_marked_as_oracle_diagnostic(self):
         self.assertIn("DIAGNOSTIC/ORACLE", video.TOP_LABEL)
 
@@ -37,6 +56,8 @@ class TestVideoPolicyName(unittest.TestCase):
         self.assertEqual(video.video_policy({"teacher": "forward", "executed_by": "forward"}), "forward")
 
     def test_old_manifest_without_executed_by(self):
+        self.assertEqual(video.video_policy({"teacher": "direct_dino"}), "direct_dino")
+        self.assertEqual(video.video_policy({"teacher": "direct_dino", "executed_by": "teacher"}), "direct_dino")
         self.assertEqual(video.video_policy({"teacher": "plan_action"}), "teacher")
         self.assertEqual(video.video_policy({"teacher": "expert_action"}), "teacher")
         self.assertEqual(video.video_policy({"teacher": "student"}), "student")     # 以前这种集被写成 teacher
@@ -178,6 +199,12 @@ class TestVideoTime(unittest.TestCase):
 
 class TestPurposeOverlays(unittest.TestCase):
     """让人看得出「它想去哪」的几处：状态行的人话、顶视图的方向箭头、不进墙的跟拍机位。"""
+
+    def test_stop_threshold_has_to_be_recorded(self):
+        action = {"stop_prob": .47}
+        self.assertEqual(video._told_line(action, {}, False), "DirectVLN: stop 0.47")
+        line = video._told_line(action, {}, False, {"stop_threshold": .65})
+        self.assertEqual(line, "DirectVLN: stop 0.47/0.65")
 
     def test_told_line_reads_in_plain_words(self):
         compass = {"bearing_bin": 7, "path_m": 3.72, "near_prob": 0.118, "goal_vec_m": [2.0, -1.5]}
@@ -356,6 +383,10 @@ class TestVlnReplay(unittest.TestCase):
             cv2.imwrite(os.path.join(ep, "rgb_00000.png"), expected)
             frame = video._decision_rgb(cv2, ep, {"frame": "rgb_00000.png"})
             self.assertTrue(np.array_equal(frame, expected))
+            saved, label, _ = video._onboard_frame(cv2, ep, {"frame": "rgb_00000.png"}, None,
+                                                   SimpleNamespace(fov_deg=60), None, None, False)
+            self.assertIn("CAPTURED RGB", label)
+            np.testing.assert_array_equal(saved, expected)
             self.assertIsNone(video._decision_rgb(cv2, ep, {"frame": "../outside.png"}))
             self.assertIsNone(video._decision_rgb(cv2, ep, {"frame": "rgb_00000.png", "rgb_ok": False}))
 
