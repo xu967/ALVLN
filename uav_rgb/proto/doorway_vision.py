@@ -2,6 +2,7 @@
 from pathlib import Path
 import re
 import sys
+import unicodedata
 
 import cv2
 import numpy as np
@@ -56,7 +57,7 @@ D 其他房间或看不清。"""
 MIN_CONFIDENCE = .70
 # 当前动作只支持定性停靠。不能把带有明确米数的请求悄悄降级成“停在门附近”。
 DISTANCE = re.compile(r"(?:\d+(?:\.\d+)?|[零〇一二两三四五六七八九十百千万半]+)\s*"
-                      r"(?:公里|公尺|厘米|毫米|米(?!色)|(?:km|cm|mm|m)(?![a-z]))", re.IGNORECASE)
+                      r"(?:公里|公尺|公分|分米|厘米|毫米|米(?!色)|(?:km|dm|cm|mm|m)(?![a-z]))", re.IGNORECASE)
 DEPTH_WEIGHTS = "depth_anything_v2_metric_hypersim_vits.pth"
 
 
@@ -95,7 +96,7 @@ class DoorwayVision:
     def instruction(self, text):
         # 先确定终点。去其他房间或找物也可能途经房门，不能据此启动穿门。
         scores = {"destination": None, "scope": None, "side": None}
-        if DISTANCE.search(text):
+        if DISTANCE.search(unicodedata.normalize("NFKC", text)):
             return "other", dict(scores, rejection="unsupported_distance")
         for name, prompt in (("destination", DESTINATION), ("scope", SCOPE)):
             dest = self._scores(prompt.format(text=text))

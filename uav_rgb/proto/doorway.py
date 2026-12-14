@@ -12,9 +12,9 @@ PANEL_SCORE = HALL_SCORE = .60
 MAX_TURNS = 25
 ENTER_GAP_PX, TRACK_GAP_PX = 74, 46
 ALIGN_DEG, TRACK_DEG = 10., 16.
-CLEAR_M = .80
+# 按单目模型的 float32 精度比较，避免恰好等于阈值时被舍入到前进侧。
+CLEAR_M = float(np.float32(.80))
 EDGE_TURN_M, REBOUND_TURN_M = .50, .40
-# 单目距离是 float32。按同一精度比较，避免正好 30 cm 时被舍入到前进侧。
 MIN_PANEL_RANGE_M = float(np.float32(.30))
 # 当前镜头下，连续两次前进前的白门竖边仍窄，单目距离却可能已经触底。
 EARLY_EDGE_PX, LATE_EDGE_PX, NEAR_EDGE_PX = 80, 95, 160
@@ -67,6 +67,10 @@ def _panel_stripe(rgb, gray):
 def _longest_run(mask):
     spans = np.flatnonzero(np.diff(np.r_[False, mask, False])).reshape(-1, 2)
     return max(spans, key=lambda span: span[1] - span[0], default=(0, 0))
+
+
+def _growing_edge(first, last):
+    return 10 < first <= EARLY_EDGE_PX and first < last <= LATE_EDGE_PX
 
 
 def _passage(depth):
@@ -184,6 +188,9 @@ class DoorwayPolicy:
                 if self.phase == "find" and angle > 0 and not self._hall(rgb):
                     return LEFT, "seek"
                 return (LEFT if angle < 0 else RIGHT), "align"
+            # 已对准开口但前方净空不足，不能退回接近门板的前进逻辑。
+            if self.phase == "approach" and clear <= CLEAR_M:
+                return SAFE, "blocked"
             if clear > CLEAR_M and self._hall(rgb):
                 if self.intent == "before":
                     self.phase = "brake"
@@ -243,15 +250,18 @@ class DoorwayPolicy:
         self.executed_edges = self.pending_edges = (0, 0)
         self.last_decision.update(remaining_m=estimate, edge_px=edge, previous_edges=[first, last])
         close_edge = estimate <= EDGE_TURN_M and edge >= NEAR_EDGE_PX
+        complete = valid and min(left, 640 - right) >= FRAME_BORDER_PX
+        growing = _growing_edge(first, last)
+        # 暗图测距可能提前反弹。仅在已有两帧证据且当前完整窄边继续变宽时推迟复核。
         rebound = estimate <= REBOUND_TURN_M and clear >= REBOUND_M
+        if growing and complete and _growing_edge(last, edge):
+            rebound = False
         if min(estimate, clear) > MIN_PANEL_RANGE_M and not (close_edge or rebound):
-            # 被画面裁掉的窄边不能作为“还远”的证据。只提交确实执行过前进的观测。
-            if valid and min(left, 640 - right) >= FRAME_BORDER_PX:
+            if complete:
                 self.pending_edges = (last, edge)
             return FORWARD, "approach"
         # 已转入搜索，最多补这一窗。当前边可能已被裁切，单帧近障仍能否决。
         self.phase = "search"
-        if (valid and clear > MIN_PANEL_RANGE_M and edge < NEAR_EDGE_PX
-                and 10 < first <= EARLY_EDGE_PX and first < last <= LATE_EDGE_PX):
+        if growing and valid and clear > MIN_PANEL_RANGE_M and edge < NEAR_EDGE_PX:
             return FORWARD, "check_edge"
         return LEFT, "search"

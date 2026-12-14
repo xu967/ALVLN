@@ -76,7 +76,8 @@ class TestDoorwayPolicy(unittest.TestCase):
     def test_metric_distance_is_outside_the_supported_task(self):
         from proto.doorway_vision import DoorwayVision
 
-        for text in ("出门再飞两米", "门外 1.5 m 悬停", "前进二十厘米", "飞到门外半米停住"):
+        for text in ("出门再飞两米", "门外 1.5 m 悬停", "前进二十厘米", "飞到门外半米停住",
+                     "到门外五十公分停", "前进二分米", "出门后 4 dm 停", "出门飞４ＤＭ再停"):
             model = Mock()
             intent, scores = DoorwayVision.instruction(model, text)
             self.assertEqual((intent, scores["rejection"]), ("other", "unsupported_distance"))
@@ -110,6 +111,26 @@ class TestDoorwayPolicy(unittest.TestCase):
         self.assertEqual(policy(frame(2), None, None)[0], 1)
         vision.panel_score.assert_not_called()
         self.assertFalse(policy.stop_requested)
+
+    def test_only_enter_an_opening_above_the_float32_clearance_limit(self):
+        limit = np.float32(.80)
+        for clear in (np.nextafter(limit, np.float32(0)), limit, np.nextafter(limit, np.float32(1))):
+            policy, vision = build()
+            vision.distance.return_value = distance(100, clear=clear)
+            with self.subTest(clear=clear):
+                self.assertEqual(policy(frame(1), None, None)[0] == pilot.FORWARD, clear > limit)
+
+    def test_aligned_but_obstructed_opening_cannot_fall_back_to_approach(self):
+        for intent in ("before", "after"):
+            for clear in (.80, .65):
+                with self.subTest(intent=intent, clear=clear):
+                    policy, vision = build(intent)
+                    vision.distance.return_value = distance(clear=.90)
+                    self.assertEqual(policy(panel(), None, None)[0], pilot.FORWARD)
+                    policy.note_executed(pilot.FORWARD)
+                    vision.distance.return_value = distance(100, clear=clear)
+                    self.assertEqual(policy(stripe(67), None, None)[0], pilot.SAFE)
+                    self.assertFalse(policy.stop_requested)
 
     def test_does_not_count_unexecuted_motion(self):
         policy, vision = build()
@@ -223,6 +244,20 @@ class TestDoorwayPolicy(unittest.TestCase):
             self.assertNotIn("check_edge", self._approach_trace(images, executed=action)[1])
         for near in (.10, .30):
             self.assertNotEqual(self._approach_trace(images, third=near)[0][2], pilot.FORWARD)
+
+    def test_early_range_rebound_does_not_consume_the_last_edge_check(self):
+        # 同一路径变暗时测距提前反弹，门边仍连续完整、逐帧变宽。
+        images = [stripe(w) for w in (67, 76, 91, 112)]
+        actions, phases = self._approach_trace(images)
+        self.assertEqual(actions, [pilot.FORWARD] * 4)
+        self.assertEqual(phases, ["approach"] * 3 + ["check_edge"])
+        images[2] = stripe(91, clipped=True)
+        self.assertEqual(self._approach_trace(images)[1][-2:], ["check_edge", "search"])
+
+    def test_current_growth_cannot_replace_incomplete_or_reversed_history(self):
+        for first in (stripe(8), stripe(67, clipped=True), stripe(67, color=(80, 45, 22)), stripe(82)):
+            images = [first, stripe(76), stripe(91), stripe(112)]
+            self.assertEqual(self._approach_trace(images)[0][2:], [pilot.LEFT, pilot.LEFT])
 
     def test_missing_or_ambiguous_edges_cannot_delay_a_turn(self):
         images = [stripe(75), stripe(89), stripe(56, clipped=True)]
