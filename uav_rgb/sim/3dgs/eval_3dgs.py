@@ -31,6 +31,8 @@ import os
 import sys
 import time
 
+from tools.uavr_io import read_uavr_meta
+
 from . import collision as collision_mod
 from . import collect_3dgs
 from . import planner as planner_mod
@@ -38,12 +40,10 @@ from . import renderer as renderer_mod
 from . import scene as scene_mod
 from .collect_3dgs import StudentAdapter
 from .dynamics import CfBlackboxParams, CfSitlParams
-
-TOOLS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools")
-if TOOLS not in sys.path:
-    sys.path.insert(0, TOOLS)
-from eval_closed_loop import (REACH_RADIUS, aggregate, path_length_m, shortcut_path,  # noqa: E402
-                              summarize_episode, trajectory_xy, truncate_at_goal)
+from ..tools.eval_closed_loop import (
+    REACH_RADIUS, aggregate, path_length_m, shortcut_path,
+    summarize_episode, trajectory_xy, truncate_at_goal,
+)
 
 METRIC_VERSION = "3dgs.pilot.v2"
 SUCCESS_CRITERION = "reach_waypoint_euclid_no_collision_v2"
@@ -106,8 +106,6 @@ def read_hold_from_data(path):
     """--data -> (hold_s, 来源说明)。支持 .uavr / 采集 run 目录(run.json) / episode 目录。"""
     path = os.path.abspath(path)
     if os.path.isfile(path) and path.endswith(".uavr"):
-        sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(TOOLS)), "tools"))
-        from uavr_io import read_uavr_meta
         meta, src = read_uavr_meta(path), "uavr meta"
     else:
         for name in ("run.json", "episode_manifest.json"):

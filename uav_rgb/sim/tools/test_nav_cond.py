@@ -13,6 +13,7 @@ import struct
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import nav_cond  # noqa: E402
@@ -218,13 +219,13 @@ class ConditionGateTests(unittest.TestCase):
         ds2 = os.path.join(exp2, "ds", "dataset.uavr")
         os.makedirs(os.path.dirname(ds2), exist_ok=True)
         write_dataset(ds2, {"schema": "uavrgb.dataset.v1", "cond": "heading_code.v1"})
-        sha2 = hashlib.sha256(open(ds2, "rb").read()).hexdigest()
+        sha2 = hashlib.sha256(Path(ds2).read_bytes()).hexdigest()
         os.makedirs(os.path.join(exp2, "run"), exist_ok=True)
         with open(os.path.join(exp2, "run", "config.json"), "w", encoding="utf-8") as f:
             json.dump({"schema": "uavrgb.train_config.v1", "data": "ds/dataset.uavr", "dataset_sha256": sha2}, f)
         cal_dc = os.path.join(exp2, "exported", "cal.bin")
         os.makedirs(os.path.dirname(cal_dc), exist_ok=True)
-        open(cal_dc, "wb").write(b"dummy")
+        Path(cal_dc).write_bytes(b"dummy")
         with open(cal_dc + ".json", "w", encoding="utf-8") as f:
             json.dump({"tool": "tools/average_ckpt.py", "run": os.path.join(exp2, "run"),
                        "data": ds2, "data_sha256": sha2,
@@ -272,8 +273,8 @@ class ConditionGateTests(unittest.TestCase):
         ds_hc = self.path("hc.uavr")
         write_dataset(ds_pa, {"schema": "uavrgb.dataset.v1"})
         write_dataset(ds_hc, {"schema": "uavrgb.dataset.v1", "cond": "heading_code.v1"})
-        sha_pa = hashlib.sha256(open(ds_pa, "rb").read()).hexdigest()
-        sha_hc = hashlib.sha256(open(ds_hc, "rb").read()).hexdigest()
+        sha_pa = hashlib.sha256(Path(ds_pa).read_bytes()).hexdigest()
+        sha_hc = hashlib.sha256(Path(ds_hc).read_bytes()).hexdigest()
 
         run = self.path("run_resumed")
         os.makedirs(run)
@@ -303,7 +304,7 @@ class ConditionGateTests(unittest.TestCase):
     def test_ckpt_header_dataset_sha256_mismatch_is_caught(self):
         """I1-6 第 2 点：ckpt 二进制头内嵌的训练契约 dataset_sha256 与配置或侧车不一致时判 mismatch。"""
         ckpt, ds_hc = self.make_run("hc_dir", {"schema": "uavrgb.dataset.v1", "cond": "heading_code.v1"})
-        sha_hc = hashlib.sha256(open(ds_hc, "rb").read()).hexdigest()
+        sha_hc = hashlib.sha256(Path(ds_hc).read_bytes()).hexdigest()
         other_sha = "ab" * 32
 
         # 契约 sha256 与 config.json 一致 -> ok
@@ -398,7 +399,7 @@ class ConditionGateTests(unittest.TestCase):
                     if any(isinstance(a, ast.Starred) for a in node.args) or any(k.arg is None for k in node.keywords):
                         continue   # *args / **kwargs 静态看不出形态
                     sig.bind(*[None] * len(node.args), **{k.arg: None for k in node.keywords})   # 绑不上就 TypeError
-        self.assertGreaterEqual(scanned, 1, "sim/tools 里至少 eval_closed_loop.py 有一处调用")
+        self.assertGreaterEqual(scanned, 1, "未找到学生策略对 check_student_cond 的调用")
 
 
 if __name__ == "__main__":

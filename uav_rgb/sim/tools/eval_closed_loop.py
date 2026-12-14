@@ -1,9 +1,6 @@
 #!/usr/bin/env python3
 """3DGS 闭环评估所需的纯几何与统计汇总函数（旧 Gazebo 运行器已移除）。"""
 import math
-import statistics
-
-import nav_cond
 
 GOAL_MARGIN_M = 1.0
 REACH_RADIUS = 1.5
@@ -12,10 +9,6 @@ STABLE_SPEED_MPS = 0.05
 METRIC_VERSION = "sim09.v2"
 FRAME_GAP_FLAG_FACTOR = 1.2
 ACTION_NAMES = ("SAFE_NEUTRAL", "FORWARD_SLOW", "YAW_LEFT", "YAW_RIGHT")
-
-
-def check_eval_cond(requested, ckpt_cond, prev_dim, explicit=False):
-    return nav_cond.check_student_cond(requested, ckpt_cond, prev_dim, explicit=explicit)
 
 
 def percentile(xs, p):

@@ -293,6 +293,14 @@ class TestSceneIdentity(unittest.TestCase):
 
 
 class TestEval3dgs(unittest.TestCase):
+    def test_metrics_import_without_student_dependencies(self):
+        # 其他测试会把 sim/tools 加入搜索路径，另开解释器才能暴露隐含依赖。
+        code = ("from sim.tools.eval_closed_loop import path_length_m, spl_of\n"
+                "assert spl_of(True, path_length_m([(0, 0), (3, 4)]), 4) == 0.8")
+        result = subprocess.run([sys.executable, "-E", "-B", "-c", code], cwd=ROOT,
+                                capture_output=True, text=True, timeout=10)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_student_adapter_resets_policy_at_episode_start(self):
         # eval_3dgs 跨集复用一个 StudentPolicy 进程、每集新建一个 adapter：双帧 / prev-action 模型的
         # 帧缓存必须在集边界清掉，否则第 k≥1 集首帧拿的是上一集末帧（REVIEW-P2 Must fix #1）。
@@ -570,6 +578,20 @@ class TestHoldSource(unittest.TestCase):
             # 一致则通过
             r = _eval(scene_json, os.path.join(tmp, "e4"), "--data", data, "--hold", "0.2")
             self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+
+    def test_read_uavr_keeps_module_search_path(self):
+        from tools.uavr_io import UAVR_HEADER
+
+        meta = b'{"hold_s": 0.5}'
+        header = UAVR_HEADER.pack(b"UAVR", 1, UAVR_HEADER.size, 0, 1, 1, 3, 1, 1, 0,
+                                  UAVR_HEADER.size, UAVR_HEADER.size, UAVR_HEADER.size, len(meta))
+        with tempfile.NamedTemporaryFile(suffix=".uavr") as data:
+            data.write(header + meta)
+            data.flush()
+            with patch.object(sys, "path", sys.path.copy()):
+                before = sys.path.copy()
+                self.assertEqual(eval_mod.read_hold_from_data(data.name), (0.5, "data uavr meta"))
+                self.assertEqual(sys.path, before)
 
     def test_resolve_hold_unit(self):
         self.assertEqual(eval_mod.resolve_hold(0.5, None), (0.5, "cli --hold"))
