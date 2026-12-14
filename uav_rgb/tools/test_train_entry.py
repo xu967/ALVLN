@@ -55,6 +55,29 @@ def make_inputs(root):
     return paths, collection
 
 
+class EnvironmentTests(unittest.TestCase):
+    def test_source_filters_appimage_paths_under_pipefail(self):
+        bundle = "/tmp/appimage_extracted_" + "a" * 32
+        old = "/opt/cockpit-tools/app/squashfs-root"
+        keep = f"/opt/my libs:{bundle}.bak/usr/lib:/data{bundle}/usr/lib:{old}-copy/lib"
+        cuda = "/usr/local/cuda-12.8"
+        script = r'''
+            source ./env.sh
+            source ./env.sh
+            printf '%s\n' "${PYTHONHOME-unset}" "${PYTHONPATH-}" "$LD_LIBRARY_PATH" "$PATH"
+        '''
+        for paths, expected in [(old, ""), (f"{bundle}/usr/lib/:{bundle}/lib64/", ""),
+                                (f"{old}/lib:{keep}:{bundle}/usr/share/pyshared/:", keep)]:
+            with self.subTest(paths=paths):
+                env = dict(PATH="/usr/bin:/bin", PYTHONHOME=bundle,
+                           PYTHONPATH=paths, LD_LIBRARY_PATH=paths)
+                run = subprocess.run(["bash", "-euo", "pipefail", "-c", script], cwd=REPO_ROOT,
+                                     env=env, capture_output=True, text=True)
+                self.assertEqual(run.returncode, 0, run.stderr)
+                libs = f"{cuda}/lib64" + (f":{expected}" if expected else "")
+                self.assertEqual(run.stdout.splitlines(), ["unset", expected, libs, f"{cuda}/bin:/usr/bin:/bin"])
+
+
 class TrainEntryTests(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
