@@ -30,6 +30,7 @@ import numpy as np
 
 from . import collision as collision_mod
 from . import planner as planner_mod
+from . import reactive
 from . import scene as scene_mod
 from . import renderer as renderer_mod
 from .dynamics import (CfBlackboxParams, CfSitlDynamics, CfSitlParams, FORWARD_SLOW,
@@ -351,7 +352,7 @@ class DaggerPolicy:
     def __call__(self, rgb, depth, state):
         self.last_expert, _ = self.expert(rgb, depth, state)
         self.last_stop_expert = bool(getattr(self.expert, "stop_requested", False))
-        action, infer_ms = self.student(rgb, depth, state)
+        action, infer_ms = _call_policy(self.student, rgb, None, state)
         self.stop_requested = self.student.stop_requested
         if self.beta > 0.0 and self.rng.random() < self.beta:
             student_action = action
@@ -363,6 +364,29 @@ class DaggerPolicy:
             if action != student_action or self.stop_requested != self.student.stop_requested:
                 self.student.last_decision["action_intervention"] = "dagger_expert"
         return action, infer_ms
+
+
+# 只让明确登记的采集器用位姿标注。派生类可能改写 __call__，不能继承这项权限。
+DAGGER_POLICIES = {DaggerPolicy}
+
+# 旧采集格式中，教师和这三种对照把自身动作同时记为标签。
+_BASELINE_EXECUTORS = {
+    DepthTeacher: "teacher",
+    planner_mod.OccAstarTeacher: "teacher",
+    ForwardPolicy: "forward",
+    reactive.ReactiveGoalPolicy: "reactive",
+    reactive.ReactiveBearingPolicy: "reactive",
+}
+
+
+def _call_policy(policy, rgb, depth, state):
+    """新策略默认只看 RGB。策略显示名不能授予渲染深度或真值位姿。"""
+    kind = type(policy)
+    use_depth = kind in (DepthTeacher, reactive.ReactiveGoalPolicy, reactive.ReactiveBearingPolicy)
+    use_pose = kind in DAGGER_POLICIES or kind in (planner_mod.OccAstarTeacher, reactive.ReactiveGoalPolicy)
+    if kind is StudentAdapter:
+        use_pose = getattr(policy.goal_fn, "uses_oracle_pose", False) is True
+    return policy(rgb, depth if use_depth else None, state if use_pose else None)
 
 
 # 出生两层判空（W1-12，spawn_two_layer=True 才用）。起飞后的飞行高度与 scene.spawn.z 不在同一层栅格：室内首步 z − spawn.z 为
@@ -487,8 +511,8 @@ def run_episode(scene, out_dir, renderer, occ, params, policy, steps, hold_s, da
     else:
         raise ValueError(f"dynamics 必须是 cf_blackbox 或 cf_sitl，得到 {dynamics!r}")
     actions, oracle, render_ms = [], [], []
-    rgb_only = policy.name in ("direct_dino", "doorway_rgb")
-    learned_policy = rgb_only or policy.name == "student"
+    is_dagger = type(policy) in DAGGER_POLICIES
+    baseline = "teacher" if is_dagger else _BASELINE_EXECUTORS.get(type(policy))
     rows_ok, all_rgb_ok = 0, True
     stopped, truncated, hit_once = False, False, False
     # goal-stop（与 sim/tools/collect.py 同口径）：教师带 stop_radius（planner.OccAstarTeacher）时，
@@ -536,11 +560,7 @@ def run_episode(scene, out_dir, renderer, occ, params, policy, steps, hold_s, da
                 all_rgb_ok = False
                 raise RuntimeError(f"写 RGB 失败: {e}") from e
 
-            # DAgger 教师保留监督所需的真值。无图策略在调用边界隔离深度和位姿。
-            if rgb_only:
-                action, infer_ms = policy(rgb, None, None)
-            else:
-                action, infer_ms = policy(rgb, depth, dyn)
+            action, infer_ms = _call_policy(policy, rgb, depth, dyn)
             stop_requested = False
             if stop_on_request:
                 stop_requested = policy.stop_requested
@@ -548,11 +568,10 @@ def run_episode(scene, out_dir, renderer, occ, params, policy, steps, hold_s, da
                     raise ValueError("策略 stop_requested 必须是 bool")
                 if stop_requested:
                     action = SAFE_NEUTRAL
-            # DAgger：执行的是学生（或 β 抽中的教师）动作，标签始终是教师的；教师/forward 策略两者相同；
-            # 非 DAgger 的学生集（eval_3dgs 的 StudentAdapter）没有教师标签，action_expert 写 None，不再把学生动作记成标签
-            # （preprocess 按 teacher 门禁拒收这类集，不会读到 None）。
-            expert = (policy.last_expert if isinstance(policy, DaggerPolicy)
-                      else None if learned_policy else action)
+            expert = action if baseline else None
+            stop_expert = stop_requested if type(policy) is planner_mod.OccAstarTeacher else None
+            if is_dagger:
+                expert, stop_expert = policy.last_expert, policy.last_stop_expert
             x0, y0, yaw0 = dyn.x, dyn.y, dyn.yaw
             z0 = dyn.z
             n_tr0 = len(getattr(dyn, "trace", None) or ())      # 本步开始前的 trace 长度（v2 逐段扫只取新增的点）
@@ -581,8 +600,6 @@ def run_episode(scene, out_dir, renderer, occ, params, policy, steps, hold_s, da
                            "vx_body_mps": round(vx_body, 3), "displacement_m": round(dist, 3)}
             ts0 = int(round(t_rgb * 1e9))
             ts1 = int(round(state["t"] * 1e9))
-            stop_expert = (policy.last_stop_expert if isinstance(policy, DaggerPolicy)
-                           else stop_requested if policy.name == "plan_action" else None)
             actions.append({
                 **getattr(policy, "last_decision", {}),
                 "step": i,
@@ -718,21 +735,16 @@ def run_episode(scene, out_dir, renderer, occ, params, policy, steps, hold_s, da
             "trace_ref": "trace.jsonl" if getattr(dyn, "trace", None) is not None else None,
             "teacher": policy.name,
             "planner": getattr(policy, "planner_name", None),
-            # 谁执行了动作：缺省按策略名（forward 对照 / student = 学生自采或 eval_3dgs / 其余教师），DAgger 由 dagger
-            # 字典覆盖；β = 执行教师动作的概率，学生执行缺省 0。以前学生 eval 集缺省写 teacher、β 1.0，与 teacher=student
-            # 自相矛盾（R2-3DGS #2）。preprocess 只认 teacher 标签，executed_by/dagger_round/beta 进 episodes 表供溯源。
-            "executed_by": (dagger or {}).get("executed_by", policy.name if learned_policy else
-                                              {"forward": "forward", "reactive_bearing": "reactive",
-                                               "reactive_goal": "reactive"}.get(policy.name, "teacher")),
+            "executed_by": (dagger or {}).get("executed_by", baseline or policy.name),
             "dagger_round": (dagger or {}).get("dagger_round", 0),
-            "beta": (dagger or {}).get("beta", 0.0 if learned_policy else 1.0),
+            "beta": (dagger or {}).get("beta", 1.0 if baseline else 0.0),
             "student_ckpt": (dagger or {}).get("student_ckpt"),
             "student_ckpt_sha256": (dagger or {}).get("student_ckpt_sha256"),
             "n_expert_executed": getattr(policy, "n_expert_exec", None),
             # 学生喂的条件输入：prev-action = 上一步实际执行的动作（C2：DAgger 换教师、护栏改写之后取改写后的）。
             # 只有带条件输入的学生才写这个键，纯图像学生、教师、forward 策略的键集与旧 manifest 逐位相同（没有这个键 = 没喂条件）。
             **({"student_cond": policy.student_cond} if getattr(policy, "student_cond", None) is not None else {}),
-            "teacher_version": (TEACHER_VERSION if policy.name == "expert_action"
+            "teacher_version": (TEACHER_VERSION if type(policy) is DepthTeacher
                                 else getattr(policy, "version", None)),
             # 占据 A* 教师的航向容差（度）：只有带 tol 的策略才写这个键，其余策略与旧 manifest 一样没有；
             # 旧集没有这个键 = 12°（v1）。离线按记录重标时以这里为准。

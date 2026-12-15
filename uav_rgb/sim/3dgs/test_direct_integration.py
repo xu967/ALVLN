@@ -38,31 +38,83 @@ class _StubAdapter:
 
 
 class TestDirectIntegration(unittest.TestCase):
-    def test_doorway_policy_only_receives_rgb_and_executed_actions(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            scene, renderer, occ, params, identity = fixtures._mock_env(tmp)
-            executed = []
+    def test_unregistered_policies_only_receive_rgb_and_executed_actions(self):
+        class Pilot:
+            stop_requested = False
 
-            class Pilot:
-                name = "doorway_rgb"
-                stop_requested = True
+            def __init__(self, name):
+                self.name = name
+                self.executed = []
 
-                def __call__(self, rgb, depth, state):
-                    if depth is not None or state is not None:
-                        raise AssertionError("泄漏渲染深度或位姿")
-                    return 1, 0.
+            def __call__(self, rgb, depth, state):
+                if depth is not None or state is not None:
+                    raise AssertionError("泄漏渲染深度或位姿")
+                self.stop_requested = bool(self.executed)
+                return 1, 0.
 
-                def note_executed(self, action):
-                    executed.append(action)
+            def note_executed(self, action):
+                self.executed.append(action)
 
-            folder = Path(tmp, "episode")
-            man, error = run.collect_3dgs.run_episode(
-                scene, str(folder), renderer, occ, params, Pilot(), 3, .5,
-                split=identity["split"], identity=identity, stop_on_request=True)
-            self.assertIsNone(error)
-            self.assertEqual(executed, [0])
-            self.assertEqual((man["executed_by"], man["beta"]), ("doorway_rgb", 0.))
-            self.assertIsNone(json.loads((folder / "actions.jsonl").read_text())["action_expert"])
+        tmp = self.enterContext(tempfile.TemporaryDirectory())
+        scene, renderer, occ, params, identity = fixtures._mock_env(tmp)
+        for name in ("doorway_rgb", "new_policy", "plan_action", "expert_action", "reactive_goal"):
+            with self.subTest(name=name):
+                pilot = Pilot(name)
+                folder = Path(tmp, name)
+                man, error = run.collect_3dgs.run_episode(
+                    scene, str(folder), renderer, occ, params, pilot, 3, .5,
+                    split=identity["split"], identity=identity, stop_on_request=True)
+                self.assertIsNone(error)
+                self.assertEqual(pilot.executed, [1, 0])
+                self.assertEqual((man["executed_by"], man["beta"]), (name, 0.))
+                self.assertIsNone(man["teacher_version"])
+                rows = [json.loads(line) for line in (folder / "actions.jsonl").read_text().splitlines()]
+                self.assertEqual([r["action_executed"] for r in rows], pilot.executed)
+                self.assertTrue(all(r["action_expert"] is None and "stop_expert" not in r for r in rows))
+
+    def test_subclass_cannot_inherit_access_to_teacher_inputs(self):
+        class NewPilot(run.collect_3dgs.DaggerPolicy):
+            def __call__(self, rgb, depth, state):
+                return depth, state
+
+        pilot = NewPilot.__new__(NewPilot)
+        inputs = run.collect_3dgs._call_policy(pilot, "rgb", "depth", "pose")
+        self.assertEqual(inputs, (None, None))
+
+    def test_registered_baselines_receive_only_their_required_inputs(self):
+        waypoint = {"x": 1., "y": 0.}
+        policies = [
+            (run.collect_3dgs.DepthTeacher(), "depth", None),
+            (run.planner_mod.OccAstarTeacher(None, waypoint), None, "pose"),
+            (run.reactive.ReactiveGoalPolicy(waypoint), "depth", "pose"),
+            (run.reactive.ReactiveBearingPolicy(None), "depth", None),
+            (run.collect_3dgs.ForwardPolicy(), None, None),
+            (run.collect_3dgs.DaggerPolicy.__new__(run.collect_3dgs.DaggerPolicy), None, "pose"),
+            (run.DirectDinoDaggerPolicy.__new__(run.DirectDinoDaggerPolicy), None, "pose"),
+        ]
+        for policy, depth, pose in policies:
+            with self.subTest(policy=policy.name), patch.object(type(policy), "__call__") as step:
+                run.collect_3dgs._call_policy(policy, "rgb", "depth", "pose")
+                step.assert_called_once_with("rgb", depth, pose)
+
+    def test_only_oracle_goal_receives_pose_even_during_dagger(self):
+        tmp = self.enterContext(tempfile.TemporaryDirectory())
+        scene, renderer, occ, params, identity = fixtures._mock_env(tmp)
+        expert = run.planner_mod.OccAstarTeacher(run.planner_mod.OccPlanner(occ), scene["waypoint"])
+        student = SimpleNamespace(prev_dim=15, reset=lambda: None, act=Mock(return_value=(1, .4, None)))
+        for dagger, oracle in ((False, False), (True, False), (False, True), (True, True)):
+            with self.subTest(dagger=dagger, oracle=oracle):
+                goal = Mock(spec=[], return_value=(2, 0))
+                goal.uses_oracle_pose = oracle
+                policy = (run.collect_3dgs.DaggerPolicy(student, expert, 0., None, goal_fn=goal)
+                          if dagger else run.collect_3dgs.StudentAdapter(student, goal_fn=goal))
+                folder = Path(tmp, f"student-{dagger}-{oracle}")
+                _, error = run.collect_3dgs.run_episode(
+                    scene, str(folder), renderer, occ, params, policy, 1, .5,
+                    split=identity["split"], identity=identity, stop_on_request=True)
+                self.assertIsNone(error)
+                self.assertEqual(goal.call_args.args[1] is not None, oracle)
+                self.assertEqual(student.act.call_args.kwargs, {"prev_action": 0, "bearing_bin": 2, "near_goal": 0})
 
     def test_free_instruction_needs_no_route_planner_or_teacher(self):
         text = "飞出卧室，在门外的走廊里悬停"

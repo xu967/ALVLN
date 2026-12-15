@@ -1717,6 +1717,7 @@ class TestRunner(unittest.TestCase):
         self.assertEqual((len(rows), len(failures), len(captured_goal_fns)), (1, 0, 1))
         self.assertEqual(rows[0]["seed"], 0)
         gfn = captured_goal_fns[0]
+        self.assertIs(gfn.uses_oracle_pose, True)
         # (0,0), yaw=0 朝 +x，终点 (0,4) 在正左 (+y) -> 纯直线欧氏方位桶 2，距终点 4.0m > 1.0m -> near_goal=0
         self.assertEqual(gfn(None, SimpleNamespace(x=0.0, y=0.0, yaw=0.0)), (2, 0))
         # (0,3.5), yaw=pi/2 朝 +y，距终点 0.5m <= 1.0m -> 方位桶 0，near_goal=1

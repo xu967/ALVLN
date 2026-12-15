@@ -346,6 +346,9 @@ class DirectDinoDaggerPolicy(collect_3dgs.DaggerPolicy):
         return exec_act, infer_ms
 
 
+collect_3dgs.DAGGER_POLICIES.add(DirectDinoDaggerPolicy)
+
+
 def make_policy(name, occ_planner, waypoint, hold, stop_radius=1.0, clearance="ray"):
     if name == "teacher":
         return planner_mod.OccAstarTeacher(
@@ -905,6 +908,7 @@ def run_scene(path, args, params, lexical_grounder=None, catalog=None, catalog_p
                         _pl, float(st.yaw), (px, py), (_gx, _gy), speed, _r)
 
                 goal_fn = _g0_subgoal
+            goal_fn.uses_oracle_pose = True  # 只有旧 G0 对照使用真值位姿计算方位。
 
         rgb_tf = (lambda img: np.zeros_like(img)) if blind_rgb else None
         use_arc = bool(getattr(args, "arc_turn", False)) and not collect_mode
