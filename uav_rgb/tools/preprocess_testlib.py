@@ -1,6 +1,6 @@
 """tools/test_preprocess_*.py 共用的测试辅助（卡 T2a，审核 P-10）。
 
-名字不以 test_ 开头：tools/check.sh 的 `tools/test_*.py` 通配不会把它当测试跑。只放三样东西：
+名字不以 test_ 开头，tools/check.sh 不会把它当测试跑。
 
 1. SharedFixture：只读共享夹具。在 TMPDIR 下造一次；用例只许拷出去再改（copy_to）；每个用例结束与模块结束时
    核对夹具内容的哈希没变（verify），谁改了夹具会在谁的用例上红；模块结束清掉（cleanup）。
@@ -18,8 +18,10 @@ argparse 的 error() 是退出码 2。模块级没有会跨调用残留的可变
 import contextlib
 import hashlib
 import io
+import json
 import os
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -33,6 +35,14 @@ if str(TOOLS) not in sys.path:
 
 PY = sys.executable
 PREPROCESS = TOOLS / "preprocess.py"
+
+
+def read_meta(path):
+    """独立按 UAVR v1 的文件布局读回元数据，避免与被测打包逻辑共用偏移量。"""
+    with open(path, "rb") as f:
+        offset, length = struct.unpack_from("<QI", f.read(48), 36)
+        f.seek(offset)
+        return json.loads(f.read(length))
 
 
 # ---------------------------------------------------------------- 只读共享夹具

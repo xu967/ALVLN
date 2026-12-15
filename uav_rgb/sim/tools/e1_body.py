@@ -1,12 +1,8 @@
 #!/usr/bin/env python3
-"""E1 MINI 机体外观的唯一一份几何：部件表 PARTS 与 sim/worlds/uav_rgb_e1.sdf 里 e1_mini/base_link 的
-19 个 visual 逐项一致（test_e1_body.py 解析 SDF 对照）。不从这里生成 SDF：模板字节变了，sha 就变，采集数据
-会被判成另一模板（VIZ 报告待确认 3）。
+"""E1 MINI 的 23 件外观部件。机体系 x 向前、y 向左、z 向上。
 
-两域共用：
-  draw_shaded   3DGS FOLLOW 格里的机体——部件表按位姿投影、画家算法 + 朗伯着色（Gazebo CHASE 由 Gazebo 自己渲染同一套 visual）
-  draw_top_icon 两域 TOP 格里的机体图标——按地图比例的四桨盘 + 机臂 + 保护罩 + 机头红线，设最小像素尺寸
-坐标：机体系 x 前、y 左、z 上（SDF 同）；cv2 作参数传入，便于测试注入假 cv2。
+draw_shaded 按实际姿态将部件投影到跟随画面。
+draw_top_icon 按地图比例绘制顶视图标，并保留最小可辨尺寸。
 """
 import math
 

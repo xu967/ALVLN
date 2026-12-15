@@ -19,20 +19,11 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "sim" / "tools"))
 sys.path.insert(0, str(REPO / "tools"))
 import split_manifest as sm  # noqa: E402
-from preprocess_testlib import run_preprocess, run_preprocess_cli, synthetic_fixture  # noqa: E402
+from preprocess_testlib import read_meta, run_preprocess, run_preprocess_cli, synthetic_fixture  # noqa: E402
 
 FIXTURE = None  # setUpModule 里造；用例只读，要改先 copy_to
 # t5 test/200561 的真实 gid：v3→test，当前 v5→train。
 FROZEN_V3_GID = "0226c6cbd9d1a7e5"
-
-
-def read_meta(path):
-    with open(path, "rb") as f:
-        head = f.read(48)
-        meta_off = struct.unpack_from("<Q", head, 36)[0]
-        meta_len = struct.unpack_from("<I", head, 44)[0]
-        f.seek(meta_off)
-        return json.loads(f.read(meta_len))
 
 
 def gid_for(split, tag="g", salt=None):

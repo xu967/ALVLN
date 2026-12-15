@@ -163,13 +163,6 @@ def _sha256(path):
     return h.hexdigest()
 
 
-def _read_jsonl(path):
-    if not os.path.isfile(path):
-        return []
-    with open(path, "r", encoding="utf-8") as f:
-        return [json.loads(line) for line in f if line.strip()]
-
-
 def main():
     p = argparse.ArgumentParser(description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -298,8 +291,8 @@ def main():
                                  "dir": os.path.basename(ep_dir)})
                 print(f"episode {ep} 失败: {err or 'physics_verified=false'}", file=sys.stderr)
                 continue
-            actions = _read_jsonl(os.path.join(ep_dir, "actions.jsonl"))
-            oracle = _read_jsonl(os.path.join(ep_dir, "oracle.jsonl"))
+            actions = collect_3dgs._read_jsonl(os.path.join(ep_dir, "actions.jsonl"))
+            oracle = collect_3dgs._read_jsonl(os.path.join(ep_dir, "oracle.jsonl"))
             summary = summarize_3dgs_episode(actions, oracle, scene, timed_out=False,
                                              shortest_path_m=route_shortest_path_m(occ_planner, oracle, scene))
             summary["metric_version"] = eff_metric_version

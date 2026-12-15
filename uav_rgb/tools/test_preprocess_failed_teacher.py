@@ -15,7 +15,6 @@ T2a（审核 P-10）：三集夹具（合成 episode + oracle 爬升到各自 ma
 """
 import itertools
 import json
-import struct
 import sys
 import tempfile
 import unittest
@@ -25,22 +24,13 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "sim" / "tools"))
 sys.path.insert(0, str(REPO / "tools"))
 import split_manifest as sm  # noqa: E402
-from preprocess_testlib import SharedFixture, make_synthetic, run_preprocess, run_preprocess_cli  # noqa: E402
+from preprocess_testlib import SharedFixture, make_synthetic, read_meta, run_preprocess, run_preprocess_cli  # noqa: E402
 
 FIXTURE = None  # setUpModule 里造；用例只读，要改先 copy_to
 # 一根柱 x=0.5 → 成功线 1.5；合成集的 ep1/ep2/ep3 步数 6/4/5。
 PILLAR = {"name": "p0", "x": 0.5, "y": 0.0, "z": 1.5, "size": [0.4, 0.4, 3.0]}
 LINE_X = 1.5
 STEPS = {"ep1": 6, "ep2": 4, "ep3": 5}
-
-
-def read_meta(path):
-    with open(path, "rb") as f:
-        head = f.read(48)
-        meta_off = struct.unpack_from("<Q", head, 36)[0]
-        meta_len = struct.unpack_from("<I", head, 44)[0]
-        f.seek(meta_off)
-        return json.loads(f.read(meta_len))
 
 
 def gid_for(split, tag="g"):

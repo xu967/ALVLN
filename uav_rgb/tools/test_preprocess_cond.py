@@ -228,15 +228,11 @@ class PreprocessCondTests(unittest.TestCase):
     def test_step_gaps_in_source_actions_jsonl_reset_both_conditions_uniformly(self):
         # I2-6b：输入 actions.jsonl 自身步号有缺口（缺 step=2，只存 step=0,1,3,4,5）时，
         # 两种条件统一在缺口处断链重置为 0，随后在新连续段内重新传递/累计。
-        from PIL import Image
-        import numpy as np
-
         ep1 = self.eps["ep1"]
         man_path = ep1 / "episode_manifest.json"
         man = json.loads(man_path.read_text(encoding="utf-8"))
         man["num_steps"] = 5
         man_path.write_text(json.dumps(man), encoding="utf-8")
-        # 补一张 rgb_00005.png（原 ep1 有 0..5 共 6 张图，已齐）
         assert (ep1 / "rgb_00005.png").is_file()
         steps_exec = [(0, L), (1, L), (3, L), (4, L), (5, F)]
         rows = [{"step": st, "timestamp_ns": 1_000_000_000 + 100_000_000 * st,

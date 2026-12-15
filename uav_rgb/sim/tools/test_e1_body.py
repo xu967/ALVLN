@@ -1,23 +1,18 @@
 #!/usr/bin/env python3
-"""e1_body 自检：部件表与 sim/worlds/uav_rgb_e1.sdf 的 23 个 visual 逐项一致；着色投影的尺寸 / 朝向 / 遮挡顺序；
-顶视图标的最小尺寸与朝向。需要 numpy；绘制检查需要 cv2（.venv-tools / 3dgs-venv）。
+"""检查 23 件机体部件的几何包络、着色投影和顶视图标。绘制检查需要 cv2。
 用法：python3 sim/tools/test_e1_body.py
 """
 import math
 import os
 import sys
-import xml.etree.ElementTree as ET
 
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import e1_body as eb
 
-SDF = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "worlds", "uav_rgb_e1.sdf")
 
-
-def check_parts_match_sdf():
-    """校验 23 个机体渲染部件的几何不变式与保护罩包络尺寸（Gazebo SDF 已移除，部件表为唯一几何源）。"""
+def check_parts():
     assert len(eb.PARTS) == 23   # 4 臂 + 4 电机 + 4 桨 + 8 保护罩件 + 电池 + 相机 + PCB = 23
     for name, shape, pose, size, rgb, alpha in eb.PARTS:
         assert shape in ("box", "cylinder"), (name, shape)
@@ -29,9 +24,8 @@ def check_parts_match_sdf():
     assert abs(guard["guard_fl"][2] - eb.GUARD_Z_M) < 1e-12
     assert abs(eb.WIDTH_M - 0.168) < 1e-12
     # 外沿与官方 STL 的实测半径一致：外弧圆心 ±42 mm、半径 42 mm -> 最远 101.4 mm；凹口 58 mm
-    import math as _m
-    rmax = max(_m.hypot(x, y) for x, y in eb.GUARD_OUTLINE)
-    rmin = min(_m.hypot(x, y) for x, y in eb.GUARD_OUTLINE)
+    rmax = max(math.hypot(x, y) for x, y in eb.GUARD_OUTLINE)
+    rmin = min(math.hypot(x, y) for x, y in eb.GUARD_OUTLINE)
     assert abs(rmax - 0.1014) < 0.0015, rmax
     assert abs(rmin - 0.058) < 0.0015, rmin
     print("  ok  部件表 23 项与保护罩几何包络校验通过")
@@ -132,7 +126,7 @@ def check_top_icon():
 
 
 def main():
-    check_parts_match_sdf()
+    check_parts()
     check_faces()
     check_draw_shaded()
     check_top_icon()
