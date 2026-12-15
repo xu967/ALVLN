@@ -156,6 +156,28 @@ class GsplatRenderer:
                                            self.nav_to_world)
         return self.render_view(view, width, height)
 
+    def _ut_color(self, vm, ks, width, height):
+        colors, alphas, _ = self.rasterization(
+            self.means, self.quats, self.scales, self.opacities, self.colors,
+            vm, ks, width, height, sh_degree=self.sh_degree or None,
+            near_plane=self.near_plane_m, far_plane=FAR_PLANE_M, eps2d=self.eps2d,
+            render_mode="RGB", backgrounds=None, with_ut=True, with_eval3d=True, packed=False)
+        return colors[0, ..., :3].detach() + self._bg * (1.0 - alphas[0].detach().float())
+
+    def render_rgb_tensor(self, view):
+        """单目策略只取机载画幅。跳过第二次深度光栅化和往返 CPU 的拷贝。"""
+        if not self.ut_eval3d:
+            raise ValueError("单独渲染 RGB 需要 3DGUT 场景")
+        torch = self.torch
+        s = self.supersample
+        w, h = self.width * s, self.height * s
+        vm = torch.as_tensor(view, dtype=torch.float32, device=self.device)[None]
+        ks = torch.as_tensor(scene_mod.intrinsics(w, h, self.fov_deg), device=self.device).float()[None]
+        rgb = self._ut_color(vm, ks, w, h)
+        if s > 1:
+            rgb = torch.nn.functional.avg_pool2d(rgb.permute(2, 0, 1)[None], s)[0].permute(1, 2, 0)
+        return (rgb.clamp(0, 1) * 255 + .5).to(torch.uint8)
+
     def render_view(self, view, width=None, height=None):
         """任意 world->camera 4x4（已含 nav_to_world，如 scene.viewmat_from_quat）-> 同 render_pose。"""
         width = int(width or self.width)
@@ -174,16 +196,7 @@ class GsplatRenderer:
         with torch.no_grad():
             if self.ut_eval3d:
                 # gsplat 1.5.3 的 3DGUT 核（with_ut+with_eval3d）只支持 3 通道 RGB；期望深度走标准 ED 通道。
-                colors, alphas, _meta = self.rasterization(
-                    self.means, self.quats, self.scales, self.opacities, self.colors,
-                    vm, ks, width * s, height * s,
-                    sh_degree=self.sh_degree if self.sh_degree > 0 else None,
-                    near_plane=self.near_plane_m, far_plane=FAR_PLANE_M,
-                    render_mode="RGB", backgrounds=None,
-                    with_ut=True, with_eval3d=True, packed=False, **eps_kw)
-                out = colors[0].detach()
-                alpha = alphas[0].detach().float()
-                rgb_t = out[..., :3] + self._bg * (1.0 - alpha)
+                rgb_t = self._ut_color(vm, ks, width * s, height * s)
                 d_src = self._depth_pack if self._depth_pack is not None else (
                     self.means, self.quats, self.scales, self.opacities,
                     self.colors[:, 0].contiguous() if self.sh_degree > 0 else self.colors)

@@ -212,6 +212,74 @@ class TrainEntryTests(unittest.TestCase):
         self.assertIn("rc=1", (out / "DONE").read_text())
         self.assertFalse((out / "summary.json").exists())
 
+    def prepare_transfer(self):
+        os.environ.update(UAVRGB_DOOR_ROOT=str(self.root), UAVRGB_SEED="421", UAVRGB_VLM_MODEL=str(self.root))
+        for name in ("student-design/fit.json", "imported/sage3d_840865/scene.json"):
+            path = self.root / name
+            path.parent.mkdir(parents=True)
+            path.write_text("{}")
+
+    def test_transfer_check_hides_gpu_and_defaults_to_no_updates(self):
+        self.prepare_transfer()
+        for key in ("infer_bin", "py_3dgs", "train_bin"):
+            self.paths[key].unlink()
+        with mock.patch.object(train, "_run_cmd") as check:
+            self.assertIn("transfer_probe 1.5", self.main("doorway_transfer", "--check")[1])
+        command, env = check.call_args.args
+        self.assertEqual(command, [self.paths["py_vlm"], "-m", "proto.doorway_transfer", "--check"])
+        self.assertEqual(env["CUDA_VISIBLE_DEVICES"], "")
+        self.assertEqual(env["UAVRGB_TRANSFER"], "probe")
+        self.assertFalse((self.root / "runs/unit").exists())
+
+    def test_transfer_requires_registered_inputs_and_fixed_seed(self):
+        self.prepare_transfer()
+        for key, value in (("UAVRGB_DOOR_ROOT", "."), ("UAVRGB_SEED", "1"), ("UAVRGB_TRANSFER", "other"),
+                           ("UAVRGB_VLM_MODEL", "")):
+            with mock.patch.dict(os.environ, {key: value}), self.assertRaisesRegex(SystemExit, key):
+                self.main("doorway_transfer", "--check")
+        (self.root / "student-design/fit.json").unlink()
+        (self.root / "imported/sage3d_840865/scene.json").unlink()
+        self.paths["py_vlm"].unlink()
+        self.paths["cf_sitl_proc"].unlink()
+        with self.assertRaises(SystemExit) as error:
+            self.main("doorway_transfer", "--check")
+        for name in ("fit.json", "scene.json", "py_vlm", "cf_sitl_proc"):
+            self.assertIn(name, str(error.exception))
+
+    def test_transfer_uses_the_training_gpu_and_records_the_receipt_without_video(self):
+        self.prepare_transfer()
+        os.environ["UAVRGB_TRANSFER"] = "pilot"
+        out = self.root / "runs/unit"
+        receipt = dict(mode="pilot", seed=421, batches=2)
+
+        def pilot(cmd, env):
+            self.assertEqual(cmd, [self.paths["py_vlm"], "-m", "proto.doorway_transfer", out])
+            self.assertEqual(env["CUDA_VISIBLE_DEVICES"], "0")
+            self.assertEqual(env["CF_SITL_PROC"], str(self.paths["cf_sitl_proc"]))
+            self.assertEqual(env["UAVRGB_DOOR_ROOT"], str(self.root))
+            (out / "transfer.json").write_text(json.dumps(receipt))
+
+        with mock.patch.object(train, "_run_cmd", side_effect=pilot), \
+                mock.patch.object(train, "build_video_gallery") as gallery:
+            self.assertIn("transfer_pilot 22", self.main("doorway_transfer")[1])
+        gallery.assert_not_called()
+        self.assertEqual(json.loads((out / "summary.json").read_text())["doorway_transfer"], receipt)
+
+    def test_transfer_rejects_wrong_or_incomplete_receipts(self):
+        env = dict(UAVRGB_GPU_TRAIN="0", UAVRGB_TRANSFER="probe")
+        valid = dict(mode="probe", seed=421, batches=0)
+        (self.root / "transfer.json").write_text(json.dumps(valid))
+        with mock.patch.object(train, "_run_cmd"):
+            self.assertEqual(train.run_stage_doorway_transfer(self.root, env), valid)
+        for change in (dict(mode="pilot"), dict(seed=0), dict(seed=421.), dict(batches=1), dict(batches=False),
+                       dict(batches=None)):
+            (self.root / "transfer.json").write_text(json.dumps(dict(valid, **change)))
+            with mock.patch.object(train, "_run_cmd"), self.assertRaisesRegex(ValueError, "回执"):
+                train.run_stage_doorway_transfer(self.root, env)
+        (self.root / "transfer.json").write_text(json.dumps(dict(valid, mode="pilot")))
+        with mock.patch.object(train, "_run_cmd"), self.assertRaisesRegex(ValueError, "回执"):
+            train.run_stage_doorway_transfer(self.root, dict(env, UAVRGB_TRANSFER="pilot"))
+
     def test_run_dir_with_artifacts_is_refused(self):
         run_dir = self.root / "runs/unit"
         run_dir.mkdir(parents=True)

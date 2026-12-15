@@ -660,7 +660,9 @@ class ClipCausalTransformerTests(unittest.TestCase):
 
         for rel in ("proto/clip_encoder.py", "proto/direct_vln.py", "proto/direct_dino_adapter.py",
                     "proto/direct_vln_data.py", "proto/pose_graph_data.py",
-                    "proto/train_direct_vln.py", "tools/eval_direct_vln_suite.py"):
+                    "proto/train_direct_vln.py", "tools/eval_direct_vln_suite.py",
+                    "proto/doorway_transformer.py", "proto/doorway_returns.py", "proto/doorway_sampling.py",
+                    "proto/doorway_transfer.py", "proto/doorway_coverage.py", "sim/3dgs/doorway_rollout.py"):
             source = Path(ROOT, rel).read_text(encoding="utf-8")
             tree = ast.parse(source)
             offenders = [(n.name, depth_of(n)) for n in ast.walk(tree)

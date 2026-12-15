@@ -4,24 +4,15 @@ import math
 import re
 import time
 
-import numpy as np
 import torch
 from torch import nn
 from torch.nn import functional as F
 
 from proto.direct_vln import PREV_ACTION_NONE
-from proto.doorway_vision import FOCUS
+from proto.doorway_vision import FOCUS, backbone, pool_rgb
 
 SCHEMA = "uavrgb.doorway-student.v1"
 SEED = 421
-
-
-def backbone():
-    from proto.dino_encoder import DinoV3Encoder, WEIGHTS_SHA256
-
-    if DinoV3Encoder.sha256() != WEIGHTS_SHA256:
-        raise ValueError("DINOv3 权重摘要不符")
-    return DinoV3Encoder(dtype="bfloat16"), WEIGHTS_SHA256
 
 
 def load_model(path, language_sha, vision_sha):
@@ -47,16 +38,6 @@ def restore_model(record, language_sha, vision_sha):
     if not all(torch.isfinite(v).all() for v in net.state_dict().values()):
         raise ValueError("学生权重无效")
     return net.eval()
-
-
-@torch.no_grad()
-def pool_rgb(encoder, rgb):
-    if not isinstance(rgb, np.ndarray) or rgb.shape != (640, 640, 3) or rgb.dtype != np.uint8:
-        raise ValueError("需要 640×640 的单目 RGB uint8 图像")
-    patches, grid = encoder.encode(rgb)
-    if (grid.grid_h, grid.grid_w) != (40, 40) or patches.shape != (1, 1600, 768):
-        raise ValueError("需要原生 40×40 的 DINOv3 特征")
-    return patches.float().reshape(1, 5, 8, 5, 8, 768).mean((2, 4)).reshape(1, 25, 768)
 
 
 class DoorwayStudent(nn.Module):

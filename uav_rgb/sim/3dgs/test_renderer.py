@@ -267,6 +267,15 @@ class TestDepthOpacityMin(unittest.TestCase):
 @unittest.skipUnless(os.environ.get("RUN_3DGS_REAL") == "1",
                      "设 RUN_3DGS_REAL=1 才跑真实 gsplat（首次会 JIT 编译）")
 class TestGsplatReal(unittest.TestCase):
+    def test_monocular_gpu_pixels_match_rgb_depth_camera(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            scene_mod.make_corridor(tmp, seed=0, length=12.)
+            scene = scene_mod.load_scene(os.path.join(tmp, "scene.json"))
+            camera = renderer_mod.GsplatRenderer(scene, ut_eval3d=True, supersample=2)
+            view = scene_mod.viewmat_from_pose(1., 0., 2., 0., 0., camera.nav_to_world)
+            rgb, _, _ = camera.render_view(view)
+            np.testing.assert_array_equal(camera.render_rgb_tensor(view).cpu().numpy(), rgb)
+
     def test_two_resolutions(self):
         with tempfile.TemporaryDirectory() as tmp:
             scene_mod.make_corridor(tmp, seed=0, length=12.0)

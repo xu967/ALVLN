@@ -2,6 +2,7 @@
 # uav_rgb 唯一实验入口：数据 → 训练 → 评测 → 录像汇总。
 # 参数都在下面的配置区，改字面量，或用同名环境变量临时覆盖：
 #   python3 train.py --check                只检查配置、显卡和依赖文件，打印预计耗时，不启动任何阶段
+#   UAVRGB_DOOR_ROOT="$J" UAVRGB_SEED=421 python3 train.py doorway_transfer --check
 #   UAVRGB_DOORWAY_FIT=<拟合清单.json> UAVRGB_SEED=421 python3 train.py doorway
 #   python3 train.py                        locator：场地定位罗盘（图像库定位 + 指令选目标 + 查测地场），建库 → 离线评测 → 闭环对照
 #   python3 train.py direct_vln             端到端 DirectVLN（CLIP-448 + 图文联合注意力 + 因果 ALiBi Transformer）同超参消融与闭环评测
@@ -36,6 +37,8 @@ from proto.route_split import TRAIN_SCENES as COMPASS_TRAIN_SCENES, UNSEEN_SCENE
 ENV_REGISTRY = {
     # ---- 运行 ----
     "UAVRGB_MODE": "locator",                           # 可用模式见 MODES
+    "UAVRGB_DOOR_ROOT": "",                            # 含训练起点登记和带门构件的 840865 场景副本
+    "UAVRGB_TRANSFER": "probe",                        # 默认只测接口和耗时，pilot 才更新无教师策略
     "UAVRGB_DOORWAY_FIT": "",                          # 从门洞示范原图、原句和执行记录联合训练
     "UAVRGB_DOORWAY_LOSS": "paired",                   # imitation 对照只去掉分歧窗配对监督
     "UAVRGB_NAME": "",                                  # 输出目录名；空 = exp-<模式>-<月日-时分>
@@ -101,14 +104,16 @@ REPO_ROOT = Path(__file__).resolve().parent
 TRAIN_SCENES = ("sage3d_840139", "sage3d_841012", "sage3d_841150")  # 840865 / 841980 留作未见场景
 VAL_SCENE = "sage3d_839992"                                         # 只取它的 train split 选模
 S1_MODES = ("s1_subgoal", "s1_direct")
-MODES = ("locator", "compass", "direct_vln", "doorway", *S1_MODES, "g3_vlm")
+DOORWAY_MODULES = {"doorway": "proto.doorway_training", "doorway_transfer": "proto.doorway_transfer"}
+MODES = ("locator", "compass", "direct_vln", *DOORWAY_MODULES, *S1_MODES, "g3_vlm")
 # 隐式罗盘在前 4 个场景上训练，后 3 个它从没见过。定位器不训练图像模型，7 个场景都只建图像库。840818 封存，不在这里。
 STUDENT_ROUTES = str(STUDENT_END)
 # 闭环对照的任务组，每条臂各飞多少集。各组飞什么写在 _closed_loop_plan 里；这里的集数只用来按要飞的组折算预计耗时。
 GROUP_EPISODES = {"fresh": 60, "holdout": 60, "final": 60, "seen_test": 13, "unseen": 21, "pairs": 22}
-# 每个阶段在 RTX 2080 Ti 上的实测分钟数，--check 用它们报预计耗时。
+# --check 的阶段分钟数。迁移小试先用预算估计，其余沿用 RTX 2080 Ti 上的实测值。
 STAGE_MINUTES = {"collect": 7.5, "train": 6.5, "eval": 7.5, "vlm": 8.5, "gallery": 0.5,
                  "doorway_features": 2.5, "doorway_train": .5,
+                 "transfer_probe": 1.5, "transfer_pilot": 22,
                  "compass_data": 105.0, "compass_train": 30.0, "compass_eval": 2.0,  # compass_data 是 7 个场景（24.1 万个位姿）全部重做的时间
                  "locator_eval": 6.0, "direct_dagger": 4.5, "direct_train": 14.0, "direct_eval": 34.0}
 # 闭环对照的标定：2026-12-02 单卡、4 个 run_vln、每个种子 6 条臂 × 153 集 = 918 集，
@@ -245,9 +250,29 @@ def _scene_assets(scene_paths):
     return assets
 
 
+def _preflight_transfer(paths):
+    root = Path(os.environ["UAVRGB_DOOR_ROOT"])
+    if not root.is_absolute():
+        raise SystemExit("UAVRGB_DOOR_ROOT 需要指向门洞实验目录的绝对路径")
+    if os.environ["UAVRGB_TRANSFER"] not in ("probe", "pilot"):
+        raise SystemExit("UAVRGB_TRANSFER 只能是 probe 或 pilot")
+    if os.environ["UAVRGB_SEED"] != "421":
+        raise SystemExit("门洞迁移固定 UAVRGB_SEED=421")
+    model = os.environ["UAVRGB_VLM_MODEL"].strip()
+    if not model or not Path(model).is_dir():
+        raise SystemExit("门洞迁移需要 UAVRGB_VLM_MODEL 指向本地 4B 模型目录")
+    required = [paths["py_vlm"], paths["cf_sitl_proc"], root / "student-design/fit.json"]
+    required += _scene_assets([root / "imported/sage3d_840865/scene.json"])
+    missing = [str(path) for path in required if not path.is_file()]
+    if missing:
+        raise SystemExit("门洞迁移缺少文件：\n  " + "\n  ".join(missing))
+
+
 def _preflight(mode):
     """启动前把要用到的文件查一遍，缺哪个一次列全。"""
     p = _paths()
+    if mode == "doorway_transfer":
+        return _preflight_transfer(p)
     if mode == "doorway":
         fit = Path(os.environ["UAVRGB_DOORWAY_FIT"])
         if not fit.is_absolute() or not fit.is_file():
@@ -336,6 +361,8 @@ def _eval_groups():
 
 
 def _eta_stages(mode):
+    if mode == "doorway_transfer":
+        return [f"transfer_{os.environ['UAVRGB_TRANSFER']}"]
     if mode == "doorway":
         return ["doorway_features", "doorway_train"]
     data = ["compass_data"] if mode in ("locator", "compass") and _compass_scenes_to_make() else []
@@ -867,7 +894,7 @@ def run_stage_direct_vln(run_dir, env):
 
 def run_stage_doorway(run_dir, env):
     train_env = dict(env, CUDA_VISIBLE_DEVICES=env["UAVRGB_GPU_TRAIN"])
-    command = [_paths()["py_vlm"], "-m", "proto.doorway_training"]
+    command = [_paths()["py_vlm"], "-m", DOORWAY_MODULES["doorway"]]
     _run_cmd([*command, run_dir], train_env)
     receipt = json.loads((run_dir / "fit.json").read_bytes())
     checkpoint = run_dir / "student.pt"
@@ -884,12 +911,27 @@ def run_stage_doorway(run_dir, env):
     return receipt
 
 
+def run_stage_doorway_transfer(run_dir, env):
+    command = [_paths()["py_vlm"], "-m", DOORWAY_MODULES["doorway_transfer"], run_dir]
+    _run_cmd(command, dict(env, CUDA_VISIBLE_DEVICES=env["UAVRGB_GPU_TRAIN"]))
+    receipt = json.loads((run_dir / "transfer.json").read_bytes())
+    mode = env["UAVRGB_TRANSFER"]
+    if (not isinstance(receipt, dict) or receipt.get("mode") != mode
+            or type(receipt.get("seed")) is not int or receipt["seed"] != 421):
+        raise ValueError("门洞迁移回执与指定模式或种子不符")
+    batches = receipt.get("batches")
+    if type(batches) is not int or (mode == "probe" and batches != 0) or (mode == "pilot" and batches <= 0):
+        raise ValueError("门洞迁移回执的批次数不符，probe 只能为 0，pilot 必须为正整数")
+    return receipt
+
+
 # 模式 -> 要跑的阶段。用 lambda 包一层，测试给阶段函数打桩时这里取到的是替身。
 RUNNERS = {
     "locator": lambda run_dir, env: run_stage_locator(run_dir, env),
     "compass": lambda run_dir, env: run_stage_compass(run_dir, env),
     "direct_vln": lambda run_dir, env: run_stage_direct_vln(run_dir, env),
     "doorway": run_stage_doorway,
+    "doorway_transfer": run_stage_doorway_transfer,
     "s1_subgoal": lambda run_dir, env: run_stage_s1(run_dir, env, g0_mode="subgoal"),
     "s1_direct": lambda run_dir, env: run_stage_s1(run_dir, env, g0_mode="direct"),
     "g3_vlm": lambda run_dir, env: run_stage_g3_vlm(run_dir, env, Path(os.environ["UAVRGB_STUDENT_CKPT"].strip())),
@@ -900,7 +942,7 @@ def _execute(mode, run_dir):
     started = time.time()
     summary = {"schema": "uavrgb.unified_train_summary.v1", "mode": mode, "run_dir": str(run_dir)}
     summary[mode] = RUNNERS[mode](run_dir, _base_env())
-    if mode != "doorway":
+    if mode not in DOORWAY_MODULES:
         summary["video_gallery"] = build_video_gallery(run_dir)
     summary["elapsed_s"] = round(time.time() - started, 2)
     (run_dir / "summary.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False) + "\n")
@@ -913,8 +955,8 @@ def main(argv=None):
     _preflight(mode)
     _print_config(mode, run_dir)
     if check_only:
-        if mode == "doorway":
-            _run_cmd([_paths()["py_vlm"], "-m", "proto.doorway_training", "--check"],
+        if mode in DOORWAY_MODULES:
+            _run_cmd([_paths()["py_vlm"], "-m", DOORWAY_MODULES[mode], "--check"],
                      dict(_base_env(), CUDA_VISIBLE_DEVICES=""))
         print("[train.py] --check 通过，没有启动任何阶段。", flush=True)
         return 0

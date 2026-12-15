@@ -63,6 +63,26 @@ DEPTH_WEIGHTS = "depth_anything_v2_metric_hypersim_vits.pth"
 FOCUS = "请理解用户最终希望无人机停在哪里，再概括这个飞行任务。\n用户原话：\n"
 
 
+def backbone():
+    from proto.dino_encoder import DinoV3Encoder, WEIGHTS_SHA256
+
+    if DinoV3Encoder.sha256() != WEIGHTS_SHA256:
+        raise ValueError("DINOv3 权重摘要不符")
+    return DinoV3Encoder(dtype="bfloat16"), WEIGHTS_SHA256
+
+
+@torch.no_grad()
+def pool_rgb(encoder, rgb):
+    pixels = (isinstance(rgb, np.ndarray) and rgb.dtype == np.uint8) or (
+        torch.is_tensor(rgb) and rgb.dtype == torch.uint8)
+    if not pixels or rgb.shape != (640, 640, 3):
+        raise ValueError("需要 640×640 的单目 RGB uint8 图像")
+    patches, grid = encoder.encode(rgb)
+    if (grid.grid_h, grid.grid_w) != (40, 40) or patches.shape != (1, 1600, 768):
+        raise ValueError("需要原生 40×40 的 DINOv3 特征")
+    return patches.float().reshape(1, 5, 8, 5, 8, 768).mean((2, 4)).reshape(1, 25, 768)
+
+
 def language_digest(root):
     """将学生的拟合特征绑定到生成它的权重、分词器和聊天模板。"""
     files = sorted(p for p in Path(root).iterdir() if p.suffix in (".safetensors", ".json", ".jinja")
