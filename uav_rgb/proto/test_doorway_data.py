@@ -2,6 +2,7 @@
 from hashlib import sha256
 from importlib import import_module
 import json
+import os
 from pathlib import Path
 import tempfile
 import unittest
@@ -12,6 +13,7 @@ from PIL import Image
 import torch
 
 from proto import doorway_data as data
+from proto import doorway_training as training
 
 door = import_module("sim.3dgs.doorway")
 flight = import_module("sim.3dgs.test_doorway").flight
@@ -107,6 +109,13 @@ class TestDoorwayData(unittest.TestCase):
 
     def test_reject_contradictory_records_even_with_updated_hashes(self):
         for item, key, invalid in ((self.row, "steps", 42), (self.row, "collision", True),
+                                   (self.row, "source", data.SEARCH),
+                                   (self.man, "student_ckpt_sha256", "0" * 64),
+                                   (self.man, "stopped_on_goal", True),
+                                   (self.actions[0], "action_intervention", "dagger_expert"),
+                                   (self.actions[0], "intent", "before"),
+                                   (self.actions[0], "action_proposed", 3),
+                                   (self.actions[1], "previous", 2),
                                    (self.row, "error", "crash"), (self.row, "failed", ["inside"]),
                                    (self.row, "spawn", {}), (self.row, "stop_s", 100),
                                    (self.row, "ready", {}), (self.row, "ready_yaw", 0.),
@@ -127,6 +136,18 @@ class TestDoorwayData(unittest.TestCase):
             with self.subTest(key=key), patch.dict(item, {key: invalid}), self.assertRaises(ValueError):
                 self.write()
                 data.read_fit(self.path)
+
+    def test_check_rejects_missing_training_actions_before_loading_models(self):
+        self.write()
+        doc = json.loads(self.path.read_text())
+        doc["phrases"].extend([["甲", "乙"], ["丙", "丁"], ["戊", "己"]])
+        doc["order"] = [[i % 4] for i in range(48)]
+        self.path.write_text(json.dumps(doc))
+        with patch.dict(os.environ, UAVRGB_DOORWAY_FIT=str(self.path), UAVRGB_DOORWAY_LOSS="imitation",
+                        UAVRGB_VLM_MODEL=str(self.root)), patch.object(training, "language_digest") as load:
+            with self.assertRaisesRegex(ValueError, "四种动作"):
+                training.train(None)
+        load.assert_not_called()
 
     def test_duplicate_receipt_does_not_override_a_diagnostic_flight(self):
         self.write()

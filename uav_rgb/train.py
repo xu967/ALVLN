@@ -867,7 +867,8 @@ def run_stage_direct_vln(run_dir, env):
 
 def run_stage_doorway(run_dir, env):
     train_env = dict(env, CUDA_VISIBLE_DEVICES=env["UAVRGB_GPU_TRAIN"])
-    _run_cmd([_paths()["py_vlm"], "-m", "proto.doorway_training", run_dir], train_env)
+    command = [_paths()["py_vlm"], "-m", "proto.doorway_training"]
+    _run_cmd([*command, run_dir], train_env)
     receipt = json.loads((run_dir / "fit.json").read_bytes())
     checkpoint = run_dir / "student.pt"
     fit = Path(env["UAVRGB_DOORWAY_FIT"])
@@ -879,6 +880,7 @@ def run_stage_doorway(run_dir, env):
             or receipt.get("model_sha256") != sha256(checkpoint.read_bytes()).hexdigest()
             or receipt.get("fit_sha256") != sha256(fit.read_bytes()).hexdigest()):
         raise ValueError("门洞训练回执与权重或拟合清单不符")
+    _run_cmd([*command, "--verify", run_dir], dict(env, CUDA_VISIBLE_DEVICES=""))
     return receipt
 
 

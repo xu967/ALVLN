@@ -86,6 +86,16 @@ def path_metrics(occ, origin, trace, coast, *, collision, delayed_collision):
             "valid_path_m": valid_path, "valid_min_voxel_center_m": valid_nearest}
 
 
+def motion_metrics(actions, distances):
+    # 旧报表的每米计数用完整遥测。新口径只计至首碰，不能悄悄改旧列的分母。
+    motion = vln._action_diagnostics(actions, distances["path_m"])
+    valid_m = distances["valid_path_m"]
+    for key in ("action_switches", "safe_steps"):
+        count = motion[key]
+        motion[f"valid_{key}_per_m"] = count / valid_m if count is not None and valid_m > 1e-9 else None
+    return motion
+
+
 def rule_request(vision, text):
     from proto.doorway import DoorwayPolicy
 
@@ -158,7 +168,7 @@ def fly(scene, identity, occ, camera, params, controller, folder, text, goal, *,
               **metrics,
               "first_infer_ms": latency[0], "infer_p95_ms": collect._percentile(latency, 95),
               "over_budget": sum(v > doorway.HOLD_S * 1000 for v in latency),
-              **vln._action_diagnostics(actions, metrics["path_m"])}
+              **motion_metrics(actions, metrics)}
     if goal is not None:
         result.update(doorway.evaluate(goal, actions, trace, coast, delayed_collision=delayed))
     if video:

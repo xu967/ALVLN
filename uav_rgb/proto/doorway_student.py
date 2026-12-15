@@ -26,6 +26,11 @@ def backbone():
 
 def load_model(path, language_sha, vision_sha):
     record = torch.load(path, weights_only=True, map_location="cpu")
+    return restore_model(record, language_sha, vision_sha)
+
+
+def restore_model(record, language_sha, vision_sha):
+    """训练回执与飞行入口必须能恢复同一份可用的网络。"""
     if record["schema"] != SCHEMA or record["seed"] != SEED:
         raise ValueError("门洞学生权重协议不符")
     if record["language_sha256"] != language_sha or record["prompt"] != FOCUS:
@@ -35,7 +40,10 @@ def load_model(path, language_sha, vision_sha):
     if not re.fullmatch("[0-9a-f]{64}", record.get("fit_sha256", "")):
         raise ValueError("缺少学生拟合清单的有效摘要")
     net = DoorwayStudent(torch.zeros(2560))
-    net.load_state_dict(record["state"])
+    try:
+        net.load_state_dict(record["state"])
+    except (KeyError, RuntimeError, TypeError) as exc:
+        raise ValueError("学生权重缺失或与网络结构不符") from exc
     if not all(torch.isfinite(v).all() for v in net.state_dict().values()):
         raise ValueError("学生权重无效")
     return net.eval()

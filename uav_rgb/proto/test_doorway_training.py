@@ -1,7 +1,11 @@
 """在 CPU 上核对训练的因果边界、权重来源和可复现性。"""
+from dataclasses import replace
+from hashlib import sha256
+import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import torch
 from torch.nn import functional as F
@@ -35,6 +39,53 @@ class TestDoorwayTraining(unittest.TestCase):
         self.data["reference"][2] = False
         with self.assertRaisesRegex(ValueError, "四种动作"):
             train.class_weights(self.data)
+
+    def test_relocating_a_replayed_episode_cannot_change_class_weights(self):
+        first = train.data.Flight(Path("a"), train.data.PRIMARY, 0, 0, ("a", "b"), (1, 0))
+        copy = replace(first, folder=Path("b"), pair=1)
+        other = replace(first, folder=Path("c"), images=("a", "z"))
+        extra = replace(first, folder=Path("d"), source=train.data.SEARCH)
+        mask = train.original_examples([extra, first, copy, other])
+        self.assertEqual(mask.tolist(), [False, True, False, True])
+
+    @patch.object(train.data, "read_fit")
+    def test_receipt_matches_the_checkpoint_and_the_actual_training_schedule(self, read_fit):
+        flights = [train.data.Flight(Path(str(i)), train.data.PRIMARY, i % 2, i // 2,
+                                     (str(i // 2), str(i)), (i % 2, 0)) for i in range(18)]
+        read_fit.return_value = flights, ["pair"] * 4, torch.zeros(48, 18, dtype=torch.long)
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            fit = out / "examples.json"
+            fit.write_text(json.dumps(dict(episodes=[dict(pair=i // 2) for i in range(18)])))
+            digest = sha256(fit.read_bytes()).hexdigest()
+            dest = out / "student.pt"
+            train.save_model(dest, DoorwayStudent(torch.zeros(2560)), digest, "b" * 64, "c" * 64, "paired")
+            receipt = dict(seed=421, loss="paired", pair_weight=.25, rewrite_offsets=[0, 5, 10, 15],
+                           episodes=18, updates=96, pairs=9, frames=36, unique_images=18,
+                           phrase_pairs=4, original=18, last_loss=.1, fit_sha256=digest, checkpoint=str(dest),
+                           model_sha256=sha256(dest.read_bytes()).hexdigest(),
+                           language_sha256="b" * 64, vision_sha256="c" * 64)
+            path = out / "fit.json"
+            path.write_text(json.dumps(receipt))
+            train.verify_receipt(out, fit, "paired")
+            path.write_text(json.dumps(dict(receipt, loss="imitation", pair_weight=0.)))
+            with self.assertRaisesRegex(ValueError, "回执"):
+                train.verify_receipt(out, fit, "imitation")
+            for change in (dict(loss="imitation"), dict(updates=1), dict(pair_weight=0.), dict(pairs=0),
+                           dict(episodes=16), dict(vision_sha256="d" * 64), dict(language_sha256="e" * 64),
+                           dict(rewrite_offsets=[0]), dict(fit_sha256="f" * 64), dict(seed=0),
+                           dict(frames=-1), dict(unique_images=2), dict(original=10), dict(phrase_pairs=0),
+                           dict(last_loss=float("nan"))):
+                path.write_text(json.dumps(dict(receipt, **change)))
+                with self.subTest(change=change), self.assertRaisesRegex(ValueError, "回执"):
+                    train.verify_receipt(out, fit, "paired")
+            record = torch.load(dest, map_location="cpu", weights_only=True)
+            record.pop("state")
+            torch.save(record, dest)
+            receipt["model_sha256"] = sha256(dest.read_bytes()).hexdigest()
+            path.write_text(json.dumps(receipt))
+            with self.assertRaisesRegex(ValueError, "权重"):
+                train.verify_receipt(out, fit, "paired")
 
     def test_padding_does_not_train_the_heads(self):
         net = DoorwayStudent(self.vectors.mean((0, 1)))
@@ -90,7 +141,7 @@ class TestDoorwayTraining(unittest.TestCase):
             torch.testing.assert_close(p, q, atol=0, rtol=0)
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "student.pt"
-            train.save_model(path, net, "a" * 64, "b" * 64, "d" * 64)
+            train.save_model(path, net, "a" * 64, "b" * 64, "d" * 64, "paired")
             restored = load_model(path, "b" * 64, "d" * 64)
             self.assertFalse(restored.training)
             torch.testing.assert_close(restored.state_dict(), net.state_dict())
@@ -99,7 +150,7 @@ class TestDoorwayTraining(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "视觉"):
                 load_model(path, "b" * 64, "e" * 64)
             with self.assertRaises(FileExistsError):
-                train.save_model(path, net, "a" * 64, "b" * 64, "d" * 64)
+                train.save_model(path, net, "a" * 64, "b" * 64, "d" * 64, "paired")
             record = torch.load(path, weights_only=True)
             record.pop("fit_sha256")
             torch.save(record, path)

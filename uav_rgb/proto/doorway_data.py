@@ -51,8 +51,9 @@ def check_manifest(man, text, door, params):
     if (camera["level_horizon"] is not False or camera["mount"] != params.camera_mount
             or any(camera[k] != door.CAMERA[k] for k in ("width", "height", "fov_deg"))):
         raise ValueError("示范相机不符")
-    if any(man.get(k) is not None for k in ("error", "dynamics_anomaly", "planner", "route", "waypoint",
-                                             "depth_ref", "n_expert_executed", "student_ckpt")):
+    if man.get("stopped_on_goal") or any(man.get(k) is not None for k in (
+            "error", "dynamics_anomaly", "planner", "route", "waypoint", "depth_ref", "n_expert_executed",
+            "student_ckpt", "student_ckpt_sha256")):
         raise ValueError("示范有异常或额外导航输入")
     if not all(man["validity"].get(k) is True for k in ("camera_verified", "physics_verified", "episode_executed")):
         raise ValueError("示范相机或动力学未通过验证")
@@ -71,7 +72,7 @@ def checked_files(folder, hashes):
         yield json.loads(raw) if name.endswith(".json") else list(map(json.loads, raw.splitlines()))
 
 
-def check_frame(i, row, source, trace, door):
+def check_frame(i, row, source, goal, trace, door):
     ts = round(i * door.HOLD_S * 1e9)
     label = SEARCH if source == SEARCH else None
     if (row["frame"] != f"rgb_{i:05d}.png" or row.get("rgb_ok") is not True
@@ -81,6 +82,13 @@ def check_frame(i, row, source, trace, door):
             or row.get("stop_expert") is not None or row.get("demonstration") != label):
         raise ValueError(f"示范第 {i} 窗的帧、动作来源或时序不符")
     start = i * door.PER_STEP
+    # 旧回合没有这些可选字段。有值时必须和真正执行的示范相符。
+    previous = trace[start - 1]["action"] if i else PREV_ACTION_NONE
+    proposed = row.get("action_proposed", row["action_executed"])
+    if (row.get("intent", goal) != goal or row.get("previous", previous) != previous
+            or row.get("action_intervention") is not None
+            or (not row["stop_requested"] and proposed != row["action_executed"])):
+        raise ValueError(f"示范第 {i} 窗的指令或执行历史不符")
     if i and [row["pose_before"][k] for k in "xyz"] != trace[start - 1]["pos"]:
         raise ValueError(f"示范第 {i} 窗的起始位置与遥测不符")
     if [row["pose_gt"][k] for k in "xyz"] != trace[start + door.PER_STEP - 1]["pos"]:
@@ -118,7 +126,7 @@ def read_flight(root, entry, results, door, params):
             or row.get("collision") is not False or row.get("delayed_collision") is not False
             or row.get("hashes") != entry["hashes"] or row.get("instruction") != text
             or row.get("steps") != len(actions) or row.get("spawn") != man["scene"]["spawn"]
-            or (source == SEARCH and row.get("source") != SEARCH)):
+            or ((source == SEARCH or "source" in row) and row.get("source") != source)):
         raise ValueError(f"缺少成功的拟合回执 {folder}")
     # 离线搜索的旧回执没有 READY 和终止字段。有记录时必须与原始飞行一致。
     start = dict(ready=actions[0]["pose_before"], ready_yaw=actions[0]["yaw_before"],
@@ -128,7 +136,7 @@ def read_flight(root, entry, results, door, params):
     score = door.evaluate(goal, actions, trace, coast)
     if len(actions) != man["num_steps"] or not score["success"] or not (score.items() <= row.items()):
         raise ValueError(f"示范未通过门洞验收 {folder}")
-    images = tuple(check_frame(i, a, source, trace, door) for i, a in enumerate(actions))
+    images = tuple(check_frame(i, a, source, goal, trace, door) for i, a in enumerate(actions))
     return Flight(folder, source, list(door.INSTRUCTIONS).index(goal), pair, images,
                   tuple(a["action_executed"] for a in actions))
 

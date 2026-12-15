@@ -165,6 +165,10 @@ class TrainEntryTests(unittest.TestCase):
         out = self.root / "runs/unit"
 
         def train_student(cmd, env):
+            if "--verify" in cmd:
+                self.assertEqual(list(cmd)[-2:], ["--verify", out])
+                self.assertEqual(env["CUDA_VISIBLE_DEVICES"], "")
+                return
             self.assertEqual(list(map(str, cmd)), [str(self.paths["py_vlm"]), "-m", "proto.doorway_training", str(out)])
             self.assertEqual(env["CUDA_VISIBLE_DEVICES"], "0")
             self.assertEqual(env["UAVRGB_DOORWAY_FIT"], str(self.root / "fit.json"))
@@ -177,7 +181,7 @@ class TrainEntryTests(unittest.TestCase):
 
         with mock.patch.object(train, "_run_cmd", side_effect=train_student) as call:
             self.assertEqual(self.main("doorway")[0], 0)
-        call.assert_called_once()
+        self.assertEqual(call.call_count, 2)
         self.assertEqual(json.loads((out / "summary.json").read_text())["doorway"]["updates"], 432)
 
     def test_same_fit_list_cannot_hide_a_different_training_run(self):

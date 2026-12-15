@@ -119,6 +119,8 @@ class TestRunDoorway(unittest.TestCase):
         self.assertTrue(row["success"])
         self.assertFalse(row["collision"])
         self.assertEqual(row["valid_path_m"], row["path_m"])
+        self.assertEqual(row["valid_action_switches_per_m"], row["action_switches_per_m"])
+        self.assertEqual(row["valid_safe_steps_per_m"], row["safe_steps_per_m"])
         self.assertEqual(row["valid_min_voxel_center_m"], row["min_voxel_center_m"])
         occ.sweep.assert_not_called()
         self.assertIn("codec", row["replay_error"])
@@ -155,6 +157,16 @@ class TestRunDoorway(unittest.TestCase):
         trace = [{"pos": origin}] * door.PER_STEP
         with self.assertRaisesRegex(ValueError, "碰撞"):
             run.path_metrics(occ, origin, trace, [], collision=True, delayed_collision=False)
+
+    def test_motion_rates_stop_at_contact_and_keep_legacy_distance(self):
+        actions = [dict(action_executed=1), dict(action_executed=0)]
+        metrics = run.motion_metrics(actions, dict(path_m=1.1, valid_path_m=.2))
+        self.assertAlmostEqual(metrics["action_switches_per_m"], 1 / 1.1)
+        self.assertEqual(metrics["valid_action_switches_per_m"], 5.)
+        self.assertEqual(metrics["valid_safe_steps_per_m"], 5.)
+        zero = run.motion_metrics(actions, dict(path_m=.1, valid_path_m=0.))
+        self.assertIsNone(zero["valid_action_switches_per_m"])
+        self.assertIsNone(zero["valid_safe_steps_per_m"])
 
     def test_invalid_cli_does_not_start_simulation(self):
         for options in ([], ["--instruction", "  "], ["--task", "after", "--instruction", "出门"],

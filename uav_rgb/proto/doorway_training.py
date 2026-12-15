@@ -1,6 +1,7 @@
 """从原始拟合回合联合训练门洞导航网络。统一入口为 train.py doorway。"""
 from hashlib import sha256
 import json
+import math
 import os
 from pathlib import Path
 import sys
@@ -9,7 +10,7 @@ import torch
 from torch.nn import functional as F
 
 from proto import doorway_data as data
-from proto.doorway_student import DoorwayStudent, SCHEMA, SEED, backbone
+from proto.doorway_student import DoorwayStudent, SCHEMA, SEED, backbone, restore_model
 from proto.doorway_vision import DoorwayLanguage, FOCUS, language_digest
 
 EPOCHS, BATCH = 48, 16
@@ -108,11 +109,11 @@ def fit(batch, order, vectors, pair_weight):
     return net.eval(), losses
 
 
-def save_model(path, net, fit_sha, language_sha, vision_sha):
+def save_model(path, net, fit_sha, language_sha, vision_sha, loss):
     if not all(torch.isfinite(v).all() for v in net.state_dict().values()):
         raise ValueError("不保存含非有限参数的模型")
     with path.open("xb") as file:
-        torch.save(dict(schema=SCHEMA, state=net.state_dict(), fit_sha256=fit_sha, seed=SEED,
+        torch.save(dict(schema=SCHEMA, state=net.state_dict(), fit_sha256=fit_sha, seed=SEED, loss=loss,
                         language_sha256=language_sha, vision_sha256=vision_sha, prompt=FOCUS), file)
 
 
@@ -129,9 +130,36 @@ def original_examples(flights):
     seen = set()
     mask = []
     for sample in flights:
-        mask.append(sample.source == data.PRIMARY and sample.folder not in seen)
-        seen.add(sample.folder)
+        key = sample.images, sample.actions
+        original = sample.source == data.PRIMARY and key not in seen
+        mask.append(original)
+        if original:
+            seen.add(key)
     return torch.tensor(mask)
+
+
+def verify_receipt(out, fit_path, loss):
+    """工具解释器没有 PyTorch，在训练环境的独立 CPU 进程中核对最终产物。"""
+    receipt = json.loads((out / "fit.json").read_bytes())
+    flights, phrases, order = data.read_fit(fit_path)
+    mate, _ = data.pair_indices(flights, order)
+    pairs = int((mate >= 0).sum()) // 2
+    if len(order) != EPOCHS or (PAIR_WEIGHT[loss] and not pairs):
+        raise ValueError("门洞训练回执与示范对或句序不符")
+    path = out / "student.pt"
+    record = torch.load(path, weights_only=True, map_location="cpu")
+    expected = dict(seed=SEED, loss=loss, pair_weight=PAIR_WEIGHT[loss], rewrite_offsets=list(OFFSETS),
+                    episodes=len(flights), pairs=pairs, updates=EPOCHS * math.ceil(len(flights) / BATCH),
+                    frames=sum(len(f.actions) for f in flights), original=int(original_examples(flights).sum()),
+                    unique_images=len({key for f in flights for key in f.images}), phrase_pairs=len(phrases),
+                    checkpoint=str(path), model_sha256=sha256(path.read_bytes()).hexdigest(),
+                    fit_sha256=sha256(fit_path.read_bytes()).hexdigest(), language_sha256=record["language_sha256"],
+                    vision_sha256=record["vision_sha256"])
+    if (type(receipt.get("last_loss")) is not float or not math.isfinite(receipt["last_loss"])
+            or record.get("loss") != loss or record["fit_sha256"] != expected["fit_sha256"]
+            or any(type(receipt.get(k)) is not type(v) or receipt[k] != v for k, v in expected.items())):
+        raise ValueError("门洞训练回执与实际训练配置或权重不符")
+    restore_model(record, receipt["language_sha256"], receipt["vision_sha256"])
 
 
 def train(out):
@@ -146,6 +174,9 @@ def train(out):
     loss = os.environ["UAVRGB_DOORWAY_LOSS"]
     if PAIR_WEIGHT[loss] and not (mate >= 0).any():
         raise ValueError("配对监督需要至少一组同图同历史、实际动作不同的示范")
+    reference = original_examples(flights)
+    if {a for i, f in enumerate(flights) if reference[i] for a in f.actions} != set(range(4)):
+        raise ValueError("初始示范须覆盖四种动作")
     language_sha = language_digest(model_dir)
     if out is None:
         print(f"已校验 {len(flights)} 条拟合记录、句序、评分和语言模型摘要。训练时另查原图与视觉模型。")
@@ -153,14 +184,14 @@ def train(out):
     if not torch.cuda.is_available():
         raise RuntimeError("门洞学生训练需要 CUDA")
     batch, vectors, vision_sha = collect_features(flights, phrases, model_dir)
-    batch.update(column=torch.tensor([f.column for f in flights]), reference=original_examples(flights),
+    batch.update(column=torch.tensor([f.column for f in flights]), reference=reference,
                  mate=mate, fork=fork)
     if sha256(path.read_bytes()).hexdigest() != digest:
         raise ValueError("特征提取期间拟合清单被修改")
     print(f"示范 {len(flights)} 条，共 {batch['valid'].sum()} 窗，{len(phrases)} 对原句", flush=True)
     net, losses = fit({k: v.cuda() for k, v in batch.items()}, slots.cuda(), vectors.cuda(), PAIR_WEIGHT[loss])
     dest = out / "student.pt"
-    save_model(dest, net.cpu(), digest, language_sha, vision_sha)
+    save_model(dest, net.cpu(), digest, language_sha, vision_sha, loss)
     receipt = dict(seed=SEED, loss=loss, pair_weight=PAIR_WEIGHT[loss], rewrite_offsets=OFFSETS,
                    episodes=len(flights), frames=int(batch["valid"].sum()),
                    original=int(batch["reference"].sum()), pairs=int((mate >= 0).sum()) // 2,
@@ -173,4 +204,7 @@ def train(out):
 
 
 if __name__ == "__main__":
-    train(None if sys.argv[1] == "--check" else Path(sys.argv[1]))
+    if sys.argv[1] == "--verify":
+        verify_receipt(Path(sys.argv[2]), Path(os.environ["UAVRGB_DOORWAY_FIT"]), os.environ["UAVRGB_DOORWAY_LOSS"])
+    else:
+        train(None if sys.argv[1] == "--check" else Path(sys.argv[1]))
