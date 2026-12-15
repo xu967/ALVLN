@@ -6,9 +6,11 @@
 
 从仓库根运行，D 为项目数据目录。导入需要 pxr，飞行需要 gsplat、transformers 和 CF_SITL_PROC。
 --task after / before 使用已登记的出门或门前指令。--instruction 自由输入不自动打分。
+--student <student.pt> 试用学习策略，替代 --depth-model。保留原有范围授权，原地请求零步结束。
 不支持按米指定行程或去其他目的地，拒绝的请求会写入报告，不启动飞行。
 """
 import argparse
+from functools import partial
 import json
 import math
 from pathlib import Path
@@ -50,18 +52,90 @@ def requests(task, instruction):
     return [(task, doorway.INSTRUCTIONS[task])]
 
 
-def fly(scene, identity, occ, camera, params, vision, folder, text, goal, *, video=False):
+def recording_hashes(folder):
+    names = ("episode_manifest.json", "actions.jsonl", "trace.jsonl", "coast.jsonl")
+    return {name: collect._sha256(folder / name) for name in names}
+
+
+def first_contact(occ, positions, start_index=0):
+    """返回命中段右端的下标和该段首个判碰点。右端遥测可能已经穿过障碍。"""
+    for i in range(start_index + 1, len(positions)):
+        hit, point = occ.sweep(positions[i - 1], positions[i])
+        if hit:
+            return i, point
+    return None, None
+
+
+def path_metrics(occ, origin, trace, coast, *, collision, delayed_collision):
+    """旧字段保留完整遥测。有效里程和体素中心距离只统计到首次判碰点，含该点。"""
+    positions = [origin] + [s["pos"] for s in trace + coast]
+    lengths = [math.dist(a[:2], b[:2]) for a, b in zip(positions, positions[1:])]
+    clearances = [occ.clearance(*p) for p in positions]
+    path, nearest = sum(lengths), min(clearances)
+    valid_path, valid_nearest = path, nearest
+    if collision or delayed_collision:
+        # 冷重放已核对前序窗口。迟碰从 STOP 窗末点起查，不能漏掉首段滑行。
+        start = len(trace) if delayed_collision else len(trace) - doorway.PER_STEP
+        i, point = first_contact(occ, positions, start)
+        if i is None:
+            raise ValueError("碰撞记录与轨迹扫掠不符")
+        to_hit = math.dist(positions[i - 1][:2], point[:2])
+        valid_path = sum(lengths[:i - 1] + [to_hit])
+        valid_nearest = min(min(clearances[:i]), occ.clearance(*point))
+    return {"path_m": path, "min_voxel_center_m": nearest,
+            "valid_path_m": valid_path, "valid_min_voxel_center_m": valid_nearest}
+
+
+def rule_request(vision, text):
     from proto.doorway import DoorwayPolicy
 
-    start = time.perf_counter()
     policy = DoorwayPolicy(vision, text)
-    instruction_ms = (time.perf_counter() - start) * 1000
     if policy.intent == "other":
-        return {"intent": policy.intent, "instruction_ms": instruction_ms, "intent_scores": policy.intent_scores,
-                "rejection": policy.intent_scores["rejection"], "terminal_reason": "instruction_rejected",
+        return None, dict(intent=policy.intent, intent_scores=policy.intent_scores,
+                          rejection=policy.intent_scores["rejection"])
+    return policy, {"intent": policy.intent}
+
+
+def student_request(language, encoder, model, text):
+    from proto.doorway_student import StudentPolicy
+
+    # 授权只决定是否允许移动。模型从单条用户原话独立预测动作及 STOP。
+    language.validate_sentence(text)
+    intent, scores = language.instruction(text)
+    if intent == "stay":
+        return None, {"authorization": "stay"}
+    if intent not in ("after", "before"):
+        return None, dict(authorization="rejected", rejection=scores["rejection"], intent_scores=scores)
+    return StudentPolicy(encoder, model, language.sentence(text)), {"authorization": "move"}
+
+
+def load_controller(args, report):
+    from proto.doorway_vision import DoorwayLanguage, DoorwayVision, language_digest
+
+    if args.student is None:
+        return partial(rule_request, DoorwayVision(args.vlm_model, args.depth_model))
+    from proto.doorway_student import backbone, load_model
+
+    report["student_sha256"] = collect._sha256(args.student)
+    report["language_sha256"] = language_digest(args.vlm_model)
+    encoder, report["vision_sha256"] = backbone()
+    model = load_model(args.student, report["language_sha256"], report["vision_sha256"]).cuda()
+    if collect._sha256(args.student) != report["student_sha256"]:
+        raise ValueError("加载期间学生权重变化")
+    return partial(student_request, DoorwayLanguage(args.vlm_model), encoder, model)
+
+
+def fly(scene, identity, occ, camera, params, controller, folder, text, goal, *, video=False):
+    start = time.perf_counter()
+    policy, info = controller(text)
+    instruction_ms = (time.perf_counter() - start) * 1000
+    if policy is None:
+        reason = "instruction_rejected" if "rejection" in info else "stationary_request"
+        return {**info, "instruction_ms": instruction_ms, "terminal_reason": reason,
                 "steps": 0, "collision": None, "stopped": False, "success": False if goal is not None else None}
 
-    episode = dict(scene, vln={"text": text, "supplied_text": text, "manual_demo": True, "blind_rgb": False})
+    episode = dict(scene, vln={"text": text, "supplied_text": text, "protocol": doorway.PROTOCOL,
+                               "manual_demo": goal is None, "blind_rgb": False})
     man, error = collect.run_episode(
         episode, str(folder), camera, occ, params, policy, doorway.STEPS, doorway.HOLD_S,
         identity=identity, split=identity["split"], split_policy="diag-vln-eval",
@@ -73,17 +147,18 @@ def fly(scene, identity, occ, camera, params, vision, folder, text, goal, *, vid
                       for f in ("actions.jsonl", "trace.jsonl")]
     initial, coast, delayed = doorway.replay(episode, params, occ, actions, trace)
     collect._write_jsonl(folder / "coast.jsonl", coast)
-    samples = [initial["pose"]] + [s["pos"] for s in trace + coast]
-    path = sum(math.dist(a[:2], b[:2]) for a, b in zip(samples, samples[1:]))
+    metrics = path_metrics(occ, initial["pose"], trace, coast,
+                           collision=actions[-1]["collision"], delayed_collision=delayed)
     latency = [a["infer_ms"] for a in actions]
-    result = {"dir": folder.name, "intent": policy.intent, "instruction_ms": instruction_ms,
+    result = {**info, "dir": folder.name, "controller": policy.name, "instruction_ms": instruction_ms,
+              "recording_sha256": recording_hashes(folder),
               "steps": len(actions), "terminal_reason": man["terminal_reason"],
               "success": None, "collision": bool(delayed or actions[-1]["collision"]),
               "stopped": bool(man["stopped_by_agent"]), "delayed_collision": delayed,
-              "path_m": path, "min_voxel_center_m": min(occ.clearance(*p) for p in samples),
+              **metrics,
               "first_infer_ms": latency[0], "infer_p95_ms": collect._percentile(latency, 95),
               "over_budget": sum(v > doorway.HOLD_S * 1000 for v in latency),
-              **vln._action_diagnostics(actions, path)}
+              **vln._action_diagnostics(actions, metrics["path_m"])}
     if goal is not None:
         result.update(doorway.evaluate(goal, actions, trace, coast, delayed_collision=delayed))
     if video:
@@ -102,7 +177,9 @@ def main(argv=None):
     parser.add_argument("--scene", required=True, type=Path)
     parser.add_argument("--out", required=True, type=Path)
     parser.add_argument("--vlm-model", required=True, type=Path)
-    parser.add_argument("--depth-model", required=True, type=Path)
+    controller = parser.add_mutually_exclusive_group(required=True)
+    controller.add_argument("--depth-model", type=Path, help="发布控制器的单目测距模型目录")
+    controller.add_argument("--student", type=Path, help="研究用的门洞学生权重 student.pt")
     parser.add_argument("--video", action="store_true", help="保存 10 Hz 机载姿态回放，含 STOP 后的实际观察段")
     task = parser.add_mutually_exclusive_group(required=True)
     task.add_argument("--task", choices=(*doorway.INSTRUCTIONS, "pair"))
@@ -115,8 +192,10 @@ def main(argv=None):
     args.out.mkdir(parents=True)
     episodes = [{"goal": goal, "instruction": text, "success": None}
                 for goal, text in requests(args.task, args.instruction)]
-    report = {"protocol": "840865.doorway.v1", "n_requested": len(episodes), "seed": doorway.SEED,
-              "scene": str(args.scene), "vlm_model": str(args.vlm_model), "depth_model": str(args.depth_model),
+    report = {"protocol": doorway.PROTOCOL, "n_requested": len(episodes), "seed": doorway.SEED,
+              "scene": str(args.scene), "vlm_model": str(args.vlm_model),
+              "depth_model": str(args.depth_model) if args.depth_model else None,
+              "student": str(args.student) if args.student else None,
               "episodes": episodes}
     collect._write_json_atomic(str(args.out / "requests.json"), report)
     try:
@@ -128,9 +207,7 @@ def main(argv=None):
             raise ValueError("起飞净空不足")
         camera = renderer.make_renderer(scene)
         params = CfSitlParams.from_json()
-        from proto.doorway_vision import DoorwayVision
-
-        vision = DoorwayVision(args.vlm_model, args.depth_model)
+        make_policy = load_controller(args, report)
         if load_apartment(args.scene)[1] != identity:
             raise ValueError("模型加载期间场景发生变化")
     except Exception as exc:  # 资源或环境错误也留在请求分母内。
@@ -140,7 +217,7 @@ def main(argv=None):
         for row in episodes:
             try:
                 folder = args.out / (row["goal"] or "manual")
-                row.update(fly(scene, identity, occ, camera, params, vision, folder,
+                row.update(fly(scene, identity, occ, camera, params, make_policy, folder,
                                row["instruction"], row["goal"], video=args.video))
             except Exception as exc:
                 row["error"] = f"{type(exc).__name__}: {exc}"

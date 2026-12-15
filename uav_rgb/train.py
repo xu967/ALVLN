@@ -2,6 +2,7 @@
 # uav_rgb 唯一实验入口：数据 → 训练 → 评测 → 录像汇总。
 # 参数都在下面的配置区，改字面量，或用同名环境变量临时覆盖：
 #   python3 train.py --check                只检查配置、显卡和依赖文件，打印预计耗时，不启动任何阶段
+#   UAVRGB_DOORWAY_FIT=<拟合清单.json> UAVRGB_SEED=421 python3 train.py doorway
 #   python3 train.py                        locator：场地定位罗盘（图像库定位 + 指令选目标 + 查测地场），建库 → 离线评测 → 闭环对照
 #   python3 train.py direct_vln             端到端 DirectVLN（CLIP-448 + 图文联合注意力 + 因果 ALiBi Transformer）同超参消融与闭环评测
 #   python3 train.py compass                对照：隐式罗盘（一个网络把 指令 + 图像 -> 方位 背下来），训练 → 离线评测
@@ -17,6 +18,7 @@
 from concurrent.futures import ThreadPoolExecutor
 import contextlib
 import difflib
+from hashlib import sha256
 import html
 import json
 import os
@@ -33,7 +35,9 @@ from proto.route_split import TRAIN_SCENES as COMPASS_TRAIN_SCENES, UNSEEN_SCENE
 # 名字 -> 默认值，行尾写取值依据。环境里出现表外的 UAVRGB_* 会拒绝启动，免得拼错的开关悄悄不生效。
 ENV_REGISTRY = {
     # ---- 运行 ----
-    "UAVRGB_MODE": "locator",                           # locator | compass | direct_vln | s1_subgoal | s1_direct | g3_vlm
+    "UAVRGB_MODE": "locator",                           # 可用模式见 MODES
+    "UAVRGB_DOORWAY_FIT": "",                          # 从门洞示范原图、原句和执行记录联合训练
+    "UAVRGB_DOORWAY_LOSS": "paired",                   # imitation 对照只去掉分歧窗配对监督
     "UAVRGB_NAME": "",                                  # 输出目录名；空 = exp-<模式>-<月日-时分>
     "UAVRGB_OUT_ROOT": "/root/rivermind-data/uav_rgb",  # 产物都放数据盘：根分区只剩 1.5G，rivermind-fs 的 inode 已满
     "UAVRGB_GPU": "",                    # 单卡自动按当前 UUID 锁定，多卡显式指定
@@ -97,13 +101,14 @@ REPO_ROOT = Path(__file__).resolve().parent
 TRAIN_SCENES = ("sage3d_840139", "sage3d_841012", "sage3d_841150")  # 840865 / 841980 留作未见场景
 VAL_SCENE = "sage3d_839992"                                         # 只取它的 train split 选模
 S1_MODES = ("s1_subgoal", "s1_direct")
-MODES = ("locator", "compass", "direct_vln", *S1_MODES, "g3_vlm")
+MODES = ("locator", "compass", "direct_vln", "doorway", *S1_MODES, "g3_vlm")
 # 隐式罗盘在前 4 个场景上训练，后 3 个它从没见过。定位器不训练图像模型，7 个场景都只建图像库。840818 封存，不在这里。
 STUDENT_ROUTES = str(STUDENT_END)
 # 闭环对照的任务组，每条臂各飞多少集。各组飞什么写在 _closed_loop_plan 里；这里的集数只用来按要飞的组折算预计耗时。
 GROUP_EPISODES = {"fresh": 60, "holdout": 60, "final": 60, "seen_test": 13, "unseen": 21, "pairs": 22}
 # 每个阶段在 RTX 2080 Ti 上的实测分钟数，--check 用它们报预计耗时。
 STAGE_MINUTES = {"collect": 7.5, "train": 6.5, "eval": 7.5, "vlm": 8.5, "gallery": 0.5,
+                 "doorway_features": 2.5, "doorway_train": .5,
                  "compass_data": 105.0, "compass_train": 30.0, "compass_eval": 2.0,  # compass_data 是 7 个场景（24.1 万个位姿）全部重做的时间
                  "locator_eval": 6.0, "direct_dagger": 4.5, "direct_train": 14.0, "direct_eval": 34.0}
 # 闭环对照的标定：2026-12-02 单卡、4 个 run_vln、每个种子 6 条臂 × 153 集 = 918 集，
@@ -243,6 +248,17 @@ def _scene_assets(scene_paths):
 def _preflight(mode):
     """启动前把要用到的文件查一遍，缺哪个一次列全。"""
     p = _paths()
+    if mode == "doorway":
+        fit = Path(os.environ["UAVRGB_DOORWAY_FIT"])
+        if not fit.is_absolute() or not fit.is_file():
+            raise SystemExit("UAVRGB_DOORWAY_FIT 需要指向已有拟合清单的绝对路径")
+        if os.environ["UAVRGB_SEED"] != "421":
+            raise SystemExit("门洞实验固定 UAVRGB_SEED=421")
+        if os.environ["UAVRGB_DOORWAY_LOSS"] not in ("paired", "imitation"):
+            raise SystemExit("UAVRGB_DOORWAY_LOSS 只能是 paired 或 imitation")
+        if not p["py_vlm"].is_file() or not Path(os.environ["UAVRGB_VLM_MODEL"]).is_dir():
+            raise SystemExit("门洞训练需要本地 4B 模型和对应的 Python 环境")
+        return
     required = [p["py_tools"], p["py_3dgs"]]
     if mode in ("locator", "compass"):
         required += [p["py_vlm"]]
@@ -320,6 +336,8 @@ def _eval_groups():
 
 
 def _eta_stages(mode):
+    if mode == "doorway":
+        return ["doorway_features", "doorway_train"]
     data = ["compass_data"] if mode in ("locator", "compass") and _compass_scenes_to_make() else []
     if mode == "locator":
         return [*data, "locator_eval", "closed_loop", "gallery"]
@@ -650,7 +668,6 @@ G3_CF_SOURCE_SHA256 = "72a742f577ab0a2ae868c7debf2e096c62a6d5b5b6c87aa78020a9550
 
 def _build_unseen_vlm_cf_scene(out_json):
     """从 840865 取出 11 月 23 日登记的一对同起点、不同目标的指令（tr_74/7 与 tr_87/8），写成一个两条航线的场景。"""
-    from hashlib import sha256
     from importlib import import_module
 
     vln = import_module("sim.3dgs.vln")
@@ -848,11 +865,29 @@ def run_stage_direct_vln(run_dir, env):
     return json.loads((run_dir / "closed_loop_summary.json").read_text())
 
 
+def run_stage_doorway(run_dir, env):
+    train_env = dict(env, CUDA_VISIBLE_DEVICES=env["UAVRGB_GPU_TRAIN"])
+    _run_cmd([_paths()["py_vlm"], "-m", "proto.doorway_training", run_dir], train_env)
+    receipt = json.loads((run_dir / "fit.json").read_bytes())
+    checkpoint = run_dir / "student.pt"
+    fit = Path(env["UAVRGB_DOORWAY_FIT"])
+    # 两个消融实验共用同一个拟合清单，仅凭清单和权重摘要无法区分。
+    if (receipt.get("loss") != env["UAVRGB_DOORWAY_LOSS"] or receipt.get("seed") != int(env["UAVRGB_SEED"])
+            or type(receipt.get("updates")) is not int or receipt["updates"] <= 0):
+        raise ValueError("门洞训练回执与指定的损失、种子或更新次数不符")
+    if (receipt.get("checkpoint") != str(checkpoint) or not checkpoint.is_file()
+            or receipt.get("model_sha256") != sha256(checkpoint.read_bytes()).hexdigest()
+            or receipt.get("fit_sha256") != sha256(fit.read_bytes()).hexdigest()):
+        raise ValueError("门洞训练回执与权重或拟合清单不符")
+    return receipt
+
+
 # 模式 -> 要跑的阶段。用 lambda 包一层，测试给阶段函数打桩时这里取到的是替身。
 RUNNERS = {
     "locator": lambda run_dir, env: run_stage_locator(run_dir, env),
     "compass": lambda run_dir, env: run_stage_compass(run_dir, env),
     "direct_vln": lambda run_dir, env: run_stage_direct_vln(run_dir, env),
+    "doorway": run_stage_doorway,
     "s1_subgoal": lambda run_dir, env: run_stage_s1(run_dir, env, g0_mode="subgoal"),
     "s1_direct": lambda run_dir, env: run_stage_s1(run_dir, env, g0_mode="direct"),
     "g3_vlm": lambda run_dir, env: run_stage_g3_vlm(run_dir, env, Path(os.environ["UAVRGB_STUDENT_CKPT"].strip())),
@@ -863,7 +898,8 @@ def _execute(mode, run_dir):
     started = time.time()
     summary = {"schema": "uavrgb.unified_train_summary.v1", "mode": mode, "run_dir": str(run_dir)}
     summary[mode] = RUNNERS[mode](run_dir, _base_env())
-    summary["video_gallery"] = build_video_gallery(run_dir)
+    if mode != "doorway":
+        summary["video_gallery"] = build_video_gallery(run_dir)
     summary["elapsed_s"] = round(time.time() - started, 2)
     (run_dir / "summary.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False) + "\n")
     print(json.dumps(summary, indent=2, ensure_ascii=False), flush=True)
@@ -875,6 +911,9 @@ def main(argv=None):
     _preflight(mode)
     _print_config(mode, run_dir)
     if check_only:
+        if mode == "doorway":
+            _run_cmd([_paths()["py_vlm"], "-m", "proto.doorway_training", "--check"],
+                     dict(_base_env(), CUDA_VISIBLE_DEVICES=""))
         print("[train.py] --check 通过，没有启动任何阶段。", flush=True)
         return 0
 

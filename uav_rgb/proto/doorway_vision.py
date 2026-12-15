@@ -1,4 +1,5 @@
-"""穿门原型的两个本地模型。文字只解析一次，视觉问题不含指令或任务标签。"""
+"""门洞任务的语言模型和发布控制器的单目测距模型。"""
+import hashlib
 from pathlib import Path
 import re
 import sys
@@ -59,10 +60,26 @@ MIN_CONFIDENCE = .70
 DISTANCE = re.compile(r"(?:\d+(?:\.\d+)?|[零〇一二两三四五六七八九十百千万半]+)\s*"
                       r"(?:公里|公尺|公分|分米|厘米|毫米|米(?!色)|(?:km|dm|cm|mm|m)(?![a-z]))", re.IGNORECASE)
 DEPTH_WEIGHTS = "depth_anything_v2_metric_hypersim_vits.pth"
+FOCUS = "请理解用户最终希望无人机停在哪里，再概括这个飞行任务。\n用户原话：\n"
 
 
-class DoorwayVision:
-    def __init__(self, vlm_dir, depth_dir):
+def language_digest(root):
+    """将学生的拟合特征绑定到生成它的权重、分词器和聊天模板。"""
+    files = sorted(p for p in Path(root).iterdir() if p.suffix in (".safetensors", ".json", ".jinja")
+                   or p.name == "merges.txt")
+    names = {p.name for p in files}
+    if not {"config.json", "tokenizer.json"} <= names or not any(p.suffix == ".safetensors" for p in files):
+        raise ValueError("缺少本地语言模型权重、配置或分词器")
+    digest = hashlib.sha256()
+    for path in files:
+        digest.update(path.name.encode())
+        with path.open("rb") as file:
+            digest.update(hashlib.file_digest(file, "sha256").digest())
+    return digest.hexdigest()
+
+
+class DoorwayLanguage:
+    def __init__(self, vlm_dir):
         from transformers import AutoProcessor, Qwen3VLForConditionalGeneration
 
         self.processor = AutoProcessor.from_pretrained(vlm_dir, local_files_only=True)
@@ -73,10 +90,8 @@ class DoorwayVision:
         self.vlm = Qwen3VLForConditionalGeneration.from_pretrained(
             vlm_dir, dtype=torch.float16, device_map="cuda:0", attn_implementation="sdpa", local_files_only=True,
         ).eval()
-        self.depth = _load_depth(Path(depth_dir))
 
-    @torch.inference_mode()
-    def _scores(self, prompt, rgb=None):
+    def _inputs(self, prompt, rgb=None):
         content = []
         if rgb is not None:
             content.append({"type": "image", "image": Image.fromarray(rgb).resize((384, 384))})
@@ -87,6 +102,29 @@ class DoorwayVision:
         ).to("cuda")
         if "pixel_values" in inputs:
             inputs["pixel_values"] = inputs["pixel_values"].half()
+        return inputs
+
+    def validate_sentence(self, text):
+        if not isinstance(text, str) or not text.strip() or len(text.encode()) > 128:
+            raise ValueError("学生需要非空指令，最多 128 个 UTF-8 字节")
+        tokenizer = self.processor.tokenizer
+        if set(tokenizer.encode(text, add_special_tokens=False)).intersection(tokenizer.all_special_ids):
+            raise ValueError("指令不能包含模型保留标记")
+
+    @torch.inference_mode()
+    def sentence(self, text):
+        """取首个生成词之前的隐藏向量。授权选项和门侧判断不进入学生。"""
+        self.validate_sentence(text)
+        inputs = self._inputs(FOCUS + text)
+        hidden = self.vlm.model(**inputs, use_cache=False).last_hidden_state
+        vector = hidden[:, -1].float()
+        if vector.shape != (1, 2560) or not torch.isfinite(vector).all():
+            raise ValueError("指令向量无效")
+        return vector
+
+    @torch.inference_mode()
+    def _scores(self, prompt, rgb=None):
+        inputs = self._inputs(prompt, rgb)
         logits = self.vlm(**inputs, logits_to_keep=1).logits[0, -1].float()
         scores = logits[self.letters].softmax(0).tolist()
         if not np.isfinite(scores).all():
@@ -122,6 +160,12 @@ class DoorwayVision:
         if max(limit[2:]) > MIN_CONFIDENCE:
             return "other", dict(scores, rejection="outside_scope")
         return ("after" if side[0] > side[1] else "before"), scores
+
+
+class DoorwayVision(DoorwayLanguage):
+    def __init__(self, vlm_dir, depth_dir):
+        super().__init__(vlm_dir)
+        self.depth = _load_depth(Path(depth_dir))
 
     def panel_score(self, rgb):
         return self._scores(PANEL, rgb)[3]

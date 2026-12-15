@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """train.py 的配置检查、预检和收尾标记（不启动任何阶段，不碰 GPU）。"""
 import contextlib
+from hashlib import sha256
 import importlib
 import io
 import json
@@ -133,6 +134,79 @@ class TrainEntryTests(unittest.TestCase):
                 self.assertTrue(run_dir.name.startswith(f"exp-{mode.replace('_', '-')}-"))
         with self.assertRaisesRegex(SystemExit, "未知模式"):
             train._load_config(["openfly_eval"])
+
+    def test_doorway_requires_a_fit_list_and_no_flying_executable(self):
+        with self.assertRaisesRegex(SystemExit, "UAVRGB_DOORWAY_FIT"):
+            self.main("doorway", "--check")
+        fit = self.root / "fit.json"
+        fit.write_text("{}")
+        os.environ.update(UAVRGB_DOORWAY_FIT=str(fit), UAVRGB_VLM_MODEL=str(self.root), UAVRGB_SEED="421")
+        for key in ("infer_bin", "cf_sitl_proc", "py_3dgs"):
+            self.paths[key].unlink()
+        with mock.patch.object(train, "_run_cmd") as check:
+            self.assertEqual(self.main("doorway", "--check")[0], 0)
+        command, env = check.call_args.args
+        self.assertEqual(command, [self.paths["py_vlm"], "-m", "proto.doorway_training", "--check"])
+        self.assertEqual(env["CUDA_VISIBLE_DEVICES"], "")
+        self.assertEqual(env["UAVRGB_DOORWAY_LOSS"], "paired")
+        with mock.patch.dict(os.environ, UAVRGB_DOORWAY_LOSS="imitation"), mock.patch.object(train, "_run_cmd"):
+            self.assertEqual(self.main("doorway", "--check")[0], 0)
+        self.assertFalse((self.root / "runs/unit").exists())
+        with mock.patch.dict(os.environ, UAVRGB_DOORWAY_LOSS="hardcoded"), self.assertRaisesRegex(SystemExit, "LOSS"):
+            self.main("doorway", "--check")
+        os.environ["UAVRGB_SEED"] = "0"
+        with self.assertRaisesRegex(SystemExit, "421"):
+            self.main("doorway", "--check")
+
+    def test_doorway_trains_in_the_model_environment_and_returns_its_receipt(self):
+        os.environ.update(UAVRGB_DOORWAY_FIT=str(self.root / "fit.json"), UAVRGB_SEED="421",
+                          UAVRGB_VLM_MODEL=str(self.root))
+        (self.root / "fit.json").write_text("{}")
+        out = self.root / "runs/unit"
+
+        def train_student(cmd, env):
+            self.assertEqual(list(map(str, cmd)), [str(self.paths["py_vlm"]), "-m", "proto.doorway_training", str(out)])
+            self.assertEqual(env["CUDA_VISIBLE_DEVICES"], "0")
+            self.assertEqual(env["UAVRGB_DOORWAY_FIT"], str(self.root / "fit.json"))
+            checkpoint = out / "student.pt"
+            checkpoint.write_bytes(b"student")
+            receipt = dict(updates=432, seed=421, loss="paired", checkpoint=str(checkpoint),
+                           model_sha256=sha256(b"student").hexdigest(),
+                           fit_sha256=sha256(b"{}").hexdigest())
+            (out / "fit.json").write_text(json.dumps(receipt))
+
+        with mock.patch.object(train, "_run_cmd", side_effect=train_student) as call:
+            self.assertEqual(self.main("doorway")[0], 0)
+        call.assert_called_once()
+        self.assertEqual(json.loads((out / "summary.json").read_text())["doorway"]["updates"], 432)
+
+    def test_same_fit_list_cannot_hide_a_different_training_run(self):
+        checkpoint = self.root / "student.pt"
+        checkpoint.write_bytes(b"student")
+        fit = self.root / "examples.json"
+        fit.write_text("{}")
+        env = dict(UAVRGB_GPU_TRAIN="0", UAVRGB_DOORWAY_FIT=str(fit), UAVRGB_DOORWAY_LOSS="paired",
+                   UAVRGB_SEED="421")
+        receipt = dict(updates=432, seed=421, loss="paired", checkpoint=str(checkpoint),
+                       model_sha256=sha256(b"student").hexdigest(), fit_sha256=sha256(b"{}").hexdigest())
+        for change in (dict(loss="imitation"), dict(seed=0), dict(updates=0), dict(updates=True), dict(updates=None)):
+            (self.root / "fit.json").write_text(json.dumps(dict(receipt, **change)))
+            with self.subTest(change=change), mock.patch.object(train, "_run_cmd"), self.assertRaisesRegex(ValueError, "回执"):
+                train.run_stage_doorway(self.root, env)
+
+    def test_incomplete_doorway_receipt_does_not_mark_training_successful(self):
+        fit = self.root / "fit.json"
+        fit.write_text("{}")
+        os.environ.update(UAVRGB_DOORWAY_FIT=str(fit), UAVRGB_SEED="421", UAVRGB_VLM_MODEL=str(self.root))
+        out = self.root / "runs/unit"
+
+        def missing_checkpoint(cmd, env):
+            (out / "fit.json").write_text('{"updates":432}')
+
+        with mock.patch.object(train, "_run_cmd", side_effect=missing_checkpoint), self.assertRaisesRegex(ValueError, "回执"):
+            self.main("doorway")
+        self.assertIn("rc=1", (out / "DONE").read_text())
+        self.assertFalse((out / "summary.json").exists())
 
     def test_run_dir_with_artifacts_is_refused(self):
         run_dir = self.root / "runs/unit"

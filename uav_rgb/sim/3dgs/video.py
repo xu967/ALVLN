@@ -28,6 +28,7 @@ if _TOOLS not in sys.path:
     sys.path.insert(0, _TOOLS)
 scene_mod = importlib.import_module("sim.3dgs.scene")
 planner_mod = importlib.import_module("sim.3dgs.planner")
+doorway_video = importlib.import_module("sim.3dgs.doorway_video")
 import e1_body  # noqa: E402 - E1 机体部件表 + 着色投影 / 顶视图标，与 Gazebo 顶视同一份
 import view_layout as vl  # noqa: E402 - 与 record_views 共用的 1280×720 版式
 
@@ -44,8 +45,7 @@ TOP_MARGIN_M = 3.0     # 顶视用占据代理 2D 地图（3DGS 从上往下渲�
 #                          地图窗口 = spawn–waypoint 包围盒各向外扩 3 m，到达半径 2 m 圈和两侧建筑都在图里
 HOLD_END_S = 1.5       # 结尾定格秒数（写 SUCCESS/COLLISION 大字），与 record_views.compose 默认一致，短片里结果停得住
 KEYFRAMES = 4          # 关键帧 PNG：首、1/3、2/3、末（末 = 定格帧，带结果字），预览用
-# 跟随格里的机体：e1_body.PARTS（与 sim/worlds/uav_rgb_e1.sdf 的 19 件 visual 一致）按真实位姿着色投影，
-# roll/pitch 可见；以前是黄色线框（更早是固定 6 px 圆）。顶视地图上的机体是 e1_body.draw_top_icon，与 Gazebo 顶视同一图标。
+# 跟随格按实际姿态投影 e1_body.PARTS 的 23 件部件，保留横滚和俯仰。
 # 顶视地图配色：中灰底 + 深灰占据，白字黑边标签在上面读得出；轨迹黄与 Gazebo 顶视 trail 同色。
 MAP_BG, MAP_GRID, MAP_OCC = (150, 150, 150), (168, 168, 168), (55, 55, 55)
 MAP_TRAIL, MAP_GOAL, MAP_PRED_GOAL, MAP_SPAWN = (0, 255, 255), (0, 0, 220), (0, 140, 255), (0, 160, 0)
@@ -182,7 +182,7 @@ class _TopMap:
     拼在一起时轨迹读法相同；路线大多沿 +x，也正好用满 16:9 的宽。
     """
 
-    def __init__(self, scene, occ, extra_xy=(), s=1, pred_goal=None, goal_visible=True, shortest=None):
+    def __init__(self, scene, occ, extra_xy=(), s=1, pred_goal=None, goal_visible=True, shortest=None, doors=None):
         """extra_xy：也要落在图里的点（整条轨迹）；多路线的 A* 绕行会跑出 spawn–waypoint 包围盒。
         pred_goal：grounder 预测的目标点（与真值 waypoint 不同时以橙色圈标出，防止错目标伪装成到达真目标）。
         shortest：起点到目标的最短路 [(x, y), ...]，画成浅绿细线，轨迹偏没偏一眼能看出来。
@@ -192,6 +192,8 @@ class _TopMap:
         self.s, self.w, self.h = s, vl.CW * s, vl.CH * s
         sp, wp = scene["spawn"], scene.get("waypoint") or {}
         pts = [(sp["x"], sp["y"])] + [(float(x), float(y)) for x, y in extra_xy]
+        for line in (doors or {}).values():
+            pts.extend(line)
         goal_visible = goal_visible and "x" in wp and "y" in wp
         if goal_visible:
             pts.append((wp["x"], wp["y"]))
@@ -233,7 +235,12 @@ class _TopMap:
             cv2.circle(self.base, self.px(wp["x"], wp["y"]), 5 * s, MAP_GOAL, -1)
         cv2.circle(self.base, self.px(sp["x"], sp["y"]), 5 * s, MAP_SPAWN, -1)                              # spawn
         # 图例放左上、TOP 标签（paste 写在 y=22）之下，与 Gazebo 顶视图例同位置（record_views.LEGEND_TOP）。
-        legend = [("trail", MAP_TRAIL), ("told direction / believed goal", MAP_TOLD)]
+        legend = [("trail", MAP_TRAIL)]
+        if doors is None:
+            legend.append(("told direction / believed goal", MAP_TOLD))
+        if doors:
+            self._draw_doors(cv2, doors)
+            legend += [("#129 corridor exit", MAP_GOAL), ("#125 bathroom", MAP_TOLD)]
         if goal_visible:
             legend.append(("GT goal r=%gm" % reach, MAP_GOAL))
         if shortest and goal_visible:
@@ -255,6 +262,15 @@ class _TopMap:
     def px(self, x, y):
         return (int(round(self.w / 2 + (x - self.cx) / self.scale)),
                 int(round(self.h / 2 - (y - self.cy) / self.scale)))
+
+    def _draw_doors(self, cv2, doors):
+        for key, (start, end) in doors.items():
+            color = MAP_GOAL if key == "129" else MAP_TOLD
+            x, y = self.px(*end)
+            cv2.line(self.base, self.px(*start), (x, y), color, 3 * self.s, cv2.LINE_AA)
+            offset = -48 if key == "129" else 6
+            at = (x + offset * self.s, y - 3 * self.s)
+            cv2.putText(self.base, "#" + key, at, cv2.FONT_HERSHEY_SIMPLEX, .47 * self.s, color, self.s, cv2.LINE_AA)
 
     def draw(self, path_xy, yaw, bearing_bin=None, goal_vec=None, pose_est=None, decision_pose=None):
         """轨迹 + 当前位置的四旋翼图标（e1_body.draw_top_icon，按比例、最小 18·s px；图右 = +x、图上 = +y）。
@@ -367,17 +383,33 @@ def _decision_windows(trace, steps, initial_quat):
     return states, segments
 
 
+def _captured_frame(raw, ts, renderer):
+    h, w = raw.shape[:2]
+    note = f"decision RGB {ts / 1e9:.2f}s" if ts is not None else "decision RGB"
+    label = f"ONBOARD | CAPTURED RGB {w}x{h} HFOV {renderer.fov_deg:.0f}deg"
+    return raw, label, note
+
+
 def _onboard_frame(cv2, ep_dir, action, state, renderer, mount, n2w, level):
     raw = _decision_rgb(cv2, ep_dir, action)
     if raw is not None:
-        h, w = raw.shape[:2]
-        ts = action.get("rgb_ts")
-        note = f"decision RGB {ts / 1e9:.2f}s" if ts is not None else "decision RGB"
-        label = f"ONBOARD | CAPTURED RGB {w}x{h} HFOV {renderer.fov_deg:.0f}deg"
-        return raw, label, note
+        return _captured_frame(raw, action.get("rgb_ts"), renderer)
     view = scene_mod.viewmat_from_quat(state["pos"], state["quat"], mount, n2w, level_horizon=level)
     image = _render(renderer, renderer.width, renderer.height, view=view)
     return image, "ONBOARD | RE-RENDERED", f"replay pose {state['t']:.2f}s"
+
+
+def _captures(cv2, folder, renderer, manifest, actions):
+    # 编码器会覆盖旧片。全部决策图核验通过后才打开，回放直接用已核验的像素。
+    strict = doorway_video.applies(manifest)
+    captures = {}
+    for i, action in enumerate(actions):
+        raw = _decision_rgb(cv2, folder, action)
+        if strict:
+            doorway_video.check_capture(i, action, raw)
+        if raw is not None:
+            captures[action["rgb_ts"]] = _captured_frame(raw, action["rgb_ts"], renderer)
+    return captures
 
 
 def compose_onboard_replay(folder, renderer, scene, manifest, actions, trace):
@@ -386,21 +418,29 @@ def compose_onboard_replay(folder, renderer, scene, manifest, actions, trace):
     if not trace or any(not math.isclose(row["t"], i / VIEW_FPS, abs_tol=1e-8)
                         for i, row in enumerate(trace, 1)):
         raise ValueError("需要从 READY 后 0.1 s 开始的连续 10 Hz 遥测")
+    if doorway_video.applies(manifest):
+        doorway_video.check_renderer(manifest, renderer)
+        split = len(actions) * doorway_video.doorway.PER_STEP
+        doorway_video.check_flight(manifest, actions, trace[:split], trace[split:])
     camera = manifest["camera"]
     start = {"pos": [actions[0]["pose_before"][k] for k in "xyz"],
              "quat": manifest["initial_body_quat_wxyz"], "t": 0.}
-    captured = {a["rgb_ts"]: a for a in actions}
+    captured = _captures(cv2, folder, renderer, manifest, actions)
+    if captured and max(captured) > round(trace[-1]["t"] * 1e9):
+        raise ValueError("决策 RGB 超出回放时段")
     path = os.path.join(folder, "onboard_replay.mp4")
     writer = vl.VideoSink(cv2, path, VIEW_FPS, (renderer.width, renderer.height), crf=18)
     try:
-        for sample in [start, *trace]:
-            action = captured.get(round(sample["t"] * 1e9), {})
-            frame, _, _ = _onboard_frame(cv2, folder, action, sample, renderer, camera["mount"],
-                                         scene.get("_nav_to_world"), camera["level_horizon"])
+        # 10 Hz 已经校验。按样点取原图，避免遥测的纳秒级浮点误差把决策帧换成重渲染。
+        for index, sample in enumerate([start, *trace]):
+            original = captured.get(round(index * 1e9 / VIEW_FPS))
+            frame, _, _ = original or _onboard_frame(cv2, folder, {}, sample, renderer, camera["mount"],
+                                                     scene.get("_nav_to_world"), camera["level_horizon"])
             writer.write(frame)
     finally:
         writer.release()
-    return {"video": os.path.basename(path), "frames": len(trace) + 1, "fps": VIEW_FPS, "backend": writer.backend}
+    return {"video": os.path.basename(path), "frames": len(trace) + 1, "fps": VIEW_FPS, "backend": writer.backend,
+            "decision_frames": len(captured), "rendered_frames": len(trace) + 1 - len(captured)}
 
 
 def _target_label(evidence, task, show_gt):
@@ -440,6 +480,11 @@ def _grounding_line(action, evidence):
 
 def _told_line(action, evidence, vlm_episode, direct_entry=None):
     """状态面板的一行：这一步被告知目标在哪个方向。罗盘、定位器、DirectVLN 与真值方位统一可读化输出。"""
+    if action.get("door_phase") and action.get("intent"):
+        return f"Intent {action['intent']} | {action['door_phase']}"
+    prob = action.get("stop_prob", action.get("p_stop"))
+    if isinstance(prob, (int, float)) and ("p_stop" in action or "previous" in action):
+        return f"Student | stop {prob:.2f}"
     if direct_entry or action.get("stop_prob") is not None:
         d_ent = direct_entry or {}
         sp = action.get("stop_prob", d_ent.get("raw_stop_prob"))
@@ -482,7 +527,7 @@ def _direct_prob_line(direct_entry) -> str:
 
 def _action_status(action, executed, direct, hit):
     fields = []
-    proposed = action.get("action_proposed")
+    proposed = action.get("action_proposed", action.get("proposed"))
     if proposed is not None:
         fields.append(f"Model {vl.action_style(proposed)[0]} -> {vl.action_style(executed)[0]}")
     if action.get("stop_requested") or action.get("stop_source"):
@@ -525,7 +570,7 @@ def compose_views_video(ep_dir, scene, renderer, mount, occ, out_path=None, png_
 
     左上 FOLLOW：同一 3DGS，只跟位置与偏航，机体后方 FOLLOW_BACK_M、上方 FOLLOW_UP_M，格子原生分辨率
     渲染，叠 E1 机体着色投影；右上 TOP：占据代理的 XY 投影、轨迹和机体图标。
-    左下 ONBOARD：截取决策时保存的相机帧，在该动作窗口保持。旧档缺帧时按轨迹重渲染并标注。
+    左下 ONBOARD：门洞任务在决策时刻核验原图，其余时刻重渲染。其他任务在动作窗保持决策帧。
     右下：状态面板（路线/步数、位置、速度/姿态、模型建议、执行动作、动作时间线和结局）。
     quality：view_layout.VIDEO_QUALITY 档名（None = 默认 / 环境变量）：high 档画布 2560×1440，FOLLOW / TOP 按
     2× 原生渲染，ONBOARD 仍从原始相机帧放大，3DGS 超采样取档位的 ssaa。
@@ -541,18 +586,35 @@ def compose_views_video(ep_dir, scene, renderer, mount, occ, out_path=None, png_
     trace = _read_jsonl(os.path.join(ep_dir, "trace.jsonl"))
     if not trace:
         raise RuntimeError(f"{ep_dir} 没有 trace.jsonl（只有 --dynamics cf_sitl 的采集集才有）")
-    frames = _video_trace(trace)
     actions = _read_jsonl(os.path.join(ep_dir, "actions.jsonl"))
     steps = {a["step"]: a for a in actions}
-    grounding_steps = {a["step"]: a for a in _read_jsonl(os.path.join(ep_dir, "grounding_trace.jsonl"))}
-    direct_trace_path = os.path.join(ep_dir, "direct_dino_trace.jsonl")
-    direct_steps = {a["step"]: a for a in _read_jsonl(direct_trace_path)}
     manifest_path = os.path.join(ep_dir, "episode_manifest.json")
     manifest = {}
     if os.path.isfile(manifest_path):
         with open(manifest_path, encoding="utf-8") as f:
             manifest = json.load(f)
     vln = manifest.get("vln") or scene.get("vln")
+    is_doorway = doorway_video.applies(manifest)
+    doors, captured, contact = None, {}, None
+    grounding_steps, direct_steps = {}, {}
+    if is_doorway:
+        goal_visible = False
+        mount = manifest["camera"]["mount"]
+        captured = _captures(cv2, ep_dir, renderer, manifest, actions)
+        if doorway_video.requires_verification(ep_dir, manifest):
+            doorway_video.check_renderer(manifest, renderer)
+            frames, contact, result, goal = doorway_video.verified_frames(ep_dir, scene, occ, manifest, actions, trace)
+            doors = doorway_video.map_lines(goal)
+        else:
+            coast = _read_jsonl(os.path.join(ep_dir, "coast.jsonl"))
+            frames, contact = doorway_video.preview_frames(occ, manifest, actions, trace, coast)
+            result, doors = "UNSCORED | UNVERIFIED DOORWAY", {}
+    else:
+        if doorway_video.has_recording(ep_dir):
+            raise ValueError("门洞录像缺少有效的回合清单")
+        grounding_steps = {a["step"]: a for a in _read_jsonl(os.path.join(ep_dir, "grounding_trace.jsonl"))}
+        direct_steps = {a["step"]: a for a in _read_jsonl(os.path.join(ep_dir, "direct_dino_trace.jsonl"))}
+        frames = _video_trace(trace)
     scene = dict(scene, waypoint=_video_waypoint(vln, scene.get("waypoint")))
     goal_visible = goal_visible and not (vln or {}).get("manual_demo") and not empty_instruction(vln)
     level = _level_horizon(ep_dir, manifest, scene)
@@ -567,7 +629,7 @@ def compose_views_video(ep_dir, scene, renderer, mount, occ, out_path=None, png_
     os.makedirs(png_dir, exist_ok=True)
     hold_frames = int(HOLD_END_S * VIEW_FPS)
     total = len(frames) + hold_frames
-    terminal_reason = manifest.get("terminal_reason")
+    terminal_reason = None if is_doorway else manifest.get("terminal_reason")
     hold_result = f"{result} | {terminal_reason}" if result and terminal_reason else (result or terminal_reason or "")
     key_idx = sorted({int(round(k * (total - 1) / max(1, KEYFRAMES - 1))) for k in range(KEYFRAMES)})
     keyframes, body_px = [], []
@@ -576,42 +638,46 @@ def compose_views_video(ep_dir, scene, renderer, mount, occ, out_path=None, png_
         pred_goal = ((vln or {}).get("grounding") or {}).get("policy_goal")
     selected = [_believed_goal(e["pose_est"], e["goal_vec_m"]) for e in grounding_steps.values()
                 if e.get("pose_est") and e.get("goal_vec_m")]
-    topmap = _TopMap(scene, occ, extra_xy=[row["pos"][:2] for row in trace] + selected, s=s,
+    topmap = _TopMap(scene, occ, extra_xy=[row["pos"][:2] for row in frames] + selected, s=s, doors=doors,
                      pred_goal=pred_goal, goal_visible=goal_visible,
                      shortest=_shortest_path(occ, scene) if goal_visible else None)
     route = scene.get("route") or {}
     route_tag = f"route {route['index']} {route['name']}  " if route else ""
-    span = float(trace[-1]["t"])
+    span = float(frames[-1]["t"])
+    observed = is_doorway and actions[-1]["stop_requested"] and not actions[-1]["collision"]
     states, segments = _decision_windows(trace, steps, manifest.get("initial_body_quat_wxyz"))
     # 3DGS 的 collision 是占据代理沿位移扫掠的判定，没有 Gazebo 那种 contact / stuck 之分，只有一种标记。
-    hit = next((a for a in actions if a.get("collision")), None)
+    hit = None if is_doorway else next((a for a in actions if a.get("collision")), None)
     label_width = CW - 344 * s
     alpha = 1.0 - math.exp(-1.0 / (VIEW_FPS * FOLLOW_YAW_TAU_S))
 
     def views():
         path_xy = []
         last_rgb_step, cam_yaw, follow_back = None, None, FOLLOW_BACK_M
-        for row in frames:
+        for index, row in enumerate(frames):
             x, y, z = (float(v) for v in row["pos"])
             w_, qx, qy, qz = (float(v) for v in row["quat"])
             yaw = math.atan2(2 * (w_ * qz + qx * qy), 1 - 2 * (qy * qy + qz * qz))
             roll = math.degrees(math.atan2(2 * (w_ * qx + qy * qz), 1 - 2 * (qx * qx + qy * qy)))
             pitch = math.degrees(math.asin(max(-1.0, min(1.0, 2 * (w_ * qy - qz * qx)))))
-            t, step = float(row["t"]), int(row["step"])
+            t = float(row["t"])
+            step = int(row["step"])
             step_row = steps.get(step, {})
             evidence = grounding_steps.get(step, {})
             direct_entry = direct_steps.get(step, {})
             note = f"sim {t:.2f}s"
             path_xy.append((x, y))
-            if last_rgb_step != step:
-                onboard, label, onboard_note = _onboard_frame(
-                    cv2, ep_dir, step_row, states[step], renderer, mount, n2w, level)
+            if is_doorway or last_rgb_step != step:
+                original = captured.get(round(index * 1e9 / VIEW_FPS))
+                pose = row if is_doorway else states[step]
+                onboard, label, onboard_note = original or _onboard_frame(
+                    cv2, ep_dir, {} if is_doorway else step_row, pose, renderer, mount, n2w, level)
                 onboard_note += " | student RGB blanked" if blind_rgb else ""
                 last_rgb_step = step
                 target = _target_label(evidence, vln or {}, goal_visible)
                 landmark_label = (_banner_mask(target, label_width, s, max_lines=2,
                                                fallback="[See grounding_trace.jsonl]") if target else None)
-                px, py = states[step]["pos"][:2]
+                px, py = pose["pos"][:2]
                 decision_pose = (px, py, step_row.get("yaw_before", math.degrees(yaw)))
             if cam_yaw is None:
                 cam_yaw = yaw
@@ -639,8 +705,8 @@ def compose_views_video(ep_dir, scene, renderer, mount, occ, out_path=None, png_
                 roi[:] = np.maximum((roi * 0.35).astype(np.uint8), banner)
             vl.paste(cv2, canvas, top, *tr, CW, CH, TOP_LABEL, note, s=s)
             vl.paste(cv2, canvas, onboard, *bl, CW, CH, label, onboard_note, s=s)
-            act = step_row.get("action_executed", row.get("action"))
-            speed = math.sqrt(sum(float(v) ** 2 for v in row["vel"]))
+            act = step_row.get("action_executed", None if is_doorway else row.get("action"))
+            speed = f"{math.hypot(*row['vel']):4.2f}" if row["vel"] is not None else "--"
             wp = scene.get("waypoint") or {}
             goal_tag = ""
             if goal_visible and "x" in wp and "y" in wp:
@@ -653,9 +719,14 @@ def compose_views_video(ep_dir, scene, renderer, mount, occ, out_path=None, png_
             lines = [title or str(scene.get("name", "")),
                      f"{route_tag}step {step + 1}/{len(actions)}{stage_tag}",
                      f"GT pos ({x:5.2f},{y:5.2f},{z:4.2f})m{goal_tag}",
-                     f"speed {speed:4.2f} m/s  yaw {math.degrees(yaw):6.1f} roll {roll:5.1f} pitch {pitch:5.1f} deg",
+                     f"speed 3D {speed} m/s  yaw {math.degrees(yaw):6.1f} roll {roll:5.1f} pitch {pitch:5.1f} deg",
                      _told_line(step_row, evidence, grounded, direct_entry) or f"sim t = {t:.2f}s"]
             flags = _action_status(step_row, act, direct_entry, hit if hit and step >= hit["step"] else None)
+            if is_doorway and act is None:
+                elapsed = t - segments[-1][0]
+                lines[1] = f"OBSERVE | {elapsed:.1f}s since STOP" if observed else "END"
+            if contact is not None and index >= contact:
+                flags = [("COLLISION | simulated state after contact", (0, 0, 255))]
             vl.panel(cv2, canvas, *br, lines, act, flags, segments, t, span, "", s=s)
             if landmark_label is not None:
                 lx, ly = br[0] + CW - label_width, br[1] + 162 * s
@@ -663,6 +734,9 @@ def compose_views_video(ep_dir, scene, renderer, mount, occ, out_path=None, png_
             yield canvas
         if hold_frames:
             # 定格只更新结果一次，不能在最后一个动作之后继续移动跟拍相机。
+            if is_doorway:
+                canvas[br[1]:br[1] + CH, br[0]:br[0] + CW] = 0
+                lines = doorway_video.freeze_lines(lines, frames, observed and contact is None)
             vl.panel(cv2, canvas, *br, lines, act, flags, segments, t, span, hold_result, s=s)
             for _ in range(hold_frames):
                 yield canvas
@@ -685,6 +759,7 @@ def compose_views_video(ep_dir, scene, renderer, mount, occ, out_path=None, png_
     finally:
         backend = writer.release()
     return {"video": out_path, "frames": total, "fps": VIEW_FPS, "keyframes": keyframes,
+            "state_frames": len(frames), "freeze_frames": hold_frames, "result": result,
             "quality": q["name"], "backend": backend,
             "body_px": (round(float(np.median(body_px)), 1) if body_px else None)}
 
@@ -841,6 +916,9 @@ def episode_result(man, oracle=None, reach_radius_m=None, collided=False, action
     轨迹任一点到 waypoint 的欧氏距离 <= reach_radius_m 就是 SUCCESS。碰撞（即停 / 截断 / 任一行 collision）优先于到达：
     撞后穿模飞到目标不算到。
     """
+    if doorway_video.applies(man):
+        # 单份 manifest 不足以判分，四格入口另行核验登记、原图、冷复演和观察段。
+        return "UNSCORED | UNVERIFIED DOORWAY"
     if man.get("vln") is not None:
         if man.get("error"):
             return "INVALID episode error"
@@ -926,7 +1004,8 @@ def main():
     scene = scene_mod.load_scene(args.scene)
     scene_sha = _sha256(args.scene)
     renderer = renderer_mod.make_renderer(scene, args.mock_renderer, device=args.device)
-    occ = importlib.import_module("sim.3dgs.collision").from_scene(scene)   # 顶视地图 = 碰撞用的同一份占据
+    collision = importlib.import_module("sim.3dgs.collision")
+    occupancy = {}
     scene_short = scene.get("name") or os.path.basename(scene["dir"])
     for ep in args.ep:
         with open(os.path.join(ep, "episode_manifest.json"), encoding="utf-8") as f:
@@ -936,6 +1015,10 @@ def main():
             sys.exit(f"{ep}: 采集时 scene.json sha256 {want[:12]} != 当前 {scene_sha[:12]}；"
                      f"换回采集时的 scene.json，或确认过差异无关后加 --allow-scene-mismatch")
         mount = man["dynamics_params"].get("camera_mount")
+        model = "v2" if doorway_video.applies(man) else collision.DEFAULT_COLLISION_MODEL
+        if model not in occupancy:
+            occupancy[model] = collision.from_scene(scene, collision_model=model)
+        occ = occupancy[model]
         # 顶视的 spawn/waypoint/路线名取本集 manifest 里的（--route 选的路线），不是 scene.json 顶层那条。
         scene_info = man.get("scene") or {}
         ep_scene = dict(scene)

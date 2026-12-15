@@ -185,7 +185,7 @@ class DoorwayPolicy:
         if first:
             self.last_decision["intent_scores"] = self.intent_scores
         action, label = self._step(rgb)
-        self.last_decision.update(intent=self.intent, door_phase=label)
+        self.last_decision.update(intent=self.intent, door_phase=label, action_proposed=action)
         return action, (time.perf_counter() - start) * 1000.
 
     def _step(self, rgb):
@@ -218,7 +218,7 @@ class DoorwayPolicy:
             return SAFE, "uncertain"
         if self.phase == "cross":
             self.last_decision["travel_m"] = self.travel_m
-            if width < TRACK_GAP_PX or clear < CLEAR_M or abs(angle) > TRACK_DEG:
+            if width < TRACK_GAP_PX or clear <= CLEAR_M or abs(angle) > TRACK_DEG:
                 self.phase = "hold"
                 return SAFE, "lost"
             if self.travel_m >= MIN_TRAVEL_M:

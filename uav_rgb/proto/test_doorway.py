@@ -181,6 +181,17 @@ class TestDoorwayPolicy(unittest.TestCase):
             with self.subTest(clear=clear):
                 self.assertEqual(policy(frame(1), None, None)[0] == pilot.FORWARD, clear > limit)
 
+    def test_crossing_obeys_the_same_clearance_limit_as_entry(self):
+        limit = np.float32(.80)
+        for clear in (np.nextafter(limit, np.float32(0)), limit, np.nextafter(limit, np.float32(1))):
+            policy, vision = build()
+            self.assertEqual(policy(frame(1), None, None)[0], pilot.FORWARD)
+            policy.note_executed(pilot.FORWARD)
+            vision.distance.return_value = distance(64, clear=clear)
+            expected = pilot.FORWARD if clear > limit else pilot.SAFE
+            self.assertEqual(policy(frame(2), None, None)[0], expected, clear)
+            self.assertFalse(policy.stop_requested)
+
     def test_aligned_but_obstructed_opening_cannot_fall_back_to_approach(self):
         for intent in ("before", "after"):
             for clear in (.80, .65):

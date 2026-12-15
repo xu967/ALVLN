@@ -5,6 +5,7 @@ import math
 from . import vln
 from .dynamics import CfSitlDynamics, SAFE_NEUTRAL
 
+PROTOCOL = "840865.doorway.v1"
 SCENE = "sage3d_840865"
 SPAWN = {"x": 4.27, "y": -1.11, "z": 1.201, "yaw_deg": 90.0}
 CAMERA = {"width": 640, "height": 640, "fov_deg": 60.0, "pitch_deg": 0.0,
