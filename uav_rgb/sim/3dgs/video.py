@@ -39,6 +39,7 @@ FOLLOW_UP_M = 0.3      #   §6.1 要求原生 640 宽跟随格里机体 ≥ 80 p
 #                          0.172 m 宽的机体在 1.5 m 处只有 63 px（brief 建议值不够），1.1 m 处 ≈ 90 px（后保护罩斜距 1.06 m）。
 #                          Callinstrasse 是行人高度拍的重建，机位高于约 2.6 m 就被天空壳/漂浮高斯糊住，所以只抬 0.3 m
 FOLLOW_BACK_STEPS_M = (FOLLOW_BACK_M, 0.8, 0.55, 0.3)   # 机位与机体之间隔着墙时依次拉近；室内贴墙飞时 1.1 m 外常在墙里，整格灰白
+FOLLOW_ZOOM_MPS = 0.4  # 只限制机位相对机体的收放速度。
 FOLLOW_YAW_TAU_S = 0.6  # 跟随机位偏航的一阶低通：原地转向（34°/s 起停）时镜头慢半拍跟上，背景不再一顿一顿地甩；
 #                          机位始终在机体正后方（按平滑后的偏航），机体仍在画面中心；只改 FOLLOW 格。
 TOP_MARGIN_M = 3.0     # 顶视用占据代理 2D 地图（3DGS 从上往下渲染全是漂浮物，4–20 m 高都试过）：
@@ -542,14 +543,44 @@ def _action_status(action, executed, direct, hit):
     return [(status, (0, 0, 255) if hit else vl.WHITE)] if status else []
 
 
+def _follow_pose(occ, pos, cam_yaw, back):
+    x, y, z = pos
+    cx, cy = x - back * math.cos(cam_yaw), y - back * math.sin(cam_yaw)
+    cz = z + FOLLOW_UP_M * back / FOLLOW_BACK_M
+    # 部分场景只建了飞行高度附近的占据层。保留水平检查，同时检查抬高后的真实视线。
+    if occ.raw.size and (occ.sweep(pos, (cx, cy, z))[0] or occ.sweep(pos, (cx, cy, cz))[0]):
+        return None
+    return cx, cy, cz, math.degrees(cam_yaw), -math.degrees(math.atan2(FOLLOW_UP_M, FOLLOW_BACK_M))
+
+
 def _follow_back_m(occ, x, y, z, cam_yaw):
-    """跟拍机位放在机体后方多远：从标准距离起依次拉近，直到机位和机体之间没有占据。"""
-    if not occ.raw.size:
-        return FOLLOW_BACK_M
     for back in FOLLOW_BACK_STEPS_M:
-        if not occ.sweep((x, y, z), (x - back * math.cos(cam_yaw), y - back * math.sin(cam_yaw), z))[0]:
+        if _follow_pose(occ, (x, y, z), cam_yaw, back) is not None:
             return back
     return FOLLOW_BACK_STEPS_M[-1]
+
+
+def _follow_track(occ, frames):
+    """离线预排跟拍距离。机体原始偏航单独留给顶视和状态面板。"""
+    alpha = 1.0 - math.exp(-1.0 / (VIEW_FPS * FOLLOW_YAW_TAU_S))
+    headings, back = [], []
+    for row in frames:
+        w, x, y, z = row["quat"]
+        yaw = math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z))
+        previous = headings[-1][1] if headings else yaw
+        delta = yaw - previous
+        cam_yaw = previous + alpha * math.atan2(math.sin(delta), math.cos(delta))
+        headings.append((yaw, cam_yaw))
+        back.append(_follow_back_m(occ, *row["pos"], cam_yaw))
+
+    # 正向限制远离，反向提前收近。两遍都只缩短距离，不突破当前帧的视线上限。
+    step = FOLLOW_ZOOM_MPS / VIEW_FPS
+    for i in range(1, len(back)):
+        back[i] = min(back[i], back[i - 1] + step)
+    for i in range(len(back) - 2, -1, -1):
+        back[i] = min(back[i], back[i + 1] + step)
+    return [(yaw, distance, _follow_pose(occ, row["pos"], cam_yaw, distance))
+            for row, (yaw, cam_yaw), distance in zip(frames, headings, back)]
 
 
 def _shortest_path(occ, scene):
@@ -633,7 +664,7 @@ def compose_views_video(ep_dir, scene, renderer, mount, occ, out_path=None, png_
     hold_result = f"{result} | {terminal_reason}" if result and terminal_reason else (result or terminal_reason or "")
     key_idx = sorted({int(round(k * (total - 1) / max(1, KEYFRAMES - 1))) for k in range(KEYFRAMES)})
     keyframes, body_px = [], []
-    pitch_follow = -math.degrees(math.atan2(FOLLOW_UP_M, FOLLOW_BACK_M))
+    follow_track = _follow_track(occ, frames)
     if pred_goal is None:
         pred_goal = ((vln or {}).get("grounding") or {}).get("policy_goal")
     selected = [_believed_goal(e["pose_est"], e["goal_vec_m"]) for e in grounding_steps.values()
@@ -649,15 +680,14 @@ def compose_views_video(ep_dir, scene, renderer, mount, occ, out_path=None, png_
     # 3DGS 的 collision 是占据代理沿位移扫掠的判定，没有 Gazebo 那种 contact / stuck 之分，只有一种标记。
     hit = None if is_doorway else next((a for a in actions if a.get("collision")), None)
     label_width = CW - 344 * s
-    alpha = 1.0 - math.exp(-1.0 / (VIEW_FPS * FOLLOW_YAW_TAU_S))
 
     def views():
         path_xy = []
-        last_rgb_step, cam_yaw, follow_back = None, None, FOLLOW_BACK_M
+        last_rgb_step = None
         for index, row in enumerate(frames):
             x, y, z = (float(v) for v in row["pos"])
             w_, qx, qy, qz = (float(v) for v in row["quat"])
-            yaw = math.atan2(2 * (w_ * qz + qx * qy), 1 - 2 * (qy * qy + qz * qz))
+            yaw, follow_back, follow_pose = follow_track[index]
             roll = math.degrees(math.atan2(2 * (w_ * qx + qy * qz), 1 - 2 * (qx * qx + qy * qy)))
             pitch = math.degrees(math.asin(max(-1.0, min(1.0, 2 * (w_ * qy - qz * qx)))))
             t = float(row["t"])
@@ -679,25 +709,18 @@ def compose_views_video(ep_dir, scene, renderer, mount, occ, out_path=None, png_
                                                fallback="[See grounding_trace.jsonl]") if target else None)
                 px, py = pose["pos"][:2]
                 decision_pose = (px, py, step_row.get("yaw_before", math.degrees(yaw)))
-            if cam_yaw is None:
-                cam_yaw = yaw
-            d = yaw - cam_yaw
-            cam_yaw += alpha * math.atan2(math.sin(d), math.cos(d))      # 走最短角度差，跨 ±180° 不绕圈
-            # 拉近立即生效（不然这一帧在墙里），拉远用和偏航同一个低通，镜头不来回抽动。
-            clear_back = _follow_back_m(occ, x, y, z, cam_yaw)
-            follow_back = clear_back if clear_back < follow_back else follow_back + alpha * (clear_back - follow_back)
-            follow_pose = (x - follow_back * math.cos(cam_yaw), y - follow_back * math.sin(cam_yaw),
-                           z + FOLLOW_UP_M * follow_back / FOLLOW_BACK_M, math.degrees(cam_yaw), pitch_follow)
-            follow = _render(renderer, CW, CH, pose=follow_pose, ssaa=ssaa)
-            # 机体用跟随相机同一 view 矩阵投影（以前是黄线框，更早是固定画在格子中心的 6 px 圆）
-            box = _draw_body(follow, (x, y, z), row["quat"], scene_mod.viewmat_from_pose(*follow_pose, n2w),
-                             renderer.fov_deg, n2w)
+            follow, box = None, None
+            follow_label = "FOLLOW | OCCLUDED"
+            if follow_pose is not None:
+                follow = _render(renderer, CW, CH, pose=follow_pose, ssaa=ssaa)
+                box = _draw_body(follow, (x, y, z), row["quat"], scene_mod.viewmat_from_pose(*follow_pose, n2w),
+                                 renderer.fov_deg, n2w)
+                follow_label = f"FOLLOW back {follow_back:.2f}m | sim {t:.2f}s"
             if box is not None:
                 body_px.append((box[2] - box[0]) / s)      # 折算到原生 640 宽
             used_bb = step_row.get("bearing_bin", evidence.get("bearing_bin", direct_entry.get("pred_subgoal_bin")))
             top = topmap.draw(path_xy, yaw, used_bb, evidence.get("goal_vec_m"), evidence.get("pose_est"), decision_pose)
             canvas = np.zeros((H, W, 3), np.uint8)
-            follow_label = f"FOLLOW back {follow_back:.2f}m | sim {t:.2f}s"
             vl.paste(cv2, canvas, follow, *tl, CW, CH, follow_label, s=s)
             if banner is not None:
                 y0 = tl[1] + 32 * s

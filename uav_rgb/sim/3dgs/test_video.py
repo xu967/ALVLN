@@ -197,6 +197,70 @@ class TestVideoTime(unittest.TestCase):
                 video._video_trace([{"t": t} for t in times])
 
 
+class TestFollowCamera(unittest.TestCase):
+    @staticmethod
+    def frame(degrees=0.):
+        half = np.radians(degrees) / 2
+        return dict(pos=[0., 0., 1.2], quat=[np.cos(half), 0., 0., np.sin(half)])
+
+    def test_pull_in_before_a_wall_and_release_afterwards(self):
+        limits = [1.1] * 30 + [.55, .3, .3, .55] + [1.1] * 30
+        frames = [self.frame() for _ in limits]
+        with mock.patch.object(video, "_follow_back_m", side_effect=limits):
+            track = video._follow_track(SimpleNamespace(raw=np.empty(0)), frames)
+        back = np.array([b for _, b, _ in track])
+        self.assertTrue(np.all(back <= limits))
+        self.assertLessEqual(np.abs(np.diff(back)).max(), .04 + 1e-10)
+        self.assertEqual((back[0], back[-1]), (1.1, 1.1))
+        self.assertAlmostEqual(back[30], .34)
+        self.assertAlmostEqual(back[33], .34)
+        np.testing.assert_allclose(back, back[::-1])
+
+    def test_short_recordings_respect_either_endpoint(self):
+        empty = SimpleNamespace(raw=np.empty(0))
+        for limits, expected in (([.3], [.3]), ([1.1, .3], [.34, .3]), ([.3, 1.1], [.3, .34])):
+            with mock.patch.object(video, "_follow_back_m", side_effect=limits):
+                track = video._follow_track(empty, [self.frame() for _ in limits])
+            np.testing.assert_allclose([back for _, back, _ in track], expected)
+
+    def test_camera_takes_short_turn_without_changing_body_yaw(self):
+        frames = [self.frame(179), self.frame(-179)]
+        track = video._follow_track(SimpleNamespace(raw=np.empty(0)), frames)
+        np.testing.assert_allclose([np.degrees(yaw) for yaw, _, _ in track], [179, -179])
+        self.assertEqual([b for _, b, _ in track], [1.1, 1.1])
+        self.assertAlmostEqual(track[0][2][3], 179.)
+        self.assertTrue(179. < track[1][2][3] < 181.)
+        self.assertEqual(frames, [self.frame(179), self.frame(-179)])
+
+    def test_raised_camera_checks_actual_sightline_and_marks_fully_blocked_frame(self):
+        grid = SimpleNamespace(raw=np.ones(1))
+        grid.sweep = lambda a, b: (b[2] > 1.40, None)
+        _, back, pose = video._follow_track(grid, [self.frame()])[0]
+        self.assertEqual(back, .55)
+        self.assertLessEqual(pose[2], 1.40)
+        grid.sweep = lambda a, b: (True, None)
+        self.assertIsNone(video._follow_track(grid, [self.frame()])[0][2])
+
+    def test_occlusion_only_changes_follow_panel(self):
+        scene = {"spawn": {"x": 0., "y": 0.}}
+        camera = importlib.import_module("sim.3dgs.renderer").MockRenderer(scene)
+        grid = SimpleNamespace(raw=np.zeros((1, 1, 1)), voxel=.1, sweep=mock.Mock())
+        frame = dict(self.frame(), t=.1, step=0, vel=[0., 0., 0.])
+        with (tempfile.TemporaryDirectory() as folder, mock.patch.object(video.vl, "VideoSink") as sink,
+              mock.patch.object(video.vl, "paste", wraps=video.vl.paste) as paste,
+              mock.patch.object(video, "HOLD_END_S", 0), mock.patch.object(video, "KEYFRAMES", 0)):
+            with open(os.path.join(folder, "trace.jsonl"), "w") as file:
+                file.write(json.dumps(frame))
+            for blocked in (False, True):
+                grid.sweep.return_value = (blocked, None)
+                video.compose_views_video(folder, scene, camera, None, grid, quality="low")
+        clear, blocked = [call.args[0] for call in sink.return_value.write.call_args_list]
+        self.assertIn("FOLLOW | OCCLUDED", [call.args[7] for call in paste.call_args_list])
+        self.assertFalse(np.array_equal(clear, blocked))
+        np.testing.assert_array_equal(clear[video.vl.CH:], blocked[video.vl.CH:])
+        np.testing.assert_array_equal(clear[:, video.vl.CW:], blocked[:, video.vl.CW:])
+
+
 class TestPurposeOverlays(unittest.TestCase):
     """让人看得出「它想去哪」的几处：状态行的人话、顶视图的方向箭头、不进墙的跟拍机位。"""
 

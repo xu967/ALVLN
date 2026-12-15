@@ -113,7 +113,14 @@ class TestDoorwayVideo(unittest.TestCase):
         info, panels = self.render()
         self.assertIn("3.5s observed", info["result"])
         self.assertNotIn("3.5s hover", info["result"])
-        self.assertIn("last 0.5s peak XY 0.025 m/s", panels[-1][4][-1])
+        self.assertIn("last 0.5s peak XY 0.02500 m/s | speed PASS", panels[-1][4][-1])
+
+    def test_displayed_speed_uses_unrounded_peak_and_strict_threshold(self):
+        for peak, expected in ((.0299585, "0.02996 m/s | speed PASS"), (.0299998, "0.03000 m/s | speed PASS"),
+                               (.0300000, "0.03000 m/s | speed FAIL"), (.0300001, "0.03000 m/s | speed FAIL")):
+            frames = [dict(vel=[peak, 0., 0.])] * door.PER_STEP
+            lines = video.doorway_video.freeze_lines(["title", "time", "speed"], frames, True)
+            self.assertIn(expected, lines[-1])
 
     def test_wrong_directory_duplicate_or_forged_scores_cannot_claim_success(self):
         changes = {

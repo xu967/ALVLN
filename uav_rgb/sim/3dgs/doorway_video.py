@@ -202,7 +202,9 @@ def freeze_lines(lines, frames, observed):
     if observed:
         tail = frames[-doorway.PER_STEP:]
         peak = max(math.hypot(*row["vel"][:2]) for row in tail)
-        result[-1] = f"last {doorway.HOLD_S:.1f}s peak XY {peak:.3f} m/s"
+        # 即使五位小数仍可能跨过阈值。用原始峰值判断，仅说明速度这一项。
+        speed = "PASS" if peak < doorway.MAX_SPEED else "FAIL"
+        result[-1] = f"last {doorway.HOLD_S:.1f}s peak XY {peak:.5f} m/s | speed {speed}"
     return result
 
 
