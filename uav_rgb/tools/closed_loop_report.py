@@ -74,7 +74,11 @@ def overall(run, arm, group):
     path = os.path.join(run, arm, group, "vln_eval.json")
     if not os.path.isfile(path):
         return {}
-    row = read_json(path)["overall"]
+    return _overall(read_json(path), path)
+
+
+def _overall(doc, path):
+    row = doc["overall"]
     if row is None:
         raise ValueError(f"{path} 没有正式评分，不能合并到闭环表")
     if "osr" not in row and "oracle_sr" in row:
@@ -104,13 +108,15 @@ def cell(values):
 
 
 def check_protocols(runs):
-    """不同协议不能合并成多种子均值，同一运行目录下各臂还必须飞相同的任务。"""
+    """校验协议和请求清单，返回本次出表用的各组指标。"""
+    rows = {}
     protocols, locator_protocols, requests, maps = set(), set(), {}, {}
     for run, arm, group in ((r, a, g) for r in runs for a in ARMS for g in GROUPS):
         path = os.path.join(run, arm, group, "vln_eval.json")
         if not os.path.isfile(path):
             continue
         doc = read_json(path)
+        rows[run, arm, group] = _overall(doc, path)
         fields = ("metric_version", "collision_model", "level_horizon", "arc_turn", "hold_s", "stop_mode")
         protocols.add(tuple(doc.get(field) for field in fields))
         items = doc.get("requests")
@@ -124,13 +130,16 @@ def check_protocols(runs):
             raise ValueError(f"{run}/{arm}/{group} 使用的地图先验或目标表不同")
     if len(protocols) > 1 or len(locator_protocols) > 1:
         raise ValueError("评测协议或定位器训练切分不同，请分别出表")
+    return rows
 
 
-def print_table(runs, key):
-    arms = [arm for arm in ARMS if any(overall(run, arm, group) for run in runs for group in GROUPS)]
-    groups = [group for group in GROUPS if any(overall(run, arm, group) for run in runs for arm in arms)]
-    episodes = [max(row.get("n_requested", row.get("n", 0)) for row in
-                    (overall(run, arm, group) for run in runs for arm in arms)) for group in groups]
+def print_table(runs, key, rows=None):
+    if rows is None:
+        rows = check_protocols(runs)
+    arms = [arm for arm in ARMS if any(a == arm and row for (_, a, _), row in rows.items())]
+    groups = [group for group in GROUPS if any(g == group and row for (_, _, g), row in rows.items())]
+    episodes = [max(row.get("n_requested", row.get("n", 0)) for (_, _, g), row in rows.items() if g == group)
+                for group in groups]
     head = [f"{GROUPS[group]} ({n})" for group, n in zip(groups, episodes)]
     if key == "sr":
         head.append("任务对两个都成功")
@@ -138,18 +147,18 @@ def print_table(runs, key):
     print("| 臂 | " + " | ".join(head) + " |")
     print("| --- |" + " ---: |" * len(head))
     for arm in arms:
-        cells = [cell([overall(run, arm, group).get(key) for run in runs]) for group in groups]
+        cells = [cell([rows.get((run, arm, group), {}).get(key) for run in runs]) for group in groups]
         if key == "sr":
             cells.append(cell([both_rate(run, arm) for run in runs]))
         print(f"| {ARMS[arm]} | " + " | ".join(cells) + " |")
 
 
 def table(args):
-    check_protocols(args.run)
+    rows = check_protocols(args.run)
     seeds = "，".join(os.path.basename(os.path.normpath(run)) for run in args.run)
     print(f"{len(args.run)} 个运行目录：{seeds}")
     for key in TABLES:
-        print_table(args.run, key)
+        print_table(args.run, key, rows)
 
 
 def chosen_goal_xy(said):
@@ -176,10 +185,10 @@ def explain(run_dir, row):
     没有 grounding_trace.jsonl 的臂（teacher/gt_bearing/no_bearing）没法做选目标和定位的归因，返回 None。
     """
     episode_dir = os.path.join(run_dir, row["scene"], os.path.basename(row["dir"]))
-    task = read_json(os.path.join(episode_dir, "episode_manifest.json"))
     trace_path = os.path.join(episode_dir, "grounding_trace.jsonl")
     if not os.path.isfile(trace_path):
         return None
+    task = read_json(os.path.join(episode_dir, "episode_manifest.json"))
     trace = read_jsonl(trace_path)
     # 两份逐步记录按 step 对齐，不靠行号：任一侧多一行/少一行都不会把「这步的估计」配到「那步的真值」。
     truth = {item["step"]: item for item in read_jsonl(os.path.join(episode_dir, "actions.jsonl"))
@@ -187,12 +196,13 @@ def explain(run_dir, row):
     pairs = [(said, truth[said["step"]]) for said in trace if said.get("step") in truth]
     off_m = sorted(math.hypot(said["pose_est"][0] - true["pose_before"]["x"], said["pose_est"][1] - true["pose_before"]["y"])
                    for said, true in pairs if said.get("pose_est") is not None)
-    with_goal = [said for said in trace if said.get("goal_vec_m") is not None and said.get("pose_est") is not None]
     candidates = row.get("goal_candidates") or []
     rank = next((i for i, item in enumerate(candidates, 1) if row["goal_object"] in item["objects"]), None)
-    xy = chosen_goal_xy(with_goal[0]) if with_goal else None
     if candidates and not row.get("abstained"):
         xy = candidates[0]["x"], candidates[0]["y"]
+    else:
+        xy = next((chosen_goal_xy(item) for item in trace
+                   if item.get("goal_vec_m") is not None and item.get("pose_est") is not None), None)
     waypoint = task.get("waypoint")
     goal_off_m = math.dist(xy, (waypoint["x"], waypoint["y"])) if xy and waypoint else None
     ending = "success" if row["success"] else "collision" if row["collision"] else "wrong_stop" if row["stopped"] else "no_stop"

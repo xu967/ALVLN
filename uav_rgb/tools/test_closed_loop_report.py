@@ -11,6 +11,8 @@ import os
 import sys
 import tempfile
 import unittest
+from types import SimpleNamespace
+from unittest.mock import patch
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 report = importlib.import_module("tools.closed_loop_report")
@@ -33,6 +35,17 @@ class TableTests(unittest.TestCase):
         self.assertEqual(report.cell([None, None]), "–")
         self.assertEqual(report.cell([0.625, None]), "0.625")
         self.assertEqual(report.cell([0.5, 0.75, 0.25]), "0.500（0.250–0.750）")
+
+    def test_table_reads_once_per_call_and_sees_rewritten_reports(self):
+        with tempfile.TemporaryDirectory() as root:
+            path = f"{root}/locator/fresh/vln_eval.json"
+            for score in (0.25, 0.75):
+                write_json(path, {"overall": {"n": 4, "sr": score}})
+                output = io.StringIO()
+                with patch.object(report, "read_json", wraps=report.read_json) as read, contextlib.redirect_stdout(output):
+                    report.table(SimpleNamespace(run=[root]))
+                read.assert_called_once_with(path)
+                self.assertIn(f"{score:.3f}", output.getvalue())
 
     def test_table_lists_only_the_arms_and_groups_that_flew(self):
         with tempfile.TemporaryDirectory() as root:
@@ -106,6 +119,10 @@ class WhyTests(unittest.TestCase):
         x, y = report.chosen_goal_xy({"pose_est": [1.0, 2.0, 90.0], "goal_vec_m": [3.0, 1.0]})
         self.assertAlmostEqual(x, 0.0)
         self.assertAlmostEqual(y, 5.0)
+
+    def test_episode_without_trace_needs_no_manifest(self):
+        with tempfile.TemporaryDirectory() as run:
+            self.assertIsNone(report.explain(run, {"scene": "room", "dir": "ep"}))
 
     def test_explain_tells_a_wrong_goal_from_a_bad_flight(self):
         with tempfile.TemporaryDirectory() as run_dir:
