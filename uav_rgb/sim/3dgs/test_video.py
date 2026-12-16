@@ -26,6 +26,21 @@ def _oracle(*xy):
     return [{"step": i, "pose_gt": {"x": x, "y": y, "z": 2.0, "yaw_deg": 0.0}} for i, (x, y) in enumerate(xy)]
 
 
+class TestRgbVideo(unittest.TestCase):
+    def test_reads_each_frame_once_and_skips_bad_frames(self):
+        import cv2
+
+        images = {"a": np.zeros((8, 12, 3), np.uint8), "b": None, "c": np.zeros((6, 12, 3), np.uint8),
+                  "d": np.ones((8, 12, 3), np.uint8)}
+        with mock.patch.object(video.glob, "glob", return_value=list(images)), \
+                mock.patch.object(cv2, "imread", side_effect=images.get) as read, \
+                mock.patch.object(cv2, "VideoWriter") as writer:
+            self.assertEqual(video.compose_rgb_video(".", "out.webm"), 2)
+        self.assertEqual(read.call_args_list, [mock.call(path) for path in images])
+        self.assertEqual(writer.return_value.write.call_count, 2)
+        writer.return_value.release.assert_called_once()
+
+
 class TestVideoPolicyName(unittest.TestCase):
     def test_pose_replay_uses_every_sample_and_no_end_freeze(self):
         import cv2

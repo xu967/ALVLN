@@ -6,6 +6,7 @@ paste 的像素检查需要 cv2+numpy（.venv-tools / 3dgs-venv）；缺了只�
 """
 import os
 import sys
+from unittest.mock import patch
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import view_layout as vl
@@ -153,7 +154,6 @@ def check_video_sink():
         print("  skip 无 cv2/numpy：跳过 VideoSink")
         return
     import tempfile
-    tmp = tempfile.mkdtemp(prefix="vl-sink-", dir=os.environ.get("TMPDIR"))
     frames = [np.full((72, 128, 3), (10 * i, 50, 200), np.uint8) for i in range(6)]
 
     def run(path, **kw):
@@ -170,22 +170,21 @@ def check_video_sink():
         cap.release()
         return backend, n, logs
 
-    backend, n, logs = run(os.path.join(tmp, "fallback.mp4"), ffmpeg="")
-    assert backend.startswith("cv2 mp4v") and n == 6 and logs and "回退" in logs[0], (backend, n, logs)
-    backend, n, logs = run(os.path.join(tmp, "vp8.webm"))
-    assert backend.startswith("cv2 VP80") and n == 6 and not logs, (backend, n, logs)
-    exe = vl.find_ffmpeg()
-    if exe:
-        backend, n, logs = run(os.path.join(tmp, "x264.mp4"))
-        with open(os.path.join(tmp, "x264.mp4"), "rb") as f:
-            head = f.read(4096)
-        assert backend == "ffmpeg libx264 crf 22" and n == 6 and not logs and b"avc1" in head, (backend, n, head[:64])
-        print(f"  ok  VideoSink：libx264（{os.path.basename(exe)}）/ 回退 cv2 mp4v 有日志 / .webm VP8")
-    else:
-        print("  ok  VideoSink：回退 cv2 mp4v 有日志 / .webm VP8（本机没有 ffmpeg，libx264 路径未测）")
-    for f in os.listdir(tmp):
-        os.remove(os.path.join(tmp, f))
-    os.rmdir(tmp)
+    with tempfile.TemporaryDirectory(prefix="vl-sink-") as tmp:
+        backend, n, logs = run(os.path.join(tmp, "fallback.mp4"), ffmpeg="")
+        assert backend.startswith("cv2 mp4v") and n == 6 and logs and "回退" in logs[0], (backend, n, logs)
+        with patch.object(vl, "find_ffmpeg", side_effect=AssertionError("WebM 不应查找 ffmpeg")):
+            backend, n, logs = run(os.path.join(tmp, "vp8.webm"))
+        assert backend.startswith("cv2 VP80") and n == 6 and not logs, (backend, n, logs)
+        exe = vl.find_ffmpeg()
+        if exe:
+            backend, n, logs = run(os.path.join(tmp, "x264.mp4"))
+            with open(os.path.join(tmp, "x264.mp4"), "rb") as f:
+                head = f.read(4096)
+            assert backend == "ffmpeg libx264 crf 22" and n == 6 and not logs and b"avc1" in head, (backend, n, head[:64])
+            print(f"  ok  VideoSink：libx264（{os.path.basename(exe)}）/ 回退 cv2 mp4v 有日志 / .webm VP8")
+        else:
+            print("  ok  VideoSink：回退 cv2 mp4v 有日志 / .webm VP8（本机没有 ffmpeg，libx264 路径未测）")
 
 
 def check_paste_pixels():

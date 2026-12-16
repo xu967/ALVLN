@@ -155,9 +155,11 @@ class VideoSink:
     def __init__(self, cv2, out_path, fps, size, crf, log=print, ffmpeg=None):
         self.out_path, self.proc, self.writer = str(out_path), None, None
         w, h = int(size[0]), int(size[1])
-        exe = ffmpeg if ffmpeg is not None else find_ffmpeg()
-        if self.out_path.lower().endswith(".mp4") and exe:
-            cmd = [exe, "-y", "-hide_banner", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24",
+        is_mp4 = self.out_path.lower().endswith(".mp4")
+        if is_mp4 and ffmpeg is None:
+            ffmpeg = find_ffmpeg()
+        if is_mp4 and ffmpeg:
+            cmd = [ffmpeg, "-y", "-hide_banner", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24",
                    "-s", f"{w}x{h}", "-r", f"{fps:g}", "-i", "-", "-c:v", "libx264", "-preset", "slow",
                    "-crf", str(int(crf)), "-pix_fmt", "yuv420p", "-movflags", "+faststart", self.out_path]
             self.proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
@@ -168,7 +170,7 @@ class VideoSink:
             self.writer = cv2.VideoWriter(self.out_path, cv2.VideoWriter_fourcc(*fourcc), float(fps), (w, h))
             if not self.writer.isOpened():
                 raise RuntimeError(f"cv2.VideoWriter 打不开 {self.out_path}（fourcc={fourcc}）")
-            if self.out_path.lower().endswith(".mp4"):
+            if is_mp4:
                 self.backend = "cv2 mp4v (fallback: no ffmpeg, bitrate uncontrolled)"
                 if log:
                     log(f"[VideoSink] 没找到 ffmpeg，{os.path.basename(self.out_path)} 回退 cv2 mp4v，码率不可控；"

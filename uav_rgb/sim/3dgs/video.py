@@ -73,14 +73,15 @@ def compose_rgb_video(frames_dir, out_path, fps=10.0):
         raise RuntimeError(f"无法读取 {paths[0]}")
     h, w = first.shape[:2]
     os.makedirs(os.path.dirname(out_path) or ".", exist_ok=True)
-    fourcc = "VP80" if str(out_path).lower().endswith(".webm") else "mp4v"
+    fourcc = vl.fourcc_for(out_path)
     writer = cv2.VideoWriter(out_path, cv2.VideoWriter_fourcc(*fourcc),
                              float(fps), (w, h))
     if not writer.isOpened():
         raise RuntimeError(f"无法创建 {out_path}（fourcc={fourcc}）")
-    written = 0
+    written = 1
     try:
-        for path in paths:
+        writer.write(first)
+        for path in paths[1:]:
             img = cv2.imread(path)
             if img is None or img.shape[:2] != (h, w):
                 continue
@@ -846,7 +847,8 @@ def _selftest():
         assert (mid[:, 80:560].any(axis=2).all() and not mid[:, :80].any()
                 and not mid[:, 560:].any()), "机载格应居中 480x360"
         assert np.all(mid[:, 80:560] == decision[0, 0]), "首幅机载画面应来自保存的决策帧"
-        last_onboard = cv2.imread(r["keyframes"][-1])[vl.CH:, :vl.CW]
+        last_frame = cv2.imread(r["keyframes"][-1])
+        last_onboard = last_frame[vl.CH:, :vl.CW]
         assert not np.all(last_onboard[40:-24, 80:560] == decision[0, 0]), "缺帧时不能复用上一步的决策图"
         panel_bgr = key0[vl.CH:, vl.CW:]
         assert (panel_bgr == 235).all(axis=2).any(), "右下应是状态面板文字（白 235）"
@@ -867,7 +869,7 @@ def _selftest():
         gys, gxs = np.nonzero(grey[40:-24])          # 保护罩（浅灰着色）像素
         assert gxs.max() - gxs.min() >= 80, ("保护罩像素跨度应 ≥ 80", gxs.min(), gxs.max())
         # 末帧是定格帧：结果大字 COLLISION（红）出现在面板里；首帧没有
-        last = cv2.imread(r["keyframes"][-1])[vl.CH:, vl.CW:]
+        last = last_frame[vl.CH:, vl.CW:]
         red = lambda im: int(((im[:, :, 2] == 255) & (im[:, :, 1] == 0) & (im[:, :, 0] == 0)).sum())   # noqa: E731
         assert red(last) > red(panel_bgr) + 200, ("定格帧应多出红色结果大字", red(last), red(panel_bgr))
         # 机体在相机后方时不画（draw_shaded 返回 None 不崩）
