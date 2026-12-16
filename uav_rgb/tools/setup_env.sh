@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 只准备 Python 数据工具。系统 CUDA/Gazebo 由 doctor 单独检查。
+# 只准备 Python 数据工具。构建工具和 GPU 由 doctor 单独检查。
 set -euo pipefail
 uav_setup_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 uav_setup_python="${UAV_RGB_SYSTEM_PYTHON:-/usr/bin/python3}"

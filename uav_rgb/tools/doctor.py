@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""当前环境探测；工具存在不等于完成训练或 Gazebo 闭环验证。"""
+"""检查构建工具、数据环境和可用 GPU。"""
 import argparse
 import json
 import os
@@ -24,10 +24,8 @@ def probe(name, argv, required=True):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--require-gpu", action="store_true")
-    parser.add_argument("--require-sim", action="store_true")
     args = parser.parse_args()
     py = os.environ.get("UAV_RGB_PYTHON", str(ROOT / ".venv-tools/bin/python"))
-    gz_py = os.environ.get("UAVRGB_GZ_PYTHON", "/usr/bin/python3")
     checks = [probe("gpu", ["nvidia-smi", "-L"], args.require_gpu)]
     # nvidia-smi 的成功退出本身不能证明列出了卡。
     if checks[0]["status"] == "PASS" and "GPU " not in checks[0]["detail"]:
@@ -40,12 +38,6 @@ def main():
     checks.append(probe("data_python", [py, "-c",
         "import sys,numpy,PIL; print(sys.executable); "
         "print('numpy',numpy.__version__,'Pillow',PIL.__version__) "]))
-    checks.append(probe("gazebo", ["gz", "sim", "--versions"], args.require_sim))
-    checks.append(probe("gazebo_python", [gz_py, "-I", "-c",
-        "from gz.transport13 import Node; from gz.msgs10.twist_pb2 import Twist; "
-        "print('gz.transport13 / gz.msgs10 imports OK')"], args.require_sim))
-    checks.append(probe("tkinter", [gz_py, "-c",
-        "import tkinter; print(tkinter.TkVersion)"], False))
     data_root = Path(os.environ.get("DATA_ROOT", "/root/rivermind-data")).expanduser().resolve()
     # 数据根不能在整个 code 树里；不为检查而创建数据目录。
     outside_code = not data_root.is_relative_to(ROOT.parent)

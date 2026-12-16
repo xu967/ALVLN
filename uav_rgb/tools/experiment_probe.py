@@ -59,10 +59,12 @@ def reports(directory):
     return found
 
 
-def status(directory):
+def status(directory, done=None):
     """一个实验目录的只读摘要。"""
+    if done is None:
+        done = read_done(directory)
     found = reports(directory)
-    return {"dir": os.path.abspath(directory), "done": read_done(directory),
+    return {"dir": os.path.abspath(directory), "done": done,
             "reports": len(found),
             "arms": sorted({arm for arm, _ in found}), "groups": sorted({group for _, group in found})}
 
@@ -78,17 +80,13 @@ def _has_ai_handled(directory, root):
     return False
 
 
-def _parent_done_newer(directory, root):
+def _parent_done_newer(directory, root, done_time):
     """上级（到 root 为止）有没有比本单位 DONE 更新的 DONE；有就说明父目录会被单独处理，这个子目录不用再报。"""
-    done = os.path.join(directory, "DONE")
-    if not os.path.isfile(done):
-        return False
-    mine = os.path.getmtime(done)
     here = os.path.dirname(os.path.abspath(directory))
     root = os.path.abspath(root)
     while here.startswith(root) and here != root:
         parent_done = os.path.join(here, "DONE")
-        if os.path.isfile(parent_done) and os.path.getmtime(parent_done) > mine:
+        if os.path.isfile(parent_done) and os.path.getmtime(parent_done) > done_time:
             return True
         here = os.path.dirname(here)
     return False
@@ -128,9 +126,10 @@ def find_new(root, since_path):
     since = os.path.getmtime(since_path) if os.path.isfile(since_path) else 0.0
     found = []
     for directory in _experiment_dirs(root):
-        if os.path.getmtime(os.path.join(directory, "DONE")) <= since:
+        done_time = os.path.getmtime(os.path.join(directory, "DONE"))
+        if done_time <= since:
             continue
-        if _has_ai_handled(directory, root) or _parent_done_newer(directory, root):
+        if _has_ai_handled(directory, root) or _parent_done_newer(directory, root, done_time):
             continue
         if not _has_report(directory):
             continue
@@ -142,8 +141,9 @@ def wait(directory, timeout_min, interval_s):
     """阻塞到 DONE 出现或超时；返回 status，超时返回 None。"""
     deadline = time.monotonic() + timeout_min * 60.0
     while time.monotonic() < deadline:
-        if read_done(directory) is not None:
-            return status(directory)
+        done = read_done(directory)
+        if done is not None:
+            return status(directory, done)
         time.sleep(interval_s)
     return None
 

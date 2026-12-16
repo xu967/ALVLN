@@ -8,6 +8,7 @@ import os
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 probe = importlib.import_module("tools.experiment_probe")
@@ -20,6 +21,14 @@ def write(path, text=""):
 
 
 class DoneTests(unittest.TestCase):
+    def test_wait_keeps_the_receipt_that_ended_the_wait(self):
+        receipt = {"rc": 0, "raw": "rc=0", "finished_at": None}
+        with tempfile.TemporaryDirectory() as root:
+            with patch.object(probe, "read_done", side_effect=[receipt, None]) as read:
+                result = probe.wait(root, timeout_min=1, interval_s=0)
+            self.assertEqual(result["done"], receipt)
+            read.assert_called_once_with(root)
+
     def test_find_new_accepts_nested_reports_outside_status_layout(self):
         with tempfile.TemporaryDirectory() as root:
             experiment = os.path.join(root, "run")
