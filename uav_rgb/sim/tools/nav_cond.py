@@ -40,7 +40,6 @@ if _TOOLS_DIR not in sys.path:
     sys.path.insert(0, _TOOLS_DIR)
 import uavr_io  # noqa: E402
 
-_UAVR_HEAD = uavr_io.UAVR_HEADER                 # 同 tools/preprocess.py 的 HEADER（48 B）：meta_off 在 36、meta_len 在 44
 _CKPT_HEAD = struct.Struct("<8sIIiiiiIII")       # 同 src/checkpoint.cpp：magic + 9×4B 定长头（共 44 B）
 _CKPT_CONTRACT_BYTES = 113                       # v5 训练契约固定 113 B，开头 32 B 为 dataset_sha256
 

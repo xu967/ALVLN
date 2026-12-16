@@ -4,11 +4,6 @@ import hashlib
 import json
 import os
 
-SIM_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DEFAULT_PARAMS = os.path.join(
-    os.environ.get("UAVRGB_REPO_ROOT") or os.path.dirname(SIM_DIR),
-    "sim", "dynamics", "e1_mini.json",
-)
 PROFILE_PREFIX = "cf_sitl_v1"
 TAKEOFF_HEIGHT_M = 2.0
 
