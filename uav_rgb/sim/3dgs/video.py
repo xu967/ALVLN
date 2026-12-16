@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """3DGS 回合帧 -> 视频：compose_rgb_video 只拼 onboard RGB；compose_views_video 给 cf_sitl
-采集集（trace.jsonl）渲染 跟随 | 顶视 / 机载 | 状态面板 的 1280×720 四格画面，版式与 Gazebo
-录像（sim/tools/record_views.py）同一份：sim/tools/view_layout.py。不依赖 Gazebo。
+采集集（trace.jsonl）渲染 跟随 | 顶视 / 机载 | 状态面板 的 1280×720 四格画面。
+版式见 sim/tools/view_layout.py。
 
 三视角 CLI（从仓库根，3dgs-venv）：
   python -m sim.3dgs.video --scene <scene.json> --ep <ep_dir> [<ep_dir> ...]   # 每集写 <ep_dir>/views.mp4 + views_key_*.png
@@ -30,7 +30,7 @@ scene_mod = importlib.import_module("sim.3dgs.scene")
 planner_mod = importlib.import_module("sim.3dgs.planner")
 doorway_video = importlib.import_module("sim.3dgs.doorway_video")
 import e1_body  # noqa: E402 - E1 机体部件表 + 着色投影 / 顶视图标，与 Gazebo 顶视同一份
-import view_layout as vl  # noqa: E402 - 与 record_views 共用的 1280×720 版式
+import view_layout as vl  # noqa: E402
 
 # ---------------------------------------------------------------- 三视角视频配置（改这里）
 VIEW_FPS = 10.0        # 按 trace 时间采样，hold 不是 0.1 s 的整数倍时也保持播放速度
@@ -44,7 +44,7 @@ FOLLOW_YAW_TAU_S = 0.6  # 跟随机位偏航的一阶低通：原地转向（34�
 #                          机位始终在机体正后方（按平滑后的偏航），机体仍在画面中心；只改 FOLLOW 格。
 TOP_MARGIN_M = 3.0     # 顶视用占据代理 2D 地图（3DGS 从上往下渲染全是漂浮物，4–20 m 高都试过）：
 #                          地图窗口 = spawn–waypoint 包围盒各向外扩 3 m，到达半径 2 m 圈和两侧建筑都在图里
-HOLD_END_S = 1.5       # 结尾定格秒数（写 SUCCESS/COLLISION 大字），与 record_views.compose 默认一致，短片里结果停得住
+HOLD_END_S = 1.5       # 结尾定格秒数（写 SUCCESS/COLLISION 大字），短片里结果停得住
 KEYFRAMES = 4          # 关键帧 PNG：首、1/3、2/3、末（末 = 定格帧，带结果字），预览用
 # 跟随格按实际姿态投影 e1_body.PARTS 的 23 件部件，保留横滚和俯仰。
 # 顶视地图配色：中灰底 + 深灰占据，白字黑边标签在上面读得出；轨迹黄与 Gazebo 顶视 trail 同色。
@@ -128,11 +128,10 @@ def _banner_mask(text, width, s, max_lines=5, fallback="[See episode_manifest.js
     return np.asarray(image)[:, :, None]
 
 
-def _banner(cv2, canvas, text, x, y, w, s=1, max_lines=4):
-    """旧测试和调用方的兼容入口；内部用支持 Unicode 的位图字形。"""
-    banner = _banner_mask(text, w, s, max_lines)
+def _paste_banner(canvas, banner, x, y, s):
+    h, w = banner.shape[:2]
     y0 = y + 32 * s
-    roi = canvas[y0:y0 + len(banner), x:x + w]
+    roi = canvas[y0:y0 + h, x:x + w]
     roi[:] = np.maximum((roi * 0.35).astype(np.uint8), banner)
 
 
@@ -723,9 +722,7 @@ def compose_views_video(ep_dir, scene, renderer, mount, occ, out_path=None, png_
             canvas = np.zeros((H, W, 3), np.uint8)
             vl.paste(cv2, canvas, follow, *tl, CW, CH, follow_label, s=s)
             if banner is not None:
-                y0 = tl[1] + 32 * s
-                roi = canvas[y0:y0 + len(banner), tl[0]:tl[0] + CW]
-                roi[:] = np.maximum((roi * 0.35).astype(np.uint8), banner)
+                _paste_banner(canvas, banner, *tl, s)
             vl.paste(cv2, canvas, top, *tr, CW, CH, TOP_LABEL, note, s=s)
             vl.paste(cv2, canvas, onboard, *bl, CW, CH, label, onboard_note, s=s)
             act = step_row.get("action_executed", None if is_doorway else row.get("action"))

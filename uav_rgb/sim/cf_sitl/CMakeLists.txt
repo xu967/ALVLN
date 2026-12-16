@@ -19,7 +19,6 @@ set(CF_DRONE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../../CF-Drone" CACHE PATH "CF-
 if(NOT EXISTS "${CF_DRONE_DIR}/CF-Drone.ino")
   message(FATAL_ERROR "CF_DRONE_DIR=${CF_DRONE_DIR} 里没有 CF-Drone.ino；传 -DCF_DRONE_DIR=<CF-Drone 目录>")
 endif()
-option(CF_SITL_BUILD_GZ "一并构建 gz/ 的 Gazebo 插件（需要 gz-sim8 开发包）" OFF)
 
 find_package(Eigen3 3.4 REQUIRED NO_MODULE)
 
@@ -47,12 +46,8 @@ target_compile_definitions(cf_sitl_smoke PRIVATE
   CF_SITL_DEFAULT_PARAMS="${CMAKE_CURRENT_SOURCE_DIR}/../dynamics/e1_mini.json")
 
 enable_testing()
-# 下面三个目录由 SITL-tools agent 提供，存在才进
 foreach(sub proc selftest tests)
   if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${sub}/CMakeLists.txt")
     add_subdirectory(${sub})
   endif()
 endforeach()
-if(CF_SITL_BUILD_GZ AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/gz/CMakeLists.txt")
-  add_subdirectory(gz)
-endif()

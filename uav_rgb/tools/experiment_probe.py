@@ -191,7 +191,6 @@ def _self_check():
         os.utime(os.path.join(seed, "DONE"), (10, 10))
         assert find_new(root, since) == [], find_new(root, since)
     print("experiment_probe: self-check ok")
-    print("experiment_probe: self-check ok")
 
 
 def main():

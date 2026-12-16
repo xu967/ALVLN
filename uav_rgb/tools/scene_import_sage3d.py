@@ -20,7 +20,6 @@ SAGE VLN JSON 的结构（本脚本用到的字段）：
   points 间距 0.05 m、z 恒为 0.5（SAGE 的地面机器人高度；本项目按 FLY_H_M 另算飞行高度）。
   坐标系：轨迹坐标 = InteriorGS 场景的导航系；与 PLY（世界系）差绕 z 轴 180°、无平移（bench 3.2 统计检验；本脚本对每个新场景复核）。
 """
-import gzip  # noqa: F401  (保持与 nurec_to_ply 同款依赖声明，下载/转换在子进程里做)
 import importlib
 from itertools import groupby
 import json

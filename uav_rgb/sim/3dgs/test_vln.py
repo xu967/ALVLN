@@ -1763,10 +1763,10 @@ class TestRunner(unittest.TestCase):
 
 class TestBanner(unittest.TestCase):
     def test_wraps_and_keeps_at_most_four_lines(self):
-        import cv2
         video = importlib.import_module("sim.3dgs.video")
         canvas = np.full((360, 640, 3), 200, np.uint8)
-        video._banner(cv2, canvas, "word " * 80, 0, 0, 640)
+        banner = video._banner_mask("word " * 80, 640, 1, max_lines=4)
+        video._paste_banner(canvas, banner, 0, 0, 1)
         band = canvas[32:32 + 90]                       # 4 行 * 20 px + 10 px 边距
         self.assertEqual(band.max(), 255)               # 白字
         self.assertLess(np.median(band), 100)           # 黑底

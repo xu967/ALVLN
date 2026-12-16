@@ -405,7 +405,7 @@ def build_report(ep, camera, replay, timing, gpu, content=None):
 
 # ---- 重放与渲染（GPU，只有这一段需要 3dgs-venv） ----
 
-def _check_spawn(scene, man, ep):
+def _check_spawn(scene, man):
     """按 manifest.route 还原的起点必须与 manifest.scene.spawn 一致。"""
     ms, ss = man["scene"]["spawn"], scene["spawn"]
     for key in ("x", "y", "z"):
@@ -489,7 +489,7 @@ def rerender_episode(ep, out_dir, width=WIDTH, height=HEIGHT, fov_deg=FOV_DEG,
         if isinstance(route, dict) and route.get("index") not in (None, 0):
             raise EpisodeError(f"scene.json 没有 routes，manifest 却记 route.index={route.get('index')}，起点不可信")
         scene_mod.apply_route(scene, None)
-    _check_spawn(scene, man, ep)
+    _check_spawn(scene, man)
     scene_cam = scene.get("camera") or {}
     src_fov = ep["src_camera"].get("fov_deg")
     if fov_deg is None:
