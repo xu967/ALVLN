@@ -423,22 +423,6 @@ def viewmat_from_quat(pos, quat, mount=None, nav_to_world=None, level_horizon=Fa
     return view
 
 
-def stabilize_roll_pitch(rgb, quat, k_mat, mount=None):
-    """基于机体 IMU 四元数的纯旋转单应性电子增稳（EIS）：把带 roll/pitch 倾角的机载帧重投影回水平虚拟相机。"""
-    img = np.asarray(rgb)
-    h, w = img.shape[:2]
-    v_raw = viewmat_from_quat((0.0, 0.0, 0.0), quat, mount=mount, level_horizon=False)[:3, :3]
-    v_lvl = viewmat_from_quat((0.0, 0.0, 0.0), quat, mount=mount, level_horizon=True)[:3, :3]
-    k_inv = np.linalg.inv(np.asarray(k_mat, dtype=np.float64))
-    hom = np.asarray(k_mat, dtype=np.float64) @ (v_raw @ v_lvl.T) @ k_inv
-    xs, ys = np.meshgrid(np.arange(w, dtype=np.float64) + 0.5, np.arange(h, dtype=np.float64) + 0.5)
-    pts = hom @ np.stack([xs.ravel(), ys.ravel(), np.ones(h * w)], axis=0)
-    z = np.maximum(pts[2], 1e-6)
-    u = np.clip(np.round(pts[0] / z - 0.5).astype(np.int32), 0, w - 1)
-    v = np.clip(np.round(pts[1] / z - 0.5).astype(np.int32), 0, h - 1)
-    return img[v.reshape(h, w), u.reshape(h, w)]
-
-
 def intrinsics(width, height, fov_deg):
     """水平 FOV -> K；方形像素（fy=fx），主点在中心。"""
     fx = 0.5 * width / math.tan(math.radians(fov_deg) / 2.0)

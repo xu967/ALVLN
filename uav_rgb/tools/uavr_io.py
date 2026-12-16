@@ -1,8 +1,5 @@
 #!/usr/bin/env python3
-"""UAVR v1 数据集二进制头、meta JSON 与标签区的共用读取辅助（tools/DATASET_FORMAT.md §1）。
-
-仅依赖 Python 标准库（不引入 numpy / PIL），便于 UI、闭环闸门、打包与评测工具统一复用。
-"""
+"""读取并校验 UAVR v1 数据集的文件头和元数据，格式见 tools/DATASET_FORMAT.md。"""
 import json
 import os
 import struct
@@ -83,16 +80,3 @@ def read_uavr_meta(path, *, strict_rgb=False, strict_offsets=False) -> dict:
     """只读 UAVR 文件尾部的 meta JSON 对象。"""
     _, meta = read_uavr_meta_and_header(path, strict_rgb=strict_rgb, strict_offsets=strict_offsets)
     return meta
-
-
-def read_uavr_labels(path, *, strict_rgb=True, strict_offsets=True) -> bytes:
-    """只读 UAVR 文件的标签区原始字节（长度 = N，每个样本 1 字节 uint8）。"""
-    with open(path, "rb") as f:
-        hdr = read_uavr_header(f, strict_rgb=strict_rgb)
-        file_size = os.fstat(f.fileno()).st_size
-        _validate_offsets(hdr, file_size, strict_offsets=strict_offsets)
-        f.seek(hdr.labels_off)
-        raw = f.read(hdr.n)
-    if len(raw) != hdr.n:
-        raise ValueError(f"{path}: UAVR 标签区被截断")
-    return raw
