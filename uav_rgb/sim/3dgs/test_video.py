@@ -449,7 +449,7 @@ class TestVlnReplay(unittest.TestCase):
             self.assertTrue(np.array_equal(frame, expected))
             saved, label, _ = video._onboard_frame(cv2, ep, {"frame": "rgb_00000.png"}, None,
                                                    SimpleNamespace(fov_deg=60), None, None, False)
-            self.assertIn("CAPTURED RGB", label)
+            self.assertEqual(label, "ONBOARD | CAPTURED RGB 16x12 HFOV 60deg")
             np.testing.assert_array_equal(saved, expected)
             self.assertIsNone(video._decision_rgb(cv2, ep, {"frame": "../outside.png"}))
             self.assertIsNone(video._decision_rgb(cv2, ep, {"frame": "rgb_00000.png", "rgb_ok": False}))

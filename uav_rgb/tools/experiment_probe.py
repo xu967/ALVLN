@@ -6,8 +6,8 @@
   python3 tools/experiment_probe.py new --since <时间戳文件> [--root <数据根>]     # DONE 比这个文件新的实验目录
   python3 tools/experiment_probe.py --self-check                                # 不碰真实数据的自检
 
-`new` 只报最外层的实验目录：子目录（种子目录）也有 DONE 时，父目录一并处理，不重复触发；
-同目录里有 AI_HANDLED 标记的跳过，给定时探针做幂等用。
+`new` 查看根目录下两层有评估报告的实验。父目录的 DONE 更新时跳过子项。
+当前目录或上级（不含根目录）有 AI_HANDLED 时跳过。
 """
 import argparse
 import json
@@ -116,12 +116,8 @@ def _experiment_dirs(root):
                 yield candidate
 
 
-def _report_count(directory):
-    """这个目录（含子目录，任意深度）里有多少个 vln_eval.json；用来把门禁之类的普通 DONE 排除掉。"""
-    total = 0
-    for _, _, files in os.walk(directory):
-        total += sum(name == "vln_eval.json" for name in files)
-    return total
+def _has_report(directory):
+    return any("vln_eval.json" in files for _, _, files in os.walk(directory))
 
 
 def find_new(root, since_path):
@@ -136,7 +132,7 @@ def find_new(root, since_path):
             continue
         if _has_ai_handled(directory, root) or _parent_done_newer(directory, root):
             continue
-        if _report_count(directory) == 0:
+        if not _has_report(directory):
             continue
         found.append(status(directory))
     return found

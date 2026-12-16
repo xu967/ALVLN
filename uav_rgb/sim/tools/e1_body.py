@@ -62,13 +62,6 @@ GUARD_OUTLINE = tuple(tuple(p) for p in [[0.058, 0.0], [0.065, 0.0068], [0.0749,
 NOSE_BGR = (0, 0, 255)
 
 
-def quat_to_rotmat(w, x, y, z):
-    """单位四元数 (w,x,y,z) -> 3x3 旋转矩阵。"""
-    return np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
-                     [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
-                     [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]], np.float64)
-
-
 def _rot_rpy(roll, pitch, yaw):
     cr, sr, cp, sp, cy, sy = math.cos(roll), math.sin(roll), math.cos(pitch), math.sin(pitch), math.cos(yaw), math.sin(yaw)
     return np.array([[cy * cp, cy * sp * sr - sy * cr, cy * sp * cr + sy * sr],

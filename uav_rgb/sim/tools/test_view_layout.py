@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""view_layout 自检：网格常量、paste 的缩放/居中、panel 的行距与时间条、叠字 ASCII。不需要 Gazebo。
+"""view_layout 自检：网格常量、paste 的缩放/居中、panel 的行距与时间条、叠字 ASCII。
 
 paste 的像素检查需要 cv2+numpy（.venv-tools / 3dgs-venv）；缺了只跳过那一项。
 用法：python3 sim/tools/test_view_layout.py
@@ -100,22 +100,6 @@ def check_arc_and_unknown_codes():
         assert colors[:6] == list(vl.ACTION_BGR)
         assert len(set(colors[6:])) == 1 and colors[-1] not in vl.ACTION_BGR
     print("  ok  弧线转向和未知动作的色块与时间条")
-
-
-def check_onboard_label():
-    class _Img:
-        shape = (240, 320, 3)
-
-    class _Img2:
-        shape = (480, 640, 3)
-    assert vl.onboard_label(None) == "ONBOARD"
-    assert vl.onboard_label(_Img()) == "ONBOARD 320x240 camera (model input is resized)"
-    assert vl.onboard_label(_Img(), 59.8) == "ONBOARD 320x240 HFOV 60deg camera (model input is resized)"
-    # high 档：显示帧是 2× 渲染，标题仍写模型输入 320x240
-    assert vl.onboard_label(_Img2(), 60.0, display=2, rendered_at=2) == "ONBOARD 320x240 HFOV 60deg (model input; display 2x)"
-    # Gazebo 的机载帧是原生 320x240、由 paste 放大：rendered_at 默认 1
-    assert vl.onboard_label(_Img(), 60.0, display=2) == "ONBOARD 320x240 HFOV 60deg (model input; display 2x)"
-    print("  ok  机载标题")
 
 
 def check_quality_and_scale():
@@ -241,7 +225,6 @@ def main():
     check_grid()
     check_panel_layout()
     check_arc_and_unknown_codes()
-    check_onboard_label()
     check_quality_and_scale()
     check_paste_pixels()
     check_video_sink()

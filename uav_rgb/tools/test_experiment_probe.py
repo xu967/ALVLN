@@ -20,6 +20,13 @@ def write(path, text=""):
 
 
 class DoneTests(unittest.TestCase):
+    def test_find_new_accepts_nested_reports_outside_status_layout(self):
+        with tempfile.TemporaryDirectory() as root:
+            experiment = os.path.join(root, "run")
+            write(os.path.join(experiment, "DONE"), "rc=0")
+            write(os.path.join(experiment, "fold", "arm", "group", "vln_eval.json"))
+            self.assertEqual(probe.find_new(root, os.path.join(root, ".since")), [probe.status(experiment)])
+
     def test_done_is_parsed_or_absent(self):
         with tempfile.TemporaryDirectory() as root:
             self.assertIsNone(probe.read_done(root))

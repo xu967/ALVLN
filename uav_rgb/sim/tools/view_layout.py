@@ -1,18 +1,9 @@
 #!/usr/bin/env python3
-"""三视角录像的公共版式：Gazebo（record_views.py）与 3DGS（sim/3dgs/video.py）只用这一份。
+"""3DGS 四格录像的网格、文字、动作时间条和编码器。
 
-1280×720 四格：左上 CHASE/FOLLOW 640×360、右上 TOP 640×360、左下 ONBOARD 640×360（机载
-320×240 等比放大到 480×360 居中，模型输入分辨率不变）、右下状态面板 640×360。
-两域的 demo 短片要能直接拼接，所以网格、标签位置、面板行距、动作时间条都定义在这里，
-两边只负责把各自的数据整理成 panel() 需要的几行文字 / 动作段。
-
-画质档位（VIDEO_QUALITY）也在这里：high 档画布 2560×1440，版式按 s=2 整体放大（grid(s) /
-paste(..., s) / panel(..., s)），显示视角按 s 倍渲染，机载 320×240 仍是模型输入；编码走 VideoSink
-（ffmpeg libx264 -crf，没有 ffmpeg 回退 cv2）。入口脚本顶部各有一行 VIDEO_QUALITY，这里只认档位名。
-
-写法沿用 record_views：cv2 作参数传入，测试用假 cv2 记录绘制调用即可，不需要真渲染；
-叠字只用 ASCII（Hershey 字体画不了中文和「·」，会画成 ?）。
+机载帧由 sim/3dgs/video.py 标注来源和分辨率。画质档位只改变显示和编码。
 """
+
 import os
 import shutil
 import subprocess
@@ -32,8 +23,6 @@ def action_style(code):
         return ACTIONS[code], ACTION_BGR[code]
     return (f"UNKNOWN {code}" if type(code) is int else "UNKNOWN"), (210, 105, 210)
 
-# 画质档位（BRIEF_VIZ_LAYOUT §6.2）：(画布, 显示视角渲染倍数 s, 3DGS 超采样, x264 CRF)。
-# record_views.compose / compose_views_video / make_demo_reel.build 只认这张表；入口脚本顶部一行选档位名。
 VIDEO_QUALITY = {
     "low": dict(canvas=(1280, 720), scale=1, ssaa=1, crf=28),      # 预览：最快、文件最小
     "medium": dict(canvas=(1280, 720), scale=1, ssaa=2, crf=22),   # 日常评测录像
@@ -58,25 +47,8 @@ def grid(s=1):
     return W * s, H * s, cw, ch, (0, 0), (cw, 0), (0, ch), (cw, ch)
 
 
-def onboard_label(img, hfov_deg=None, display=1, rendered_at=None):
-    """机载面板标题写相机实际分辨率和水平 FOV（取自本集 world SDF / scene.json，不是硬件文档值：
-    e1_mini.json camera_fov 是 64.9°，模板仍是 X3 的 60°，写出来才看得见这个差异）。
-    以前写 "(model input)"：画面是 320x240 的相机帧，模型吃的是 student.py 再缩放后的
-    输入（本仓库 160x120），录像里拿不到那个尺寸，不冒充。
-    display>1：high 档，机载格按 display 倍显示，标题仍写模型输入的 320x240。rendered_at 是 img 相对
-    模型输入的渲染倍数：3DGS 为显示现渲 2× 帧时等于 display；Gazebo 的 img 是原生帧（1，默认），由 paste 放大。"""
-    if img is None:
-        return "ONBOARD"
-    fov = f" HFOV {hfov_deg:.0f}deg" if hfov_deg else ""
-    r = rendered_at or 1
-    w, h = img.shape[1] // r, img.shape[0] // r
-    if display > 1:
-        return f"ONBOARD {w}x{h}{fov} (model input; display {display}x)"
-    return f"ONBOARD {w}x{h}{fov} camera (model input is resized)"
-
-
 def _text(cv2, canvas, s, org, scale, color, thickness, k=1):
-    """白字先垫一圈 k px 黑描边：3DGS 的天空/白墙和 Gazebo 顶视的浅灰地面上，裸白字读不出来。
+    """白字先垫一圈 k px 黑描边：天空、白墙和浅灰地面上，裸白字读不出来。
     描边用 8 个方向各偏 k px 画黑字，不用加粗 thickness：cv2 5.0 的 putText 走内置 TTF 字体，
     thickness 是字重，+2 几乎不变宽，盖不出边。"""
     x, y = org
@@ -110,12 +82,12 @@ def paste(cv2, canvas, img, x, y, w, h, label, note="", note_color=WHITE, s=1):
 def panel(cv2, canvas, x, y, lines, action, flags, segments, t_rel, span, result, s=1):
     """右下状态面板。
 
-    lines     文本行（标题、时间、步数、位置、速度…），每行 30 px；两域都是 5 行，
+    lines     文本行（标题、时间、步数、位置、速度…），每行 30 px；最多 5 行，
               再多会和 COLLISION / 结果大字叠在一起
     action    当前动作 0..5（画色块 + 名字），None 不画
     flags     [(text, bgr)]：色块下方的告警行（COLLISION / STUCK），每行 34 px
     segments  [(start, end, action)]：底部动作时间条，每步一段颜色；start/end 从视频起点算，
-              单位随调用方（Gazebo 用 ns，3DGS 用 s），与 t_rel / span 一致即可
+              时间单位与 t_rel、span 一致
     t_rel     当前时刻（从视频起点算），画白色竖线
     span      时间条总长（> 0）
     result    结尾大字；SUCCESS 开头绿色，其余红色；空串不画
