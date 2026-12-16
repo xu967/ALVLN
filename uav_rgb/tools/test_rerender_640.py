@@ -19,6 +19,7 @@ import sys
 import tempfile
 import unittest
 import zlib
+from unittest.mock import patch
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, REPO)
@@ -300,6 +301,21 @@ class TestDiscover(unittest.TestCase):
         with tempfile.TemporaryDirectory() as root:
             with self.assertRaises(rerender.EpisodeError):
                 rerender.discover_episodes(root)
+
+
+class TestBatchFailures(unittest.TestCase):
+    def test_rejection_and_runtime_failure_keep_distinct_reports(self):
+        with tempfile.TemporaryDirectory() as root:
+            out = os.path.join(root, "out")
+            for name in ("a", "b"):
+                make_episode(root, name=name)
+                os.makedirs(os.path.join(out, name))
+            errors = [rerender.EpisodeError("输入不符"), RuntimeError("渲染中断")]
+            with patch.object(rerender, "rerender_episode", side_effect=errors), patch.object(rerender, "_log"):
+                self.assertEqual(rerender.main(["--input", root, "--out-root", out]), 1)
+            for name, message in (("a", "输入不符"), ("b", "RuntimeError: 渲染中断")):
+                with open(os.path.join(out, name, "rerender_error.json"), encoding="utf-8") as f:
+                    self.assertEqual(json.load(f)["error"], message)
 
 
 class TestPlanOutDir(unittest.TestCase):

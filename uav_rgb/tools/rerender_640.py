@@ -310,14 +310,15 @@ def plan_out_dir(ep_dir, input_root, out_root):
     ep_dir = os.path.abspath(ep_dir)
     input_root = os.path.abspath(input_root)
     out_root = os.path.abspath(out_root)
-    if os.path.realpath(ep_dir) == os.path.realpath(input_root):
+    src = os.path.realpath(ep_dir)
+    if src == os.path.realpath(input_root):
         rel = os.path.basename(os.path.normpath(ep_dir))
     else:
         rel = os.path.relpath(ep_dir, input_root)
         if rel.startswith(".." + os.sep) or rel == "..":
             raise EpisodeError(f"{ep_dir} 不在输入根 {input_root} 下，无法算相对输出路径")
     out_dir = os.path.abspath(os.path.join(out_root, rel))
-    src, dst = os.path.realpath(ep_dir), os.path.realpath(out_dir)
+    dst = os.path.realpath(out_dir)
     if dst == src:
         raise EpisodeError(f"输出目录与输入同一路径：{dst}（本工具不覆盖原始采集）")
     if dst.startswith(src + os.sep):
@@ -800,7 +801,7 @@ def main(argv=None):
         out_dir = None
         try:
             ep = load_episode(ep_dir, args.width, args.height)
-            out_dir, rel = plan_out_dir(ep_dir, args.input, out_root)
+            out_dir, _ = plan_out_dir(ep_dir, args.input, out_root)
             if args.dry_run:
                 index_rows.append({"source": ep_dir, "out": out_dir, "status": "dry_run",
                                    "n_steps": ep["n_steps"]})
@@ -817,25 +818,19 @@ def main(argv=None):
             if summary["content_pearson_mean"] is not None:
                 _log(f"  content: pearson_mean={summary['content_pearson_mean']} "
                      f"sharpness_ratio_mean={summary['sharpness_ratio_mean']}")
-        except EpisodeError as e:
-            failures.append({"source": ep_dir, "error": str(e)})
-            _log(f"  拒绝：{e}")
-            if out_dir is not None and os.path.isdir(out_dir):
-                try:
-                    _write_json_atomic(os.path.join(out_dir, "rerender_error.json"),
-                                       {"source": ep_dir, "created_at": _now_iso(), "error": str(e)})
-                except OSError:
-                    pass
-        except Exception as e:  # noqa: BLE001 - 单集异常不影响批量，但要留痕
-            failures.append({"source": ep_dir, "error": f"{type(e).__name__}: {e}"})
-            _log(f"  失败：{type(e).__name__}: {e}")
-            if out_dir is not None and os.path.isdir(out_dir):
-                try:
-                    _write_json_atomic(os.path.join(out_dir, "rerender_error.json"),
-                                       {"source": ep_dir, "created_at": _now_iso(),
-                                        "error": f"{type(e).__name__}: {e}"})
-                except OSError:
-                    pass
+        except Exception as e:  # 单集异常留痕后继续处理下一集
+            rejected = isinstance(e, EpisodeError)
+            error = str(e) if rejected else f"{type(e).__name__}: {e}"
+            failure = {"source": ep_dir, "error": error}
+            failures.append(failure)
+            _log(f"  {'拒绝' if rejected else '失败'}：{error}")
+            if out_dir is None or not os.path.isdir(out_dir):
+                continue
+            try:
+                _write_json_atomic(os.path.join(out_dir, "rerender_error.json"),
+                                   {**failure, "created_at": _now_iso()})
+            except OSError:
+                pass
 
     if not args.dry_run and index_rows:
         os.makedirs(out_root, exist_ok=True)
