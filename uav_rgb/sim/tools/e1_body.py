@@ -164,7 +164,7 @@ def draw_shaded(cv2, img, body_to_cam, k, light=(-0.4, -0.6, -0.7), ambient=0.35
 
 
 def draw_top_icon(cv2, img, center, yaw, px_per_m, min_px=18, parts=PARTS):
-    """顶视图标：四桨盘（按部件表位置/半径）+ 机臂 + 保护罩方框 + 机头红线，按地图比例画；整机像素宽小于
+    """顶视图标：四桨盘（按部件表位置/半径）+ 机臂 + 保护罩轮廓 + 机头红线，按地图比例画；整机像素宽小于
     min_px 时整体放大到 min_px（远景地图上仍看得出是四旋翼和朝向）。yaw 为 None 时不画机头线。
     图像约定与两域 TOP 一致：图右 = 世界 +x、图上 = 世界 +y。返回实际整机像素宽。"""
     scale = max(float(px_per_m), min_px / WIDTH_M)
@@ -175,18 +175,17 @@ def draw_top_icon(cv2, img, center, yaw, px_per_m, min_px=18, parts=PARTS):
         wx, wy = bx * ca - by * sa, bx * sa + by * ca
         return int(round(cx + scale * wx)), int(round(cy - scale * wy))
 
-    h = GUARD_HALF_M
-    cv2.polylines(img, [np.array([to_px(x, y) for x, y in GUARD_OUTLINE], np.int32)],
-                  True, (0, 0, 0), 3, cv2.LINE_AA)     # 黑描边让浅色地图上也看得见
-    cv2.polylines(img, [np.array([to_px(x, y) for x, y in GUARD_OUTLINE], np.int32)],
-                  True, (235, 235, 235), 1, cv2.LINE_AA)
-    rotors = [(pose[0], pose[1], size[0]) for name, shape, pose, size, _rgb, _a in parts if name.startswith("prop_")]
-    for bx, by, rad in rotors:
-        cv2.line(img, to_px(0, 0), to_px(bx, by), (40, 90, 40), 2, cv2.LINE_AA)
-    for bx, by, rad in rotors:
-        r_px = max(2, int(round(scale * rad)))
-        cv2.circle(img, to_px(bx, by), r_px, (60, 60, 60), -1, cv2.LINE_AA)
-        cv2.circle(img, to_px(bx, by), max(1, r_px - 1), (200, 200, 200), -1, cv2.LINE_AA)
+    outline = np.array([to_px(x, y) for x, y in GUARD_OUTLINE], np.int32)
+    cv2.polylines(img, [outline], True, (0, 0, 0), 3, cv2.LINE_AA)  # 黑描边让浅色地图上也看得见
+    cv2.polylines(img, [outline], True, (235, 235, 235), 1, cv2.LINE_AA)
+    origin = to_px(0, 0)
+    rotors = [(to_px(pose[0], pose[1]), size[0]) for name, _, pose, size, *_ in parts if name.startswith("prop_")]
+    for point, _ in rotors:
+        cv2.line(img, origin, point, (40, 90, 40), 2, cv2.LINE_AA)
+    for point, radius in rotors:
+        r_px = max(2, int(round(scale * radius)))
+        cv2.circle(img, point, r_px, (60, 60, 60), -1, cv2.LINE_AA)
+        cv2.circle(img, point, max(1, r_px - 1), (200, 200, 200), -1, cv2.LINE_AA)
     if yaw is not None:
-        cv2.line(img, to_px(0, 0), to_px(h, 0), NOSE_BGR, 2, cv2.LINE_AA)
+        cv2.line(img, origin, to_px(GUARD_HALF_M, 0), NOSE_BGR, 2, cv2.LINE_AA)
     return int(round(scale * WIDTH_M))

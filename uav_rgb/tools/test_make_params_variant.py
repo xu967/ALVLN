@@ -280,7 +280,7 @@ class Splice(unittest.TestCase):
                                (["e=\"t\""], [('"s,}"', '"t"')]),
                                (["d=false"], [("true", "false")])):
             new, trail_changes = mpv._apply(obj, sets)
-            got = mpv.splice_values(self.TEXT, obj, trail_changes)
+            got = mpv.splice_values(self.TEXT, trail_changes)
             expect = self.TEXT
             for a, b in replaced:
                 self.assertEqual(expect.count(a), 1, (sets, a))
@@ -291,11 +291,11 @@ class Splice(unittest.TestCase):
     def test_same_value_and_repeated_path(self):
         obj = json.loads(self.TEXT)
         _, ch = mpv._apply(obj, ["a=1.5"])
-        self.assertEqual(mpv.splice_values(self.TEXT, obj, ch), self.TEXT, "写回原值：文本不动")
-        new, ch = mpv._apply(obj, ["a=2.5", "a=3.5"])
-        self.assertEqual(mpv.splice_values(self.TEXT, obj, ch), self.TEXT.replace("1.5", "3.5"), "同一路径写两次取最后一次")
+        self.assertEqual(mpv.splice_values(self.TEXT, ch), self.TEXT, "写回原值：文本不动")
+        _, ch = mpv._apply(obj, ["a=2.5", "a=3.5"])
+        self.assertEqual(mpv.splice_values(self.TEXT, ch), self.TEXT.replace("1.5", "3.5"), "同一路径写两次取最后一次")
         _, ch = mpv._apply(obj, ["a=2.5", "a=1.5"])
-        self.assertEqual(mpv.splice_values(self.TEXT, obj, ch), self.TEXT, "改了又改回：文本不动")
+        self.assertEqual(mpv.splice_values(self.TEXT, ch), self.TEXT, "改了又改回：文本不动")
 
     def test_every_member_of_the_real_file_is_located(self):
         text = read_bytes(SRC).decode("utf-8")

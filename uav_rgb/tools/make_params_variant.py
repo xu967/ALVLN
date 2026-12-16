@@ -214,7 +214,7 @@ def value_spans(text):
     return spans
 
 
-def splice_values(text, src_obj, changes):
+def splice_values(text, changes):
     """把 changes（_apply 的返回）里每个路径的最终值写进 text 的对应区间；写回原值的路径不动。返回新文本。"""
     spans = value_spans(text)
     final = {}
@@ -292,7 +292,7 @@ def make_variant(src, out, sets, force=False, lib_version="auto"):
         raise ValueError(f"--out 与源文件是同一个文件：{src}")
     if os.path.lexists(out) and not force:
         raise ValueError(f"--out 已存在：{out}（要覆盖加 --force）")
-    out_text = splice_values(text, src_obj, trail_changes)
+    out_text = splice_values(text, trail_changes)
     out_dir = os.path.dirname(os.path.abspath(out))
     os.makedirs(out_dir, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=out_dir, prefix=".mpv-", suffix=".tmp")
