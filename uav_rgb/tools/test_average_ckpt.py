@@ -15,6 +15,7 @@ import struct
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import numpy as np
 
@@ -499,7 +500,8 @@ class TestEndToEnd(Base):
             self.assertGreater(checked, 0)
 
     def test_read_val_drops_collision_frames_by_default(self):
-        images, idx, y = ac.read_val(self.data)
+        images, idx, y, cond = ac.read_val(self.data)
+        self.assertIsNone(cond)
         self.assertEqual((len(idx), len(y)), (76, 76), "缺省 drop_collision=True：80 帧 val 剔掉 4 个碰撞帧")
         self.assertEqual(len(images), len(self.images))
 
@@ -614,7 +616,9 @@ class TestEndToEndCond(Base):
         return out, lines
 
     def test_condition_bytes_reach_inference_in_val_order_and_delta_matches_independent_value(self):
-        out, lines = self.calibrate()
+        with patch.object(ac, "read_uavr_meta", wraps=ac.read_uavr_meta) as read_meta:
+            out, lines = self.calibrate()
+        read_meta.assert_called_once_with(self.data)
         want = [int(self.cond[g]) for g in self.val]
         n = H * W * 3
         self.assertEqual(len(lines), 2 * len(self.val), "平均权重与校准后权重各推理一遍 val")

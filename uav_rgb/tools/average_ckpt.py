@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""末 k 轮权重平均 + FORWARD_SLOW 类先验校准，写出可交付的 ckpt（计划 B4；闭环证据 experiments/2026-11-10-swa-calib/RESULT.md）。
+"""末 k 轮权重平均 + FORWARD_SLOW 类先验校准，写出可交付的 ckpt。
 
 用法（仓库根）：python tools/average_ckpt.py --run <run 目录> --data <dataset.uavr> --out <输出 ckpt> [--last-k 10] [--no-calibrate] [--infer-bin <uavrgb_infer>]
 run 目录要有 --save-every-epoch 训出的 ckpt_epNN.bin；GPU 由调用方用 CUDA_VISIBLE_DEVICES 钉；<out> 已存在则拒绝；产物旁写 <out>.json（来源与 sha256、δ、占比、二进制 sha256）。
 平均：末 k 轮的全部参数张量按 float64 累加取平均再转 float32，头与 Adam 状态沿用最后一轮（模型没有归一化层，不用重估统计量）。
-校准：真实 uavrgb_infer 在 val 分区（剔除碰撞步）逐帧推理，二分求 δ，使 FORWARD 的 logit 加 δ 后预测为 FORWARD 的占比等于 val 标签里 FORWARD 的占比，再 fc.b[FORWARD] += δ。
+校准：真实 uavrgb_infer 在 val 分区（按训练契约决定是否剔除碰撞步）逐帧推理，二分求 δ，使 FORWARD 的 logit 加 δ 后预测为 FORWARD 的占比等于 val 标签里 FORWARD 的占比，再 fc.b[FORWARD] += δ。
 --data 的 sha256 必须等于 ckpt 训练契约里记的数据集 sha256：传错数据集，目标占比就不是训练分布的，δ 会静默偏掉。
 只平均不校准比 ckpt_best 还差（闭环 20/60 对 27/60），两步必须一起用；--no-calibrate 只给对拍与消融。
 带条件输入的 ckpt（prev_dim=4：--prev-action 训出的 prev-action 模型与航向码模型，卡 E2E-1）：校准时每帧多发 1 字节条件，取自 --data 同名 .aux 侧车的
@@ -191,24 +191,22 @@ def read_uavr_meta(path):
 
 
 def read_val(path, drop_collision=True):
-    """dataset.uavr 的 val 分区（tools/DATASET_FORMAT.md §1–§2）→ (images NCHW memmap, 样本下标, 标签)。
+    """dataset.uavr 的 val 分区（tools/DATASET_FORMAT.md §1–§2）→ (images NCHW memmap, 样本下标, 标签, 数据集条件说明)。
     drop_collision=True 与 src/dataset.cpp 的 drop_collision 同义：collision_flags 缺失、长度≠N、含 0/1 以外字符都报错，不当成无碰撞；
     drop_collision=False 保留 val 分区全部样本（同 src/dataset.cpp:519）。"""
     meta, (n, c, h, w, io, lo) = read_uavr_meta(path)
-    if drop_collision:
-        flags = meta.get("collision_flags")
-        if not isinstance(flags, str) or len(flags) != n or set(flags) - {"0", "1"}:
-            raise ValueError(f"{path}: meta 缺 collision_flags 或格式不符（长度须等于 N、只含 0/1）；不当成无碰撞")
-        idx = np.asarray([i for ep in meta["episodes"] if ep["split"] == "val"
-                          for i in range(ep["sample_start"], ep["sample_start"] + ep["sample_count"]) if flags[i] == "0"], dtype=np.int64)
-        if not idx.size:
-            raise ValueError(f"{path}: val 分区剔除碰撞步后没有样本")
-    else:
-        idx = np.asarray([i for ep in meta["episodes"] if ep["split"] == "val"
-                          for i in range(ep["sample_start"], ep["sample_start"] + ep["sample_count"])], dtype=np.int64)
-        if not idx.size:
-            raise ValueError(f"{path}: val 分区没有样本")
-    return np.memmap(path, np.uint8, "r", io, (n, c, h, w)), idx, np.fromfile(path, dtype=np.uint8, count=n, offset=lo)[idx]
+    flags = meta.get("collision_flags") if drop_collision else None
+    if drop_collision and (not isinstance(flags, str) or len(flags) != n or set(flags) - {"0", "1"}):
+        raise ValueError(f"{path}: meta 缺 collision_flags 或格式不符（长度须等于 N、只含 0/1）；不当成无碰撞")
+    idx = np.asarray([i for ep in meta["episodes"] if ep["split"] == "val"
+                      for i in range(ep["sample_start"], ep["sample_start"] + ep["sample_count"])
+                      if flags is None or flags[i] == "0"], dtype=np.int64)
+    if not idx.size:
+        reason = "剔除碰撞步后" if drop_collision else ""
+        raise ValueError(f"{path}: val 分区{reason}没有样本")
+    images = np.memmap(path, np.uint8, "r", io, (n, c, h, w))
+    labels = np.fromfile(path, dtype=np.uint8, count=n, offset=lo)[idx]
+    return images, idx, labels, meta.get("cond")
 
 
 def read_aux_cond(data, data_sha):
@@ -292,9 +290,7 @@ def calibrate_and_write(args, last, params, out):
     if not contract["present"]:
         raise ValueError("ckpt 训练契约全零（无训练记录），无法确定 drop_collision 与训练数据集 sha256，拒绝校准")
     drop_collision = contract["drop_collision"]
-    ds_meta, _ = read_uavr_meta(args.data)
-    ds_cond = ds_meta.get("cond")
-    images, idx, y = read_val(args.data, drop_collision=drop_collision)
+    images, idx, y, ds_cond = read_val(args.data, drop_collision=drop_collision)
     if images.shape[2:] != (last["in_h"], last["in_w"]):
         raise ValueError(f"数据集 {images.shape[2:]} 与 ckpt 输入 {(last['in_h'], last['in_w'])} 不符")
     data_sha, trained_on = sha256_file(args.data), contract["dataset_sha256"]
