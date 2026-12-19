@@ -34,7 +34,6 @@ from proto.clip_encoder import (
     CLIP_VISUAL_DIM,
     CLIP_VOCAB_SIZE,
     DEFAULT_CLIP_DIR,
-    DEFAULT_CLIP_MAX_LEN,
     ClipMultimodalEncoder,
     clip_valid_mask,
     tokenize_clip_instruction,
