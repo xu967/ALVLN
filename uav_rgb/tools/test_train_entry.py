@@ -212,6 +212,148 @@ class TrainEntryTests(unittest.TestCase):
         self.assertIn("rc=1", (out / "DONE").read_text())
         self.assertFalse((out / "summary.json").exists())
 
+    def prepare_offline(self):
+        data = self.root / "offline-data"
+        for rel in ("doorway-decision-20261217-0835/inputs/manifest.json",
+                    "doorway-decision-20261217-0835/inputs/features.pt",
+                    "doorway-joint-reward-20261217-1256/run/batches.jsonl",
+                    "doorway-parallel-20261219-0831/inputs/manifest.json",
+                    "doorway-parallel-20261219-0831/inputs/features_240.pt",
+                    "doorway-parallel-20261219-0831/eval/BC_240.npy"):
+            path = data / rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b"{}")
+        (data / "doorway-decision-20261217-0835/inputs/rgb").mkdir(parents=True, exist_ok=True)
+        model = self.root / "model"
+        model.mkdir(exist_ok=True)
+        os.environ.update(UAVRGB_OFFLINE_DATA=str(data), UAVRGB_VLM_MODEL=str(model), UAVRGB_SEED="421")
+        return data
+
+    def offline_metrics(self):
+        out = {}
+        for arm in ("A", "B", "C"):
+            out[arm] = {"main_five": 21, "main_five_total": 72, "before_double": 21,
+                        "before_double_total": 72, "flip_correct": 54, "flip_total": 72,
+                        "reverse_flip": 0, "before_stay_wrong_forward": 33, "before_stay_total": 72,
+                        "before_exit_early_stop": 18, "before_exit_total": 72, "far_early_stop": 0,
+                        "far_total": 48, "passed_continue_forward": 0, "passed_exit_total": 24,
+                        "passed_stay_stop": 24, "passed_stay_forward": 0, "passed_stay_total": 24,
+                        "unique_solvable_correct": 165, "unique_solvable_total": 216}
+        return out
+
+    def offline_receipt(self, out):
+        for arm in ("A", "B", "C"):
+            (out / f"{arm}.pt").write_bytes(f"weights-{arm}".encode())
+            (out / f"scores_{arm}.npy").write_bytes(b"score")
+        metrics = self.offline_metrics()
+        arms = {}
+        for arm in ("A", "B", "C"):
+            arms[arm] = {"checkpoint": str(out / f"{arm}.pt"),
+                         "model_sha256": sha256((out / f"{arm}.pt").read_bytes()).hexdigest(),
+                         "initial_digest": "init-common", "final_digest": f"final-{arm}", "updates": 192}
+        arms["A"]["final_digest"] = "6167e50e4ce552e5df562aba6e756525e74844721dbea1b6f35eec0591e39afa"
+        for name in ("weights.json", "batches.jsonl", "joint_cache.pt", "joint_cache_index.json",
+                     "request_results.json", "report.md"):
+            (out / name).write_bytes(b"x")
+        (out / "metrics.json").write_text(json.dumps({"models": metrics}))
+        return {"schema": "uavrgb.doorway_offline.receipt.v1", "task": "H2612190851",
+                "seed": 421, "episode": 0, "batch": 96, "steps": 192, "lr": 0.0003, "updates": 192,
+                "valid_pairs_total_c": 17696,
+                "expected_a_final": "6167e50e4ce552e5df562aba6e756525e74844721dbea1b6f35eec0591e39afa",
+                "a_matches_expected": True, "arms": arms,
+                "A_reference_check": {"actions_exact": True, "action_mismatches": 0},
+                "sources": {}, "metrics": metrics, "paired_changes": {}}
+
+    def test_offline_check_isolated_from_flight_binaries(self):
+        self.prepare_offline()
+        for key in ("infer_bin", "cf_sitl_proc", "py_3dgs", "train_bin"):
+            self.paths[key].unlink()
+        with mock.patch.object(train, "_run_cmd") as check:
+            rc, output = self.main("doorway_offline", "--check")
+        self.assertEqual(rc, 0)
+        self.assertIn("--check 通过", output)
+        self.assertIn("doorway_offline 1.5", output)
+        command, env = check.call_args.args
+        self.assertEqual(command, [self.paths["py_vlm"], "-m", "proto.doorway_offline", "--check"])
+        self.assertEqual(env["CUDA_VISIBLE_DEVICES"], "")
+        self.assertFalse((self.root / "runs/unit").exists())
+        os.environ["UAVRGB_SEED"] = "0"
+        with self.assertRaisesRegex(SystemExit, "UAVRGB_SEED=421"):
+            self.main("doorway_offline", "--check")
+
+    def test_offline_stage_checks_receipt_and_never_uses_gallery(self):
+        self.prepare_offline()
+        out = self.root / "runs/unit"
+
+        def run_offline(cmd, env):
+            self.assertEqual(list(map(str, cmd)), [str(self.paths["py_vlm"]), "-m", "proto.doorway_offline", str(out)])
+            self.assertEqual(env["CUDA_VISIBLE_DEVICES"], "0")
+            receipt = self.offline_receipt(out)
+            (out / "offline.json").write_text(json.dumps(receipt))
+
+        with mock.patch.object(train, "_run_cmd", side_effect=run_offline), \
+                mock.patch.object(train, "build_video_gallery") as gallery:
+            self.assertEqual(self.main("doorway_offline")[0], 0)
+        gallery.assert_not_called()
+        summary = json.loads((out / "summary.json").read_text())
+        self.assertNotIn("video_gallery", summary)
+        self.assertEqual(summary["doorway_offline"]["seed"], 421)
+        self.assertIn("rc=0", (out / "DONE").read_text())
+
+    def test_offline_rejects_bad_receipts(self):
+        self.prepare_offline()
+        out = self.root / "offline-bad"
+        out.mkdir()
+        base = self.offline_receipt(out)
+        env = dict(UAVRGB_GPU_TRAIN="0")
+        for change in ({"schema": "bad"}, {"seed": 0}, {"seed": 421.0}, {"episode": 1},
+                       {"updates": 0}, {"steps": 191}):
+            (out / "offline.json").write_text(json.dumps(dict(base, **change)))
+            with self.subTest(change=change), mock.patch.object(train, "_run_cmd"), \
+                    self.assertRaisesRegex(ValueError, "回执"):
+                train.run_stage_doorway_offline(out, env)
+        for arm in ("A", "B", "C"):
+            for change in ({"updates": 191}, {"final_digest": None}, {"checkpoint": str(out / "x.pt")},
+                           {"model_sha256": "0" * 64}):
+                bad = json.loads(json.dumps(base))
+                bad["arms"][arm].update(change)
+                (out / "offline.json").write_text(json.dumps(bad))
+                with self.subTest(arm=arm, change=change), mock.patch.object(train, "_run_cmd"), \
+                        self.assertRaisesRegex(ValueError, "回执"):
+                    train.run_stage_doorway_offline(out, env)
+        for change in ({"a_matches_expected": False}, {"expected_a_final": "bad"},
+                       {"A_reference_check": {"actions_exact": False}}):
+            (out / "offline.json").write_text(json.dumps(dict(base, **change)))
+            with self.subTest(change=change), mock.patch.object(train, "_run_cmd"), \
+                    self.assertRaisesRegex(ValueError, "回执"):
+                train.run_stage_doorway_offline(out, env)
+        bad = json.loads(json.dumps(base))
+        bad["arms"]["B"]["initial_digest"] = "other"
+        (out / "offline.json").write_text(json.dumps(bad))
+        with mock.patch.object(train, "_run_cmd"), self.assertRaisesRegex(ValueError, "回执"):
+            train.run_stage_doorway_offline(out, env)
+        bad = json.loads(json.dumps(base))
+        bad["metrics"] = {}
+        (out / "offline.json").write_text(json.dumps(bad))
+        with mock.patch.object(train, "_run_cmd"), self.assertRaisesRegex(ValueError, "回执"):
+            train.run_stage_doorway_offline(out, env)
+        bad = json.loads(json.dumps(base))
+        bad["metrics"]["A"]["main_five_total"] = 71
+        (out / "offline.json").write_text(json.dumps(bad))
+        with mock.patch.object(train, "_run_cmd"), self.assertRaisesRegex(ValueError, "回执"):
+            train.run_stage_doorway_offline(out, env)
+        (out / "offline.json").write_text(json.dumps(base))
+        saved = (out / "scores_A.npy").read_bytes()
+        (out / "scores_A.npy").unlink()
+        with mock.patch.object(train, "_run_cmd"), self.assertRaisesRegex(ValueError, "回执"):
+            train.run_stage_doorway_offline(out, env)
+        (out / "scores_A.npy").write_bytes(saved)
+        saved = (out / "metrics.json").read_bytes()
+        (out / "metrics.json").unlink()
+        with mock.patch.object(train, "_run_cmd"), self.assertRaisesRegex(ValueError, "回执"):
+            train.run_stage_doorway_offline(out, env)
+        (out / "metrics.json").write_bytes(saved)
+
     def prepare_transfer(self):
         os.environ.update(UAVRGB_DOOR_ROOT=str(self.root), UAVRGB_SEED="421", UAVRGB_VLM_MODEL=str(self.root))
         for name in ("student-design/fit.json", "imported/sage3d_840865/scene.json"):

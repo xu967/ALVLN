@@ -4,6 +4,8 @@
 #   python3 train.py --check                只检查配置、显卡和依赖文件，打印预计耗时，不启动任何阶段
 #   UAVRGB_DOOR_ROOT="$J" UAVRGB_SEED=421 python3 train.py doorway_transfer --check
 #   UAVRGB_DOORWAY_FIT=<拟合清单.json> UAVRGB_SEED=421 python3 train.py doorway
+#   UAVRGB_SEED=421 python3 train.py doorway_offline --check
+#   UAVRGB_NAME=<目录名> UAVRGB_OUT_ROOT=/root/rivermind-data/uav_rgb/tmp UAVRGB_SEED=421 python3 train.py doorway_offline
 #   python3 train.py                        locator：场地定位罗盘（图像库定位 + 指令选目标 + 查测地场），建库 → 离线评测 → 闭环对照
 #   python3 train.py direct_vln             端到端 DirectVLN（CLIP-448 + 图文联合注意力 + 因果 ALiBi Transformer）同超参消融与闭环评测
 #   python3 train.py compass                对照：隐式罗盘（一个网络把 指令 + 图像 -> 方位 背下来），训练 → 离线评测
@@ -39,6 +41,8 @@ ENV_REGISTRY = {
     "UAVRGB_MODE": "locator",                           # 可用模式见 MODES
     "UAVRGB_DOOR_ROOT": "",                            # 含训练起点登记和带门构件的 840865 场景副本
     "UAVRGB_TRANSFER": "probe",                        # 默认只测接口和耗时，pilot 才更新无教师策略
+    # ---- 门前措辞三臂离线复测（train.py doorway_offline）----
+    "UAVRGB_OFFLINE_DATA": "/root/rivermind-data/uav_rgb/tmp",  # 只读输入目录：0835、1256、0831
     "UAVRGB_DOORWAY_FIT": "",                          # 从门洞示范原图、原句和执行记录联合训练
     "UAVRGB_DOORWAY_LOSS": "paired",                   # imitation 对照只去掉分歧窗配对监督
     "UAVRGB_NAME": "",                                  # 输出目录名；空 = exp-<模式>-<月日-时分>
@@ -104,7 +108,8 @@ REPO_ROOT = Path(__file__).resolve().parent
 TRAIN_SCENES = ("sage3d_840139", "sage3d_841012", "sage3d_841150")  # 840865 / 841980 留作未见场景
 VAL_SCENE = "sage3d_839992"                                         # 只取它的 train split 选模
 S1_MODES = ("s1_subgoal", "s1_direct")
-DOORWAY_MODULES = {"doorway": "proto.doorway_training", "doorway_transfer": "proto.doorway_transfer"}
+DOORWAY_MODULES = {"doorway": "proto.doorway_training", "doorway_transfer": "proto.doorway_transfer",
+                   "doorway_offline": "proto.doorway_offline"}
 MODES = ("locator", "compass", "direct_vln", *DOORWAY_MODULES, *S1_MODES, "g3_vlm")
 # 隐式罗盘在前 4 个场景上训练，后 3 个它从没见过。定位器不训练图像模型，7 个场景都只建图像库。840818 封存，不在这里。
 STUDENT_ROUTES = str(STUDENT_END)
@@ -113,6 +118,7 @@ GROUP_EPISODES = {"fresh": 60, "holdout": 60, "final": 60, "seen_test": 13, "uns
 # --check 的阶段分钟数。迁移小试先用预算估计，其余沿用 RTX 2080 Ti 上的实测值。
 STAGE_MINUTES = {"collect": 7.5, "train": 6.5, "eval": 7.5, "vlm": 8.5, "gallery": 0.5,
                  "doorway_features": 2.5, "doorway_train": .5,
+                 "doorway_offline": 1.5,  # 108 条新图文前向 + 三臂训练与 240 条评分，实测约一到两分钟
                  "transfer_probe": 1.5, "transfer_pilot": 22,
                  "compass_data": 105.0, "compass_train": 30.0, "compass_eval": 2.0,  # compass_data 是 7 个场景（24.1 万个位姿）全部重做的时间
                  "locator_eval": 6.0, "direct_dagger": 4.5, "direct_train": 14.0, "direct_eval": 34.0}
@@ -268,9 +274,36 @@ def _preflight_transfer(paths):
         raise SystemExit("门洞迁移缺少文件：\n  " + "\n  ".join(missing))
 
 
+def _preflight_offline(paths):
+    """只检查离线门前复测的数据和解释器；不要求任何飞行二进制。"""
+    if os.environ["UAVRGB_SEED"] != "421":
+        raise SystemExit("离线门前对照固定 UAVRGB_SEED=421")
+    root = Path(os.environ["UAVRGB_OFFLINE_DATA"])
+    if not root.is_absolute():
+        raise SystemExit("UAVRGB_OFFLINE_DATA 需要绝对路径")
+    model = os.environ["UAVRGB_VLM_MODEL"].strip()
+    if not model or not Path(model).is_dir():
+        raise SystemExit("离线门前对照需要 UAVRGB_VLM_MODEL 指向本地 4B 模型目录")
+    required = [paths["py_vlm"],
+                root / "doorway-decision-20261217-0835/inputs/manifest.json",
+                root / "doorway-decision-20261217-0835/inputs/features.pt",
+                root / "doorway-joint-reward-20261217-1256/run/batches.jsonl",
+                root / "doorway-parallel-20261219-0831/inputs/manifest.json",
+                root / "doorway-parallel-20261219-0831/inputs/features_240.pt",
+                root / "doorway-parallel-20261219-0831/eval/BC_240.npy"]
+    missing = [str(path) for path in required if not Path(path).is_file()]
+    rgb = root / "doorway-decision-20261217-0835/inputs/rgb"
+    if not rgb.is_dir():
+        missing.append(str(rgb))
+    if missing:
+        raise SystemExit("[train.py] 离线门前对照预检失败，缺少:\n  " + "\n  ".join(missing))
+
+
 def _preflight(mode):
     """启动前把要用到的文件查一遍，缺哪个一次列全。"""
     p = _paths()
+    if mode == "doorway_offline":
+        return _preflight_offline(p)
     if mode == "doorway_transfer":
         return _preflight_transfer(p)
     if mode == "doorway":
@@ -361,6 +394,8 @@ def _eval_groups():
 
 
 def _eta_stages(mode):
+    if mode == "doorway_offline":
+        return ["doorway_offline"]
     if mode == "doorway_transfer":
         return [f"transfer_{os.environ['UAVRGB_TRANSFER']}"]
     if mode == "doorway":
@@ -911,6 +946,88 @@ def run_stage_doorway(run_dir, env):
     return receipt
 
 
+OFFLINE_DENOMINATORS = {"main_five_total": 72, "before_double_total": 72, "flip_total": 72,
+                        "before_stay_total": 72, "before_exit_total": 72, "far_total": 48,
+                        "passed_exit_total": 24, "passed_stay_total": 24, "unique_solvable_total": 216}
+OFFLINE_COUNT_LIMITS = {"main_five": 72, "before_double": 72, "flip_correct": 72, "reverse_flip": 72,
+                        "before_stay_wrong_forward": 72, "before_exit_early_stop": 72,
+                        "far_early_stop": 48, "passed_continue_forward": 24,
+                        "passed_stay_stop": 24, "passed_stay_forward": 24,
+                        "unique_solvable_correct": 216}
+OFFLINE_OUTPUTS = ("A.pt", "B.pt", "C.pt", "weights.json", "batches.jsonl", "joint_cache.pt",
+                   "joint_cache_index.json", "scores_A.npy", "scores_B.npy", "scores_C.npy",
+                   "request_results.json", "metrics.json", "report.md")
+
+
+def _validate_offline_metrics(metrics, where):
+    if not isinstance(metrics, dict) or set(metrics) != {"A", "B", "C"}:
+        raise ValueError(f"离线门前训练回执 {where} 缺三臂指标")
+    for arm in ("A", "B", "C"):
+        item = metrics[arm]
+        if not isinstance(item, dict):
+            raise ValueError(f"离线门前训练回执 {where} 缺 {arm} 指标")
+        for key, expected in OFFLINE_DENOMINATORS.items():
+            if type(item.get(key)) is not int or item[key] != expected:
+                raise ValueError(f"离线门前训练回执 {where} 分母不符: {arm}.{key}")
+        for key, limit in OFFLINE_COUNT_LIMITS.items():
+            if type(item.get(key)) is not int or not 0 <= item[key] <= limit:
+                raise ValueError(f"离线门前训练回执 {where} 指标不符: {arm}.{key}")
+
+
+def validate_offline_receipt(run_dir, receipt):
+    if (not isinstance(receipt, dict) or receipt.get("schema") != "uavrgb.doorway_offline.receipt.v1"
+            or type(receipt.get("seed")) is not int or receipt["seed"] != 421
+            or type(receipt.get("episode")) is not int or receipt["episode"] != 0
+            or type(receipt.get("updates")) is not int or receipt["updates"] != 192
+            or type(receipt.get("steps")) is not int or receipt["steps"] != 192
+            or receipt.get("valid_pairs_total_c") != 17696):
+        raise ValueError("离线门前训练回执与模式、种子、回合、步数或配对数不符")
+    arms = receipt.get("arms")
+    if not isinstance(arms, dict) or set(arms) != {"A", "B", "C"}:
+        raise ValueError("离线门前训练回执缺三臂")
+    initials = set()
+    for arm in ("A", "B", "C"):
+        info = arms[arm]
+        checkpoint = run_dir / f"{arm}.pt"
+        if (not isinstance(info, dict) or info.get("checkpoint") != str(checkpoint)
+                or not checkpoint.is_file()
+                or info.get("model_sha256") != sha256(checkpoint.read_bytes()).hexdigest()
+                or not isinstance(info.get("initial_digest"), str) or not info["initial_digest"]
+                or not isinstance(info.get("final_digest"), str)
+                or info["final_digest"] == info["initial_digest"]
+                or type(info.get("updates")) is not int or info["updates"] != 192):
+            raise ValueError(f"离线门前训练回执与 {arm} 权重或摘要不符")
+        initials.add(info["initial_digest"])
+    if len(initials) != 1:
+        raise ValueError("离线门前训练回执三臂初值不同")
+    expected = "6167e50e4ce552e5df562aba6e756525e74844721dbea1b6f35eec0591e39afa"
+    if receipt.get("a_matches_expected") is not True or receipt.get("expected_a_final") != expected or arms["A"]["final_digest"] != expected:
+        raise ValueError("离线门前训练回执 A 臂未复现 1256 BC")
+    ref = receipt.get("A_reference_check")
+    if not isinstance(ref, dict) or ref.get("actions_exact") is not True or ref.get("action_mismatches") != 0:
+        raise ValueError("离线门前训练回执 A 臂对 0831 BC_240 动作未完全一致")
+    _validate_offline_metrics(receipt.get("metrics"), "回执")
+    missing = []
+    for name in OFFLINE_OUTPUTS:
+        path = run_dir / name
+        if not path.is_file() or path.stat().st_size == 0:
+            missing.append(name)
+    if missing:
+        raise ValueError("离线门前训练回执缺少目标文件: " + ", ".join(missing))
+    metrics = json.loads((run_dir / "metrics.json").read_bytes())
+    _validate_offline_metrics(metrics.get("models"), "metrics.json")
+    if metrics.get("models") != receipt.get("metrics"):
+        raise ValueError("离线门前训练回执指标与 metrics.json 不一致")
+    return receipt
+
+
+def run_stage_doorway_offline(run_dir, env):
+    command = [_paths()["py_vlm"], "-m", DOORWAY_MODULES["doorway_offline"], str(run_dir)]
+    _run_cmd(command, dict(env, CUDA_VISIBLE_DEVICES=env["UAVRGB_GPU_TRAIN"]))
+    receipt = json.loads((run_dir / "offline.json").read_bytes())
+    return validate_offline_receipt(run_dir, receipt)
+
+
 def run_stage_doorway_transfer(run_dir, env):
     command = [_paths()["py_vlm"], "-m", DOORWAY_MODULES["doorway_transfer"], run_dir]
     _run_cmd(command, dict(env, CUDA_VISIBLE_DEVICES=env["UAVRGB_GPU_TRAIN"]))
@@ -932,6 +1049,7 @@ RUNNERS = {
     "direct_vln": lambda run_dir, env: run_stage_direct_vln(run_dir, env),
     "doorway": run_stage_doorway,
     "doorway_transfer": run_stage_doorway_transfer,
+    "doorway_offline": run_stage_doorway_offline,
     "s1_subgoal": lambda run_dir, env: run_stage_s1(run_dir, env, g0_mode="subgoal"),
     "s1_direct": lambda run_dir, env: run_stage_s1(run_dir, env, g0_mode="direct"),
     "g3_vlm": lambda run_dir, env: run_stage_g3_vlm(run_dir, env, Path(os.environ["UAVRGB_STUDENT_CKPT"].strip())),
