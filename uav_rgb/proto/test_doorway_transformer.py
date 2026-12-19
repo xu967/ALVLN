@@ -55,11 +55,18 @@ class TestDoorwayTransformer(unittest.TestCase):
         self.assertFalse(torch.allclose(move[0], move[1]))
         self.assertFalse(torch.allclose(stop[0], stop[1]))
         torch.testing.assert_close(stop_control, stop, rtol=0, atol=1e-5)
-        self.assertTrue(torch.equal(control[0], control[1]))
+        swapped = self.sentences.flip(0)
+        swapped_control, swapped_stop_control = self.net(images, swapped, previous, language_motion=False)
+        self.assertTrue(torch.equal(control, swapped_control))
+        self.assertFalse(torch.allclose(stop_control, swapped_stop_control))
         state = None
+        swapped_state = None
         for i in range(4):
-            actual, _, state = self.net.step(images[:, i], self.sentences, previous[:, i], state, language_motion=False)
-            self.assertTrue(torch.equal(actual[0], actual[1]))
+            actual, stop, state = self.net.step(images[:, i], self.sentences, previous[:, i], state, language_motion=False)
+            swapped_actual, swapped_stop, swapped_state = self.net.step(
+                images[:, i], swapped, previous[:, i], swapped_state, language_motion=False)
+            self.assertTrue(torch.equal(actual, swapped_actual))
+            self.assertFalse(torch.allclose(stop, swapped_stop))
 
     def test_future_padding_cannot_change_the_prefix(self):
         self.enable_readout()
