@@ -229,9 +229,9 @@ class TrainEntryTests(unittest.TestCase):
         os.environ.update(UAVRGB_OFFLINE_DATA=str(data), UAVRGB_VLM_MODEL=str(model), UAVRGB_SEED="421")
         return data
 
-    def offline_metrics(self):
+    def offline_metrics(self, arms=("A", "B", "C")):
         out = {}
-        for arm in ("A", "B", "C"):
+        for arm in arms:
             out[arm] = {"main_five": 21, "main_five_total": 72, "before_double": 21,
                         "before_double_total": 72, "flip_correct": 54, "flip_total": 72,
                         "reverse_flip": 0, "before_stay_wrong_forward": 33, "before_stay_total": 72,
@@ -263,6 +263,51 @@ class TrainEntryTests(unittest.TestCase):
                 "a_matches_expected": True, "arms": arms,
                 "A_reference_check": {"actions_exact": True, "action_mismatches": 0},
                 "sources": {}, "metrics": metrics, "paired_changes": {}}
+
+    def offline_training_metrics(self, arms):
+        out = {}
+        for arm in arms:
+            before = 0 if arm == "B" else 24
+            last = 0 if arm == "B" else 599
+            out[arm] = {"train_before_pairs_correct": before, "train_before_pairs_total": 24,
+                        "train_far_pairs_correct": 24, "train_far_pairs_total": 24,
+                        "train_passed_exit_correct": 24, "train_passed_exit_total": 24,
+                        "train_distribution_resolved": before == 24,
+                        "last32_before_exit_greedy_correct": last,
+                        "last32_before_exit_greedy_total": 599}
+        return out
+
+    def offline_contrast_receipt(self, out):
+        arms_order = ("A", "B", "D", "E")
+        for arm in arms_order:
+            (out / f"{arm}.pt").write_bytes(f"weights-{arm}".encode())
+            (out / f"scores_{arm}.npy").write_bytes(b"score")
+        metrics = self.offline_metrics(arms_order)
+        arms = {}
+        for arm in arms_order:
+            arms[arm] = {"checkpoint": str(out / f"{arm}.pt"),
+                         "model_sha256": sha256((out / f"{arm}.pt").read_bytes()).hexdigest(),
+                         "initial_digest": "init-common", "final_digest": f"final-{arm}", "updates": 192}
+        arms["A"]["final_digest"] = "6167e50e4ce552e5df562aba6e756525e74844721dbea1b6f35eec0591e39afa"
+        arms["B"]["final_digest"] = "c9e66dde17b2672f15c6e5f1e6d26c6aaf4fb84c5ccaf4c0c36f158ae3c8ce41"
+        training = self.offline_training_metrics(arms_order)
+        for name in ("weights.json", "batches.jsonl", "request_results.json", "report.md"):
+            (out / name).write_bytes(b"x")
+        (out / "joint_cache.pt").write_bytes(b"cache")
+        (out / "joint_cache_index.json").write_bytes(b"index")
+        (out / "metrics.json").write_text(json.dumps({"models": metrics, "training_metrics": training}))
+        sources = {"frozen_cache": str(out / "joint_cache.pt"),
+                   "frozen_cache_sha256": sha256(b"cache").hexdigest()}
+        return {"schema": "uavrgb.doorway_offline.receipt.v1", "task": "H2612191124",
+                "variant": "contrast", "seed": 421, "episode": 0, "batch": 96, "steps": 192,
+                "lr": 0.0003, "updates": 192, "contrast_weight": 1.0,
+                "valid_pairs_total_d": 12, "valid_pairs_total_e": 13,
+                "expected_a_final": "6167e50e4ce552e5df562aba6e756525e74844721dbea1b6f35eec0591e39afa",
+                "a_matches_expected": True,
+                "expected_b_final": "c9e66dde17b2672f15c6e5f1e6d26c6aaf4fb84c5ccaf4c0c36f158ae3c8ce41",
+                "b_matches_expected": True, "arms": arms,
+                "A_reference_check": {"actions_exact": True, "action_mismatches": 0},
+                "sources": sources, "metrics": metrics, "training_metrics": training, "paired_changes": {}}
 
     def test_offline_check_isolated_from_flight_binaries(self):
         self.prepare_offline()
@@ -299,6 +344,135 @@ class TrainEntryTests(unittest.TestCase):
         self.assertNotIn("video_gallery", summary)
         self.assertEqual(summary["doorway_offline"]["seed"], 421)
         self.assertIn("rc=0", (out / "DONE").read_text())
+
+    def test_offline_contrast_check_and_receipt_arm_validation(self):
+        data = self.prepare_offline()
+        patch = mock.patch.object(train, "OFFLINE_CACHE_SHA256", sha256(b"cache").hexdigest())
+        patch.start()
+        self.addCleanup(patch.stop)
+        cache = data / "doorway-wording-20261219-0851/joint_cache.pt"
+        index = cache.with_name("joint_cache_index.json")
+        with mock.patch.dict(os.environ, {"UAVRGB_OFFLINE_VARIANT": "contrast"}),                 self.assertRaisesRegex(SystemExit, "joint_cache"):
+            self.main("doorway_offline", "--check")
+        cache.parent.mkdir(parents=True, exist_ok=True)
+        cache.write_bytes(b"cache")
+        with mock.patch.dict(os.environ, {"UAVRGB_OFFLINE_VARIANT": "contrast"}),                 self.assertRaisesRegex(SystemExit, "joint_cache_index"):
+            self.main("doorway_offline", "--check")
+        index.write_bytes(b"index")
+        with mock.patch.dict(os.environ, {"UAVRGB_OFFLINE_VARIANT": "contrast"}):
+            with mock.patch.object(train, "_run_cmd") as check:
+                rc, output = self.main("doorway_offline", "--check")
+            self.assertEqual(rc, 0)
+            self.assertEqual(check.call_args.args[1]["UAVRGB_OFFLINE_VARIANT"], "contrast")
+            self.assertIn("--check 通过", output)
+        out = self.root / "offline-contrast"
+        out.mkdir()
+        base = self.offline_contrast_receipt(out)
+        (out / "offline.json").write_text(json.dumps(base))
+        env = {"UAVRGB_GPU_TRAIN": "0", "UAVRGB_OFFLINE_VARIANT": "contrast"}
+        with mock.patch.object(train, "_run_cmd"):
+            self.assertEqual(train.run_stage_doorway_offline(out, env), base)
+        for change in ("missing_d", "bad_b", "bad_weight", "missing_training"):
+            bad = json.loads(json.dumps(base))
+            if change == "missing_d":
+                bad["arms"].pop("D")
+            elif change == "bad_b":
+                bad["b_matches_expected"] = False
+            elif change == "bad_weight":
+                bad["contrast_weight"] = 0.5
+            else:
+                (out / "metrics.json").write_text(json.dumps({
+                    "models": self.offline_metrics(("A", "B", "D", "E"))}))
+            (out / "offline.json").write_text(json.dumps(bad))
+            with self.subTest(change=change), mock.patch.object(train, "_run_cmd"),                     self.assertRaisesRegex(ValueError, "回执"):
+                train.run_stage_doorway_offline(out, env)
+        (out / "metrics.json").write_text(json.dumps({"models": self.offline_metrics(("A", "B", "D", "E")),
+                                                       "training_metrics": base["training_metrics"]}))
+        (out / "offline.json").write_text(json.dumps(base))
+        with mock.patch.object(train, "_run_cmd"), self.assertRaisesRegex(ValueError, "回执"):
+            train.run_stage_doorway_offline(out, {"UAVRGB_GPU_TRAIN": "0"})
+
+    def test_offline_contrast_rejects_bad_training_metrics_and_cache(self):
+        self.prepare_offline()
+        out = self.root / "offline-contrast-bad"
+        out.mkdir()
+        base = self.offline_contrast_receipt(out)
+        env = {"UAVRGB_GPU_TRAIN": "0", "UAVRGB_OFFLINE_VARIANT": "contrast"}
+        patch = mock.patch.object(train, "OFFLINE_CACHE_SHA256", sha256(b"cache").hexdigest())
+        patch.start()
+        self.addCleanup(patch.stop)
+
+        def reset():
+            (out / "offline.json").write_text(json.dumps(base))
+            (out / "metrics.json").write_text(json.dumps({
+                "models": base["metrics"], "training_metrics": base["training_metrics"]}))
+
+        def assert_rejected(receipt=None, metrics=None):
+            reset()
+            if receipt is not None:
+                (out / "offline.json").write_text(json.dumps(receipt))
+            if metrics is not None:
+                (out / "metrics.json").write_text(json.dumps(metrics))
+            with mock.patch.object(train, "_run_cmd"), self.assertRaisesRegex(ValueError, "回执"):
+                train.run_stage_doorway_offline(out, env)
+
+        reset()
+        with mock.patch.object(train, "_run_cmd"):
+            self.assertEqual(train.run_stage_doorway_offline(out, env), base)
+        for arm in ("A", "B", "D", "E"):
+            for field, value in (("train_before_pairs_total", 23), ("train_far_pairs_total", 25),
+                                 ("train_passed_exit_total", 0),
+                                 ("last32_before_exit_greedy_total", 0),
+                                 ("last32_before_exit_greedy_total", 598),
+                                 ("train_before_pairs_correct", -1),
+                                 ("train_before_pairs_correct", 25),
+                                 ("train_before_pairs_correct", "24"),
+                                 ("train_before_pairs_correct", True),
+                                 ("last32_before_exit_greedy_correct", 600),
+                                 ("last32_before_exit_greedy_correct", False),
+                                 ("train_distribution_resolved", "false")):
+                bad = json.loads(json.dumps(base))
+                bad["training_metrics"][arm][field] = value
+                with self.subTest(arm=arm, field=field, value=value):
+                    assert_rejected(bad)
+        bad = json.loads(json.dumps(base))
+        bad["training_metrics"]["A"]["train_distribution_resolved"] = False
+        assert_rejected(bad)
+        bad = json.loads(json.dumps(base))
+        bad["training_metrics"]["B"]["train_before_pairs_correct"] = 24
+        assert_rejected(bad)
+        bad = json.loads(json.dumps(base))
+        bad.pop("training_metrics")
+        assert_rejected(bad)
+        bad = json.loads(json.dumps(base))
+        bad["training_metrics"].pop("E")
+        assert_rejected(bad)
+        assert_rejected(None, {"models": base["metrics"]})
+        changed_metrics = json.loads(json.dumps(base["training_metrics"]))
+        changed_metrics["A"]["last32_before_exit_greedy_correct"] = 598
+        assert_rejected(None, {"models": base["metrics"], "training_metrics": changed_metrics})
+        bad_tm = json.loads(json.dumps(base["training_metrics"]))
+        bad_tm["D"]["train_far_pairs_total"] = 23
+        assert_rejected(None, {"models": base["metrics"], "training_metrics": bad_tm})
+        for mutate in (lambda b: b["sources"].update(frozen_cache_sha256="0" * 64),
+                       lambda b: b["sources"].pop("frozen_cache_sha256"),
+                       lambda b: b["sources"].pop("frozen_cache"),
+                       lambda b: b["sources"].update(frozen_cache=""),
+                       lambda b: b.update(sources=[])):
+            bad = json.loads(json.dumps(base))
+            mutate(bad)
+            assert_rejected(bad)
+        other = out / "other-cache.pt"
+        other.write_bytes(b"other")
+        bad = json.loads(json.dumps(base))
+        bad["sources"]["frozen_cache"] = str(other)
+        assert_rejected(bad)
+        reset()
+        saved = (out / "joint_cache.pt").read_bytes()
+        (out / "joint_cache.pt").write_bytes(b"tampered")
+        with mock.patch.object(train, "_run_cmd"), self.assertRaisesRegex(ValueError, "回执"):
+            train.run_stage_doorway_offline(out, env)
+        (out / "joint_cache.pt").write_bytes(saved)
 
     def test_offline_rejects_bad_receipts(self):
         self.prepare_offline()

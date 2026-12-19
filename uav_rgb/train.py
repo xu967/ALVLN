@@ -6,6 +6,7 @@
 #   UAVRGB_DOORWAY_FIT=<拟合清单.json> UAVRGB_SEED=421 python3 train.py doorway
 #   UAVRGB_SEED=421 python3 train.py doorway_offline --check
 #   UAVRGB_NAME=<目录名> UAVRGB_OUT_ROOT=/root/rivermind-data/uav_rgb/tmp UAVRGB_SEED=421 python3 train.py doorway_offline
+#   UAVRGB_SEED=421 UAVRGB_OFFLINE_VARIANT=contrast UAVRGB_NAME=<目录名> UAVRGB_OUT_ROOT=/root/rivermind-data/uav_rgb/tmp python3 train.py doorway_offline
 #   python3 train.py                        locator：场地定位罗盘（图像库定位 + 指令选目标 + 查测地场），建库 → 离线评测 → 闭环对照
 #   python3 train.py direct_vln             端到端 DirectVLN（CLIP-448 + 图文联合注意力 + 因果 ALiBi Transformer）同超参消融与闭环评测
 #   python3 train.py compass                对照：隐式罗盘（一个网络把 指令 + 图像 -> 方位 背下来），训练 → 离线评测
@@ -43,6 +44,7 @@ ENV_REGISTRY = {
     "UAVRGB_TRANSFER": "probe",                        # 默认只测接口和耗时，pilot 才更新无教师策略
     # ---- 门前措辞三臂离线复测（train.py doorway_offline）----
     "UAVRGB_OFFLINE_DATA": "/root/rivermind-data/uav_rgb/tmp",  # 只读输入目录：0835、1256、0831
+    "UAVRGB_OFFLINE_VARIANT": "0851",                      # 0851 为 A/B/C 同义约束；contrast 为 A/B/D/E 同采样动作不同回报辅助项
     "UAVRGB_DOORWAY_FIT": "",                          # 从门洞示范原图、原句和执行记录联合训练
     "UAVRGB_DOORWAY_LOSS": "paired",                   # imitation 对照只去掉分歧窗配对监督
     "UAVRGB_NAME": "",                                  # 输出目录名；空 = exp-<模式>-<月日-时分>
@@ -278,6 +280,9 @@ def _preflight_offline(paths):
     """只检查离线门前复测的数据和解释器；不要求任何飞行二进制。"""
     if os.environ["UAVRGB_SEED"] != "421":
         raise SystemExit("离线门前对照固定 UAVRGB_SEED=421")
+    variant = os.environ.get("UAVRGB_OFFLINE_VARIANT", "0851")
+    if variant not in ("0851", "contrast"):
+        raise SystemExit("UAVRGB_OFFLINE_VARIANT 只能是 0851 或 contrast")
     root = Path(os.environ["UAVRGB_OFFLINE_DATA"])
     if not root.is_absolute():
         raise SystemExit("UAVRGB_OFFLINE_DATA 需要绝对路径")
@@ -291,6 +296,9 @@ def _preflight_offline(paths):
                 root / "doorway-parallel-20261219-0831/inputs/manifest.json",
                 root / "doorway-parallel-20261219-0831/inputs/features_240.pt",
                 root / "doorway-parallel-20261219-0831/eval/BC_240.npy"]
+    if variant == "contrast":
+        required += [root / "doorway-wording-20261219-0851/joint_cache.pt",
+                     root / "doorway-wording-20261219-0851/joint_cache_index.json"]
     missing = [str(path) for path in required if not Path(path).is_file()]
     rgb = root / "doorway-decision-20261217-0835/inputs/rgb"
     if not rgb.is_dir():
@@ -954,15 +962,49 @@ OFFLINE_COUNT_LIMITS = {"main_five": 72, "before_double": 72, "flip_correct": 72
                         "far_early_stop": 48, "passed_continue_forward": 24,
                         "passed_stay_stop": 24, "passed_stay_forward": 24,
                         "unique_solvable_correct": 216}
-OFFLINE_OUTPUTS = ("A.pt", "B.pt", "C.pt", "weights.json", "batches.jsonl", "joint_cache.pt",
-                   "joint_cache_index.json", "scores_A.npy", "scores_B.npy", "scores_C.npy",
-                   "request_results.json", "metrics.json", "report.md")
+OFFLINE_TRAIN_DENOMINATORS = {"train_before_pairs_total": 24, "train_far_pairs_total": 24,
+                              "train_passed_exit_total": 24,
+                              "last32_before_exit_greedy_total": 599}
+OFFLINE_TRAIN_LIMITS = {"train_before_pairs_correct": 24, "train_far_pairs_correct": 24,
+                        "train_passed_exit_correct": 24,
+                        "last32_before_exit_greedy_correct": 599}
+OFFLINE_ARMS = {"0851": ("A", "B", "C"), "contrast": ("A", "B", "D", "E")}
+OFFLINE_CACHE_SHA256 = "202c61cc2d2eebdb5498a8720e1001be8750e4f247067d7731a7502db6796e3b"
 
 
-def _validate_offline_metrics(metrics, where):
-    if not isinstance(metrics, dict) or set(metrics) != {"A", "B", "C"}:
-        raise ValueError(f"离线门前训练回执 {where} 缺三臂指标")
-    for arm in ("A", "B", "C"):
+def _offline_outputs(variant):
+    arms = OFFLINE_ARMS[variant]
+    return (*[f"{arm}.pt" for arm in arms], "weights.json", "batches.jsonl", "joint_cache.pt",
+            "joint_cache_index.json", *[f"scores_{arm}.npy" for arm in arms],
+            "request_results.json", "metrics.json", "report.md")
+
+
+
+def _validate_offline_training(training, where, arms):
+    if not isinstance(training, dict) or set(training) != set(arms):
+        raise ValueError(f"离线门前训练回执 {where} 缺臂训练指标")
+    for arm in arms:
+        item = training[arm]
+        if not isinstance(item, dict):
+            raise ValueError(f"离线门前训练回执 {where} 缺 {arm} 训练指标")
+        for key, expected in OFFLINE_TRAIN_DENOMINATORS.items():
+            if type(item.get(key)) is not int or item[key] != expected:
+                raise ValueError(f"离线门前训练回执 {where} 训练分母不符: {arm}.{key}")
+        for key, limit in OFFLINE_TRAIN_LIMITS.items():
+            if type(item.get(key)) is not int or not 0 <= item[key] <= limit:
+                raise ValueError(f"离线门前训练回执 {where} 训练指标不符: {arm}.{key}")
+        resolved = item.get("train_distribution_resolved")
+        expected_resolved = (item["train_before_pairs_correct"] == 24
+                             and item["train_far_pairs_correct"] == 24
+                             and item["train_passed_exit_correct"] == 24)
+        if type(resolved) is not bool or resolved is not expected_resolved:
+            raise ValueError(f"离线门前训练回执 {where} 训练解决标记不符: {arm}")
+
+
+def _validate_offline_metrics(metrics, where, arms):
+    if not isinstance(metrics, dict) or set(metrics) != set(arms):
+        raise ValueError(f"离线门前训练回执 {where} 缺臂指标")
+    for arm in arms:
         item = metrics[arm]
         if not isinstance(item, dict):
             raise ValueError(f"离线门前训练回执 {where} 缺 {arm} 指标")
@@ -974,19 +1016,31 @@ def _validate_offline_metrics(metrics, where):
                 raise ValueError(f"离线门前训练回执 {where} 指标不符: {arm}.{key}")
 
 
-def validate_offline_receipt(run_dir, receipt):
+def validate_offline_receipt(run_dir, receipt, variant="0851"):
+    if variant not in OFFLINE_ARMS:
+        raise ValueError("离线门前训练回执变体未知")
+    arms_expected = OFFLINE_ARMS[variant]
     if (not isinstance(receipt, dict) or receipt.get("schema") != "uavrgb.doorway_offline.receipt.v1"
             or type(receipt.get("seed")) is not int or receipt["seed"] != 421
             or type(receipt.get("episode")) is not int or receipt["episode"] != 0
             or type(receipt.get("updates")) is not int or receipt["updates"] != 192
-            or type(receipt.get("steps")) is not int or receipt["steps"] != 192
-            or receipt.get("valid_pairs_total_c") != 17696):
-        raise ValueError("离线门前训练回执与模式、种子、回合、步数或配对数不符")
+            or type(receipt.get("steps")) is not int or receipt["steps"] != 192):
+        raise ValueError("离线门前训练回执与模式、种子、回合或步数不符")
+    if variant == "0851":
+        if receipt.get("variant", "0851") != "0851" or receipt.get("valid_pairs_total_c") != 17696:
+            raise ValueError("离线门前训练回执与 0851 模式或配对数不符")
+    else:
+        weight = receipt.get("contrast_weight")
+        if (receipt.get("variant") != "contrast" or isinstance(weight, bool)
+                or not isinstance(weight, (int, float)) or float(weight) != 1.0
+                or type(receipt.get("valid_pairs_total_d")) is not int or receipt["valid_pairs_total_d"] < 0
+                or type(receipt.get("valid_pairs_total_e")) is not int or receipt["valid_pairs_total_e"] < 0):
+            raise ValueError("离线门前训练回执与 contrast 配置或配对数不符")
     arms = receipt.get("arms")
-    if not isinstance(arms, dict) or set(arms) != {"A", "B", "C"}:
-        raise ValueError("离线门前训练回执缺三臂")
+    if not isinstance(arms, dict) or set(arms) != set(arms_expected):
+        raise ValueError("离线门前训练回执缺臂")
     initials = set()
-    for arm in ("A", "B", "C"):
+    for arm in arms_expected:
         info = arms[arm]
         checkpoint = run_dir / f"{arm}.pt"
         if (not isinstance(info, dict) or info.get("checkpoint") != str(checkpoint)
@@ -999,33 +1053,58 @@ def validate_offline_receipt(run_dir, receipt):
             raise ValueError(f"离线门前训练回执与 {arm} 权重或摘要不符")
         initials.add(info["initial_digest"])
     if len(initials) != 1:
-        raise ValueError("离线门前训练回执三臂初值不同")
+        raise ValueError("离线门前训练回执各臂初值不同")
     expected = "6167e50e4ce552e5df562aba6e756525e74844721dbea1b6f35eec0591e39afa"
     if receipt.get("a_matches_expected") is not True or receipt.get("expected_a_final") != expected or arms["A"]["final_digest"] != expected:
         raise ValueError("离线门前训练回执 A 臂未复现 1256 BC")
+    if variant == "contrast":
+        expected_b = "c9e66dde17b2672f15c6e5f1e6d26c6aaf4fb84c5ccaf4c0c36f158ae3c8ce41"
+        if (receipt.get("b_matches_expected") is not True or receipt.get("expected_b_final") != expected_b
+                or arms["B"]["final_digest"] != expected_b):
+            raise ValueError("离线门前训练回执 B 臂未复现 0851")
     ref = receipt.get("A_reference_check")
     if not isinstance(ref, dict) or ref.get("actions_exact") is not True or ref.get("action_mismatches") != 0:
         raise ValueError("离线门前训练回执 A 臂对 0831 BC_240 动作未完全一致")
-    _validate_offline_metrics(receipt.get("metrics"), "回执")
+    sources = receipt.get("sources")
+    if not isinstance(sources, dict):
+        raise ValueError("离线门前训练回执缺少 sources")
+    if variant == "contrast":
+        if sources.get("frozen_cache_sha256") != OFFLINE_CACHE_SHA256:
+            raise ValueError("离线门前训练回执冻结缓存摘要不符")
+        source_cache = sources.get("frozen_cache")
+        if not isinstance(source_cache, str) or not source_cache:
+            raise ValueError("离线门前训练回执缺少冻结缓存路径")
+        for cache_file in (run_dir / "joint_cache.pt", Path(source_cache)):
+            if not cache_file.is_file() or sha256(cache_file.read_bytes()).hexdigest() != OFFLINE_CACHE_SHA256:
+                raise ValueError("离线门前训练回执冻结缓存实际文件摘要不符")
+    _validate_offline_metrics(receipt.get("metrics"), "回执", arms_expected)
     missing = []
-    for name in OFFLINE_OUTPUTS:
+    for name in _offline_outputs(variant):
         path = run_dir / name
         if not path.is_file() or path.stat().st_size == 0:
             missing.append(name)
     if missing:
         raise ValueError("离线门前训练回执缺少目标文件: " + ", ".join(missing))
     metrics = json.loads((run_dir / "metrics.json").read_bytes())
-    _validate_offline_metrics(metrics.get("models"), "metrics.json")
+    _validate_offline_metrics(metrics.get("models"), "metrics.json", arms_expected)
     if metrics.get("models") != receipt.get("metrics"):
         raise ValueError("离线门前训练回执指标与 metrics.json 不一致")
+    if variant == "contrast":
+        receipt_tm = receipt.get("training_metrics")
+        _validate_offline_training(receipt_tm, "回执", arms_expected)
+        metrics_tm = metrics.get("training_metrics")
+        _validate_offline_training(metrics_tm, "metrics.json", arms_expected)
+        if metrics_tm != receipt_tm:
+            raise ValueError("离线门前训练回执训练指标与 metrics.json 不一致")
     return receipt
 
 
 def run_stage_doorway_offline(run_dir, env):
+    variant = env.get("UAVRGB_OFFLINE_VARIANT", "0851")
     command = [_paths()["py_vlm"], "-m", DOORWAY_MODULES["doorway_offline"], str(run_dir)]
     _run_cmd(command, dict(env, CUDA_VISIBLE_DEVICES=env["UAVRGB_GPU_TRAIN"]))
     receipt = json.loads((run_dir / "offline.json").read_bytes())
-    return validate_offline_receipt(run_dir, receipt)
+    return validate_offline_receipt(run_dir, receipt, variant)
 
 
 def run_stage_doorway_transfer(run_dir, env):
